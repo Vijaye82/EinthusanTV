@@ -363,8 +363,14 @@ private fun EinthusanTvApp() {
             // put the poster shelves above the featured hero on a TV.
             homeContentScrollState.scrollTo(0)
             if (!initialHomeFocusRequested && catalogueMovies.isNotEmpty()) {
+                // Give the fixed navigation and Home content a frame to settle before
+                // assigning focus. Compose may scroll a verticalScroll container to reveal
+                // a focused child; restore the top after that initial focus transition so
+                // the top edge of the featured banner remains visible below the menu.
                 delay(350)
                 runCatching { homePlayFocusRequester.requestFocus() }
+                delay(120)
+                homeContentScrollState.scrollTo(0)
                 initialHomeFocusRequested = true
             }
         }
@@ -437,12 +443,18 @@ private fun EinthusanTvApp() {
                         selectedMovie = null
                         playerOpen = false
                         if (destination == "HOME") {
-                            scope.launch { homeContentScrollState.scrollTo(0) }
+                            scope.launch {
+                                homeContentScrollState.scrollTo(0)
+                                delay(180)
+                                homeContentScrollState.scrollTo(0)
+                            }
                         }
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
                         homePlayFocusRequester, exploreLanguageEntryFocus, searchTitleFocus, myListEntryFocus, signInEmailFocus)
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(homeContentScrollState),
+                        Modifier.weight(1f).fillMaxWidth()
+                            .verticalScroll(homeContentScrollState)
+                            .padding(top = if (page == "HOME" && selectedMovie == null) 12.dp else 0.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     if (selectedMovie != null) {
