@@ -451,11 +451,16 @@ private fun EinthusanTvApp() {
                         }
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
                         homePlayFocusRequester, exploreLanguageEntryFocus, searchTitleFocus, myListEntryFocus, signInEmailFocus)
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .verticalScroll(homeContentScrollState),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                    // The featured banner and every Home shelf share one scroll container.
+                    // The navigation remains fixed above this viewport, so focus/scroll can
+                    // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie == null && page == "HOME" && catalogueMovies.isNotEmpty()) {
                         val featuredMovie = filtered.firstOrNull() ?: catalogueMovies.first()
-                        // Keep the featured hero outside the vertically scrolling shelves.
-                        // Focus/bring-into-view from a poster can then never scroll its top
-                        // edge underneath the fixed navigation bar.
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -470,11 +475,6 @@ private fun EinthusanTvApp() {
                             )
                         }
                     }
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth()
-                            .verticalScroll(homeContentScrollState),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
                     if (selectedMovie != null) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
