@@ -1307,17 +1307,20 @@ private fun NavButton(
         onClick = onClick,
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = if (focused) 9f else 0f }
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.035f),
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = if (focused) 7f else 0f
                 shape = RoundedCornerShape(10.dp)
-            )
+                clip = false
+            }
+            // Use the filled focus state as the sole focus treatment. A second
+            // modifier stroke on Material buttons creates a distracting double rim.
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(
             // The page indicator below the navigation shows the active destination.
             // Keep the button itself neutral unless it currently has remote focus.
-            containerColor = if (focused) Color(0xFF393939) else Color(0xFF242020),
+            containerColor = if (focused) Color(0xFF43536A) else Color(0xFF242A33),
             contentColor = Color.White
         ),
         shape = RoundedCornerShape(10.dp),
