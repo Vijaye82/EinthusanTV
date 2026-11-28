@@ -2,6 +2,8 @@ package tv.einthusan.app
 
 import android.content.Intent
 import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
 import android.os.Bundle
 import java.io.File
 import java.io.PrintWriter
@@ -86,6 +88,15 @@ private data class CatalogMovie(
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
     val rating: Double? = null, val cast: List<String> = emptyList()
 )
+
+private data class WatchProgress(
+    val movieId: String,
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long = System.currentTimeMillis()
+) {
+    val fraction: Float get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+}
 
 
 class MainActivity : ComponentActivity() {
@@ -269,6 +280,7 @@ private fun EinthusanTvApp() {
     var playerOpen by remember { mutableStateOf(false) }
     var introVisible by remember { mutableStateOf(true) }
     val homePlayFocusRequester = remember { FocusRequester() }
+    val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
@@ -287,6 +299,21 @@ private fun EinthusanTvApp() {
             context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                 .getStringSet("favourites", emptySet())?.toSet() ?: emptySet()
         )
+    }
+
+    var watchProgress by remember {
+        mutableStateOf(runCatching {
+            val json = JSONArray(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("watch_progress", "[]"))
+            (0 until json.length()).mapNotNull { index ->
+                val item = json.optJSONObject(index) ?: return@mapNotNull null
+                WatchProgress(
+                    movieId = item.optString("movieId"),
+                    positionMs = item.optLong("positionMs"),
+                    durationMs = item.optLong("durationMs"),
+                    updatedAt = item.optLong("updatedAt")
+                ).takeIf { it.movieId.isNotBlank() && it.positionMs > 0L && it.durationMs > 0L && it.fraction < 0.97f }
+            }.sortedByDescending { it.updatedAt }
+        }.getOrDefault(emptyList()))
     }
 
 
@@ -314,6 +341,20 @@ private fun EinthusanTvApp() {
             .edit()
             .putStringSet("favourites", favourites.toSet())
             .apply()
+    }
+
+    LaunchedEffect(watchProgress) {
+        val json = JSONArray()
+        watchProgress.take(30).forEach { progress ->
+            json.put(JSONObject().apply {
+                put("movieId", progress.movieId)
+                put("positionMs", progress.positionMs)
+                put("durationMs", progress.durationMs)
+                put("updatedAt", progress.updatedAt)
+            })
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString("watch_progress", json.toString()).apply()
     }
 
     LaunchedEffect(introVisible, catalogueMovies, page, selectedMovie) {
@@ -367,7 +408,23 @@ private fun EinthusanTvApp() {
                 CinematicIntro(onFinished = { introVisible = false })
             } else {
             if (playerOpen && selectedMovie != null) {
-                PlayerScreen(selectedMovie!!, accountRepository, onBack = { playerOpen = false })
+                PlayerScreen(
+                    movie = selectedMovie!!,
+                    accountRepository = accountRepository,
+                    resumePositionMs = watchProgress.firstOrNull { it.movieId == selectedMovie!!.id }?.positionMs ?: 0L,
+                    onProgress = { positionMs, durationMs ->
+                        if (durationMs > 0L) {
+                            watchProgress = if (positionMs >= durationMs - 30_000L) {
+                                watchProgress.filterNot { it.movieId == selectedMovie!!.id }
+                            } else {
+                                (watchProgress.filterNot { it.movieId == selectedMovie!!.id } +
+                                    WatchProgress(selectedMovie!!.id, positionMs, durationMs))
+                                    .sortedByDescending { it.updatedAt }
+                            }
+                        }
+                    },
+                    onBack = { playerOpen = false }
+                )
             } else {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = 52.dp, vertical = 12.dp),
@@ -524,10 +581,34 @@ private fun EinthusanTvApp() {
                                         playFocusRequester = homePlayFocusRequester
                                     )
                                 }
-                                Spacer(Modifier.height(56.dp))
+                                Spacer(Modifier.height(18.dp))
+                                val continueMovies = watchProgress.mapNotNull { progress ->
+                                    catalogueMovies.firstOrNull { it.id == progress.movieId }?.let { it to progress }
+                                }
+                                if (continueMovies.isNotEmpty()) {
+                                    ShelfHeading("Continue watching", "Pick up where you left off")
+                                    MovieShelf(
+                                        movies = continueMovies.map { it.first },
+                                        favourites = favourites,
+                                        shelfId = "home-continue",
+                                        focusRequesters = movieFocusRequesters,
+                                        shelfStates = movieShelfStates,
+                                        restoreFocusKey = returnFocusKey,
+                                        onSelect = { movie, focusKey ->
+                                            returnFocusKey = focusKey
+                                            selectedMovie = movie
+                                            playerOpen = true
+                                        },
+                                        onToggleSaved = { },
+                                        upEntryFocus = homePlayFocusRequester,
+                                        downEntryFocus = languageFilterEntryFocus,
+                                        firstItemFocusRequester = continueWatchingEntryFocus,
+                                        progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction }
+                                    )
+                                }
                                 ShelfHeading("Browse by language", "Find cinema from across the region")
-                                FilterChips(languages, language, upEntryFocus = homePlayFocusRequester, downEntryFocus = trendingEntryFocus, firstChipFocusRequester = languageFilterEntryFocus) { language = it }
-                                Spacer(Modifier.height(12.dp))
+                                FilterChips(languages, language, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = trendingEntryFocus, firstChipFocusRequester = languageFilterEntryFocus) { language = it }
+                                Spacer(Modifier.height(8.dp))
                                 ShelfHeading("Trending now", "Popular picks from the catalogue")
                                 MovieShelf(filtered.take(16), favourites, "home-trending", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
@@ -669,9 +750,9 @@ private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () 
         } else PosterArtwork(movie, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 34.dp, end = 12.dp, bottom = 29.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
-            Text(movie.title, color = Color.White, fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.Black, maxLines = 2)
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+            Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(movie.language.uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("•", color = TextMuted)
@@ -680,7 +761,7 @@ private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () 
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp, maxLines = 2, lineHeight = 19.sp)
+            if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
                 SecondaryButton("ⓘ  More Info", onDetails)
@@ -786,7 +867,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -802,10 +883,19 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
         }
         LazyRow(
             state = listState,
-            modifier = Modifier.fillMaxWidth().height(238.dp)
+            modifier = Modifier.fillMaxWidth().height(206.dp)
                 .clipToBounds()
                 .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                .focusGroup(),
+                .focusGroup()
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) {
+                        when (event.key) {
+                            Key.DirectionUp -> { upEntryFocus?.requestFocus(); upEntryFocus != null }
+                            Key.DirectionDown -> { downEntryFocus?.requestFocus(); downEntryFocus != null }
+                            else -> false
+                        }
+                    } else false
+                },
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
         ) {
@@ -816,17 +906,17 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier.width(142.dp).height(210.dp)
+        Modifier.width(126.dp).height(188.dp)
             .focusRequester(focusRequester)
             .focusGroup()
             .clip(RoundedCornerShape(11.dp))
@@ -839,6 +929,11 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
+        if (progress != null) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.75f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color(0xFFE50914)))
+            }
+        }
     }
 }
 
@@ -1091,13 +1186,32 @@ private fun EmptyState(
 }
 
 @Composable
-private fun PlayerScreen(movie: CatalogMovie, accountRepository: EinthusanAccountRepository, onBack: () -> Unit) {
+private fun PlayerScreen(
+    movie: CatalogMovie,
+    accountRepository: EinthusanAccountRepository,
+    resumePositionMs: Long = 0L,
+    onProgress: (Long, Long) -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build().apply { playWhenReady = false } }
     var playbackStatus by remember(movie.id) { mutableStateOf("Checking your Einthusan account and finding a stream…") }
     var quality by remember(movie.id) { mutableStateOf(PlaybackRequest.Quality.AUTO) }
     var playerChromeVisible by remember(movie.id) { mutableStateOf(true) }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        onDispose {
+            if (player.duration > 0L) onProgress(player.currentPosition, player.duration)
+            player.release()
+        }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            delay(8_000)
+            if (player.duration > 0L && player.currentPosition > 0L) {
+                onProgress(player.currentPosition, player.duration)
+            }
+        }
+    }
 
     // The app's own title/quality/status overlays are separate from Media3's controls.
     // Hide those overlays once playback starts so the film uses the full TV screen.
@@ -1122,6 +1236,7 @@ private fun PlayerScreen(movie: CatalogMovie, accountRepository: EinthusanAccoun
                     .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
                 player.setMediaSource(mediaSource)
                 player.prepare()
+                if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
                 player.playWhenReady = true
                 playbackStatus = "Playing • " + source.label
             }
