@@ -323,7 +323,7 @@ private fun EinthusanTvApp() {
             homeContentScrollState.scrollTo(0)
             if (!initialHomeFocusRequested && catalogueMovies.isNotEmpty()) {
                 delay(350)
-                runCatching { homeNavFocus.requestFocus() }
+                runCatching { homePlayFocusRequester.requestFocus() }
                 initialHomeFocusRequested = true
             }
         }
@@ -514,7 +514,7 @@ private fun EinthusanTvApp() {
                                 // clipped region so the following shelves can never paint over it.
                                 Box(
                                     Modifier.fillMaxWidth()
-                                        .height(460.dp)
+                                        .height(320.dp)
                                         .clip(RoundedCornerShape(13.dp))
                                 ) {
                                     FeaturedHero(
@@ -1194,23 +1194,20 @@ private fun NavButton(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = if (focused) 9f else 0f }
             .border(
-                width = if (focused) 2.dp else if (active) 1.dp else 1.dp,
-                color = if (focused) Color.White else if (active) Color(0xFFFF5962).copy(alpha = 0.8f) else Color.White.copy(alpha = 0.035f),
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Color.White else Color.White.copy(alpha = 0.035f),
                 shape = RoundedCornerShape(10.dp)
             )
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(
-            containerColor = when {
-                active && focused -> Color(0xFFFF303B)
-                active -> Color(0xFF8F111B)
-                focused -> Color(0xFF393939)
-                else -> Color(0xFF242020)
-            },
+            // The page indicator below the navigation shows the active destination.
+            // Keep the button itself neutral unless it currently has remote focus.
+            containerColor = if (focused) Color(0xFF393939) else Color(0xFF242020),
             contentColor = Color.White
         ),
         shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-    ) { Text(label, fontSize = 10.sp, fontWeight = if (active || focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp) }
+    ) { Text(label, fontSize = 10.sp, fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp) }
 }
 
 @Composable
