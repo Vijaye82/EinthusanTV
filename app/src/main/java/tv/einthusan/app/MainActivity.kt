@@ -619,11 +619,30 @@ private fun EinthusanTvApp() {
                                         upEntryFocus = homePlayFocusRequester,
                                         downEntryFocus = languageFilterEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
-                                        progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction }
+                                        progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
+                                        onUpPressed = {
+                                            scope.launch {
+                                                homeContentScrollState.animateScrollTo(0)
+                                                delay(80)
+                                                homePlayFocusRequester.requestFocus()
+                                            }
+                                        }
                                     )
                                 }
                                 ShelfHeading("Browse by language", "Find cinema from across the region")
-                                FilterChips(languages, language, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = trendingEntryFocus, firstChipFocusRequester = languageFilterEntryFocus) { language = it }
+                                FilterChips(
+                                    languages, language,
+                                    upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else null,
+                                    downEntryFocus = trendingEntryFocus,
+                                    firstChipFocusRequester = languageFilterEntryFocus,
+                                    onUpPressed = {
+                                        scope.launch {
+                                            homeContentScrollState.animateScrollTo(0)
+                                            delay(80)
+                                            homePlayFocusRequester.requestFocus()
+                                        }
+                                    }
+                                ) { language = it }
                                 Spacer(Modifier.height(8.dp))
                                 ShelfHeading("Trending now", "Popular picks from the catalogue")
                                 MovieShelf(filtered.take(16), favourites, "home-trending", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
@@ -873,8 +892,13 @@ private fun PageHeading(title: String, subtitle: String) {
 }
 
 @Composable
-private fun FilterChips(options: List<String>, selected: String, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstChipFocusRequester: FocusRequester? = null, onSelect: (String) -> Unit) {
-    LazyRow(modifier = Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 3.dp)) {
+private fun FilterChips(options: List<String>, selected: String, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstChipFocusRequester: FocusRequester? = null, onUpPressed: (() -> Unit)? = null, onSelect: (String) -> Unit) {
+    LazyRow(modifier = Modifier.focusGroup().onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && onUpPressed != null) {
+            onUpPressed()
+            true
+        } else false
+    }, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 3.dp)) {
         itemsIndexed(options) { index, option ->
             val requester = if (index == 0) firstChipFocusRequester else null
             ChoiceChip(option, selected == option, onClick = { onSelect(option) }, focusRequester = requester, upEntryFocus = upEntryFocus, downEntryFocus = downEntryFocus)
@@ -883,7 +907,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap()) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -906,7 +930,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) {
                         when (event.key) {
-                            Key.DirectionUp -> { upEntryFocus?.requestFocus(); upEntryFocus != null }
+                            Key.DirectionUp -> { if (onUpPressed != null) { onUpPressed(); true } else { upEntryFocus?.requestFocus(); upEntryFocus != null } }
                             Key.DirectionDown -> { downEntryFocus?.requestFocus(); downEntryFocus != null }
                             else -> false
                         }
