@@ -451,10 +451,28 @@ private fun EinthusanTvApp() {
                         }
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
                         homePlayFocusRequester, exploreLanguageEntryFocus, searchTitleFocus, myListEntryFocus, signInEmailFocus)
+                    if (selectedMovie == null && page == "HOME" && catalogueMovies.isNotEmpty()) {
+                        val featuredMovie = filtered.firstOrNull() ?: catalogueMovies.first()
+                        // Keep the featured hero outside the vertically scrolling shelves.
+                        // Focus/bring-into-view from a poster can then never scroll its top
+                        // edge underneath the fixed navigation bar.
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .padding(top = 12.dp)
+                                .height(320.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                        ) {
+                            FeaturedHero(
+                                movie = featuredMovie,
+                                onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
+                                onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
+                                playFocusRequester = homePlayFocusRequester
+                            )
+                        }
+                    }
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
-                            .verticalScroll(homeContentScrollState)
-                            .padding(top = if (page == "HOME" && selectedMovie == null) 12.dp else 0.dp),
+                            .verticalScroll(homeContentScrollState),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     if (selectedMovie != null) {
@@ -578,21 +596,7 @@ private fun EinthusanTvApp() {
                                 PageHeading("Welcome to EinthusanTV", "Discover South Asian cinema")
                                 EmptyState("Your cinema is getting ready", catalogStatus)
                             } else {
-                                val hero = filtered.firstOrNull() ?: catalogueMovies.first()
-                                // Keep the featured artwork and its actions in a dedicated,
-                                // clipped region so the following shelves can never paint over it.
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .height(320.dp)
-                                        .clip(RoundedCornerShape(13.dp))
-                                ) {
-                                    FeaturedHero(
-                                        movie = hero,
-                                        onPlay = { returnFocusKey = null; selectedMovie = hero; playerOpen = true },
-                                        onDetails = { returnFocusKey = null; selectedMovie = hero },
-                                        playFocusRequester = homePlayFocusRequester
-                                    )
-                                }
+                                // Featured artwork is fixed above this scrolling shelf area.
                                 Spacer(Modifier.height(18.dp))
                                 val continueMovies = watchProgress.mapNotNull { progress ->
                                     catalogueMovies.firstOrNull { it.id == progress.movieId }?.let { it to progress }
