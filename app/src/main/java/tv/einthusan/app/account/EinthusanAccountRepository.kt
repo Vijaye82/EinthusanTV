@@ -58,9 +58,16 @@ class EinthusanAccountRepository(
         restoreCookies()
     }
 
+    /**
+     * Persist the site's session cookies in encrypted app-private storage. Store an absolute
+     * expiry because HttpCookie's maxAge is relative to its creation time and would otherwise
+     * be reset when the app is upgraded/restarted.
+     */
     private fun persistCookies() {
+        val now = System.currentTimeMillis()
         val array = org.json.JSONArray()
         cookies.cookieStore.cookies.forEach { cookie ->
+            val expiresAt = if (cookie.maxAge >= 0L) now + cookie.maxAge * 1000L else -1L
             array.put(JSONObject()
                 .put("name", cookie.name)
                 .put("value", cookie.value)
@@ -68,25 +75,38 @@ class EinthusanAccountRepository(
                 .put("path", cookie.path ?: "/")
                 .put("secure", cookie.secure)
                 .put("httpOnly", cookie.isHttpOnly)
+                .put("expiresAt", expiresAt)
                 .put("maxAge", cookie.maxAge)
                 .put("version", cookie.version)
                 .put("discard", cookie.discard)
                 .put("portlist", cookie.portlist ?: JSONObject.NULL))
         }
-        sessionPrefs.edit().putString("cookies", array.toString()).apply()
+        sessionPrefs.edit()
+            .putString("cookies", array.toString())
+            .putString("display_name", signedInName.orEmpty())
+            .apply()
     }
 
     private fun restoreCookies() {
         runCatching {
+            cookies.cookieStore.removeAll()
+            signedInName = sessionPrefs.getString("display_name", null)?.takeIf { it.isNotBlank() }
             val array = org.json.JSONArray(sessionPrefs.getString("cookies", "[]"))
+            val now = System.currentTimeMillis()
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
+                val storedExpiry = item.optLong("expiresAt", Long.MIN_VALUE)
+                val remainingMaxAge = when {
+                    storedExpiry != Long.MIN_VALUE && storedExpiry >= 0L ->
+                        ((storedExpiry - now) / 1000L).coerceAtLeast(0L)
+                    else -> item.optLong("maxAge", -1L)
+                }
                 val cookie = HttpCookie(item.getString("name"), item.getString("value")).apply {
                     domain = item.optString("domain", "einthusan.tv")
                     path = item.optString("path", "/")
                     secure = item.optBoolean("secure")
                     isHttpOnly = item.optBoolean("httpOnly")
-                    maxAge = item.optLong("maxAge", -1L)
+                    maxAge = remainingMaxAge
                     version = item.optInt("version", 0)
                     discard = item.optBoolean("discard")
                     if (!item.isNull("portlist")) portlist = item.optString("portlist")
@@ -96,7 +116,10 @@ class EinthusanAccountRepository(
                     cookies.cookieStore.add(URI("https://$domain/"), cookie)
                 }
             }
-            signedIn = cookies.cookieStore.cookies.isNotEmpty()
+            signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
+        }.onFailure {
+            // A damaged/stale preference must not crash app startup or silently wipe the session.
+            signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
         }
     }
 
@@ -107,12 +130,14 @@ class EinthusanAccountRepository(
             val looksSignedIn = accountPage.contains("profile", true) ||
                 accountPage.contains("logout", true) || accountPage.contains("sign out", true)
             if (!looksSignedIn) {
-                signedIn = false
-                signedInName = null
-                cookies.cookieStore.removeAll()
-                sessionPrefs.edit().clear().apply()
-                AccountState.SignedOut
-            } else AccountState.SignedIn(signedInName)
+                // Einthusan may return a challenge, maintenance page or changed account markup.
+                // Do not erase a valid saved session based on an inconclusive HTML response.
+                // Only an explicit user sign-out clears the encrypted cookies.
+                AccountState.Error("Einthusan could not confirm the saved session. Your sign-in has been kept; try again shortly.")
+            } else {
+                persistCookies()
+                AccountState.SignedIn(signedInName)
+            }
         }.getOrElse { AccountState.Error("Could not verify your Einthusan session: " + (it.message ?: "connection error")) }
     }
 
