@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -780,11 +779,15 @@ private fun CinematicIntro(onFinished: () -> Unit) {
                 scaleY = logoScale
             }
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.einthusantv_approved_master),
-                contentDescription = "EinthusanTV approved logo",
-                modifier = Modifier.fillMaxWidth(0.82f).aspectRatio(1f),
-                contentScale = ContentScale.Fit
+            // Render the wordmark with native Compose text. Loading the bundled WebP
+            // through painterResource crashed on some Android TV devices during startup.
+            BrandWordmark(fontSize = 54.sp)
+            Text(
+                "ENTERTAINMENT, YOUR WAY",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 3.sp
             )
         }
     }
