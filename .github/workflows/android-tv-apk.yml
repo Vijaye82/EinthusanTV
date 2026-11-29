@@ -69,7 +69,9 @@ jobs:
           ## Repository
           - GitHub: https://github.com/Vijaye82/EinthusanTV
           - Main branch: `main`
-          - App: Kotlin / Jetpack Compose Android TV and Fire TV application
+          - App: Kotlin / Jetpack Compose streaming-stick application
+          - Primary target devices: Amazon Fire TV Stick (Fire OS) and Thomson Google TV Stick (Google TV)
+          - No Hisense television-specific implementation or testing is assumed
 
           ## Latest build checkpoint
           - Workflow run: #${{ github.run_number }}
@@ -91,7 +93,7 @@ jobs:
           ## Next steps
           1. Verify this build; inspect Actions logs if it fails.
           2. Refine D-pad focus states and remote navigation across the home screen and shelves.
-          3. Test catalogue loading, sign-in and authorised playback on a real Android TV / Fire TV device.
+          3. Test catalogue loading, sign-in and authorised playback on a Amazon Fire TV Stick and Thomson Google TV Stick.
           4. Capture real device screenshots.
           5. Keep this handover current as implementation and priorities change.
 
