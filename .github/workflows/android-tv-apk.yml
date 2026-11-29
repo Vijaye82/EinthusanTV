@@ -57,6 +57,7 @@ jobs:
 
       - name: Update project handover
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
