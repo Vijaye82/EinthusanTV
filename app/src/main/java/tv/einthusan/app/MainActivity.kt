@@ -631,8 +631,11 @@ private fun EinthusanTvApp() {
                                                 // Then focus Play while it is already visible, avoiding
                                                 // Compose's abrupt automatic bring-into-view jump.
                                                 homeContentScrollState.animateScrollTo(0)
-                                                delay(80)
+                                                delay(100)
                                                 homePlayFocusRequester.requestFocus()
+                                                // Re-anchor after Compose's automatic bring-into-view for Play.
+                                                delay(100)
+                                                homeContentScrollState.scrollTo(0)
                                             }
                                         }
                                     )
@@ -649,8 +652,11 @@ private fun EinthusanTvApp() {
                                                 // Then focus Play while it is already visible, avoiding
                                                 // Compose's abrupt automatic bring-into-view jump.
                                                 homeContentScrollState.animateScrollTo(0)
-                                                delay(80)
+                                                delay(100)
                                                 homePlayFocusRequester.requestFocus()
+                                                // Re-anchor after Compose's automatic bring-into-view for Play.
+                                                delay(100)
+                                                homeContentScrollState.scrollTo(0)
                                         }
                                     }
                                 ) { language = it }
@@ -658,7 +664,7 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Trending now", "Popular picks from the catalogue")
                                 MovieShelf(filtered.take(16), favourites, "home-trending", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = trendingEntryFocus)
+                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = recentEntryFocus, firstItemFocusRequester = trendingEntryFocus)
                                 ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
