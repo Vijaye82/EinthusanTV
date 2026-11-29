@@ -691,12 +691,27 @@ private fun EinthusanTvApp() {
 private fun BrandMark(size: androidx.compose.ui.unit.Dp) {
     Box(
         Modifier.size(size).background(
-            Brush.linearGradient(listOf(Color(0xFF7427E8), Color(0xFFE51CB7), Color(0xFFFF8A18))),
+            Brush.linearGradient(
+                listOf(Color(0xFF5420B8), Color(0xFF9B25C9), Color(0xFFE84C91), Color(0xFFFF8A36))
+            ),
             RoundedCornerShape(size * 0.28f)
         ),
         contentAlignment = Alignment.Center
     ) {
-        Text("▶", color = Color.White, fontSize = (size.value * 0.43f).sp, fontWeight = FontWeight.Black)
+        // A distinctive E monogram instead of a generic play-button placeholder.
+        Text(
+            "E",
+            color = Color.White,
+            fontSize = (size.value * 0.70f).sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-2).sp
+        )
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = size * 0.13f, bottom = size * 0.15f)
+                .size(size * 0.19f)
+                .background(Color(0xFFFFB15A), RoundedCornerShape(size * 0.05f))
+        )
     }
 }
 
@@ -704,91 +719,148 @@ private fun BrandMark(size: androidx.compose.ui.unit.Dp) {
 private fun BrandWordmark(fontSize: androidx.compose.ui.unit.TextUnit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
         Text("Einthusan", color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
-        Text("TV", color = Color(0xFFFF5B79), fontSize = fontSize, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
+        Text("TV", color = Color(0xFFFF6A9D), fontSize = fontSize, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
     }
 }
 
 @Composable
 private fun CinematicIntro(onFinished: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "introLight")
+    val transition = rememberInfiniteTransition(label = "cinematicIntro")
     val sweep by transition.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
+        initialValue = -0.45f,
+        targetValue = 1.45f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = androidx.compose.animation.core.LinearEasing),
+            animation = tween(5200, easing = androidx.compose.animation.core.LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "lightSweep"
+        label = "nebulaSweep"
     )
-    var logoVisible by remember { mutableStateOf(false) }
-    val logoAlpha by animateFloatAsState(
-        targetValue = if (logoVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 1150, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "logoAlpha"
+    val orbit by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(18000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "orbit"
     )
-    val logoScale by animateFloatAsState(
-        targetValue = if (logoVisible) 1f else 0.90f,
-        animationSpec = tween(durationMillis = 1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "logoScale"
+    var revealed by remember { mutableStateOf(false) }
+    val alpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "introReveal"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.72f,
+        animationSpec = tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "introScale"
     )
     LaunchedEffect(Unit) {
-        delay(350)
-        logoVisible = true
-        delay(3900)
+        delay(250)
+        revealed = true
+        delay(4650)
         onFinished()
     }
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                colors = listOf(Color(0xFF21102F), Color(0xFF0D0818), Color(0xFF05040A)),
-                radius = 1250f
+                colors = listOf(Color(0xFF24103F), Color(0xFF100A22), Color(0xFF05040B)),
+                radius = 1500f
             )
         ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val y = size.height * 0.72f
+            // Quiet star field.
+            val stars = listOf(
+                0.08f to 0.18f, 0.17f to 0.72f, 0.27f to 0.31f, 0.39f to 0.12f,
+                0.51f to 0.83f, 0.64f to 0.22f, 0.76f to 0.68f, 0.88f to 0.28f,
+                0.93f to 0.78f, 0.13f to 0.48f, 0.71f to 0.43f, 0.46f to 0.57f
+            )
+            stars.forEachIndexed { index, point ->
+                drawCircle(
+                    Color.White.copy(alpha = if (index % 3 == 0) 0.72f else 0.34f),
+                    radius = if (index % 4 == 0) 2.2f else 1.25f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * point.first, size.height * point.second)
+                )
+            }
+            val center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.43f)
+            val radius = size.minDimension * 0.205f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x665F2CFF), Color(0x225D22D0), Color.Transparent),
+                    center = center,
+                    radius = radius * 1.9f
+                ),
+                radius = radius * 1.9f,
+                center = center
+            )
+            drawCircle(
+                color = Color(0x66D85CFF),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 1.5f)
+            )
+            drawArc(
+                brush = Brush.sweepGradient(
+                    listOf(Color.Transparent, Color(0xFFFF5B9D), Color(0xFFFFA34A), Color.Transparent),
+                    center = center
+                ),
+                startAngle = orbit,
+                sweepAngle = 105f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(center.x - radius * 1.18f, center.y - radius * 0.42f),
+                size = androidx.compose.ui.geometry.Size(radius * 2.36f, radius * 0.84f),
+                style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+            )
             val x = size.width * sweep
             drawLine(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color(0xFF7428FF).copy(alpha = 0.12f), Color(0xFFFF3C9B).copy(alpha = 0.48f), Color(0xFFFF9A32).copy(alpha = 0.12f), Color.Transparent),
-                    start = androidx.compose.ui.geometry.Offset(x - size.width * 0.24f, y - size.height * 0.13f),
-                    end = androidx.compose.ui.geometry.Offset(x + size.width * 0.24f, y + size.height * 0.13f)
+                    listOf(Color.Transparent, Color(0x227B43FF), Color(0x88FF4EAE), Color(0x44FFAC55), Color.Transparent),
+                    start = androidx.compose.ui.geometry.Offset(x - size.width * 0.22f, 0f),
+                    end = androidx.compose.ui.geometry.Offset(x + size.width * 0.22f, size.height)
                 ),
-                start = androidx.compose.ui.geometry.Offset(x - size.width * 0.30f, y),
-                end = androidx.compose.ui.geometry.Offset(x + size.width * 0.30f, y),
-                strokeWidth = size.height * 0.0035f,
-                cap = StrokeCap.Round
+                start = androidx.compose.ui.geometry.Offset(x - size.width * 0.22f, 0f),
+                end = androidx.compose.ui.geometry.Offset(x + size.width * 0.22f, size.height),
+                strokeWidth = size.width * 0.18f
             )
-            val wave = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, size.height * 0.79f)
-                cubicTo(size.width * 0.28f, size.height * 0.94f, size.width * 0.63f, size.height * 0.88f, size.width, size.height * 0.73f)
-            }
-            drawPath(
-                path = wave,
-                brush = Brush.horizontalGradient(listOf(Color(0xFF6824FF).copy(alpha = 0.38f), Color(0xFFE323C6).copy(alpha = 0.55f), Color(0xFFFF8B32).copy(alpha = 0.36f))),
-                style = Stroke(width = size.height * 0.0022f, cap = StrokeCap.Round)
+            drawLine(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color(0x997D37FF), Color(0x99F34CBA), Color(0x88FF9B42), Color.Transparent)),
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.78f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.78f),
+                strokeWidth = 2f,
+                cap = StrokeCap.Round
             )
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.graphicsLayer {
-                alpha = logoAlpha
-                scaleX = logoScale
-                scaleY = logoScale
+                this.alpha = alpha
+                scaleX = scale
+                scaleY = scale
             }
         ) {
-            // Render the wordmark with native Compose text. Loading the bundled WebP
-            // through painterResource crashed on some Android TV devices during startup.
-            BrandWordmark(fontSize = 54.sp)
-            Text(
-                "ENTERTAINMENT, YOUR WAY",
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 3.sp
-            )
+            BrandMark(116.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BrandWordmark(48.sp)
+                Text(
+                    "A WORLD OF CINEMA",
+                    color = Color.White.copy(alpha = 0.76f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 4.sp
+                )
+            }
+            Box(
+                Modifier.padding(top = 10.dp).width(150.dp).height(2.dp)
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(0.72f).fillMaxHeight()
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF762FFF), Color(0xFFEB4CBB), Color(0xFFFFA04A))),
+                            RoundedCornerShape(2.dp)
+                        )
+                )
+            }
         }
     }
 }
