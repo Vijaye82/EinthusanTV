@@ -789,8 +789,8 @@ private fun TopNavigation(
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
         if (!movie.backgroundUrl.isNullOrBlank()) {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(), contentDescription = movie.title + " featured artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else PosterArtwork(movie, Modifier.fillMaxSize())
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(), contentDescription = movie.title + " featured artwork", contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+        } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -986,7 +986,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
 }
 
 @Composable
-private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier) {
+private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, imageAlignment: Alignment = Alignment.Center) {
     val colors = when (movie.genre.lowercase()) {
         "thriller" -> listOf(Color(0xFF25152F), Color(0xFF8C315A))
         "family" -> listOf(Color(0xFF174B4B), Color(0xFF96633D))
@@ -998,6 +998,7 @@ private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier) {
             model = ImageRequest.Builder(LocalContext.current).data(movie.posterUrl).crossfade(true).build(),
             contentDescription = movie.title,
             contentScale = ContentScale.Crop,
+            alignment = imageAlignment,
             modifier = modifier.background(SurfaceRaised, RoundedCornerShape(10.dp))
         )
     } else {
