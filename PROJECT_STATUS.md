@@ -10,10 +10,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
-- Workflow run: #248
-- Build result: success
-- Source commit: 7a8e419568324ad0fbef1024063b28efec54c95e
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46291031631
+- Workflow run: #249
+- Build result: failure
+- Source commit: 3cb98d7d5a2eebd49dd5d299e397136a2646ac23
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46311859719
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
