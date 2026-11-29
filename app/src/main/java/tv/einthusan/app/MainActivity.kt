@@ -24,7 +24,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +58,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -765,19 +763,25 @@ private fun CinematicIntro(onFinished: () -> Unit) {
                 style = Stroke(width = size.height * 0.0022f, cap = StrokeCap.Round)
             )
         }
-        Image(
-            painter = painterResource(id = R.drawable.einthusantv_approved_master),
-            contentDescription = "EinthusanTV",
-            modifier = Modifier
-                .fillMaxWidth(0.70f)
-                .aspectRatio(1f)
-                .graphicsLayer {
-                    alpha = logoAlpha
-                    scaleX = logoScale
-                    scaleY = logoScale
-                },
-            contentScale = ContentScale.Fit
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+            modifier = Modifier.graphicsLayer {
+                alpha = logoAlpha
+                scaleX = logoScale
+                scaleY = logoScale
+            }
+        ) {
+            BrandMark(104.dp)
+            BrandWordmark(48.sp)
+            Text(
+                "A WORLD OF CINEMA",
+                color = Color.White.copy(alpha = 0.66f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp
+            )
+        }
     }
 }
 
