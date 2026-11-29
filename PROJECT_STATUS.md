@@ -10,10 +10,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
-- Workflow run: #260
-- Build result: failure
-- Source commit: 6c9e5698da5cff986e4de6c62efb00729cacfbef
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46320792499
+- Workflow run: #261
+- Build result: success
+- Source commit: 71f8bcc04793f801a72f29fa661e440515e4aeec
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46320925858
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
@@ -45,9 +45,3 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
-
-
-## Startup intro refresh
-- Replaced the startup video reference with the user's updated thin-smooth 4K intro.
-- The uploaded mixed-case filename is stored under the Android-compatible resource name `einthusantv_intro_thin_smooth_4k.mp4`.
-- Build verification is pending; confirm playback on Fire TV Stick and Thomson Google TV Stick after CI.
