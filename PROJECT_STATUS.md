@@ -45,3 +45,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+## Approved startup intro source
+- Use `app/src/main/res/raw/EinthusanTV_NoFlash_1080p.mp4` as the approved startup video. Android resource identifier: `R.raw.einthusantv_noflash_1080p`.
+- The earlier `einthusantv_intro` asset is not the intended video. The startup player now references the exact NoFlash 1080p file.
+- Build and Fire TV Stick / Thomson Google TV Stick playback verification are still required.
