@@ -23,6 +23,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,8 +55,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -700,40 +705,78 @@ private fun BrandWordmark(fontSize: androidx.compose.ui.unit.TextUnit) {
 
 @Composable
 private fun CinematicIntro(onFinished: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "logoGlow")
-    val glow by transition.animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(1100), repeatMode = RepeatMode.Reverse),
-        label = "glow"
+    val transition = rememberInfiniteTransition(label = "introLight")
+    val sweep by transition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "lightSweep"
+    )
+    var logoVisible by remember { mutableStateOf(false) }
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (logoVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = 1150, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "logoAlpha"
+    )
+    val logoScale by animateFloatAsState(
+        targetValue = if (logoVisible) 1f else 0.90f,
+        animationSpec = tween(durationMillis = 1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "logoScale"
     )
     LaunchedEffect(Unit) {
-        delay(2800)
+        delay(350)
+        logoVisible = true
+        delay(3900)
         onFinished()
     }
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                colors = listOf(Color(0xFF24102F), Color(0xFF0D0818), Color(0xFF05040A)),
-                radius = 1000f
+                colors = listOf(Color(0xFF21102F), Color(0xFF0D0818), Color(0xFF05040A)),
+                radius = 1250f
             )
         ),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            BrandMark(104.dp)
-            BrandWordmark(39.sp)
-            Box(
-                Modifier.width(190.dp).height(2.dp).background(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8D28E8), Color(0xFFFF4E87), Color.Transparent))
-                ).graphicsLayer(alpha = glow)
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height * 0.72f
+            val x = size.width * sweep
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0xFF7428FF).copy(alpha = 0.12f), Color(0xFFFF3C9B).copy(alpha = 0.48f), Color(0xFFFF9A32).copy(alpha = 0.12f), Color.Transparent),
+                    start = androidx.compose.ui.geometry.Offset(x - size.width * 0.24f, y - size.height * 0.13f),
+                    end = androidx.compose.ui.geometry.Offset(x + size.width * 0.24f, y + size.height * 0.13f)
+                ),
+                start = androidx.compose.ui.geometry.Offset(x - size.width * 0.30f, y),
+                end = androidx.compose.ui.geometry.Offset(x + size.width * 0.30f, y),
+                strokeWidth = size.height * 0.0035f,
+                cap = StrokeCap.Round
+            )
+            val wave = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, size.height * 0.79f)
+                cubicTo(size.width * 0.28f, size.height * 0.94f, size.width * 0.63f, size.height * 0.88f, size.width, size.height * 0.73f)
+            }
+            drawPath(
+                path = wave,
+                brush = Brush.horizontalGradient(listOf(Color(0xFF6824FF).copy(alpha = 0.38f), Color(0xFFE323C6).copy(alpha = 0.55f), Color(0xFFFF8B32).copy(alpha = 0.36f))),
+                style = Stroke(width = size.height * 0.0022f, cap = StrokeCap.Round)
             )
         }
-        Text(
-            "A WORLD OF CINEMA",
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 42.dp),
-            color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 3.sp
+        Image(
+            painter = painterResource(id = R.drawable.einthusantv_approved_master),
+            contentDescription = "EinthusanTV",
+            modifier = Modifier
+                .fillMaxWidth(0.70f)
+                .aspectRatio(1f)
+                .graphicsLayer {
+                    alpha = logoAlpha
+                    scaleX = logoScale
+                    scaleY = logoScale
+                },
+            contentScale = ContentScale.Fit
         )
     }
 }
