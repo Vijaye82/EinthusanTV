@@ -67,3 +67,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Hardware targets are Amazon Fire TV Stick running Fire OS and Thomson Google TV Stick running Google TV.
 - Do not use Hisense TV as the assumed test device or compatibility target.
 - Validate launcher artwork, startup, D-pad navigation, catalogue, sign-in and playback separately on both streaming sticks.
+
+
+## Branding deliverable clarification (2026-11-29)
+- Launcher icon resources have been changed to a custom violet E monogram design and committed. This confirms code implementation only; visual approval against the exact icon concept agreed with the user has not been confirmed in this chat.
+- The intro currently uses a Jetpack Compose animation. An actual intro GIF asset has NOT been created or integrated.
+- Do not describe the intro GIF as complete. Outstanding: confirm/use the agreed icon artwork and create/integrate the requested intro GIF, then validate the resulting APK on Amazon Fire TV Stick and Thomson Google TV Stick.
