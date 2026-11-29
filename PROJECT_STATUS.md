@@ -51,3 +51,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Fix committed: render the EinthusanTV wordmark and tagline with native Compose text in the intro, avoiding bitmap resource decoding on the startup path.
 - Fix commit: `44b62ee7a5a59aff8a88e57bd6a6a60dbc62a4f7`.
 - Validation pending: Android TV APK workflow must pass, followed by on-device startup verification.
+
+
+## Cinematic intro and launcher identity (2026-11-29)
+- Implemented a redesigned Compose intro: deep violet nebula background, star field, animated orbital light, sweeping color beam, branded E monogram, EinthusanTV wordmark, tagline and animated reveal.
+- Replaced the generic play-button placeholder with a custom Einthusan E brand mark in the app UI.
+- Rebuilt launcher artwork for adaptive Android icons, legacy launcher icons and Android TV banner using the same violet / magenta / warm-orange identity.
+- Updated AndroidManifest launcher icon and round icon to `@mipmap/ic_launcher`, removing the problematic WebP from the launcher-icon path.
+- Changes are committed on main; final CI validation and real-TV visual verification are pending.
