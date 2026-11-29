@@ -43,3 +43,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+
+## Latest device crash report (2026-11-29)
+- Reported on Android TV during startup in `CinematicIntro`.
+- Exception: `androidx.compose.ui.res.ResourceResolutionException` while loading the bundled WebP logo via `painterResource(R.drawable.einthusantv_approved_master)`; cause shown as a null drawable cast to `BitmapDrawable`.
+- Fix committed: render the EinthusanTV wordmark and tagline with native Compose text in the intro, avoiding bitmap resource decoding on the startup path.
+- Fix commit: `44b62ee7a5a59aff8a88e57bd6a6a60dbc62a4f7`.
+- Validation pending: Android TV APK workflow must pass, followed by on-device startup verification.
