@@ -5,7 +5,9 @@ _Automatically refreshed by the Android TV APK build workflow._
 ## Repository
 - GitHub: https://github.com/Vijaye82/EinthusanTV
 - Main branch: `main`
-- App: Kotlin / Jetpack Compose Android TV and Fire TV application
+- App: Kotlin / Jetpack Compose streaming-stick application
+- Primary target devices: Amazon Fire TV Stick (Fire OS) and Thomson Google TV Stick (Google TV)
+- No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
 - Workflow run: #233
@@ -27,7 +29,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 ## Next steps
 1. Verify this build; inspect Actions logs if it fails.
 2. Refine D-pad focus states and remote navigation across the home screen and shelves.
-3. Test catalogue loading, sign-in and authorised playback on a real Android TV / Fire TV device.
+3. Test catalogue loading, sign-in and authorised playback on a Amazon Fire TV Stick and Thomson Google TV Stick.
 4. Capture real device screenshots.
 5. Keep this handover current as implementation and priorities change.
 
@@ -59,3 +61,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Rebuilt launcher artwork for adaptive Android icons, legacy launcher icons and Android TV banner using the same violet / magenta / warm-orange identity.
 - Updated AndroidManifest launcher icon and round icon to `@mipmap/ic_launcher`, removing the problematic WebP from the launcher-icon path.
 - Changes are committed on main; final CI validation and real-TV visual verification are pending.
+
+
+## Supported device targets clarified (2026-11-29)
+- Hardware targets are Amazon Fire TV Stick running Fire OS and Thomson Google TV Stick running Google TV.
+- Do not use Hisense TV as the assumed test device or compatibility target.
+- Validate launcher artwork, startup, D-pad navigation, catalogue, sign-in and playback separately on both streaming sticks.
