@@ -16,6 +16,11 @@ _Automatically refreshed by the Android TV APK build workflow._
 - Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46281732068
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
+## Latest intro integration
+- The approved startup clip is present at `app/src/main/res/raw/einthusantv_intro.mp4` (H.264/AVC MP4).
+- Startup now plays the bundled clip full-screen with aspect-ratio fit and no playback controls, then transitions to Home when playback ends. Playback errors also exit the intro rather than trapping the user.
+- CI build and physical-device playback are pending; no Fire TV Stick or Thomson Google TV Stick hardware test is claimed yet.
+
 ## Current direction
 Netflix-inspired TV presentation while retaining Einthusan branding, features and Android TV / Fire TV remote usability.
 

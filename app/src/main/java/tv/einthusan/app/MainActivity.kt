@@ -725,144 +725,51 @@ private fun BrandWordmark(fontSize: androidx.compose.ui.unit.TextUnit) {
 
 @Composable
 private fun CinematicIntro(onFinished: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "cinematicIntro")
-    val sweep by transition.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 1.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(5200, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "nebulaSweep"
-    )
-    val orbit by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(18000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "orbit"
-    )
-    var revealed by remember { mutableStateOf(false) }
-    val alpha by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0f,
-        animationSpec = tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "introReveal"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0.72f,
-        animationSpec = tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "introScale"
-    )
-    LaunchedEffect(Unit) {
-        delay(250)
-        revealed = true
-        delay(4650)
-        onFinished()
-    }
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF24103F), Color(0xFF100A22), Color(0xFF05040B)),
-                radius = 1500f
-            )
-        ),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            // Quiet star field.
-            val stars = listOf(
-                0.08f to 0.18f, 0.17f to 0.72f, 0.27f to 0.31f, 0.39f to 0.12f,
-                0.51f to 0.83f, 0.64f to 0.22f, 0.76f to 0.68f, 0.88f to 0.28f,
-                0.93f to 0.78f, 0.13f to 0.48f, 0.71f to 0.43f, 0.46f to 0.57f
-            )
-            stars.forEachIndexed { index, point ->
-                drawCircle(
-                    Color.White.copy(alpha = if (index % 3 == 0) 0.72f else 0.34f),
-                    radius = if (index % 4 == 0) 2.2f else 1.25f,
-                    center = androidx.compose.ui.geometry.Offset(size.width * point.first, size.height * point.second)
+    val context = LocalContext.current
+    val player = remember(context) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(
+                androidx.media3.common.MediaItem.fromUri(
+                    Uri.parse("android.resource://${context.packageName}/${R.raw.einthusantv_intro}")
                 )
-            }
-            val center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.43f)
-            val radius = size.minDimension * 0.205f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0x665F2CFF), Color(0x225D22D0), Color.Transparent),
-                    center = center,
-                    radius = radius * 1.9f
-                ),
-                radius = radius * 1.9f,
-                center = center
             )
-            drawCircle(
-                color = Color(0x66D85CFF),
-                radius = radius,
-                center = center,
-                style = Stroke(width = 1.5f)
-            )
-            drawArc(
-                brush = Brush.sweepGradient(
-                    listOf(Color.Transparent, Color(0xFFFF5B9D), Color(0xFFFFA34A), Color.Transparent),
-                    center = center
-                ),
-                startAngle = orbit,
-                sweepAngle = 105f,
-                useCenter = false,
-                topLeft = androidx.compose.ui.geometry.Offset(center.x - radius * 1.18f, center.y - radius * 0.42f),
-                size = androidx.compose.ui.geometry.Size(radius * 2.36f, radius * 0.84f),
-                style = Stroke(width = 3.2f, cap = StrokeCap.Round)
-            )
-            val x = size.width * sweep
-            drawLine(
-                brush = Brush.linearGradient(
-                    listOf(Color.Transparent, Color(0x227B43FF), Color(0x88FF4EAE), Color(0x44FFAC55), Color.Transparent),
-                    start = androidx.compose.ui.geometry.Offset(x - size.width * 0.22f, 0f),
-                    end = androidx.compose.ui.geometry.Offset(x + size.width * 0.22f, size.height)
-                ),
-                start = androidx.compose.ui.geometry.Offset(x - size.width * 0.22f, 0f),
-                end = androidx.compose.ui.geometry.Offset(x + size.width * 0.22f, size.height),
-                strokeWidth = size.width * 0.18f
-            )
-            drawLine(
-                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color(0x997D37FF), Color(0x99F34CBA), Color(0x88FF9B42), Color.Transparent)),
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.78f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.78f),
-                strokeWidth = 2f,
-                cap = StrokeCap.Round
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.graphicsLayer {
-                this.alpha = alpha
-                scaleX = scale
-                scaleY = scale
-            }
-        ) {
-            BrandMark(116.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BrandWordmark(48.sp)
-                Text(
-                    "A WORLD OF CINEMA",
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 4.sp
-                )
-            }
-            Box(
-                Modifier.padding(top = 10.dp).width(150.dp).height(2.dp)
-                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
-            ) {
-                Box(
-                    Modifier.fillMaxWidth(0.72f).fillMaxHeight()
-                        .background(
-                            Brush.horizontalGradient(listOf(Color(0xFF762FFF), Color(0xFFEB4CBB), Color(0xFFFFA04A))),
-                            RoundedCornerShape(2.dp)
-                        )
-                )
-            }
+            playWhenReady = true
+            prepare()
         }
     }
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) onFinished()
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Avoid trapping the TV on a blank startup screen if this device cannot decode the clip.
+                onFinished()
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    AndroidView(
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                this.player = player
+                useController = false
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                keepScreenOn = true
+                contentDescription = "EinthusanTV startup animation"
+            }
+        },
+        update = { view ->
+            if (view.player !== player) view.player = player
+        },
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+    )
 }
 
 @Composable
