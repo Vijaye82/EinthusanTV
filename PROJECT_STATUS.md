@@ -45,3 +45,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+
+## Header polish from TV feedback
+- The navigation header now uses a near-black gradient so the supplied black-background EinthusanTV banner visually blends into the bar.
+- Removed the red active-page underline below the header navigation.
+- Committed as `dd70c08`; CI verification pending.
