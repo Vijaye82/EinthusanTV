@@ -45,3 +45,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+## Brand artwork update
+- The user-approved square logo artwork is now the source for the launcher icon and the in-app navigation logo.
+- Launcher icon uses the supplied artwork as a complete square image; adaptive icon background retains the full artwork to avoid cropping the wordmark.
+- The in-app navigation uses a fitted wordmark crop from the same artwork. No text recreation is used.
+- Build and device launcher appearance still need verification on Fire TV Stick and Thomson Google TV Stick.

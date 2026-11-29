@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -793,11 +794,12 @@ private fun TopNavigation(
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BrandMark(32.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                BrandWordmark(20.sp)
-                Text("A WORLD OF CINEMA", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.45.sp)
-            }
+            Image(
+                painter = painterResource(id = R.drawable.einthusantv_brand_logo),
+                contentDescription = "EinthusanTV",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(104.dp).height(66.dp)
+            )
             Spacer(Modifier.weight(1f))
             items.forEachIndexed { index, (item, requester, entry) ->
                 NavButton(item, page == item, { onNavigate(item) }, requester,
