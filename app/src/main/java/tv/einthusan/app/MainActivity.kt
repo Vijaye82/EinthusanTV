@@ -369,7 +369,9 @@ private fun EinthusanTvApp() {
                 // the top edge of the featured banner remains visible below the menu.
                 delay(350)
                 runCatching { homePlayFocusRequester.requestFocus() }
-                delay(120)
+                // Focus can trigger Compose bring-into-view after requestFocus returns.
+                // Wait for that layout/focus pass, then make the final top position authoritative.
+                delay(320)
                 homeContentScrollState.scrollTo(0)
                 initialHomeFocusRequested = true
             }
@@ -622,9 +624,11 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         onUpPressed = {
                                             scope.launch {
-                                                homeContentScrollState.animateScrollTo(0)
-                                                delay(80)
                                                 homePlayFocusRequester.requestFocus()
+                                                // Let TV focus/bring-into-view settle before restoring
+                                                // the exact top offset; otherwise it can re-clip the hero.
+                                                delay(320)
+                                                homeContentScrollState.scrollTo(0)
                                             }
                                         }
                                     )
@@ -637,9 +641,11 @@ private fun EinthusanTvApp() {
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
                                         scope.launch {
-                                            homeContentScrollState.animateScrollTo(0)
-                                            delay(80)
                                             homePlayFocusRequester.requestFocus()
+                                                // Let TV focus/bring-into-view settle before restoring
+                                                // the exact top offset; otherwise it can re-clip the hero.
+                                                delay(320)
+                                                homeContentScrollState.scrollTo(0)
                                         }
                                     }
                                 ) { language = it }
