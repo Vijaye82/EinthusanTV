@@ -45,3 +45,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+
+## Startup intro refresh
+- Replaced the startup video reference with the user's updated thin-smooth 4K intro.
+- The uploaded mixed-case filename is stored under the Android-compatible resource name `einthusantv_intro_thin_smooth_4k.mp4`.
+- Build verification is pending; confirm playback on Fire TV Stick and Thomson Google TV Stick after CI.

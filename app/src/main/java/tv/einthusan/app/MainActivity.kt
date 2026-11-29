@@ -731,7 +731,7 @@ private fun CinematicIntro(onFinished: () -> Unit) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(
                 androidx.media3.common.MediaItem.fromUri(
-                    Uri.parse("android.resource://${context.packageName}/${R.raw.einthusantv_intro_smooth_wave_to_logo_1080p}")
+                    Uri.parse("android.resource://${context.packageName}/${R.raw.einthusantv_intro_thin_smooth_4k}")
                 )
             )
             playWhenReady = true
