@@ -731,7 +731,7 @@ private fun CinematicIntro(onFinished: () -> Unit) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(
                 androidx.media3.common.MediaItem.fromUri(
-                    Uri.parse("android.resource://${context.packageName}/${R.raw.einthusantv_noflash_1080p}")
+                    Uri.parse("android.resource://${context.packageName}/${R.raw.einthusantv_intro_smooth_wave_to_logo_1080p}")
                 )
             )
             playWhenReady = true
@@ -795,10 +795,10 @@ private fun TopNavigation(
     ) {
         Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(
-                painter = painterResource(id = R.drawable.einthusantv_brand_logo),
+                painter = painterResource(id = R.drawable.einthusantv_brand_banner),
                 contentDescription = "EinthusanTV",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.width(104.dp).height(66.dp)
+                modifier = Modifier.width(190.dp).height(64.dp)
             )
             Spacer(Modifier.weight(1f))
             items.forEachIndexed { index, (item, requester, entry) ->
@@ -1200,12 +1200,16 @@ private fun SignInPage(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BrandMark(54.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.einthusantv_brand_banner),
+                        contentDescription = "EinthusanTV",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(92.dp)
+                    )
                     Text("YOUR CINEMA. YOUR ACCOUNT.", color = Color(0xFFFF8790), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                     Text("A world of films,\nall in one place.", color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
                     Text("Sign in with your existing Einthusan account to access available playback features.", color = Color(0xFFD7C9CE), fontSize = 13.sp, lineHeight = 19.sp)
                 }
-                BrandWordmark(25.sp)
             }
             Column(
                 Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 34.dp, vertical = 28.dp),

@@ -45,3 +45,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+
+## Approved visual asset update
+- App icon source: `app/src/main/res/raw/einthusantv_app_icon_source.png` (user-provided artwork).
+- In-app branding/banner source: `app/src/main/res/raw/einthusantv_brand_banner_source.png`; used in the top navigation and sign-in panel.
+- Android TV launcher banner uses the same approved wide banner artwork.
+- Startup video source: `app/src/main/res/raw/einthusantv_intro_smooth_wave_to_logo_1080p.mp4`; startup player references this exact clip.
+- Gradle generates drawable resources from the approved raw artwork during preBuild, avoiding manual duplicate artwork files.
+- CI build and physical Fire TV Stick / Thomson Google TV Stick validation are pending.

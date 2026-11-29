@@ -7,9 +7,9 @@
     <application
         android:allowBackup="true"
         android:label="EinthusanTV"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:banner="@drawable/tv_banner"
+        android:icon="@drawable/einthusantv_app_icon"
+        android:roundIcon="@drawable/einthusantv_app_icon"
+        android:banner="@drawable/einthusantv_tv_banner"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity

@@ -64,3 +64,25 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+// Materialise the approved artwork stored in res/raw as Android drawable resources.
+val generatedBrandRes = layout.buildDirectory.dir("generated/res/brand")
+android.sourceSets.getByName("main").res.srcDir(generatedBrandRes)
+
+val generateBrandResources by tasks.registering(Copy::class) {
+    from("src/main/res/raw/einthusantv_app_icon_source.png") {
+        into("drawable-nodpi")
+        rename { "einthusantv_app_icon.png" }
+    }
+    from("src/main/res/raw/einthusantv_brand_banner_source.png") {
+        into("drawable-nodpi")
+        rename { "einthusantv_brand_banner.png" }
+    }
+    from("src/main/res/raw/einthusantv_brand_banner_source.png") {
+        into("drawable-nodpi")
+        rename { "einthusantv_tv_banner.png" }
+    }
+    into(generatedBrandRes)
+}
+tasks.named("preBuild").configure { dependsOn(generateBrandResources) }
