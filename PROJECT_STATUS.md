@@ -10,10 +10,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
-- Workflow run: #258
-- Build result: success
-- Source commit: 518bba01edac890d12afe7d3c084e9fe0de00069
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46317527323
+- Workflow run: #260
+- Build result: failure
+- Source commit: 6c9e5698da5cff986e4de6c62efb00729cacfbef
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46320792499
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
@@ -45,9 +45,3 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
-
-
-## Header polish from TV feedback
-- The navigation header now uses a near-black gradient so the supplied black-background EinthusanTV banner visually blends into the bar.
-- Removed the red active-page underline below the header navigation.
-- Committed as `dd70c08`; CI verification pending.
