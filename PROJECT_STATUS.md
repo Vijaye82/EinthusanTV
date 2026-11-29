@@ -8,10 +8,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - App: Kotlin / Jetpack Compose Android TV and Fire TV application
 
 ## Latest build checkpoint
-- Workflow run: #226
+- Workflow run: #227
 - Build result: success
-- Source commit: 2b87d4c92419081e949a7d63dc98cbfc256b583f
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46208990839
+- Source commit: fcb32d506131e282641ec3a9ea47be9f30c066e7
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46248219045
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
