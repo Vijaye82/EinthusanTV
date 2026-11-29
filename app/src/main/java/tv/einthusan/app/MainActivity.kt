@@ -624,11 +624,12 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         onUpPressed = {
                                             scope.launch {
+                                                // Smoothly bring the featured banner back into view first.
+                                                // Then focus Play while it is already visible, avoiding
+                                                // Compose's abrupt automatic bring-into-view jump.
+                                                homeContentScrollState.animateScrollTo(0)
+                                                delay(80)
                                                 homePlayFocusRequester.requestFocus()
-                                                // Let TV focus/bring-into-view settle before restoring
-                                                // the exact top offset; otherwise it can re-clip the hero.
-                                                delay(320)
-                                                homeContentScrollState.scrollTo(0)
                                             }
                                         }
                                     )
@@ -641,11 +642,12 @@ private fun EinthusanTvApp() {
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
                                         scope.launch {
-                                            homePlayFocusRequester.requestFocus()
-                                                // Let TV focus/bring-into-view settle before restoring
-                                                // the exact top offset; otherwise it can re-clip the hero.
-                                                delay(320)
-                                                homeContentScrollState.scrollTo(0)
+                                            // Smoothly bring the featured banner back into view first.
+                                                // Then focus Play while it is already visible, avoiding
+                                                // Compose's abrupt automatic bring-into-view jump.
+                                                homeContentScrollState.animateScrollTo(0)
+                                                delay(80)
+                                                homePlayFocusRequester.requestFocus()
                                         }
                                     }
                                 ) { language = it }
