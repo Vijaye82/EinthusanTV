@@ -10,10 +10,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
-- Workflow run: #254
+- Workflow run: #256
 - Build result: failure
-- Source commit: da60714b8ce893917f8abe69bc8d2893a2bc85dd
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46316830843
+- Source commit: d494d4961e693c86810d33406a9e0a1909c59577
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46317350160
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
@@ -45,12 +45,3 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Make changes directly in the repository, commit them and verify the resulting build.
 - Update this file when priorities, implementation status or known issues change.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
-
-
-## Approved visual asset update
-- App icon source: `app/src/main/res/raw/einthusantv_app_icon_source.png` (user-provided artwork).
-- In-app branding/banner source: `app/src/main/res/raw/einthusantv_brand_banner_source.png`; used in the top navigation and sign-in panel.
-- Android TV launcher banner uses the same approved wide banner artwork.
-- Startup video source: `app/src/main/res/raw/einthusantv_intro_smooth_wave_to_logo_1080p.mp4`; startup player references this exact clip.
-- Gradle generates drawable resources from the approved raw artwork during preBuild, avoiding manual duplicate artwork files.
-- CI build and physical Fire TV Stick / Thomson Google TV Stick validation are pending.
