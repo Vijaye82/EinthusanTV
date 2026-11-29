@@ -788,7 +788,7 @@ private fun TopNavigation(
     )
     Column(
         Modifier.fillMaxWidth()
-            .background(Brush.horizontalGradient(listOf(Color(0xFF191216), Color(0xFF151515), Color(0xFF101010))), RoundedCornerShape(16.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF050505), Color(0xFF090909), Color(0xFF050505))), RoundedCornerShape(16.dp))
             .border(1.dp, Color.White.copy(alpha = 0.075f), RoundedCornerShape(16.dp))
              .padding(horizontal = 18.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -805,18 +805,6 @@ private fun TopNavigation(
                 NavButton(item, page == item, { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry)
             }
-        }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(2.dp))) {
-            Box(
-                Modifier.fillMaxWidth(when (page) {
-                    "HOME" -> 0.12f
-                    "MOVIES" -> 0.31f
-                    "SEARCH" -> 0.50f
-                    "MY LIST" -> 0.69f
-                    else -> 1f
-                }).fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFE50914), Color(0xFFFF6972))), RoundedCornerShape(2.dp))
-            )
         }
     }
 }
