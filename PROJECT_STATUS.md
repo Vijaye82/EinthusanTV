@@ -73,3 +73,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Launcher icon resources have been changed to a custom violet E monogram design and committed. This confirms code implementation only; visual approval against the exact icon concept agreed with the user has not been confirmed in this chat.
 - The intro currently uses a Jetpack Compose animation. An actual intro GIF asset has NOT been created or integrated.
 - Do not describe the intro GIF as complete. Outstanding: confirm/use the agreed icon artwork and create/integrate the requested intro GIF, then validate the resulting APK on Amazon Fire TV Stick and Thomson Google TV Stick.
+
+
+## User-approved logo reference saved (2026-11-29)
+- Saved the image supplied in chat to `branding/einthusantv-approved-icon-reference.jpg`.
+- Commit: `8bb7045350ba30d37f9ef0717282141d16f442e2`.
+- This is a 256x256 optimized JPEG reference copy of the supplied 1254x1254 image, retained in the repository so future development chats can access the approved design. It is a reference asset, not yet integrated as the production launcher icon or intro animation.
