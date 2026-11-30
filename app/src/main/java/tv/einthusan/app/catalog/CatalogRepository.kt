@@ -66,7 +66,7 @@ class EinthusanCatalogRepository(
 
 
     /**
-     * Fill missing catalogue artwork through the public Worker endpoint. The TMDB token
+     * Fill missing catalogue artwork through the public Render API endpoint. The TMDB token
      * stays on the service; the TV app sends title metadata and receives image URLs only.
      * A catalogue refresh looks up at most 40 missing entries, with four requests in flight.
      */
