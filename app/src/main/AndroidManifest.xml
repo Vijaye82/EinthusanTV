@@ -9,7 +9,7 @@
         android:label="EinthusanTV"
         android:icon="@drawable/einthusantv_current_app_icon"
         android:roundIcon="@drawable/einthusantv_current_app_icon"
-        android:banner="@drawable/einthusantv_tv_banner"
+        android:banner="@drawable/einthusantv_brand_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
