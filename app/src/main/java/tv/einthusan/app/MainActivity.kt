@@ -487,6 +487,7 @@ private fun EinthusanTvApp() {
                     if (selectedMovie != null) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
+                            accountRepository = accountRepository,
                             onBack = { selectedMovie = null },
                             quality = selectedPlaybackQuality,
                             onQualityChange = { selectedPlaybackQuality = it },
@@ -1076,10 +1077,19 @@ private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, im
 
 @Composable
 private fun MovieDetails(
-    movie: CatalogMovie, saved: Boolean, quality: PlaybackRequest.Quality,
-    onQualityChange: (PlaybackRequest.Quality) -> Unit, onBack: () -> Unit, onPlay: () -> Unit,
+    movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
+    quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
+    onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
 ) {
+    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(movie.id) {
+        uhdAvailable = null
+        val result = EinthusanPlaybackRepository(accountRepository).resolve(
+            PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), PlaybackRequest.Quality.UHD)
+        )
+        uhdAvailable = (result as? PlaybackResult.Ready)?.sources?.any { it.label.equals("UHD", true) } == true
+    }
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 455.dp)
@@ -1134,21 +1144,15 @@ private fun MovieDetails(
                 if (movie.director.isNotBlank()) {
                     Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 13.sp, maxLines = 1)
                 }
-                Text("PLAYBACK QUALITY", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (quality == PlaybackRequest.Quality.HD) PrimaryButton("HD  ✓", { onQualityChange(PlaybackRequest.Quality.HD) })
-                    else SecondaryButton("HD", { onQualityChange(PlaybackRequest.Quality.HD) })
-                    if (quality == PlaybackRequest.Quality.UHD) PrimaryButton("UHD  ✓", { onQualityChange(PlaybackRequest.Quality.UHD) })
-                    else SecondaryButton("UHD", { onQualityChange(PlaybackRequest.Quality.UHD) })
-                    Text("UHD availability depends on the title and your Einthusan account.", color = TextMuted, fontSize = 11.sp)
-                }
-                Row(
-                    Modifier.focusGroup().padding(top = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(11.dp)
-                ) {
-                    SecondaryButton("Back", onBack, focusRequester = backFocus, rightFocus = playFocus)
-                    PrimaryButton("▶  Play " + quality.name, onPlay, focusRequester = playFocus, leftFocus = backFocus, rightFocus = saveFocus)
-                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, leftFocus = playFocus)
+                Row(Modifier.focusGroup().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    SecondaryButton("Back", onBack, focusRequester = backFocus)
+                    PrimaryButton("▶  Play in HD", { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
+                    if (uhdAvailable == true) {
+                        PrimaryButton("▶  Play in UHD", { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() })
+                    } else if (uhdAvailable == null) {
+                        Text("Checking UHD availability…", color = TextMuted, fontSize = 11.sp)
+                    }
+                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus)
                 }
             }
         }
