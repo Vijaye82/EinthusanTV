@@ -11,7 +11,7 @@ android {
     defaultConfig {
         val catalogBaseUrl = providers.gradleProperty("einthusanCatalogBaseUrl").orNull ?: "https://einthusantv-k9mh.onrender.com"
         val artworkServiceBaseUrl = providers.gradleProperty("artworkServiceBaseUrl")
-            .orElse(providers.environmentVariable("ARTWORK_SERVICE_BASE_URL")).orNull ?: ""
+            .orElse(providers.environmentVariable("ARTWORK_SERVICE_BASE_URL")).orNull ?: "https://einthusantv-live-artwork.onrender.com"
         buildConfigField("String", "EINTHUSAN_CATALOG_BASE_URL", "\"$catalogBaseUrl\"")
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         applicationId = "tv.einthusan.app"
