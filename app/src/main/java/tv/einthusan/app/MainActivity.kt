@@ -401,8 +401,13 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(selectedMovie) {
         if (selectedMovie != null && !playerOpen) {
+            // Details always begin at the top of the content viewport, not at the
+            // previous Home shelf scroll position.
+            homeContentScrollState.scrollTo(0)
             delay(180)
             runCatching { detailsPlayFocus.requestFocus() }
+            delay(120)
+            homeContentScrollState.scrollTo(0)
         }
     }
 
@@ -1112,12 +1117,13 @@ private fun QualityPlayButton(
     badgeRes: Int,
     contentDescription: String,
     onClick: () -> Unit,
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
     Button(
         onClick = onClick,
-        modifier = Modifier.height(58.dp)
+        modifier = modifier.height(58.dp).width(132.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged { focused = it.isFocused },
@@ -1143,14 +1149,6 @@ private fun MovieDetails(
     onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
 ) {
-    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(movie.id) {
-        uhdAvailable = null
-        val result = EinthusanPlaybackRepository(accountRepository).resolve(
-            PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), PlaybackRequest.Quality.UHD)
-        )
-        uhdAvailable = (result as? PlaybackResult.Ready)?.sources?.any { it.label.equals("UHD", true) } == true
-    }
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth()
@@ -1208,7 +1206,7 @@ private fun MovieDetails(
                     Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 13.sp, maxLines = 1)
                 }
                 Row(Modifier.focusGroup().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    SecondaryButton("Back", onBack, focusRequester = backFocus)
+                    SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
                     QualityPlayButton(
                         label = "Play",
                         badgeRes = R.drawable.quality_hd_badge,
@@ -1216,17 +1214,18 @@ private fun MovieDetails(
                         onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() },
                         focusRequester = playFocus
                     )
-                    if (uhdAvailable == true) {
-                        QualityPlayButton(
-                            label = "Play",
-                            badgeRes = R.drawable.quality_uhd_badge,
-                            contentDescription = "4K Ultra HD",
-                            onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
-                        )
-                    } else if (uhdAvailable == null) {
-                        Text("Checking UHD availability…", color = TextMuted, fontSize = 11.sp)
-                    }
-                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus)
+                    QualityPlayButton(
+                        label = "Play",
+                        badgeRes = R.drawable.quality_uhd_badge,
+                        contentDescription = "4K Ultra HD",
+                        onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
+                    )
+                    SecondaryButton(
+                        if (saved) "♥  In My List" else "+  My List",
+                        onToggleSaved,
+                        focusRequester = saveFocus,
+                        modifier = Modifier.width(132.dp).height(58.dp)
+                    )
                 }
             }
         }
