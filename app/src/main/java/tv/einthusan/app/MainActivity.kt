@@ -265,7 +265,6 @@ private fun EinthusanTvApp() {
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
-    val trendingEntryFocus = remember { FocusRequester() }
     val recentEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
@@ -647,7 +646,7 @@ private fun EinthusanTvApp() {
                                 FilterChips(
                                     languages, language,
                                     upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else null,
-                                    downEntryFocus = trendingEntryFocus,
+                                    downEntryFocus = recentEntryFocus,
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
                                         scope.launch {
@@ -664,18 +663,10 @@ private fun EinthusanTvApp() {
                                     }
                                 ) { language = it }
                                 Spacer(Modifier.height(8.dp))
-                                ShelfHeading(
-                                    "Most Watched",
-                                    if (language == "All") "Popular picks across all languages" else "Popular $language films"
-                                )
-                                // Keep the provider's language-board order so the shelf follows the selected language.
-                                MovieShelf(filtered.take(16), favourites, "home-most-watched", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
-                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = recentEntryFocus, firstItemFocusRequester = trendingEntryFocus)
                                 ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = trendingEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus)
+                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus)
                                 ShelfHeading("Explore by genre", "Choose a mood for your next movie")
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
