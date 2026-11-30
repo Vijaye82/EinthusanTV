@@ -263,6 +263,7 @@ private fun EinthusanTvApp() {
     var director by remember { mutableStateOf("") }
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
     val recentEntryFocus = remember { FocusRequester() }
@@ -423,6 +424,7 @@ private fun EinthusanTvApp() {
                 PlayerScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
+                    initialQuality = selectedPlaybackQuality,
                     resumePositionMs = watchProgress.firstOrNull { it.movieId == selectedMovie!!.id }?.positionMs ?: 0L,
                     onProgress = { positionMs, durationMs ->
                         if (durationMs > 0L) {
@@ -486,6 +488,8 @@ private fun EinthusanTvApp() {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             onBack = { selectedMovie = null },
+                            quality = selectedPlaybackQuality,
+                            onQualityChange = { selectedPlaybackQuality = it },
                             onPlay = { playerOpen = true },
                             onToggleSaved = {
                                 val title = selectedMovie!!.title
@@ -1072,7 +1076,8 @@ private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, im
 
 @Composable
 private fun MovieDetails(
-    movie: CatalogMovie, saved: Boolean, onBack: () -> Unit, onPlay: () -> Unit,
+    movie: CatalogMovie, saved: Boolean, quality: PlaybackRequest.Quality,
+    onQualityChange: (PlaybackRequest.Quality) -> Unit, onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
 ) {
     Box(
@@ -1129,12 +1134,20 @@ private fun MovieDetails(
                 if (movie.director.isNotBlank()) {
                     Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 13.sp, maxLines = 1)
                 }
+                Text("PLAYBACK QUALITY", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (quality == PlaybackRequest.Quality.HD) PrimaryButton("HD  ✓", { onQualityChange(PlaybackRequest.Quality.HD) })
+                    else SecondaryButton("HD", { onQualityChange(PlaybackRequest.Quality.HD) })
+                    if (quality == PlaybackRequest.Quality.UHD) PrimaryButton("UHD  ✓", { onQualityChange(PlaybackRequest.Quality.UHD) })
+                    else SecondaryButton("UHD", { onQualityChange(PlaybackRequest.Quality.UHD) })
+                    Text("UHD availability depends on the title and your Einthusan account.", color = TextMuted, fontSize = 11.sp)
+                }
                 Row(
                     Modifier.focusGroup().padding(top = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, rightFocus = playFocus)
-                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocus, leftFocus = backFocus, rightFocus = saveFocus)
+                    PrimaryButton("▶  Play " + quality.name, onPlay, focusRequester = playFocus, leftFocus = backFocus, rightFocus = saveFocus)
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, leftFocus = playFocus)
                 }
             }
@@ -1302,6 +1315,7 @@ private fun EmptyState(
 private fun PlayerScreen(
     movie: CatalogMovie,
     accountRepository: EinthusanAccountRepository,
+    initialQuality: PlaybackRequest.Quality = PlaybackRequest.Quality.HD,
     resumePositionMs: Long = 0L,
     onProgress: (Long, Long) -> Unit,
     onBack: () -> Unit
@@ -1309,7 +1323,7 @@ private fun PlayerScreen(
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build().apply { playWhenReady = false } }
     var playbackStatus by remember(movie.id) { mutableStateOf("Checking your Einthusan account and finding a stream…") }
-    var quality by remember(movie.id) { mutableStateOf(PlaybackRequest.Quality.AUTO) }
+    var quality by remember(movie.id) { mutableStateOf(initialQuality) }
     var playerChromeVisible by remember(movie.id) { mutableStateOf(true) }
     DisposableEffect(player) {
         onDispose {
