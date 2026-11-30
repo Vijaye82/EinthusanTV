@@ -397,7 +397,8 @@ private fun EinthusanTvApp() {
         }
     }
 
-    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {        when {
+    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {
+        when {
             playerOpen -> playerOpen = false
             selectedMovie != null -> selectedMovie = null
             page != "HOME" -> page = "HOME"
@@ -796,7 +797,8 @@ private fun TopNavigation(
         Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(
                 painter = painterResource(id = R.drawable.einthusantv_brand_banner),
-                contentDescription = "EinthusanTV",                contentScale = ContentScale.Fit,
+                contentDescription = "EinthusanTV",
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.width(190.dp).height(64.dp)
             )
             Spacer(Modifier.weight(1f))
@@ -1195,7 +1197,8 @@ private fun MovieDetails(
                 }
             }
         }
-    }}
+    }
+}
 
 @Composable
 private fun SettingsPage(
