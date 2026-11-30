@@ -2,7 +2,7 @@ name: Android TV APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/live-artwork-service]
     paths-ignore:
       - PROJECT_STATUS.md
   workflow_dispatch:
@@ -57,7 +57,7 @@ jobs:
           fi
 
       - name: Update project handover
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
