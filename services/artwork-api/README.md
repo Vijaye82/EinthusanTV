@@ -11,15 +11,11 @@ This small Node.js web service looks up missing movie artwork through TMDB. The 
 6. Open `https://YOUR-SERVICE-URL/health`. Expected response:
    `{"ok":true,"service":"einthusantv-live-artwork"}`
 
-The API route is `GET /v1/artwork?id=...&title=...&year=...&language=...`. It returns the catalogue ID and nullable `posterUrl` / `backgroundUrl` fields. It searches TMDB using the movie-language locale first and falls back to English if there are no results. Results are cached in memory for 24 hours, and identical simultaneous lookups are coalesced.
+The API route is `GET /v1/artwork?id=...&title=...&year=...&language=...`. It returns the catalogue ID and nullable `posterUrl` / `backgroundUrl` fields. It searches TMDB using both the movie-language locale and English, then ranks candidates using accent-insensitive title similarity and release year. Successful matches are cached in memory for 24 hours; misses are not cached, and identical simultaneous lookups are coalesced.
 
 ## Connect the Android build to the service
 
-After the service is live, open GitHub → **Settings → Secrets and variables → Actions → Variables** and add/update:
-
-- `ARTWORK_SERVICE_BASE_URL` = the Render service URL, with no trailing slash (for example `https://einthusantv-live-artwork.onrender.com`).
-
-The existing Android workflow already passes this variable into the APK build. The app's catalogue client already calls `/v1/artwork`; no Android source change or APK build is needed just to deploy the backend. A later APK build will embed the URL.
+The Android app's Gradle configuration now defaults `ARTWORK_SERVICE_BASE_URL` to `https://einthusantv-live-artwork.onrender.com`. You can override it for another environment with the Gradle property `-PartworkServiceBaseUrl=...` or the `ARTWORK_SERVICE_BASE_URL` environment variable. The catalogue client already calls `/v1/artwork` to fill missing poster and backdrop URLs (up to 40 lookups per catalogue refresh, with four requests in flight). The URL is embedded in the app at build time; no TMDB token is included in the APK.
 
 ## Free-plan note
 
