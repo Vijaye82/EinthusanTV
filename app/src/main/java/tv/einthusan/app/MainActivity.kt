@@ -324,7 +324,10 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(Unit) {
         accountState = accountRepository.currentState()
-        when (val result = EinthusanCatalogRepository(tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL).loadHome()) {
+        when (val result = EinthusanCatalogRepository(
+            baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
+            artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
+        ).loadHome()) {
             is CatalogResult.Success -> {
                 catalogueMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
                     CatalogMovie(
