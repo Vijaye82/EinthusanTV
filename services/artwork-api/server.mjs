@@ -117,7 +117,7 @@ async function searchMovie(item) {
   console.info("TMDB artwork search", JSON.stringify({
     title, year: year ?? null, requestedLocale: language, searches: searchDiagnostics,
     imageCandidates: ranked.length,
-    topCandidates: ranked.slice(0, 3).map(({ movie, score }) => ({
+    topCandidates: ranked.slice(0, 3).map(({ movie, score, similarity }) => ({
       title: movie.title, originalTitle: movie.original_title,
       releaseDate: movie.release_date, score, titleSimilarity: Number(similarity.toFixed(3)),
       hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path),
