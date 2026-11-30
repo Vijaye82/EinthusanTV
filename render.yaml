@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: einthusantv-live-artwork
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: services/artwork-api
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TMDB_READ_ACCESS_TOKEN
+        sync: false

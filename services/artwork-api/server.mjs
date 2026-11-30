@@ -1,0 +1,149 @@
+import { createServer } from "node:http";
+
+const PORT = Number(process.env.PORT || 10000);
+const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
+const TMDB_API = "https://api.themoviedb.org/3";
+const IMAGE_BASE = "https://image.tmdb.org/t/p";
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const cache = new Map();
+const inFlight = new Map();
+const rateBuckets = new Map();
+
+const LANGUAGE_LOCALES = {
+  tamil: "ta-IN", telugu: "te-IN", hindi: "hi-IN", malayalam: "ml-IN",
+  kannada: "kn-IN", bengali: "bn-IN", punjabi: "pa-IN", marathi: "mr-IN",
+};
+
+function sendJson(response, status, data, cacheControl = "no-store") {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": cacheControl,
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(JSON.stringify(data));
+}
+
+function normalise(value) {
+  return value.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now - bucket.startedAt >= 60_000) {
+    rateBuckets.set(ip, { startedAt: now, count: 1 });
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > 60;
+}
+
+async function searchMovie(item) {
+  const title = item.title.trim().slice(0, 160);
+  const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
+  const language = LANGUAGE_LOCALES[String(item.language ?? "").toLowerCase()] ?? "en-US";
+
+  async function search(locale) {
+    const url = new URL(TMDB_API + "/search/movie");
+    url.searchParams.set("query", title);
+    url.searchParams.set("include_adult", "false");
+    url.searchParams.set("language", locale);
+    if (year) url.searchParams.set("year", year);
+    const upstream = await fetch(url, {
+      headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!upstream.ok) {
+      if (upstream.status === 401 || upstream.status === 403) throw new Error("TMDB rejected the API Read Access Token.");
+      if (upstream.status === 429) throw new Error("TMDB rate limit reached; retry later.");
+      throw new Error("TMDB search failed with HTTP " + upstream.status);
+    }
+    const payload = await upstream.json();
+    return Array.isArray(payload.results) ? payload.results : [];
+  }
+
+  let results = await search(language);
+  if (results.length === 0 && language !== "en-US") results = await search("en-US");
+
+  const wantedYear = year ? Number(year) : null;
+  const ranked = results
+    .filter((movie) => movie && (movie.poster_path || movie.backdrop_path))
+    .map((movie) => {
+      const releaseYear = Number(String(movie.release_date ?? "").slice(0, 4)) || null;
+      const titleMatch = normalise(String(movie.title ?? "")) === normalise(title);
+      const yearMatch = !wantedYear || !releaseYear || releaseYear === wantedYear;
+      return { movie, score: (titleMatch ? 4 : 0) + (yearMatch ? 2 : 0) + (movie.poster_path ? 1 : 0) };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const best = ranked[0];
+  const match = best && best.score >= 4 ? best.movie : undefined;
+  return {
+    id: item.id,
+    posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
+    backgroundUrl: match?.backdrop_path ? IMAGE_BASE + "/w1280" + match.backdrop_path : null,
+  };
+}
+
+async function cachedLookup(item) {
+  const key = [item.title, item.year ?? "", item.language ?? ""].join("|").toLocaleLowerCase();
+  const hit = cache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return { ...hit.value, id: item.id };
+  if (inFlight.has(key)) return { ...(await inFlight.get(key)), id: item.id };
+
+  const lookup = searchMovie(item).then((value) => {
+    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+    if (cache.size > 1000) cache.delete(cache.keys().next().value);
+    return value;
+  }).finally(() => inFlight.delete(key));
+  inFlight.set(key, lookup);
+  return { ...(await lookup), id: item.id };
+}
+
+const server = createServer(async (request, response) => {
+  if (request.method === "OPTIONS") {
+    response.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type",
+    });
+    return response.end();
+  }
+
+  const url = new URL(request.url || "/", "http://localhost");
+  if (request.method === "GET" && url.pathname === "/health") {
+    return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork" });
+  }
+  if (request.method !== "GET" || url.pathname !== "/v1/artwork") {
+    return sendJson(response, 404, { error: "Not found" });
+  }
+  if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
+
+  const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+  if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many artwork requests. Please retry shortly." });
+
+  const item = {
+    id: (url.searchParams.get("id") ?? "").slice(0, 200),
+    title: (url.searchParams.get("title") ?? "").slice(0, 160),
+    year: url.searchParams.get("year"),
+    language: url.searchParams.get("language"),
+  };
+  if (!item.id || !item.title.trim()) {
+    return sendJson(response, 400, { error: "Both id and title query parameters are required." });
+  }
+
+  try {
+    const result = await cachedLookup(item);
+    return sendJson(response, 200, result, "public, max-age=86400");
+  } catch (error) {
+    console.error("Artwork lookup failed:", error);
+    return sendJson(response, 502, { error: error instanceof Error ? error.message : "Artwork lookup failed." });
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("EinthusanTV live artwork API listening on port " + PORT);
+});
