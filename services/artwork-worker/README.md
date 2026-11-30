@@ -34,9 +34,9 @@ Open:
 Expected response:
 `{"ok":true,"service":"einthusantv-live-artwork"}`
 
-The app calls POST `/v1/artwork/batch` with a JSON body containing up to 40 titles. The response contains a `results` array with the same catalogue IDs and nullable `posterUrl` / `backgroundUrl` fields. The Worker searches TMDB using the movie language locale first and falls back to English when no result is found.
+The app calls GET `/v1/artwork?id=...&title=...&year=...&language=...`. The response contains the catalogue ID and nullable `posterUrl` / `backgroundUrl` fields. The Worker searches TMDB using the movie language locale first and falls back to English when no result is found.
 
-Positive and negative matches are cached for 24 hours. The Worker returns public TMDB image URLs; the Android app loads the images directly through Coil. The current Android integration requests artwork for up to 40 catalogue entries missing a poster or backdrop each time the catalogue is loaded. New titles are picked up on a later catalogue refresh without rebuilding the app.
+Cloudflare Workers Cache stores successful and no-match responses for 24 hours based on the GET URL. The Worker returns public TMDB image URLs; the Android app loads the images directly through Coil. The current Android integration requests artwork for up to 40 catalogue entries missing a poster or backdrop each time the catalogue is loaded, with four lookups in flight. New titles are picked up on a later catalogue refresh without rebuilding the app.
 
 ## Security and production notes
 
