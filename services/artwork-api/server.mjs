@@ -46,6 +46,7 @@ async function searchMovie(item) {
   const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
   const language = LANGUAGE_LOCALES[String(item.language ?? "").toLowerCase()] ?? "en-US";
 
+  const searchDiagnostics = [];
   async function search(locale) {
     const url = new URL(TMDB_API + "/search/movie");
     url.searchParams.set("query", title);
@@ -62,7 +63,9 @@ async function searchMovie(item) {
       throw new Error("TMDB search failed with HTTP " + upstream.status);
     }
     const payload = await upstream.json();
-    return Array.isArray(payload.results) ? payload.results : [];
+    const found = Array.isArray(payload.results) ? payload.results : [];
+    searchDiagnostics.push({ locale, resultCount: found.length });
+    return found;
   }
 
   // Search both the requested locale and English. A localized search can return
@@ -84,6 +87,16 @@ async function searchMovie(item) {
 
   const best = ranked[0];
   const match = best && best.score >= 4 ? best.movie : undefined;
+  console.info("TMDB artwork search", JSON.stringify({
+    title, year: year ?? null, requestedLocale: language, searches: searchDiagnostics,
+    imageCandidates: ranked.length,
+    topCandidates: ranked.slice(0, 3).map(({ movie, score }) => ({
+      title: movie.title, originalTitle: movie.original_title,
+      releaseDate: movie.release_date, score,
+      hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path),
+    })),
+    matched: Boolean(match),
+  }));
   return {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
@@ -98,8 +111,12 @@ async function cachedLookup(item) {
   if (inFlight.has(key)) return { ...(await inFlight.get(key)), id: item.id };
 
   const lookup = searchMovie(item).then((value) => {
-    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-    if (cache.size > 1000) cache.delete(cache.keys().next().value);
+    // Cache only successful artwork matches. A no-match may be transient or
+    // caused by an incomplete search and should be eligible for a fresh retry.
+    if (value.posterUrl || value.backgroundUrl) {
+      cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+      if (cache.size > 1000) cache.delete(cache.keys().next().value);
+    }
     return value;
   }).finally(() => inFlight.delete(key));
   inFlight.set(key, lookup);
