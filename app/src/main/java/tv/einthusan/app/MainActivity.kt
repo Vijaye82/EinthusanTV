@@ -397,8 +397,7 @@ private fun EinthusanTvApp() {
         }
     }
 
-    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {
-        when {
+    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {        when {
             playerOpen -> playerOpen = false
             selectedMovie != null -> selectedMovie = null
             page != "HOME" -> page = "HOME"
@@ -797,8 +796,7 @@ private fun TopNavigation(
         Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(
                 painter = painterResource(id = R.drawable.einthusantv_brand_banner),
-                contentDescription = "EinthusanTV",
-                contentScale = ContentScale.Fit,
+                contentDescription = "EinthusanTV",                contentScale = ContentScale.Fit,
                 modifier = Modifier.width(190.dp).height(64.dp)
             )
             Spacer(Modifier.weight(1f))
@@ -1177,7 +1175,7 @@ private fun MovieDetails(
                 Row(Modifier.focusGroup().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus)
                     QualityPlayButton(
-                        label = "Play",
+                        label = "Play in HD",
                         badgeRes = R.drawable.quality_hd_badge,
                         contentDescription = "1080 Full HD",
                         onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() },
@@ -1185,7 +1183,7 @@ private fun MovieDetails(
                     )
                     if (uhdAvailable == true) {
                         QualityPlayButton(
-                            label = "Play",
+                            label = "Play in UHD",
                             badgeRes = R.drawable.quality_uhd_badge,
                             contentDescription = "4K Ultra HD",
                             onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
@@ -1197,8 +1195,7 @@ private fun MovieDetails(
                 }
             }
         }
-    }
-}
+    }}
 
 @Composable
 private fun SettingsPage(
