@@ -963,8 +963,24 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) {
                         when (event.key) {
-                            Key.DirectionUp -> { if (onUpPressed != null) { onUpPressed(); true } else { upEntryFocus?.requestFocus(); upEntryFocus != null } }
-                            Key.DirectionDown -> { downEntryFocus?.requestFocus(); downEntryFocus != null }
+                            Key.DirectionUp -> {
+                                if (onUpPressed != null) {
+                                    onUpPressed()
+                                    true
+                                } else {
+                                    upEntryFocus?.let { requester ->
+                                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                                    } ?: false
+                                }
+                            }
+                            Key.DirectionDown -> {
+                                downEntryFocus?.let { requester ->
+                                    // A destination in a vertically lazy/off-screen section may not
+                                    // be attached yet. Let Compose perform its normal focus search
+                                    // instead of crashing on an uninitialised FocusRequester.
+                                    runCatching { requester.requestFocus() }.getOrDefault(false)
+                                } ?: false
+                            }
                             else -> false
                         }
                     } else false
