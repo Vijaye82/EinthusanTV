@@ -14,6 +14,7 @@ This Cloudflare Worker looks up poster and backdrop paths through TMDB at runtim
 5. Deploy:
    `wrangler deploy`
 6. Copy the resulting Worker URL, normally `https://einthusantv-live-artwork.<your-subdomain>.workers.dev`.
+7. In the GitHub repository, open **Settings → Secrets and variables → Actions → Variables** and create a repository variable named `ARTWORK_SERVICE_BASE_URL` with that Worker URL (no trailing slash). This lets the next Android build point at the live service.
 
 Check that the service is live:
 `curl https://YOUR-WORKER-URL/health`
@@ -39,5 +40,6 @@ The Worker searches TMDB using the language locale first and falls back to Engli
 ## Security and operations
 
 - Never commit the TMDB token or paste it into source code, Android resources, or a public issue.
-- The endpoint is public so TV clients can call it. The TMDB token remains private, but the endpoint should be monitored for unexpected usage. Before a public production release, add Cloudflare rate limiting / abuse controls and review TMDB's current attribution and usage requirements.
+- The endpoint is public so TV clients can call it. The TMDB token remains private, but the endpoint should be monitored for unexpected usage. Configure a Cloudflare rate-limiting rule for `/v1/artwork/batch` (for example, 20 requests per minute per IP) before public production use.
+- Review TMDB's current attribution and usage requirements and include the required TMDB attribution in the app before public distribution.
 - This Worker is separate from the existing Einthusan catalogue service.
