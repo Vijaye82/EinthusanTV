@@ -812,9 +812,17 @@ private fun TopNavigation(
 
 @Composable
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
+    var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
-        if (!movie.backgroundUrl.isNullOrBlank()) {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(), contentDescription = movie.title + " featured artwork", contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
+                contentDescription = movie.title + " featured artwork",
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
+                onError = { backgroundFailed = true }
+            )
         } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
@@ -1052,26 +1060,33 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
 
 @Composable
 private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, imageAlignment: Alignment = Alignment.Center) {
+    var posterFailed by remember(movie.posterUrl) { mutableStateOf(false) }
+    if (!movie.posterUrl.isNullOrBlank() && !posterFailed) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current).data(movie.posterUrl).crossfade(true).build(),
+            contentDescription = movie.title,
+            contentScale = ContentScale.Crop,
+            alignment = imageAlignment,
+            modifier = modifier.background(SurfaceRaised, RoundedCornerShape(10.dp)),
+            onError = { posterFailed = true }
+        )
+    } else {
+        FallbackPosterArtwork(movie, modifier)
+    }
+}
+
+@Composable
+private fun FallbackPosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier) {
     val colors = when (movie.genre.lowercase()) {
         "thriller" -> listOf(Color(0xFF25152F), Color(0xFF8C315A))
         "family" -> listOf(Color(0xFF174B4B), Color(0xFF96633D))
         "adventure" -> listOf(Color(0xFF173D60), Color(0xFF398B83))
         else -> listOf(Color(0xFF55234F), Color(0xFFB45A73))
     }
-    if (!movie.posterUrl.isNullOrBlank()) {
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(movie.posterUrl).crossfade(true).build(),
-            contentDescription = movie.title,
-            contentScale = ContentScale.Crop,
-            alignment = imageAlignment,
-            modifier = modifier.background(SurfaceRaised, RoundedCornerShape(10.dp))
-        )
-    } else {
-        Box(modifier.background(Brush.linearGradient(colors), RoundedCornerShape(10.dp)).padding(10.dp)) {
-            Text(movie.language.uppercase(), Modifier.align(Alignment.TopStart), color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Text(movie.title.uppercase(), Modifier.align(Alignment.Center), color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Black)
-            Text("${movie.genre.uppercase()}  •  ${movie.year}", Modifier.align(Alignment.BottomStart), color = Color.White.copy(alpha = 0.8f), fontSize = 8.sp)
-        }
+    Box(modifier.background(Brush.linearGradient(colors), RoundedCornerShape(10.dp)).padding(10.dp)) {
+        Text(movie.language.uppercase(), Modifier.align(Alignment.TopStart), color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text(movie.title.uppercase(), Modifier.align(Alignment.Center), color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Black)
+        Text("${movie.genre.uppercase()}  •  ${movie.year}", Modifier.align(Alignment.BottomStart), color = Color.White.copy(alpha = 0.8f), fontSize = 8.sp)
     }
 }
 
@@ -1120,18 +1135,20 @@ private fun MovieDetails(
         )
         uhdAvailable = (result as? PlaybackResult.Ready)?.sources?.any { it.label.equals("UHD", true) } == true
     }
+    var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 455.dp)
             .background(SurfaceDark, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
     ) {
-        if (!movie.backgroundUrl.isNullOrBlank()) {
+        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(455.dp)
+                modifier = Modifier.fillMaxWidth().height(455.dp),
+                onError = { backgroundFailed = true }
             )
             Box(
                 Modifier.fillMaxWidth().height(455.dp)
