@@ -467,7 +467,8 @@ private fun EinthusanTvApp() {
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie == null && page == "HOME" && catalogueMovies.isNotEmpty()) {
-                        val featuredMovie = filtered.firstOrNull() ?: catalogueMovies.first()
+                        // Keep the editorial hero stable while users change browse filters.
+                        val featuredMovie = catalogueMovies.first()
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -819,7 +820,7 @@ private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () 
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-            Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, maxLines = 2)
+            Text(movie.title, color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(movie.language.uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("•", color = TextMuted)
