@@ -73,7 +73,7 @@ android.sourceSets.getByName("main").res.srcDir(generatedBrandRes)
 val generateBrandResources by tasks.registering(Copy::class) {
     from("src/main/res/raw/einthusantv_app_icon_source.png") {
         into("drawable-nodpi")
-        rename { "einthusantv_current_app_icon.png" }
+        rename { "einthusantv_current_app_icon_foreground.png" }
     }
     from("src/main/res/raw/einthusantv_brand_banner_source.png") {
         into("drawable-nodpi")

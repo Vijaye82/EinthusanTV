@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="#FF000000" />
+    <item>
+        <bitmap
+            android:src="@drawable/einthusantv_current_app_icon_foreground"
+            android:gravity="center" />
+    </item>
+</layer-list>
