@@ -3,6 +3,7 @@ package tv.einthusan.app.catalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.net.URL
@@ -14,6 +15,7 @@ import java.net.URL
  */
 class EinthusanCatalogRepository(
     private val baseUrl: String,
+    private val artworkServiceBaseUrl: String = "",
     private val languages: List<String> = listOf(
         "tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"
     )
@@ -24,9 +26,10 @@ class EinthusanCatalogRepository(
                 requestMetas("/$language/catalog/movie/${language}_board.json")
                     .mapNotNull { it.toMovie(language) }
             }.distinctBy { it.id }.take(500)
-            if (movies.isEmpty()) CatalogResult.Failure(
+            val enrichedMovies = enrichArtwork(movies)
+            if (enrichedMovies.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(movies.toSnapshot())
+            ) else CatalogResult.Success(enrichedMovies.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
@@ -52,9 +55,74 @@ class EinthusanCatalogRepository(
                     CatalogQuery.Sort.RECENT -> list
                 }
             }
-            CatalogResult.Success(movies.toSnapshot())
+            CatalogResult.Success(enrichArtwork(movies).toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
+        }
+    }
+
+
+    /**
+     * Fill only missing catalogue artwork at runtime. The TMDB token stays on the remote
+     * artwork service; this client sends titles and receives public image URLs only.
+     * A single refresh looks up at most 40 missing titles to keep startup predictable.
+     */
+    private fun enrichArtwork(movies: List<Movie>): List<Movie> {
+        val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+        if (serviceUrl.isBlank() || movies.isEmpty()) return movies
+
+        val candidates = movies.filter { it.posterUrl.isNullOrBlank() || it.backgroundUrl.isNullOrBlank() }
+            .take(40)
+        if (candidates.isEmpty()) return movies
+
+        val artworkById = runCatching {
+            val payload = JSONObject().put("items", JSONArray().apply {
+                candidates.forEach { movie ->
+                    put(JSONObject()
+                        .put("id", movie.id)
+                        .put("title", movie.title)
+                        .put("year", movie.year?.toString() ?: JSONObject.NULL)
+                        .put("language", movie.language))
+                }
+            })
+            val connection = (URL("$serviceUrl/v1/artwork/batch").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 8_000
+                readTimeout = 25_000
+                doOutput = true
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+            }
+            try {
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status !in 200..299) throw IllegalStateException("Artwork service HTTP $status")
+                val results = JSONObject(body).optJSONArray("results") ?: JSONArray()
+                buildMap {
+                    for (index in 0 until results.length()) {
+                        val item = results.optJSONObject(index) ?: continue
+                        val id = item.optString("id")
+                        if (id.isNotBlank()) put(
+                            id,
+                            item.optString("posterUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") } to
+                                item.optString("backgroundUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                        )
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrElse { emptyMap() }
+
+        return movies.map { movie ->
+            val artwork = artworkById[movie.id] ?: return@map movie
+            movie.copy(
+                posterUrl = movie.posterUrl?.takeIf { it.isNotBlank() } ?: artwork.first,
+                backgroundUrl = movie.backgroundUrl?.takeIf { it.isNotBlank() } ?: artwork.second
+            )
         }
     }
 
