@@ -664,8 +664,12 @@ private fun EinthusanTvApp() {
                                     }
                                 ) { language = it }
                                 Spacer(Modifier.height(8.dp))
-                                ShelfHeading("Trending now", "Popular picks from the catalogue")
-                                MovieShelf(filtered.take(16), favourites, "home-trending", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                ShelfHeading(
+                                    "Most Watched",
+                                    if (language == "All") "Popular picks across all languages" else "Popular $language films"
+                                )
+                                // Keep the provider's language-board order so the shelf follows the selected language.
+                                MovieShelf(filtered.take(16), favourites, "home-most-watched", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = recentEntryFocus, firstItemFocusRequester = trendingEntryFocus)
                                 ShelfHeading("Recently added", "Fresh additions and recent releases")
