@@ -969,7 +969,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                                     true
                                 } else {
                                     upEntryFocus?.let { requester ->
-                                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
                                     } ?: false
                                 }
                             }
@@ -978,7 +978,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                                     // A destination in a vertically lazy/off-screen section may not
                                     // be attached yet. Let Compose perform its normal focus search
                                     // instead of crashing on an uninitialised FocusRequester.
-                                    runCatching { requester.requestFocus() }.getOrDefault(false)
+                                    runCatching { requester.requestFocus(); true }.getOrDefault(false)
                                 } ?: false
                             }
                             else -> false
