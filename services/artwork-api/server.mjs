@@ -65,8 +65,11 @@ async function searchMovie(item) {
     return Array.isArray(payload.results) ? payload.results : [];
   }
 
+  // Search both the requested locale and English. A localized search can return
+  // unrelated/partial results, so checking only for an empty result list can
+  // incorrectly suppress a valid English-language artwork match.
   let results = await search(language);
-  if (results.length === 0 && language !== "en-US") results = await search("en-US");
+  if (language !== "en-US") results = results.concat(await search("en-US"));
 
   const wantedYear = year ? Number(year) : null;
   const ranked = results
