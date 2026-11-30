@@ -324,23 +324,36 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(Unit) {
         accountState = accountRepository.currentState()
-        when (val result = EinthusanCatalogRepository(
-            baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
-            artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
-        ).loadHome()) {
-            is CatalogResult.Success -> {
-                catalogueMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                    CatalogMovie(
-                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
-                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                        einthusanId = movie.einthusanId,
-                        posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast
-                    )
+
+        suspend fun refreshCatalogue() {
+            when (val result = EinthusanCatalogRepository(
+                baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
+                artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
+            ).loadHome()) {
+                is CatalogResult.Success -> {
+                    catalogueMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                        CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId,
+                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast
+                        )
+                    }
+                    catalogStatus = "${catalogueMovies.size} movies loaded"
                 }
-                catalogStatus = "${catalogueMovies.size} movies loaded"
+                is CatalogResult.Failure -> {
+                    if (catalogueMovies.isEmpty()) catalogStatus = result.message
+                }
             }
-            is CatalogResult.Failure -> catalogStatus = result.message
+        }
+
+        refreshCatalogue()
+        // Keep the live catalogue current while the app remains open; new titles and
+        // their missing artwork are picked up without an APK update.
+        while (true) {
+            delay(30L * 60L * 1000L)
+            refreshCatalogue()
         }
     }
 
