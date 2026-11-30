@@ -27,7 +27,30 @@ function sendJson(response, status, data, cacheControl = "no-store") {
 }
 
 function normalise(value) {
-  return value.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
+  return value.trim().normalize("NFKD").replace(/\p{M}/gu, "")
+    .toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function titleSimilarity(left, right) {
+  const a = normalise(left);
+  const b = normalise(right);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  // Normalized Levenshtein similarity tolerates small transliteration and
+  // spelling differences such as "Baahubali" vs TMDB's "Bāhubali".
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    previous = current;
+  }
+  return 1 - previous[b.length] / Math.max(a.length, b.length);
 }
 
 function isRateLimited(ip) {
@@ -79,20 +102,24 @@ async function searchMovie(item) {
     .filter((movie) => movie && (movie.poster_path || movie.backdrop_path))
     .map((movie) => {
       const releaseYear = Number(String(movie.release_date ?? "").slice(0, 4)) || null;
-      const titleMatch = normalise(String(movie.title ?? "")) === normalise(title);
+      const similarity = Math.max(
+        titleSimilarity(String(movie.title ?? ""), title),
+        titleSimilarity(String(movie.original_title ?? ""), title),
+      );
+      const titleMatch = similarity >= 0.82;
       const yearMatch = !wantedYear || !releaseYear || releaseYear === wantedYear;
-      return { movie, score: (titleMatch ? 4 : 0) + (yearMatch ? 2 : 0) + (movie.poster_path ? 1 : 0) };
+      return { movie, similarity, score: (titleMatch ? 4 : 0) + (yearMatch ? 2 : 0) + (movie.poster_path ? 1 : 0) };
     })
     .sort((a, b) => b.score - a.score);
 
   const best = ranked[0];
-  const match = best && best.score >= 4 ? best.movie : undefined;
+  const match = best && best.similarity >= 0.82 && (!wantedYear || !Number(String(best.movie.release_date ?? "").slice(0, 4)) || Number(String(best.movie.release_date ?? "").slice(0, 4)) === wantedYear) ? best.movie : undefined;
   console.info("TMDB artwork search", JSON.stringify({
     title, year: year ?? null, requestedLocale: language, searches: searchDiagnostics,
     imageCandidates: ranked.length,
     topCandidates: ranked.slice(0, 3).map(({ movie, score }) => ({
       title: movie.title, originalTitle: movie.original_title,
-      releaseDate: movie.release_date, score,
+      releaseDate: movie.release_date, score, titleSimilarity: Number(similarity.toFixed(3)),
       hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path),
     })),
     matched: Boolean(match),
