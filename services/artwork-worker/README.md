@@ -1,45 +1,46 @@
 # EinthusanTV live artwork service
 
-This Cloudflare Worker looks up poster and backdrop paths through TMDB at runtime. The TMDB Read Access Token is stored as a Worker secret and is never sent to the Android app.
+This Cloudflare Worker looks up poster and backdrop paths through TMDB at runtime. The TMDB Read Access Token is stored as a Cloudflare Worker secret and is never sent to the Android app.
 
-## Deploy
+## One-time Cloudflare setup
 
-1. Create a Cloudflare account and open **Workers & Pages**.
-2. Install Node.js and Wrangler on a computer:
-   `npm install --global wrangler`
-3. From this directory, authenticate:
-   `wrangler login`
-4. Add the TMDB token as a Worker secret (paste it only into the terminal prompt):
-   `wrangler secret put TMDB_READ_ACCESS_TOKEN`
-5. Deploy:
-   `wrangler deploy`
-6. Copy the resulting Worker URL, normally `https://einthusantv-live-artwork.<your-subdomain>.workers.dev`.
-7. In the GitHub repository, open **Settings → Secrets and variables → Actions → Variables** and create a repository variable named `ARTWORK_SERVICE_BASE_URL` with that Worker URL (no trailing slash). This lets the next Android build point at the live service.
+1. Create a free Cloudflare account and open **Workers & Pages**.
+2. In Cloudflare, go to **My Profile → API Tokens → Create Token**.
+3. Create a custom token with **Account / Workers Scripts / Edit** permission for the account that will host this Worker. Include **Account Settings / Read** if Cloudflare's token builder requests it for account discovery.
+4. Copy the API token and find your Cloudflare **Account ID** in the account overview.
 
-Check that the service is live:
-`curl https://YOUR-WORKER-URL/health`
+## Add the deployment credentials to GitHub
+
+Open the repository's [Actions secrets and variables](https://github.com/Vijaye82/EinthusanTV/settings/secrets/actions).
+
+Add these repository credentials:
+
+- Secret `CLOUDFLARE_API_TOKEN`: the Cloudflare API token from the previous step.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare Account ID.
+- Keep the existing secret `TMDB_READ_ACCESS_TOKEN`: the TMDB Read Access Token you already added.
+
+Then open **Actions → Deploy live artwork service → Run workflow**. The workflow installs Wrangler, writes the TMDB token to the Worker as a secret, and deploys the Worker. It does not build the Android APK.
+
+After deployment, copy the `workers.dev` URL printed in the workflow log, normally:
+`https://einthusantv-live-artwork.<your-subdomain>.workers.dev`
+
+Add a repository variable named `ARTWORK_SERVICE_BASE_URL` with that URL (no trailing slash). The Android build workflow will pass this URL into the app on its next build.
+
+## Verify the service
+
+Open:
+`https://YOUR-WORKER-URL/health`
 
 Expected response:
 `{"ok":true,"service":"einthusantv-live-artwork"}`
 
-## API
+The app calls POST `/v1/artwork/batch` with a JSON body containing up to 40 titles. The response contains a `results` array with the same catalogue IDs and nullable `posterUrl` / `backgroundUrl` fields. The Worker searches TMDB using the movie language locale first and falls back to English when no result is found.
 
-POST `/v1/artwork/batch` with JSON:
-```json
-{
-  "items": [
-    { "id": "catalogue-id-1", "title": "Movie title", "year": "2026", "language": "Tamil" }
-  ]
-}
-```
+Positive and negative matches are cached for 24 hours. The Worker returns public TMDB image URLs; the Android app loads the images directly through Coil. The current Android integration requests artwork for up to 40 catalogue entries missing a poster or backdrop each time the catalogue is loaded. New titles are picked up on a later catalogue refresh without rebuilding the app.
 
-The response contains a `results` array with the same IDs and nullable `posterUrl` / `backgroundUrl` fields. Send no more than 40 items per request.
+## Security and production notes
 
-The Worker searches TMDB using the language locale first and falls back to English if no result is found. Positive and negative results are cached for 24 hours. It deliberately does not proxy image bytes: the app loads TMDB image URLs directly through Coil.
-
-## Security and operations
-
-- Never commit the TMDB token or paste it into source code, Android resources, or a public issue.
-- The endpoint is public so TV clients can call it. The TMDB token remains private, but the endpoint should be monitored for unexpected usage. Configure a Cloudflare rate-limiting rule for `/v1/artwork/batch` (for example, 20 requests per minute per IP) before public production use.
+- Never put the TMDB token in app source, Android resources, or a public issue. It is only configured as a Worker secret by the deployment workflow.
+- The Worker endpoint is public so TV clients can call it. Configure Cloudflare rate limiting for `/v1/artwork/batch` (for example, 20 requests per minute per IP) and monitor usage before public production use.
 - Review TMDB's current attribution and usage requirements and include the required TMDB attribution in the app before public distribution.
 - This Worker is separate from the existing Einthusan catalogue service.
