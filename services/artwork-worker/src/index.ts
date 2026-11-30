@@ -55,7 +55,10 @@ async function searchMovie(item: ArtworkRequest, token: string, origin: string):
   const cache = caches.default;
   const key = cacheKey(item, origin);
   const cached = await cache.match(key);
-  if (cached) return await cached.json() as ArtworkResult;
+  if (cached) {
+    const cachedResult = await cached.json() as ArtworkResult;
+    return { ...cachedResult, id: item.id };
+  }
 
   const title = item.title.trim().slice(0, 160);
   const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
