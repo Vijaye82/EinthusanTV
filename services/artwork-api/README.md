@@ -6,9 +6,8 @@ This small Node.js web service looks up missing movie artwork through TMDB. The 
 
 1. In Render, choose **New → Blueprint** and connect the `Vijaye82/EinthusanTV` GitHub repository.
 2. Select the `feature/live-artwork-service` branch when prompted. The Blueprint file is at the repository root (`render.yaml`).
-3. Render will detect the Blueprint and show the `einthusantv-live-artwork` web service. Review it and choose **Apply**.
-4. Open the new service in Render → **Environment**. Add `TMDB_READ_ACCESS_TOKEN` as a secret environment variable using your TMDB API Read Access Token, then save changes/redeploy.
-5. Wait for the first deployment to finish. In the service's **Settings**, confirm the generated public URL, for example `https://einthusantv-live-artwork.onrender.com`.
+3. Render will detect the Blueprint and show the `einthusantv-live-artwork` web service. When prompted for `TMDB_READ_ACCESS_TOKEN`, enter your TMDB API Read Access Token as the secret value, then choose **Apply**. If Render does not prompt for it, add it later under the service's **Environment** tab and save changes.
+4. Wait for the first deployment to finish. In the service's **Settings**, confirm the generated public URL, for example `https://einthusantv-live-artwork.onrender.com`.
 6. Open `https://YOUR-SERVICE-URL/health`. Expected response:
    `{"ok":true,"service":"einthusantv-live-artwork"}`
 
