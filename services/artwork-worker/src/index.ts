@@ -84,7 +84,9 @@ async function searchMovie(item: ArtworkRequest, token: string): Promise<Artwork
     })
     .sort((a, b) => b.score - a.score);
 
-  const match = ranked[0]?.movie;
+  const topMatch = ranked[0];
+  // Avoid attaching a different film's artwork when TMDB only returns a loose search result.
+  const match = topMatch && topMatch.score >= 4 ? topMatch.movie : undefined;
   return {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
