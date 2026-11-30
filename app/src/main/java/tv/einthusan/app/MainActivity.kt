@@ -1311,7 +1311,7 @@ private fun SignInPage(
         ) {
             Column(
                 Modifier.weight(0.9f).fillMaxHeight()
-                    .background(Brush.linearGradient(listOf(Color(0xFF42131D), Color(0xFF211018), Color(0xFF171717))))
+                    .background(SurfaceDark)
                     .padding(30.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
