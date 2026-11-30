@@ -51,9 +51,9 @@ function cacheKey(item: ArtworkRequest): string {
   return new Request("https://artwork-cache.einthusantv.invalid/v1/" + encodeURIComponent(key));
 }
 
-async function searchMovie(item: ArtworkRequest, token: string): Promise<ArtworkResult> {
+async function searchMovie(item: ArtworkRequest, token: string, origin: string): Promise<ArtworkResult> {
   const cache = caches.default;
-  const key = cacheKey(item);
+  const key = cacheKey(item, origin);
   const cached = await cache.match(key);
   if (cached) return await cached.json() as ArtworkResult;
 
@@ -138,10 +138,13 @@ export default {
     }
 
     try {
+      // Small parallel batches keep response time reasonable without flooding TMDB.
       const results: ArtworkResult[] = [];
-      // Keep upstream concurrency low; Cloudflare cache prevents repeat TMDB searches.
-      for (let i = 0; i < items.length; i += 1) {
-        results.push(await searchMovie(items[i], env.TMDB_READ_ACCESS_TOKEN));
+      for (let i = 0; i < items.length; i += 4) {
+        const batch = await Promise.all(items.slice(i, i + 4).map((item) =>
+          searchMovie(item, env.TMDB_READ_ACCESS_TOKEN, request.url)
+        ));
+        results.push(...batch);
       }
       return json({ results });
     } catch (error) {
