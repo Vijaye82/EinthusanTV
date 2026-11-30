@@ -66,16 +66,18 @@ class EinthusanCatalogRepository(
 
 
     /**
-     * Fill missing catalogue artwork through the public Render API endpoint. The TMDB token
-     * stays on the service; the TV app sends title metadata and receives image URLs only.
-     * A catalogue refresh looks up at most 40 missing entries, with four requests in flight.
+     * Prefer TMDB artwork through the public Render API endpoint, falling back to the
+     * catalogue's Einthusan artwork when TMDB has no match or the request fails. The TMDB
+     * token stays on the service; the TV app sends title metadata and receives image URLs only.
+     * A catalogue refresh looks up at most 40 entries, with four requests in flight.
      */
     private suspend fun enrichArtwork(movies: List<Movie>): List<Movie> {
         val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
         if (serviceUrl.isBlank() || movies.isEmpty()) return movies
 
-        val candidates = movies.filter { it.posterUrl.isNullOrBlank() || it.backgroundUrl.isNullOrBlank() }
-            .take(40)
+        // Query TMDB for every title in the capped batch so its artwork can take priority
+        // over Einthusan artwork that is already present in the catalogue.
+        val candidates = movies.take(40)
         if (candidates.isEmpty()) return movies
 
         val artworkById = runCatching {
@@ -91,8 +93,8 @@ class EinthusanCatalogRepository(
         return movies.map { movie ->
             val artwork = artworkById[movie.id] ?: return@map movie
             movie.copy(
-                posterUrl = movie.posterUrl?.takeIf { it.isNotBlank() } ?: artwork.first,
-                backgroundUrl = movie.backgroundUrl?.takeIf { it.isNotBlank() } ?: artwork.second
+                posterUrl = artwork.first ?: movie.posterUrl,
+                backgroundUrl = artwork.second ?: movie.backgroundUrl
             )
         }
     }
