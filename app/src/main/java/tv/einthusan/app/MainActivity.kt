@@ -1076,6 +1076,36 @@ private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, im
 }
 
 @Composable
+private fun QualityPlayButton(
+    label: String,
+    badgeRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
+) {
+    var focused by remember { mutableStateOf(false) }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(58.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
+            .onFocusChanged { focused = it.isFocused },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (focused) Color(0xFF454545) else Color(0xFF242424),
+            contentColor = Color.White
+        ),
+        shape = RoundedCornerShape(9.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Image(painter = painterResource(id = badgeRes), contentDescription = contentDescription,
+                contentScale = ContentScale.Fit, modifier = Modifier.height(43.dp).width(55.dp))
+            Text("▶  $label", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
@@ -1146,9 +1176,20 @@ private fun MovieDetails(
                 }
                 Row(Modifier.focusGroup().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus)
-                    PrimaryButton("▶  Play in HD", { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
+                    QualityPlayButton(
+                        label = "Play",
+                        badgeRes = R.drawable.quality_hd_badge,
+                        contentDescription = "1080 Full HD",
+                        onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() },
+                        focusRequester = playFocus
+                    )
                     if (uhdAvailable == true) {
-                        PrimaryButton("▶  Play in UHD", { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() })
+                        QualityPlayButton(
+                            label = "Play",
+                            badgeRes = R.drawable.quality_uhd_badge,
+                            contentDescription = "4K Ultra HD",
+                            onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
+                        )
                     } else if (uhdAvailable == null) {
                         Text("Checking UHD availability…", color = TextMuted, fontSize = 11.sp)
                     }
@@ -1209,6 +1250,7 @@ private fun SettingsPage(
         Text("ABOUT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
         Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 12.sp)
+        Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 10.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
             SecondaryButton("Back to Home", onHome)
