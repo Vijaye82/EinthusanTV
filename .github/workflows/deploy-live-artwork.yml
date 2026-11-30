@@ -24,6 +24,9 @@ jobs:
       - name: Install Worker dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Check Worker types
+        run: npm run typecheck
+
       - name: Configure TMDB secret and deploy Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
