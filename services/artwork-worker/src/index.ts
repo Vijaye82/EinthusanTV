@@ -43,12 +43,12 @@ function json(data: unknown, status = 200): Response {
 }
 
 function normalise(value: string): string {
-  return value.trim().toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ");
+  return value.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
 }
 
-function cacheKey(item: ArtworkRequest): string {
+function cacheKey(item: ArtworkRequest, origin: string): Request {
   const key = [normalise(item.title), String(item.year ?? ""), String(item.language ?? "").toLowerCase()].join("|");
-  return new Request("https://artwork-cache.einthusantv.invalid/v1/" + encodeURIComponent(key));
+  return new Request(new URL("/__artwork-cache/v1/" + encodeURIComponent(key), origin));
 }
 
 async function searchMovie(item: ArtworkRequest, token: string, origin: string): Promise<ArtworkResult> {
@@ -58,7 +58,7 @@ async function searchMovie(item: ArtworkRequest, token: string, origin: string):
   if (cached) return await cached.json() as ArtworkResult;
 
   const title = item.title.trim().slice(0, 160);
-  const year = String(item.year ?? "").match(/^(19|20)\\d{2}$/)?.[0];
+  const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
   const language = LANGUAGE_LOCALES[String(item.language ?? "").toLowerCase()] ?? "en-US";
 
   async function search(locale: string): Promise<any[]> {
