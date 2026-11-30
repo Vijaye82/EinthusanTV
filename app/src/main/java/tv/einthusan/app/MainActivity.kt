@@ -796,7 +796,7 @@ private fun TopNavigation(
     ) {
         Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(
-                painter = painterResource(id = R.drawable.einthusantv_brand_logo),
+                painter = painterResource(id = R.drawable.einthusantv_brand_banner),
                 contentDescription = "EinthusanTV",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.width(190.dp).height(64.dp)
@@ -1214,7 +1214,7 @@ private fun SignInPage(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Image(
-                        painter = painterResource(id = R.drawable.einthusantv_brand_logo),
+                        painter = painterResource(id = R.drawable.einthusantv_brand_banner),
                         contentDescription = "EinthusanTV",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(92.dp)
