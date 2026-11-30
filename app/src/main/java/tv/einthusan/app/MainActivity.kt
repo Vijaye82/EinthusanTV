@@ -955,7 +955,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
         }
         LazyRow(
             state = listState,
-            modifier = Modifier.fillMaxWidth().height(206.dp)
+            modifier = Modifier.fillMaxWidth().height(222.dp)
                 .clipToBounds()
                 .background(Color(0xFF101010), RoundedCornerShape(12.dp))
                 .focusGroup()
@@ -987,8 +987,18 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
 @Composable
 private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null) {
     var focused by remember { mutableStateOf(false) }
+    val cardScale by animateFloatAsState(
+        targetValue = if (focused) 1.045f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+        label = "movieCardFocusScale"
+    )
     Box(
-        Modifier.width(126.dp).height(188.dp)
+        Modifier.width(138.dp).height(204.dp)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+                shadowElevation = if (focused) 14f else 0f
+            }
             .focusRequester(focusRequester)
             .focusGroup()
             .clip(RoundedCornerShape(11.dp))
@@ -1001,6 +1011,20 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
+        Box(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(82.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 9.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(movie.title, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(
+                listOf(movie.language, movie.year).filter { it.isNotBlank() && it != "—" }.joinToString("  •  "),
+                color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp, maxLines = 1
+            )
+        }
         if (progress != null) {
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.75f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color(0xFFE50914)))
