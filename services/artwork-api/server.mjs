@@ -236,7 +236,7 @@ const server = createServer(async (request, response) => {
 
   const url = new URL(request.url || "/", "http://localhost");
   if (request.method === "GET" && url.pathname === "/health") {
-    return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork" });
+    return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN) });
   }
   if (request.method !== "GET" || url.pathname !== "/v1/artwork") {
     return sendJson(response, 404, { error: "Not found" });
