@@ -280,12 +280,13 @@ private fun EinthusanTvApp() {
             }
         }.toMutableMap()
     }
-    var uhdAvailabilityState by remember { mutableStateOf(uhdAvailability.toMap()) }
+    val uhdAvailabilityState = remember {
+        androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { putAll(uhdAvailability) }
+    }
     fun saveUhdAvailability(key: String, available: Boolean) {
-        val updated = uhdAvailabilityState.toMutableMap().apply { put(key, available) }
-        uhdAvailabilityState = updated
+        uhdAvailabilityState[key] = available
         val json = JSONObject()
-        updated.forEach { (entryKey, value) ->
+        uhdAvailabilityState.forEach { (entryKey, value) ->
             json.put(entryKey, JSONObject().put("available", value).put("checkedAt", System.currentTimeMillis()))
         }
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
