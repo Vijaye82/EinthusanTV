@@ -482,7 +482,9 @@ private fun EinthusanTvApp() {
                         homePlayFocusRequester, exploreLanguageEntryFocus, searchTitleFocus, myListEntryFocus, signInEmailFocus)
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
-                            .verticalScroll(homeContentScrollState),
+                            // Movie details are a single-screen TV layout: don't let focus
+                            // auto-scroll the card and crop its top when the Play row is focused.
+                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     // The featured banner and every Home shelf share one scroll container.
