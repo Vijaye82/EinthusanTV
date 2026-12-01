@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -409,6 +411,7 @@ private fun EinthusanTvApp() {
     // saved titles, recent releases and catalogue popularity. Keep checks serial because
     // each resolver may create a WebView and Einthusan should not be flooded.
     val uhdCheckInFlight = remember { mutableStateMapOf<String, Boolean>() }
+    val uhdCheckMutex = remember { Mutex() }
     fun startUhdCheck(movie: CatalogMovie, debounceMs: Long = 450L) {
         val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
         if (uhdAvailabilityState.containsKey(key) || uhdCheckInFlight.containsKey(key) ||
@@ -417,18 +420,20 @@ private fun EinthusanTvApp() {
         scope.launch {
             try {
                 if (debounceMs > 0) delay(debounceMs)
-                if (uhdAvailabilityState.containsKey(key)) return@launch
-                val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
-                    EinthusanPlaybackRepository(accountRepository).resolve(
-                        PlaybackRequest(
-                            movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                            movie.language.lowercase(),
-                            PlaybackRequest.Quality.UHD
+                uhdCheckMutex.withLock {
+                    if (uhdAvailabilityState.containsKey(key)) return@withLock
+                    val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
+                        EinthusanPlaybackRepository(accountRepository).resolve(
+                            PlaybackRequest(
+                                movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                                movie.language.lowercase(),
+                                PlaybackRequest.Quality.UHD
+                            )
                         )
-                    )
+                    }
+                    val available = classifyUhdAvailability(result)
+                    if (available != null) saveUhdAvailability(key, available)
                 }
-                val available = classifyUhdAvailability(result)
-                if (available != null) saveUhdAvailability(key, available)
             } finally {
                 uhdCheckInFlight.remove(key)
             }
