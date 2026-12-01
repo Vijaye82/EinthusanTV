@@ -397,8 +397,7 @@ private fun EinthusanTvApp() {
     // flooded with requests. Results survive app restarts for seven days.
     LaunchedEffect(catalogueMovies, accountState) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        val popular = catalogueMovies.withIndex()
-            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })
+        val popular = catalogueMovies.withIndex()            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })
             .map { it.value }
             .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
             .take(30)
@@ -797,8 +796,7 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Explore by genre", "Choose a mood for your next movie")
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
-                                    favourites = if (title in favourites) favourites - title else favourites + title
+                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->                                    favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus)
                             }
                         }
@@ -1197,8 +1195,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
             itemsIndexed(movies, key = { _, movie -> movie.id }) { index, movie ->
                 val focusKey = shelfId + "|" + movie.id
                 val requester = remember(focusKey) {
-                    focusRequesters.getOrPut(focusKey) {
-                        if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
+                    focusRequesters.getOrPut(focusKey) {                        if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
                 MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
@@ -1257,13 +1254,18 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
 }
 
 @Composable
-private fun PosterArtwork(movie: CatalogMovie, modifier: Modifier = Modifier, imageAlignment: Alignment = Alignment.Center) {
+private fun PosterArtwork(
+    movie: CatalogMovie,
+    modifier: Modifier = Modifier,
+    imageAlignment: Alignment = Alignment.Center,
+    contentScale: ContentScale = ContentScale.Crop
+) {
     var posterFailed by remember(movie.posterUrl) { mutableStateOf(false) }
     if (!movie.posterUrl.isNullOrBlank() && !posterFailed) {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current).data(movie.posterUrl).crossfade(true).build(),
             contentDescription = movie.title,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             alignment = imageAlignment,
             modifier = modifier.background(SurfaceRaised, RoundedCornerShape(10.dp)),
             onError = { posterFailed = true }
@@ -1413,7 +1415,11 @@ private fun MovieDetails(
             horizontalArrangement = Arrangement.spacedBy(30.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PosterArtwork(artworkMovie, Modifier.width(285.dp).height(400.dp))
+            PosterArtwork(
+                artworkMovie,
+                Modifier.width(270.dp).height(405.dp),
+                contentScale = ContentScale.Fit
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
                 Text(movie.title, color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -1597,8 +1603,7 @@ private fun SignInPage(
                                 unfocusedContainerColor = Color(0xFF202020)
                             )
                         )
-                        OutlinedTextField(
-                            value = password, onValueChange = { password = it },
+                        OutlinedTextField(                            value = password, onValueChange = { password = it },
                             label = { Text("Password") }, singleLine = true,
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
