@@ -979,6 +979,7 @@ private fun FeaturedHero(
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
+    onWatchTrailer: (String) -> Unit,
     playFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null
@@ -987,6 +988,7 @@ private fun FeaturedHero(
     var heroHasFocus by remember(movie.id) { mutableStateOf(false) }
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
+    var trailerErrorCode by remember(movie.id) { mutableStateOf<Int?>(null) }
 
     // The artwork is always the initial frame. Only fetch after the hero receives focus,
     // wait five seconds, and discard the preview as soon as focus leaves the hero group.
@@ -1027,21 +1029,32 @@ private fun FeaturedHero(
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
     ) {
-        if (trailerId != null && !trailerFailed) {
-            FeaturedYouTubeTrailer(
-                videoId = trailerId!!,
-                onPlaybackError = { trailerFailed = true; trailerId = null }
-            )
-        } else if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        // Keep the cinematic backdrop visible at all times. The live trailer is a
+        // separate inset screen so a failed YouTube embed never replaces the artwork.
+        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
-                contentDescription = movie.title + " featured artwork",
+                contentDescription = movie.title + " featured banner",
                 contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
+                alignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
                 onError = { backgroundFailed = true }
             )
         } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
+        if (trailerId != null && !trailerFailed) {
+            Box(
+                Modifier.align(Alignment.CenterEnd)
+                    .fillMaxWidth(0.43f).fillMaxHeight(0.76f)
+                    .padding(end = 22.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            ) {
+                FeaturedYouTubeTrailer(
+                    videoId = trailerId!!,
+                    onPlaybackError = { code -> trailerFailed = true; trailerErrorCode = code }
+                )
+            }
+        }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1059,6 +1072,14 @@ private fun FeaturedHero(
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
                 SecondaryButton("ⓘ  More Info", onDetails)
+                if (trailerId != null) SecondaryButton("▶  Watch Trailer", { onWatchTrailer(trailerId!!) })
+            }
+            if (trailerFailed) {
+                Text(
+                    "Preview unavailable" + (trailerErrorCode?.let { " (YouTube error " + it + ")" } ?: "") + ". Select Watch Trailer to open it in YouTube.",
+                    color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 1
+                )
+                if (trailerId != null) SecondaryButton("▶  Watch Trailer", { onWatchTrailer(trailerId!!) }, compact = true)
             }
         }
     }
