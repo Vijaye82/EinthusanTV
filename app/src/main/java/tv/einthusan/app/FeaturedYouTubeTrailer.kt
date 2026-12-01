@@ -24,8 +24,8 @@ private class TrailerPlaybackBridge(private val onError: () -> Unit) {
 /**
  * Official YouTube IFrame Player embed for a TMDB-selected video ID.
  * The WebView is created only while the featured hero is focused and is destroyed
- * by Compose when the hero loses focus. Autoplay is requested unmuted; platform
- * autoplay policy can still require user interaction on some TV firmware.
+ * by Compose when the hero loses focus. Preview starts muted because TV WebViews
+ * commonly restrict autoplay with audio; the user can still open the trailer in YouTube.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -57,11 +57,10 @@ internal fun FeaturedYouTubeTrailer(
                   function onYouTubeIframeAPIReady() {
                     player = new YT.Player('player', {
                       width: '100%', height: '100%', videoId: '$videoId',
-                      playerVars: {autoplay:1, controls:0, playsinline:1, rel:0, fs:0, modestbranding:1},
+                      playerVars: {autoplay:1, mute:1, controls:0, playsinline:1, rel:0, fs:0, modestbranding:1},
                       events: {
                         onReady: function(event) {
-                          event.target.unMute();
-                          event.target.setVolume(100);
+                          event.target.mute();
                           event.target.playVideo();
                         },
                         onError: function(event) {
