@@ -334,10 +334,12 @@ class EinthusanAccountRepository(
                     val fastHtml = request(
                         "GET",
                         "/movie/watch/$encodedMovieId/?lang=$safeLanguage&uhd=true",
-                        "$baseUrl/"
+                        "$baseUrl/",
+                        connectTimeoutMs = 3_500,
+                        readTimeoutMs = 3_500
                     )
                     val anchor = Regex(
-                        """<a\\b[^>]*id=["']download-content["'][^>]*>""",
+                        """<[^>]+\\bid=["']download-content["'][^>]*>""",
                         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
                     ).find(fastHtml)?.value
                     val href = anchor?.let {
@@ -347,7 +349,7 @@ class EinthusanAccountRepository(
                     if (!href.isNullOrBlank()) {
                         val absoluteUrl = if (href.startsWith("/")) "$baseUrl$href" else href
                         val cdnUrl = toEinthusanCdnUrl(absoluteUrl)
-                        if (Regex("/B[^/]+\\\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(cdnUrl)) {
+                        if (Regex("/B[^/]+\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(cdnUrl)) {
                             return@withContext PlaybackResult.Ready(listOf(PlaybackSource(
                                 url = cdnUrl,
                                 label = "UHD",
@@ -478,12 +480,19 @@ class EinthusanAccountRepository(
     private fun decodeHtml(value: String): String =
         android.text.Html.fromHtml(value, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
 
-    private fun request(method: String, path: String, referer: String, body: String? = null): String {
+    private fun request(
+        method: String,
+        path: String,
+        referer: String,
+        body: String? = null,
+        connectTimeoutMs: Int = 15_000,
+        readTimeoutMs: Int = 20_000
+    ): String {
         val url = URL(baseUrl.trimEnd('/') + path)
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 15_000
-            readTimeout = 20_000
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
             setRequestProperty("Origin", baseUrl)
             setRequestProperty("Referer", referer)
