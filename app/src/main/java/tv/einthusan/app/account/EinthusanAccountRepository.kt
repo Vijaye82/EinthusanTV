@@ -327,6 +327,40 @@ class EinthusanAccountRepository(
                     if (quality == PlaybackRequest.Quality.UHD) append("&uhd=true")
                 }
 
+                // Fast path for pages that already include the final UHD download anchor
+                // in their server-rendered HTML. This avoids starting a WebView and waiting
+                // for page JavaScript when Einthusan has already supplied the direct link.
+                if (quality == PlaybackRequest.Quality.UHD) {
+                    val fastHtml = request(
+                        "GET",
+                        "/movie/watch/$encodedMovieId/?lang=$safeLanguage&uhd=true",
+                        "$baseUrl/"
+                    )
+                    val anchor = Regex(
+                        """<a\\b[^>]*id=["']download-content["'][^>]*>""",
+                        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+                    ).find(fastHtml)?.value
+                    val href = anchor?.let {
+                        Regex("""href=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                            .find(it)?.groupValues?.getOrNull(1)
+                    }?.replace("&amp;", "&")
+                    if (!href.isNullOrBlank()) {
+                        val absoluteUrl = if (href.startsWith("/")) "$baseUrl$href" else href
+                        val cdnUrl = toEinthusanCdnUrl(absoluteUrl)
+                        if (Regex("/B[^/]+\\\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(cdnUrl)) {
+                            return@withContext PlaybackResult.Ready(listOf(PlaybackSource(
+                                url = cdnUrl,
+                                label = "UHD",
+                                mimeType = "video/mp4",
+                                headers = mapOf(
+                                    "Referer" to browserPageUrl,
+                                    "User-Agent" to "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                                )
+                            )))
+                        }
+                    }
+                }
+
                 // Primary resolver: execute Einthusan's page scripts in Android WebView and
                 // read the same #download-content URL used by the published Stremio addon.
                 val browserResult = extractDownloadUrlInWebView(browserPageUrl)
