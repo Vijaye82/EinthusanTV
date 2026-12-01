@@ -1349,7 +1349,8 @@ private fun MovieDetails(
             uhdAvailable = cachedUhdAvailability
         } else {
             uhdAvailable = null
-            val result = kotlinx.coroutines.withTimeoutOrNull(60_000L)thusanPlaybackRepository(accountRepository).resolve(
+            val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(
                     PlaybackRequest(
                         movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
                         movie.language.lowercase(),
