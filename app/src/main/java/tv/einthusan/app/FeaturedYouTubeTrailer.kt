@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
 private class TrailerPlaybackBridge(private val onError: () -> Unit) {
@@ -33,8 +34,9 @@ internal fun FeaturedYouTubeTrailer(
     onPlaybackError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val webView = remember(videoId) {
-        WebView(androidx.compose.ui.platform.LocalContext.current).apply {
+        WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
