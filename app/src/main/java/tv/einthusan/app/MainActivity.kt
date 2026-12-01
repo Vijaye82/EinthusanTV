@@ -911,9 +911,9 @@ private fun TopNavigation(
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
-        if (!artworkMovie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(artworkMovie.backgroundUrl).crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
                 contentDescription = movie.title + " featured artwork",
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
@@ -1282,9 +1282,9 @@ private fun MovieDetails(
             .background(SurfaceDark, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
     ) {
-        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        if (!artworkMovie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(artworkMovie.backgroundUrl).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(455.dp),
