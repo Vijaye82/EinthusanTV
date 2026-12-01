@@ -77,6 +77,42 @@ class EinthusanCatalogRepository(
             if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
         }
 
+    /**
+     * Resolve a TMDB-listed YouTube trailer for the Home hero only. The service filters
+     * videos to Trailer/Teaser types, so the client never guesses from a title or URL.
+     */
+    suspend fun lookupTrailer(id: String, title: String, year: String, language: String): String? =
+        withContext(Dispatchers.IO) {
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank()) null else requestTrailer(id, title, year, language, serviceUrl)
+        }
+
+    private fun requestTrailer(id: String, title: String, year: String, language: String, serviceUrl: String): String? = runCatching {
+        val query = listOf(
+            "id" to id,
+            "title" to title,
+            "year" to year,
+            "language" to language
+        ).joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val connection = (URL("$serviceUrl/v1/artwork?$query").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5_000
+            readTimeout = 12_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw IllegalStateException("Trailer lookup HTTP $status")
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            JSONObject(body).optString("trailerId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
+
     private suspend fun enrichArtwork(movies: List<Movie>): List<Movie> {
         val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
         if (serviceUrl.isBlank() || movies.isEmpty()) return movies

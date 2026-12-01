@@ -91,6 +91,34 @@ async function findMovieStill(movieId, fallbackBackdropPath) {
   }
 }
 
+async function findMovieTrailer(movieId) {
+  try {
+    const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/videos");
+    url.searchParams.set("language", "en-US");
+    url.searchParams.set("include_video_language", "en,null");
+    const upstream = await fetch(url, {
+      headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!upstream.ok) throw new Error("TMDB video lookup failed with HTTP " + upstream.status);
+    const payload = await upstream.json();
+    const eligible = (Array.isArray(payload.results) ? payload.results : [])
+      .filter((video) => video && video.site === "YouTube" &&
+        (video.type === "Trailer" || video.type === "Teaser") &&
+        /^[A-Za-z0-9_-]{11}$/.test(String(video.key || "")));
+    // Never use featurettes, clips, fan edits, or unrelated video types.
+    eligible.sort((a, b) =>
+      (Number(Boolean(b.official)) - Number(Boolean(a.official))) ||
+      ((a.type === "Trailer" ? 0 : 1) - (b.type === "Trailer" ? 0 : 1)) ||
+      (Number(b.size || 0) - Number(a.size || 0))
+    );
+    return eligible[0]?.key || null;
+  } catch (error) {
+    console.warn("TMDB trailer lookup failed; retaining artwork", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 async function searchMovie(item) {
   const title = item.title.trim().slice(0, 160);
   const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
@@ -154,11 +182,17 @@ async function searchMovie(item) {
   // Prefer a high-quality frame/still from TMDB's dedicated movie images
   // collection. If no still is available, use the matched movie's standard
   // backdrop. A null result lets Android retain the Einthusan catalogue image.
-  const backdropPath = match ? await findMovieStill(match.id, match.backdrop_path) : null;
+  const [backdropPath, trailerId] = match
+    ? await Promise.all([
+      findMovieStill(match.id, match.backdrop_path),
+      findMovieTrailer(match.id),
+    ])
+    : [null, null];
   return {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
     backgroundUrl: backdropPath ? IMAGE_BASE + "/w1280" + backdropPath : null,
+    trailerId,
   };
 }
 
@@ -171,7 +205,7 @@ async function cachedLookup(item) {
   const lookup = searchMovie(item).then((value) => {
     // Cache only successful artwork matches. A no-match may be transient or
     // caused by an incomplete search and should be eligible for a fresh retry.
-    if (value.posterUrl || value.backgroundUrl) {
+    if (value.posterUrl || value.backgroundUrl || value.trailerId) {
       cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
       if (cache.size > 1000) cache.delete(cache.keys().next().value);
     }

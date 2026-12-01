@@ -572,6 +572,9 @@ private fun EinthusanTvApp() {
                                 movie = featuredMovie,
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
+                                onLookupTrailer = { movie ->
+                                    artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
+                                },
                                 playFocusRequester = homePlayFocusRequester
                             )
                         }
@@ -908,10 +911,44 @@ private fun TopNavigation(
 }
 
 @Composable
-private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
+private fun FeaturedHero(
+    movie: CatalogMovie,
+    onPlay: () -> Unit,
+    onDetails: () -> Unit,
+    onLookupTrailer: suspend (CatalogMovie) -> String?,
+    playFocusRequester: FocusRequester? = null
+) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
-        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+    var heroHasFocus by remember(movie.id) { mutableStateOf(false) }
+    var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
+    var trailerFailed by remember(movie.id) { mutableStateOf(false) }
+
+    // The artwork is always the initial frame. Only fetch after the hero receives focus,
+    // wait five seconds, and discard the preview as soon as focus leaves the hero group.
+    LaunchedEffect(movie.id, heroHasFocus) {
+        if (heroHasFocus) {
+            delay(5_000L)
+            val candidate = runCatching { onLookupTrailer(movie) }.getOrNull()
+            if (!candidate.isNullOrBlank() && !trailerFailed) trailerId = candidate
+        } else {
+            trailerId = null
+            trailerFailed = false
+        }
+    }
+
+    Box(
+        Modifier.fillMaxWidth().fillMaxHeight()
+            .focusGroup()
+            .onFocusChanged { heroHasFocus = it.hasFocus }
+            .background(SurfaceDark, RoundedCornerShape(13.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
+    ) {
+        if (trailerId != null && !trailerFailed) {
+            FeaturedYouTubeTrailer(
+                videoId = trailerId!!,
+                onPlaybackError = { trailerFailed = true; trailerId = null }
+            )
+        } else if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
                 contentDescription = movie.title + " featured artwork",

@@ -26,6 +26,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
+- Home featured hero trailer preview: focus-triggered five-second delay, TMDB-selected YouTube Trailer/Teaser lookup, artwork fallback, and teardown when focus leaves the hero. Audible autoplay remains device/policy dependent and requires Fire TV / Thomson Google TV testing.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
@@ -36,11 +37,13 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Movie-details viewport/focus work and UHD availability caching/checking.
 
 ## Next steps
-1. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured. The latest APK build used the default service URL, but CI success does not verify the external service or TMDB responses.
-2. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
-3. Continue refining D-pad focus states and remote navigation across home shelves, navigation and movie details without disrupting existing focus paths.
-4. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback on an Amazon Fire TV Stick and Thomson Google TV Stick.
-5. Capture real device screenshots and keep this handover current.
+1. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured, then verify a known TMDB match returns an eligible YouTube trailer.
+2. Test audible autoplay, focus-loss stop/disposal, and artwork fallback on Amazon Fire TV Stick and Thomson Google TV Stick.
+3. Confirm YouTube embed playback/policy compatibility on both devices before considering a merge to main. The latest APK build used the default service URL, but CI success does not verify the external service or TMDB responses.
+4. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
+5. Continue refining D-pad focus states and remote navigation across home shelves, navigation and movie details without disrupting existing focus paths.
+6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
+7. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
 - Build #298 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm runtime service availability, live Einthusan sign-in or stream playback.
