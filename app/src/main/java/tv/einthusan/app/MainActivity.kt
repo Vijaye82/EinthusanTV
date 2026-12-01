@@ -264,6 +264,34 @@ private fun EinthusanTvApp() {
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
+    // UHD availability is cached per Einthusan ID + language. Unknown entries remain
+    // eligible for a background scan or an on-demand check when their details are opened.
+    val uhdAvailability = remember {
+        val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+        val stored = runCatching { JSONObject(prefs.getString("uhd_availability", "{}") ?: "{}") }.getOrNull()
+        val now = System.currentTimeMillis()
+        buildMap {
+            stored?.keys()?.forEach { key ->
+                val item = stored.optJSONObject(key) ?: return@forEach
+                val checkedAt = item.optLong("checkedAt", 0L)
+                if (checkedAt > 0L && now - checkedAt < 7L * 24L * 60L * 60L * 1000L) {
+                    put(key, item.optBoolean("available"))
+                }
+            }
+        }.toMutableMap()
+    }
+    var uhdAvailabilityState by remember { mutableStateOf(uhdAvailability.toMap()) }
+    fun saveUhdAvailability(key: String, available: Boolean) {
+        val updated = uhdAvailabilityState.toMutableMap().apply { put(key, available) }
+        uhdAvailabilityState = updated
+        val json = JSONObject()
+        updated.forEach { (entryKey, value) ->
+            json.put(entryKey, JSONObject().put("available", value).put("checkedAt", System.currentTimeMillis()))
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString("uhd_availability", json.toString()).apply()
+    }
+
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
     val recentEntryFocus = remember { FocusRequester() }
@@ -354,6 +382,43 @@ private fun EinthusanTvApp() {
         while (true) {
             delay(30L * 60L * 1000L)
             refreshCatalogue()
+        }
+    }
+
+
+    // Gradually pre-check the 30 most popular titles (highest catalogue rating first,
+    // preserving source order for unrated/equal-rated titles). Two checks are not run
+    // concurrently because each resolver creates a WebView and Einthusan should not be
+    // flooded with requests. Results survive app restarts for seven days.
+    LaunchedEffect(catalogueMovies, accountState) {
+        if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
+        val popular = catalogueMovies.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })
+            .map { it.value }
+            .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
+            .take(30)
+        for (movie in popular) {
+            val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+            if (uhdAvailabilityState.containsKey(key)) continue
+            val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(
+                    PlaybackRequest(
+                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                        movie.language.lowercase(),
+                        PlaybackRequest.Quality.UHD
+                    )
+                )
+            }
+            val available = when (result) {
+                is PlaybackResult.Ready -> result.sources.any { it.label.equals("UHD", true) }
+                is PlaybackResult.Unavailable -> !result.message.contains("busy", true) &&
+                    !result.message.contains("capacity", true) &&
+                    !result.message.contains("rate-limit", true) &&
+                    !result.message.contains("try again", true)
+                else -> null
+            }
+            if (available != null) saveUhdAvailability(key, available)
+            delay(1_500L)
         }
     }
 
@@ -511,6 +576,10 @@ private fun EinthusanTvApp() {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
+                            cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
+                            onUhdAvailability = { available ->
+                                saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
+                            },
                             onBack = { selectedMovie = null },
                             quality = selectedPlaybackQuality,
                             onQualityChange = { selectedPlaybackQuality = it },
@@ -836,24 +905,35 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
-    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(null) }
+    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
 
-    // Check UHD in the background while the details page is usable. Bound the wait so
-    // an unresponsive player page cannot leave the availability indicator spinning forever.
-    LaunchedEffect(movie.id) {
-        uhdAvailable = null
-        val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
-            EinthusanPlaybackRepository(accountRepository).resolve(
-                PlaybackRequest(
-                    movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                    movie.language.lowercase(),
-                    PlaybackRequest.Quality.UHD
+    // Use the background cache immediately. If this title has not been scanned yet,
+    // retain the existing on-demand check and save its result for future visits.
+    LaunchedEffect(movie.id, cachedUhdAvailability) {
+        if (cachedUhdAvailability != null) {
+            uhdAvailable = cachedUhdAvailability
+        } else {
+            uhdAvailable = null
+            val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(
+                    PlaybackRequest(
+                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                        movie.language.lowercase(),
+                        PlaybackRequest.Quality.UHD
+                    )
                 )
-            )
+            }
+            val available = when (result) {
+                is PlaybackResult.Ready -> result.sources.any { it.label.equals("UHD", true) }
+                is PlaybackResult.Unavailable -> !result.message.contains("busy", true) &&
+                    !result.message.contains("capacity", true) &&
+                    !result.message.contains("rate-limit", true) &&
+                    !result.message.contains("try again", true)
+                else -> null
+            }
+            uhdAvailable = available
+            if (available != null) onUhdAvailability(available)
         }
-        uhdAvailable = (result as? PlaybackResult.Ready)?.sources?.any {
-            it.label.equals("UHD", true)
-        } == true
     }
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
@@ -1167,6 +1247,7 @@ private fun QualityPlayButton(
 @Composable
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
+    cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
     onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
