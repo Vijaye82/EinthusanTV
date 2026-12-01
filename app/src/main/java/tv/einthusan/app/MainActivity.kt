@@ -328,6 +328,7 @@ private fun EinthusanTvApp() {
     val myListNavFocus = remember { FocusRequester() }
     val signInNavFocus = remember { FocusRequester() }
     val signInEmailFocus = remember { FocusRequester() }
+    val settingsEntryFocus = remember { FocusRequester() }
     val signInPasswordFocus = remember { FocusRequester() }
     val signInSubmitFocus = remember { FocusRequester() }
     val detailsBackFocus = remember { FocusRequester() }
@@ -468,7 +469,7 @@ private fun EinthusanTvApp() {
         }
     }
 
-    LaunchedEffect(selectedMovie) {
+    LaunchedEffect(selectedMovie, playerOpen) {
         if (selectedMovie != null && !playerOpen) {
             // Details always begin at the top of the content viewport, not at the
             // previous Home shelf scroll position.
@@ -480,10 +481,14 @@ private fun EinthusanTvApp() {
         }
     }
 
-    LaunchedEffect(selectedMovie, playerOpen, returnFocusKey) {
-        if (selectedMovie == null && !playerOpen && returnFocusKey != null) {
+    LaunchedEffect(selectedMovie, playerOpen, returnFocusKey, page, introVisible) {
+        if (selectedMovie == null && !playerOpen && !introVisible) {
             delay(220)
-            movieFocusRequesters[returnFocusKey!!]?.let { runCatching { it.requestFocus() } }
+            if (returnFocusKey != null) {
+                movieFocusRequesters[returnFocusKey!!]?.let { runCatching { it.requestFocus() } }
+            } else if (page == "HOME") {
+                runCatching { homePlayFocusRequester.requestFocus() }
+            }
         }
     }
 
@@ -554,7 +559,7 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: exploreLanguageEntryFocus,
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
-                        detailsEntryFocus ?: signInEmailFocus)
+                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
                             // Movie details are a single-screen TV layout: don't let focus
@@ -693,6 +698,7 @@ private fun EinthusanTvApp() {
                                 }
                             },
                             onHome = { page = "HOME" },
+                            entryFocus = settingsEntryFocus,
                             onClearTemporaryFiles = {
                                 context.cacheDir.listFiles()?.filter {
                                     it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
@@ -1470,6 +1476,7 @@ private fun SettingsPage(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onHome: () -> Unit,
+    entryFocus: FocusRequester,
     onClearTemporaryFiles: () -> Unit
 ) {
     PageHeading("Settings", "Manage your account and EinthusanTV")
@@ -1509,7 +1516,7 @@ private fun SettingsPage(
         Text("STORAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
         Text("Temporary update files", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        SecondaryButton("Clear temporary files", onClearTemporaryFiles)
+        SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = entryFocus)
         Divider(color = Color.White.copy(alpha = 0.08f))
         Text("ABOUT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
         Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
