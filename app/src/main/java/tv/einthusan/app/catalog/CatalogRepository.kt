@@ -98,8 +98,10 @@ class EinthusanCatalogRepository(
         }
         val connection = (URL("$serviceUrl/v1/artwork?$query").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 5_000
-            readTimeout = 12_000
+            connectTimeout = 10_000
+            // TMDB performs locale + English searches and then fetches artwork and videos.
+            // Allow for cold starts and upstream latency instead of silently dropping previews.
+            readTimeout = 60_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
         }
