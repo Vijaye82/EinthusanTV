@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
-private class TrailerPlaybackBridge(private val onError: () -> Unit) {
+private class TrailerPlaybackBridge(private val onError: (Int) -> Unit) {
     @JavascriptInterface
     fun onPlayerError(errorCode: Int) {
         Log.e("EinthusanTrailer", "YouTube IFrame player error: $errorCode")
-        Handler(Looper.getMainLooper()).post { onError() }
+        Handler(Looper.getMainLooper()).post { onError(errorCode) }
     }
 
     @JavascriptInterface
@@ -38,7 +38,7 @@ private class TrailerPlaybackBridge(private val onError: () -> Unit) {
 @Composable
 internal fun FeaturedYouTubeTrailer(
     videoId: String,
-    onPlaybackError: () -> Unit,
+    onPlaybackError: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -64,7 +64,7 @@ internal fun FeaturedYouTubeTrailer(
                   function onYouTubeIframeAPIReady() {
                     player = new YT.Player('player', {
                       width: '100%', height: '100%', videoId: '$videoId',
-                      playerVars: {autoplay:1, mute:1, controls:0, playsinline:1, rel:0, fs:0, modestbranding:1},
+                      playerVars: {autoplay:1, mute:1, controls:0, playsinline:1, rel:0, fs:0, modestbranding:1, origin:'https://www.youtube.com'},
                       events: {
                         onReady: function(event) {
                           event.target.mute();
