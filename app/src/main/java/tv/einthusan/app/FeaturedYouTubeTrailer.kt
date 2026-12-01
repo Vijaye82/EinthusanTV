@@ -3,6 +3,7 @@ package tv.einthusan.app
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -17,7 +18,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 private class TrailerPlaybackBridge(private val onError: () -> Unit) {
     @JavascriptInterface
     fun onPlayerError(errorCode: Int) {
+        Log.e("EinthusanTrailer", "YouTube IFrame player error: $errorCode")
         Handler(Looper.getMainLooper()).post { onError() }
+    }
+
+    @JavascriptInterface
+    fun onAutoplayBlocked() {
+        Log.w("EinthusanTrailer", "YouTube blocked automatic preview playback")
     }
 }
 
@@ -65,6 +72,9 @@ internal fun FeaturedYouTubeTrailer(
                         },
                         onError: function(event) {
                           if (window.EinthusanTrailer) window.EinthusanTrailer.onPlayerError(event.data);
+                        },
+                        onAutoplayBlocked: function() {
+                          if (window.EinthusanTrailer) window.EinthusanTrailer.onAutoplayBlocked();
                         }
                       }
                     });
