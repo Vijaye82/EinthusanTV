@@ -40,16 +40,17 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
 
 ## Next steps
-1. Install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
+1. After UHD performance workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
 2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
 3. Re-test the hero return-to-top behaviour after the scroll coordination change; check that the full top edge remains visible after moving down and back up.
 4. Inspect Android logs for `EinthusanTrailer` messages after a failed preview. The Render `/health` response confirmed `tmdbConfigured:true`; a diagnostic artwork lookup returned a valid poster, background and 11-character YouTube trailer ID. This verifies API lookup, not embedded WebView playback. Standalone YouTube plays on the user's stick but requires pressing Play.
 5. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
 6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
-7. Capture real device screenshots and keep this handover current.
+7. Verify focus-triggered UHD checks, cache hits, background priority order and the server-rendered fast path on a signed-in device; compare timing with the previous resolver.
+8. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
-- Build #316 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
+- Build #318 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
 - Latest focus-scroll change removes the competing scroll animation previously launched from the hero focus callback; explicit D-pad Up handlers now wait for Compose focus/bring-into-view to settle before restoring scroll position zero.
 - Trailer player now logs YouTube IFrame error codes and `onAutoplayBlocked` events to Android logcat to distinguish embed restrictions from lookup failures.
 - Commits `acf8a2ec`, `410b2c07`, `b587519b` and `d6272a74` add/refine focus routing and focus restoration. Build #304 verifies the corrected Compose implementation compiles; actual navigation still requires physical-device testing.
@@ -58,7 +59,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Direct playback still needs real account/session testing.
 - Auto and HD use the standard watch route; UHD adds the UHD request option. Do not assume Auto and HD are distinct stream variants without verification.
 - Stable signing secrets are needed for reliable in-place APK updates; otherwise CI uses a debug-signed APK.
-- UHD availability is now conservative: only a confirmed source labelled UHD enables the option; transient failures remain unknown, old schema-1 cache entries are ignored, and generic HLS fallback is no longer labelled UHD. Some genuine UHD delivered only through HLS may therefore not be advertised until resolution can be verified.
+- UHD availability is conservative: only a confirmed source labelled UHD enables the option; transient failures remain unknown, old schema-1 cache entries are ignored, and generic HLS fallback is no longer labelled UHD. Some genuine UHD delivered only through HLS may therefore not be advertised until resolution can be verified.
+- UHD check improvements in progress: focused movie cards in Home/Movies trigger a debounced on-demand check; background scanning prioritises saved titles, newer releases and higher-rated titles and expands from 30 to 60 titles; cached results continue to display immediately and are retained for seven days; duplicate checks are guarded by an in-flight map and checks remain serial.
+- Resolver fast path: UHD requests first make a short-timeout HTTP probe for a server-rendered `#download-content` direct MP4 URL. A positively identified UHD MP4 returns immediately without creating a WebView. If the probe times out or finds no direct UHD link, the existing WebView and AJAX/HLS resolver path remains the fallback. This fast path has not yet been runtime-verified against Einthusan.
 - Live artwork service validation is defined in `.github/workflows/validate-live-artwork.yml`; APK builds run through `.github/workflows/android-tv-apk.yml`.
 
 ## Working agreement
