@@ -331,15 +331,17 @@ class EinthusanAccountRepository(
                 // in their server-rendered HTML. This avoids starting a WebView and waiting
                 // for page JavaScript when Einthusan has already supplied the direct link.
                 if (quality == PlaybackRequest.Quality.UHD) {
-                    val fastHtml = request(
-                        "GET",
-                        "/movie/watch/$encodedMovieId/?lang=$safeLanguage&uhd=true",
-                        "$baseUrl/",
-                        connectTimeoutMs = 3_500,
-                        readTimeoutMs = 3_500
-                    )
+                    val fastHtml = runCatching {
+                        request(
+                            "GET",
+                            "/movie/watch/$encodedMovieId/?lang=$safeLanguage&uhd=true",
+                            "$baseUrl/",
+                            connectTimeoutMs = 3_500,
+                            readTimeoutMs = 3_500
+                        )
+                    }.getOrDefault("")
                     val anchor = Regex(
-                        """<[^>]+\\bid=["']download-content["'][^>]*>""",
+                        """<[^>]+\bid=["']download-content["'][^>]*>""",
                         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
                     ).find(fastHtml)?.value
                     val href = anchor?.let {
