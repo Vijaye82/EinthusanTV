@@ -834,6 +834,26 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
+    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(null) }
+
+    // Check UHD in the background while the details page is usable. Bound the wait so
+    // an unresponsive player page cannot leave the availability indicator spinning forever.
+    LaunchedEffect(movie.id) {
+        uhdAvailable = null
+        val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+            EinthusanPlaybackRepository(accountRepository).resolve(
+                PlaybackRequest(
+                    movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                    movie.language.lowercase(),
+                    PlaybackRequest.Quality.UHD
+                )
+            )
+        }
+        uhdAvailable = (result as? PlaybackResult.Ready)?.sources?.any {
+            it.label.equals("UHD", true)
+        } == true
+    }
+
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
         if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
@@ -1214,12 +1234,16 @@ private fun MovieDetails(
                         onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() },
                         focusRequester = playFocus
                     )
-                    QualityPlayButton(
-                        label = "Play",
-                        badgeRes = R.drawable.quality_uhd_badge,
-                        contentDescription = "4K Ultra HD",
-                        onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
-                    )
+                    if (uhdAvailable == true) {
+                        QualityPlayButton(
+                            label = "Play",
+                            badgeRes = R.drawable.quality_uhd_badge,
+                            contentDescription = "4K Ultra HD",
+                            onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
+                        )
+                    } else if (uhdAvailable == null) {
+                        Text("Checking UHD…", color = TextMuted, fontSize = 11.sp)
+                    }
                     SecondaryButton(
                         if (saved) "♥  In My List" else "+  My List",
                         onToggleSaved,
