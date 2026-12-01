@@ -1069,14 +1069,34 @@ private fun PageHeading(title: String, subtitle: String) {
 @Composable
 private fun FilterChips(options: List<String>, selected: String, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstChipFocusRequester: FocusRequester? = null, onUpPressed: (() -> Unit)? = null, onSelect: (String) -> Unit) {
     LazyRow(modifier = Modifier.focusGroup().onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && onUpPressed != null) {
-            onUpPressed()
-            true
-        } else false
+        if (event.type != KeyEventType.KeyDown) {
+            false
+        } else {
+            when (event.key) {
+                Key.DirectionUp -> {
+                    if (onUpPressed != null) {
+                        onUpPressed()
+                        true
+                    } else {
+                        upEntryFocus?.let { requester ->
+                            runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                        } ?: false
+                    }
+                }
+                Key.DirectionDown -> {
+                    downEntryFocus?.let { requester ->
+                        // The destination may be in a lazy/off-screen section. If it is not
+                        // attached yet, leave focus unchanged rather than throwing.
+                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                    } ?: false
+                }
+                else -> false
+            }
+        }
     }, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 3.dp)) {
         itemsIndexed(options) { index, option ->
             val requester = if (index == 0) firstChipFocusRequester else null
-            ChoiceChip(option, selected == option, onClick = { onSelect(option) }, focusRequester = requester, upEntryFocus = upEntryFocus, downEntryFocus = downEntryFocus)
+            ChoiceChip(option, selected == option, onClick = { onSelect(option) }, focusRequester = requester)
         }
     }
 }
@@ -1708,7 +1728,7 @@ private fun NavButton(
 }
 
 @Composable
-private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focusRequester: FocusRequester? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null) {
+private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focusRequester: FocusRequester? = null) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.085f else 1f,
