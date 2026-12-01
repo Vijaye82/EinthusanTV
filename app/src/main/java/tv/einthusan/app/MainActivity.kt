@@ -581,6 +581,7 @@ private fun EinthusanTvApp() {
                         ) {
                             FeaturedHero(
                                 movie = featuredMovie,
+                                onHeroFocus = { scope.launch { homeContentScrollState.animateScrollTo(0) } },
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                 onLookupTrailer = { movie ->
@@ -934,6 +935,7 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(
     movie: CatalogMovie,
+    onHeroFocus: () -> Unit,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
@@ -977,7 +979,11 @@ private fun FeaturedHero(
                     }
                 }
             }
-            .onFocusChanged { heroHasFocus = it.hasFocus }
+            .onFocusChanged { state ->
+                val wasFocused = heroHasFocus
+                heroHasFocus = state.hasFocus
+                if (state.hasFocus && !wasFocused) onHeroFocus()
+            }
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
     ) {
