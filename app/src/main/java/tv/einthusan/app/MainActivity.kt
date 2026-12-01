@@ -1607,7 +1607,8 @@ private fun PrimaryButton(
 @Composable
 private fun SecondaryButton(
     label: String, onClick: () -> Unit, compact: Boolean = false,
-    focusRequester: FocusRequester? = null, leftFocus: FocusRequester? = null, rightFocus: FocusRequester? = null
+    focusRequester: FocusRequester? = null, leftFocus: FocusRequester? = null, rightFocus: FocusRequester? = null,
+    modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
@@ -1617,7 +1618,7 @@ private fun SecondaryButton(
     )
     Button(
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .border(
