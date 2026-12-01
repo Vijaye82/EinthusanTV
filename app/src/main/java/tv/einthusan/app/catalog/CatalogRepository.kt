@@ -71,6 +71,12 @@ class EinthusanCatalogRepository(
      * token stays on the service; the TV app sends title metadata and receives image URLs only.
      * A catalogue refresh looks up at most 40 entries, with four requests in flight.
      */
+    suspend fun lookupArtwork(id: String, title: String, year: String, language: String): Pair<String?, String?>? =
+        withContext(Dispatchers.IO) {
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
+        }
+
     private suspend fun enrichArtwork(movies: List<Movie>): List<Movie> {
         val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
         if (serviceUrl.isBlank() || movies.isEmpty()) return movies
@@ -83,7 +89,7 @@ class EinthusanCatalogRepository(
         val artworkById = runCatching {
             coroutineScope {
                 candidates.map { movie ->
-                    async(Dispatchers.IO) { movie.id to requestArtwork(movie, serviceUrl) }
+                    async(Dispatchers.IO) { movie.id to requestArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language, serviceUrl) }
                 }.awaitAll().mapNotNull { (id, artwork) ->
                     artwork?.let { id to it }
                 }.toMap()
@@ -99,12 +105,12 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun requestArtwork(movie: Movie, serviceUrl: String): Pair<String?, String?>? = runCatching {
+    private fun requestArtwork(id: String, title: String, year: String, language: String, serviceUrl: String): Pair<String?, String?>? = runCatching {
         val query = listOf(
-            "id" to movie.id,
-            "title" to movie.title,
-            "year" to (movie.year?.toString() ?: ""),
-            "language" to movie.language
+            "id" to id,
+            "title" to title,
+            "year" to year,
+            "language" to language
         ).joinToString("&") { (key, value) ->
             "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
