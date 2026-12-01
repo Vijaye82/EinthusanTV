@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -405,30 +406,55 @@ private fun EinthusanTvApp() {
     }
 
 
-    // Gradually pre-check the 30 most popular titles (highest catalogue rating first,
-    // preserving source order for unrated/equal-rated titles). Two checks are not run
-    // concurrently because each resolver creates a WebView and Einthusan should not be
-    // flooded with requests. Results survive app restarts for seven days.
-    LaunchedEffect(catalogueMovies, accountState) {
+    // Focused titles are checked immediately; the background queue then prioritises
+    // saved titles, recent releases and catalogue popularity. Keep checks serial because
+    // each resolver may create a WebView and Einthusan should not be flooded.
+    val uhdCheckInFlight = remember { mutableStateMapOf<String, Boolean>() }
+    fun startUhdCheck(movie: CatalogMovie, debounceMs: Long = 450L) {
+        val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+        if (uhdAvailabilityState.containsKey(key) || uhdCheckInFlight.containsKey(key) ||
+            accountState !is AccountState.SignedIn) return
+        uhdCheckInFlight[key] = true
+        scope.launch {
+            try {
+                if (debounceMs > 0) delay(debounceMs)
+                if (uhdAvailabilityState.containsKey(key)) return@launch
+                val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
+                    EinthusanPlaybackRepository(accountRepository).resolve(
+                        PlaybackRequest(
+                            movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                            movie.language.lowercase(),
+                            PlaybackRequest.Quality.UHD
+                        )
+                    )
+                }
+                val available = classifyUhdAvailability(result)
+                if (available != null) saveUhdAvailability(key, available)
+            } finally {
+                uhdCheckInFlight.remove(key)
+            }
+        }
+    }
+
+    LaunchedEffect(catalogueMovies, accountState, favourites) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        val popular = catalogueMovies.withIndex()            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })            .map { it.value }
+        val queued = catalogueMovies.withIndex()
+            .sortedWith(
+                compareByDescending<IndexedValue<CatalogMovie>> { it.value.title in favourites }
+                    .thenByDescending { it.value.year.toIntOrNull() ?: 0 }
+                    .thenByDescending { it.value.rating ?: -1.0 }
+                    .thenBy { it.index }
+            )
+            .map { it.value }
             .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
-            .take(30)
-        for (movie in popular) {
+            .take(60)
+        for (movie in queued) {
             val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
             if (uhdAvailabilityState.containsKey(key)) continue
-            val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
-                EinthusanPlaybackRepository(accountRepository).resolve(
-                    PlaybackRequest(
-                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                        movie.language.lowercase(),
-                        PlaybackRequest.Quality.UHD
-                    )
-                )
-            }
-            val available = classifyUhdAvailability(result)
-            if (available != null) saveUhdAvailability(key, available)
-            delay(1_500L)
+            if (uhdCheckInFlight.containsKey(key)) continue
+            startUhdCheck(movie, debounceMs = 0L)
+            while (uhdCheckInFlight.containsKey(key)) delay(250L)
+            delay(350L)
         }
     }
 
@@ -802,12 +828,14 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus)
+                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
+                                    onMovieFocused = { startUhdCheck(it) })
                                 ShelfHeading("Explore by genre", "Choose a mood for your next movie")
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus)                            }
+                                }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                    onMovieFocused = { startUhdCheck(it) })                            }
                         }
                     }
                     }
@@ -1153,7 +1181,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -1208,14 +1236,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) })
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -1237,7 +1265,10 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                 if (focused) Color.White else Color.White.copy(alpha = 0.18f),
                 RoundedCornerShape(11.dp)
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
