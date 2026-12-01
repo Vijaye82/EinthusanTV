@@ -64,6 +64,33 @@ function isRateLimited(ip) {
   return bucket.count > 60;
 }
 
+async function findMovieStill(movieId, fallbackBackdropPath) {
+  try {
+    const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/images");
+    // Null-language images are international/unlabelled stills; English images
+    // are also eligible. These are actual movie backdrops rather than posters.
+    url.searchParams.set("include_image_language", "en,null");
+    const upstream = await fetch(url, {
+      headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!upstream.ok) throw new Error("TMDB image lookup failed with HTTP " + upstream.status);
+    const payload = await upstream.json();
+    const stills = Array.isArray(payload.backdrops) ? payload.backdrops : [];
+    const best = stills
+      .filter((image) => image && image.file_path && Number(image.width) >= 1000 && Number(image.height) >= 500)
+      .sort((a, b) =>
+        (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0) ||
+        (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0) ||
+        (Number(b.width) || 0) - (Number(a.width) || 0)
+      )[0];
+    return best?.file_path || fallbackBackdropPath || null;
+  } catch (error) {
+    console.warn("TMDB still lookup failed; using search backdrop fallback", error instanceof Error ? error.message : error);
+    return fallbackBackdropPath || null;
+  }
+}
+
 async function searchMovie(item) {
   const title = item.title.trim().slice(0, 160);
   const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
@@ -124,10 +151,14 @@ async function searchMovie(item) {
     })),
     matched: Boolean(match),
   }));
+  // Prefer a high-quality frame/still from TMDB's dedicated movie images
+  // collection. If no still is available, use the matched movie's standard
+  // backdrop. A null result lets Android retain the Einthusan catalogue image.
+  const backdropPath = match ? await findMovieStill(match.id, match.backdrop_path) : null;
   return {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
-    backgroundUrl: match?.backdrop_path ? IMAGE_BASE + "/w1280" + match.backdrop_path : null,
+    backgroundUrl: backdropPath ? IMAGE_BASE + "/w1280" + backdropPath : null,
   };
 }
 
