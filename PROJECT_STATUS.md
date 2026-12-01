@@ -1,47 +1,58 @@
 # EinthusanTV — Project Handover
 
-_Automatically refreshed by the Android TV APK build workflow._
+_Development handover for the active feature branch. The Android TV APK workflow refreshes this file automatically on `main`; feature-branch checkpoints are maintained manually._
 
 ## Repository
 - GitHub: https://github.com/Vijaye82/EinthusanTV
-- Main branch: `main`
+- Production/default branch: `main`
+- Active development branch: `feature/live-artwork-service`
 - App: Kotlin / Jetpack Compose streaming-stick application
 - Primary target devices: Amazon Fire TV Stick (Fire OS) and Thomson Google TV Stick (Google TV)
 - No Hisense television-specific implementation or testing is assumed
+- The active feature branch contains work newer than the main branch and has not been merged into `main`.
 
-## Latest build checkpoint
-- Workflow run: #282
-- Build result: failure
-- Source commit: 1a60a553fd6dd2a8744c8e529588f7481da02f5f
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/46467105376
-- APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
+## Latest verified development build
+- Workflow: Android TV APK
+- Run: #298 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46594134554
+- Source commit: `03e3e1faaa67ca12048b49e692519d077ff90356`
+- Commit: Fix artwork binding on movie details background
+- APK artifact: `EinthusanTV-preview-apk` (about 13.4 MB; uploaded successfully)
+- Previous run #297 failed during Kotlin compilation because `FeaturedHero` referenced an out-of-scope `artworkMovie`; commit #298 corrected the hero and details artwork references and the subsequent build passed.
+- Main branch remains at build #284 (success), source commit `8b4c9c86d22e20dcd84e86662291bd7705882627`. Do not describe feature-branch changes as merged into main.
 
 ## Current direction
-Netflix-inspired TV presentation while retaining Einthusan branding, features and Android TV / Fire TV remote usability.
+Netflix-inspired TV presentation while retaining Einthusan branding, existing features and Android TV / Fire TV remote usability.
 
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
-- Initial Netflix-inspired refresh: dark surfaces, red accent, featured hero banner, horizontal shelves and taller posters.
+- Dark surfaces, Einthusan red accent, featured hero banner, horizontal shelves and taller posters.
+- HD/UHD playback selection and corrected playback badge artwork.
+- Live TMDB artwork API in `services/artwork-api`, with the TMDB token kept on the service rather than in the APK.
+- Catalogue artwork enrichment (up to 40 titles per refresh, four concurrent lookups), on-demand lookup when movie details open, and fallback to Einthusan catalogue artwork.
+- Movie-details viewport/focus work and UHD availability caching/checking.
 
 ## Next steps
-1. Verify this build; inspect Actions logs if it fails.
-2. Refine D-pad focus states and remote navigation across the home screen and shelves.
-3. Test catalogue loading, sign-in and authorised playback on a Amazon Fire TV Stick and Thomson Google TV Stick.
-4. Capture real device screenshots.
-5. Keep this handover current as implementation and priorities change.
+1. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured. The latest APK build used the default service URL, but CI success does not verify the external service or TMDB responses.
+2. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
+3. Continue refining D-pad focus states and remote navigation across home shelves, navigation and movie details without disrupting existing focus paths.
+4. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback on an Amazon Fire TV Stick and Thomson Google TV Stick.
+5. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
-- CI success confirms compilation and packaging, not live Einthusan sign-in or stream playback.
+- Build #298 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm runtime service availability, live Einthusan sign-in or stream playback.
+- Render free web services can spin down; the first artwork lookup after inactivity may be delayed.
 - Direct playback still needs real account/session testing.
 - Auto and HD use the standard watch route; UHD adds the UHD request option. Do not assume Auto and HD are distinct stream variants without verification.
 - Stable signing secrets are needed for reliable in-place APK updates; otherwise CI uses a debug-signed APK.
+- Live artwork service validation is defined in `.github/workflows/validate-live-artwork.yml`; APK builds run through `.github/workflows/android-tv-apk.yml`.
 
 ## Working agreement
 - GitHub source and latest Actions runs are the source of truth.
 - Inspect current files, commits and build status before editing.
-- Make changes directly in the repository, commit them and verify the resulting build.
-- Update this file when priorities, implementation status or known issues change.
+- Make changes directly in the active development branch, commit them and verify the resulting build.
+- Keep feature-branch and main-branch checkpoints distinct until changes are merged.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
