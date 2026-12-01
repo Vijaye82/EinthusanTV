@@ -249,6 +249,12 @@ private fun EinthusanTvApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val accountRepository = remember { EinthusanAccountRepository(context.applicationContext) }
+    val artworkRepository = remember {
+        EinthusanCatalogRepository(
+            baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
+            artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
+        )
+    }
     var accountState by remember { mutableStateOf<AccountState>(AccountState.SignedOut) }
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
@@ -355,10 +361,7 @@ private fun EinthusanTvApp() {
         accountState = accountRepository.currentState()
 
         suspend fun refreshCatalogue() {
-            when (val result = EinthusanCatalogRepository(
-                baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
-                artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
-            ).loadHome()) {
+            when (val result = artworkRepository.loadHome()) {
                 is CatalogResult.Success -> {
                     catalogueMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
                         CatalogMovie(
@@ -577,6 +580,7 @@ private fun EinthusanTvApp() {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
+                            onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             onUhdAvailability = { available ->
                                 saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
@@ -907,9 +911,9 @@ private fun TopNavigation(
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
-        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        if (!artworkMovie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(artworkMovie.backgroundUrl).crossfade(true).build(),
                 contentDescription = movie.title + " featured artwork",
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
@@ -1217,18 +1221,35 @@ private fun QualityPlayButton(
 @Composable
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
+    onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
     onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
 ) {
-    var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
+    var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
+    var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
+    var uhdCheckTimedOut by remember(movie.id) { mutableStateOf(false) }
+    var uhdRetry by remember(movie.id) { mutableIntStateOf(0) }
+
+    // Look up this exact title when its details open, even when it falls outside
+    // the small home-page artwork enrichment batch.
+    LaunchedEffect(movie.id) {
+        val artwork = runCatching { onLookupArtwork(movie) }.getOrNull()
+        if (artwork != null && (artwork.first != null || artwork.second != null)) {
+            artworkMovie = movie.copy(
+                posterUrl = artwork.first ?: movie.posterUrl,
+                backgroundUrl = artwork.second ?: movie.backgroundUrl
+            )
+        }
+    }
 
     // Use the background cache immediately. If this title has not been scanned yet,
     // retain the existing on-demand check and save its result for future visits.
-    LaunchedEffect(movie.id, cachedUhdAvailability) {
-        if (cachedUhdAvailability != null) {
+    LaunchedEffect(movie.id, cachedUhdAvailability, uhdRetry) {
+        uhdCheckTimedOut = false
+        if (cachedUhdAvailability != null && uhdRetry == 0) {
             uhdAvailable = cachedUhdAvailability
         } else {
             uhdAvailable = null
@@ -1250,6 +1271,7 @@ private fun MovieDetails(
                 else -> null
             }
             uhdAvailable = available
+            uhdCheckTimedOut = available == null
             if (available != null) onUhdAvailability(available)
         }
     }
@@ -1284,7 +1306,7 @@ private fun MovieDetails(
             horizontalArrangement = Arrangement.spacedBy(30.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PosterArtwork(movie, Modifier.width(285.dp).height(400.dp))
+            PosterArtwork(artworkMovie, Modifier.width(285.dp).height(400.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
                 Text(movie.title, color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -1325,6 +1347,13 @@ private fun MovieDetails(
                             contentDescription = "4K Ultra HD",
                             onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
                         )
+                    } else if (uhdAvailable == null && uhdCheckTimedOut) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("UHD check timed out", color = Color(0xFFFFD166), fontSize = 10.sp)
+                            TextButton(onClick = { uhdRetry++ }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                                Text("Retry", color = Color.White, fontSize = 11.sp)
+                            }
+                        }
                     } else if (uhdAvailable == null) {
                         Text("Checking UHD…", color = TextMuted, fontSize = 11.sp)
                     }
