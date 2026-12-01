@@ -13,12 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Run: #300 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46627637795
-- Source commit: `8cd54b63833494fc81ef9de94478a9b6de273684`
-- Commit: Fix Compose context access for trailer WebView
-- APK artifact: `EinthusanTV-preview-apk` (uploaded successfully)
-- Run #299 failed because `LocalContext.current` was accessed inside a `remember` calculation in `FeaturedYouTubeTrailer.kt`; commit #300 corrected the Compose context access and the APK build, artifact upload and preview release passed.
+- Run: #304 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46694876795
+- Source commit: `d6272a7410001b1096e27c2f6bc5de2d07a1a80d`
+- Commit: Fix D-pad focus handler return values for Compose
+- APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
+- Runs #302 and #303 exposed a Compose callback return-type issue in newly added focus handlers; commit #304 corrected the handlers and the APK build, artifact upload and preview release passed.
 - Main branch remains at build #284 (success), source commit `8b4c9c86d22e20dcd84e86662291bd7705882627`. Do not describe feature-branch changes as merged into main.
 
 ## Current direction
@@ -35,20 +35,22 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Live TMDB artwork API in `services/artwork-api`, with the TMDB token kept on the service rather than in the APK.
 - Catalogue artwork enrichment (up to 40 titles per refresh, four concurrent lookups), on-demand lookup when movie details open, and fallback to Einthusan catalogue artwork.
 - Movie-details viewport/focus work and UHD availability caching/checking.
-- TV navigation refinement: filter-chip rows now explicitly route D-pad Up/Down to their configured neighbouring sections, with safe handling when a lazy/off-screen destination is not attached.
+- TV remote focus routing: filter rows connect vertically to neighbouring sections; top navigation has explicit horizontal and page-entry targets; the Home hero connects to navigation and the first shelf; movie details return Up to the active navigation item; Settings has a defined entry target.
+- Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
 
 ## Next steps
-1. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured, then verify a known TMDB match returns an eligible YouTube trailer.
-2. Test audible autoplay, focus-loss stop/disposal, and artwork fallback on Amazon Fire TV Stick and Thomson Google TV Stick.
-3. Confirm YouTube embed playback/policy compatibility on both devices before considering a merge to main. The latest APK build used the default service URL, but CI success does not verify the external service or TMDB responses.
-4. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
-5. Continue refining D-pad focus states across top navigation, movie shelves, Home hero and movie details; validate transitions on both target sticks.
+1. Install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
+2. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured, then verify a known TMDB match returns an eligible YouTube trailer.
+3. Test audible autoplay, focus-loss stop/disposal, and artwork fallback on both target sticks.
+4. Confirm YouTube embed playback/policy compatibility on both devices before considering a merge to main. CI success does not verify the external service or TMDB responses.
+5. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
 6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
 7. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
-- Build #300 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm runtime service availability, live Einthusan sign-in or stream playback.
-- Commit `acf8a2ec` adds explicit vertical D-pad routing between filter rows and their configured neighbouring sections. The next APK workflow must verify this Compose change compiles; remote behaviour still requires physical-device testing.
+- Build #304 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, runtime service availability, live Einthusan sign-in or stream playback.
+- Commits `acf8a2ec`, `410b2c07`, `b587519b` and `d6272a74` add/refine focus routing and focus restoration. Build #304 verifies the corrected Compose implementation compiles; actual navigation still requires physical-device testing.
+- Runs #302 and #303 failed on Compose focus-handler return types; #304 contains the fix and passed.
 - Render free web services can spin down; the first artwork lookup after inactivity may be delayed.
 - Direct playback still needs real account/session testing.
 - Auto and HD use the standard watch route; UHD adds the UHD request option. Do not assume Auto and HD are distinct stream variants without verification.
