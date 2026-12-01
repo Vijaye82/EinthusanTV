@@ -756,7 +756,8 @@ private fun EinthusanTvApp() {
                             }
                             MovieShelf(filtered, favourites, "movies", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                 favourites = if (title in favourites) favourites - title else favourites + title
-                            }, upEntryFocus = exploreYearEntryFocus, firstItemFocusRequester = exploreMoviesEntryFocus)
+                            }, upEntryFocus = exploreYearEntryFocus, firstItemFocusRequester = exploreMoviesEntryFocus,
+                                onMovieFocused = { startUhdCheck(it) })
                         }
                         else -> {
                             if (catalogueMovies.isEmpty()) {
