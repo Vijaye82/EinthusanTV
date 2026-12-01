@@ -1204,9 +1204,11 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
             itemsIndexed(movies, key = { _, movie -> movie.id }) { index, movie ->
                 val focusKey = shelfId + "|" + movie.id
                 val requester = remember(focusKey) {
-                    focusRequesters.getOrPut(focusKey) {                        if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
+                    focusRequesters.getOrPut(focusKey) {
+                        if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
-                }                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
+                }
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
             }
         }
     }
