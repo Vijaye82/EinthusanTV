@@ -586,18 +586,9 @@ private fun EinthusanTvApp() {
                         ) {
                             FeaturedHero(
                                 movie = featuredMovie,
-                                onHeroFocus = {
-                                    scope.launch {
-                                        // A focused child can trigger a second bring-into-view
-                                        // pass after the parent focus callback. Re-anchor after
-                                        // that layout pass so the complete hero remains visible.
-                                        homeContentScrollState.animateScrollTo(0)
-                                        delay(180)
-                                        homeContentScrollState.scrollTo(0)
-                                        delay(120)
-                                        homeContentScrollState.scrollTo(0)
-                                    }
-                                },
+                                // Scroll is coordinated by the explicit D-pad Up handlers below.
+                                // Do not launch a second scroll animation from the hero focus callback.
+                                onHeroFocus = {},
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                 onLookupTrailer = { movie ->
@@ -776,10 +767,12 @@ private fun EinthusanTvApp() {
                                                 // Then focus Play while it is already visible, avoiding
                                                 // Compose's abrupt automatic bring-into-view jump.
                                                 homeContentScrollState.animateScrollTo(0)
-                                                delay(100)
+                                                delay(180)
                                                 homePlayFocusRequester.requestFocus()
-                                                // Re-anchor after Compose's automatic bring-into-view for Play.
-                                                delay(100)
+                                                // Let Compose finish its focus/bring-into-view pass before
+                                                // applying the final top anchor. The hero callback itself
+                                                // deliberately does not start a competing scroll animation.
+                                                delay(350)
                                                 homeContentScrollState.scrollTo(0)
                                             }
                                         }
