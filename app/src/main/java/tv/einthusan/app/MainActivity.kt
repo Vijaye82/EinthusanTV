@@ -1000,6 +1000,7 @@ private fun FeaturedHero(
         } else {
             trailerId = null
             trailerFailed = false
+            trailerErrorCode = null
         }
     }
 
@@ -1079,7 +1080,6 @@ private fun FeaturedHero(
                     "Preview unavailable" + (trailerErrorCode?.let { " (YouTube error " + it + ")" } ?: "") + ". Select Watch Trailer to open it in YouTube.",
                     color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 1
                 )
-                if (trailerId != null) SecondaryButton("▶  Watch Trailer", { onWatchTrailer(trailerId!!) }, compact = true)
             }
         }
     }
