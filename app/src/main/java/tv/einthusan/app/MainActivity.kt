@@ -503,6 +503,7 @@ private fun EinthusanTvApp() {
             (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
             (director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
+    val hasContinueMovies = watchProgress.any { progress -> catalogueMovies.any { it.id == progress.movieId } }
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
@@ -536,6 +537,7 @@ private fun EinthusanTvApp() {
                 ) {
                     // Keep navigation outside the scrolling content so TV focus and long
                     // shelves can never push the app's primary navigation off-screen.
+                    val detailsEntryFocus = if (selectedMovie != null) detailsPlayFocus else null
                     TopNavigation(page, accountState is AccountState.SignedIn, { destination ->
                         page = destination
                         selectedMovie = null
@@ -548,7 +550,11 @@ private fun EinthusanTvApp() {
                             }
                         }
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
-                        homePlayFocusRequester, exploreLanguageEntryFocus, searchTitleFocus, myListEntryFocus, signInEmailFocus)
+                        detailsEntryFocus ?: homePlayFocusRequester,
+                        detailsEntryFocus ?: exploreLanguageEntryFocus,
+                        detailsEntryFocus ?: searchTitleFocus,
+                        detailsEntryFocus ?: myListEntryFocus,
+                        detailsEntryFocus ?: signInEmailFocus)
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
                             // Movie details are a single-screen TV layout: don't let focus
@@ -575,7 +581,9 @@ private fun EinthusanTvApp() {
                                 onLookupTrailer = { movie ->
                                     artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
                                 },
-                                playFocusRequester = homePlayFocusRequester
+                                playFocusRequester = homePlayFocusRequester,
+                                upFocusRequester = homeNavFocus,
+                                downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else languageFilterEntryFocus
                             )
                         }
                     }
@@ -598,7 +606,14 @@ private fun EinthusanTvApp() {
                             },
                             backFocus = detailsBackFocus,
                             playFocus = detailsPlayFocus,
-                            saveFocus = detailsSaveFocus
+                            saveFocus = detailsSaveFocus,
+                            upFocusRequester = when (page) {
+                                "MOVIES" -> moviesNavFocus
+                                "SEARCH" -> searchNavFocus
+                                "MY LIST" -> myListNavFocus
+                                "SIGN IN", "SETTINGS" -> signInNavFocus
+                                else -> homeNavFocus
+                            }
                         )
                     } else when (page) {
                         "SEARCH" -> SearchPage(
@@ -916,7 +931,9 @@ private fun FeaturedHero(
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
-    playFocusRequester: FocusRequester? = null
+    playFocusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null
 ) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
     var heroHasFocus by remember(movie.id) { mutableStateOf(false) }
@@ -939,6 +956,21 @@ private fun FeaturedHero(
     Box(
         Modifier.fillMaxWidth().fillMaxHeight()
             .focusGroup()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    when (event.key) {
+                        Key.DirectionUp -> upFocusRequester?.let { requester ->
+                            runCatching { requester.requestFocus() }.getOrDefault(false)
+                        } ?: false
+                        Key.DirectionDown -> downFocusRequester?.let { requester ->
+                            runCatching { requester.requestFocus() }.getOrDefault(false)
+                        } ?: false
+                        else -> false
+                    }
+                }
+            }
             .onFocusChanged { heroHasFocus = it.hasFocus }
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
@@ -1282,7 +1314,8 @@ private fun MovieDetails(
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
     onBack: () -> Unit, onPlay: () -> Unit,
-    onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
+    onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester,
+    upFocusRequester: FocusRequester
 ) {
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
@@ -1336,6 +1369,11 @@ private fun MovieDetails(
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 455.dp)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                    runCatching { upFocusRequester.requestFocus() }.getOrDefault(false)
+                } else false
+            }
             .background(SurfaceDark, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
     ) {
@@ -1712,6 +1750,21 @@ private fun NavButton(
                 shadowElevation = if (focused) 7f else 0f
                 shape = RoundedCornerShape(10.dp)
                 clip = false
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    val target = when (event.key) {
+                        Key.DirectionLeft -> leftFocus
+                        Key.DirectionRight -> rightFocus
+                        Key.DirectionDown -> downFocus
+                        else -> null
+                    }
+                    target?.let { requester ->
+                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                    } ?: false
+                }
             }
             // Use the filled focus state as the sole focus treatment. A second
             // modifier stroke on Material buttons creates a distracting double rim.
