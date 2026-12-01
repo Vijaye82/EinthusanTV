@@ -968,10 +968,10 @@ private fun FeaturedHero(
                 } else {
                     when (event.key) {
                         Key.DirectionUp -> upFocusRequester?.let { requester ->
-                            runCatching { requester.requestFocus() }.getOrDefault(false)
+                            runCatching { requester.requestFocus(); true }.getOrDefault(false)
                         } ?: false
                         Key.DirectionDown -> downFocusRequester?.let { requester ->
-                            runCatching { requester.requestFocus() }.getOrDefault(false)
+                            runCatching { requester.requestFocus(); true }.getOrDefault(false)
                         } ?: false
                         else -> false
                     }
@@ -1377,7 +1377,7 @@ private fun MovieDetails(
             .heightIn(min = 455.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                    runCatching { upFocusRequester.requestFocus() }.getOrDefault(false)
+                    runCatching { upFocusRequester.requestFocus(); true }.getOrDefault(false)
                 } else false
             }
             .background(SurfaceDark, RoundedCornerShape(18.dp))
@@ -1769,7 +1769,7 @@ private fun NavButton(
                         else -> null
                     }
                     target?.let { requester ->
-                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
                     } ?: false
                 }
             }
