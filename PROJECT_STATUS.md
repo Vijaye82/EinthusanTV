@@ -13,12 +13,13 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Run: #304 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46694876795
-- Source commit: `d6272a7410001b1096e27c2f6bc5de2d07a1a80d`
-- Commit: Fix D-pad focus handler return values for Compose
+- Latest APK workflow: #315 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46737436762
+- Source commit: `c409e3064e1783cb42a0c2412d393639f5eeed4c`
+- Commit: Do not label unverified HLS streams as UHD
+- Previous UHD classifier workflow: #314 — success, https://github.com/Vijaye82/EinthusanTV/actions/runs/46737422832
 - APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
-- Runs #302 and #303 exposed a Compose callback return-type issue in newly added focus handlers; commit #304 corrected the handlers and the APK build, artifact upload and preview release passed.
+- Builds #314 and #315 both passed, including APK packaging, artifact upload and preview release. Build #315 includes the conservative UHD/HLS labelling correction.
 - Main branch remains at build #284 (success), source commit `8b4c9c86d22e20dcd84e86662291bd7705882627`. Do not describe feature-branch changes as merged into main.
 
 ## Current direction
@@ -26,7 +27,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
-- Home featured hero trailer preview: focus-triggered five-second delay, TMDB-selected YouTube Trailer/Teaser lookup, artwork fallback, and teardown when focus leaves the hero. Audible autoplay remains device/policy dependent and requires Fire TV / Thomson Google TV testing.
+- Home featured hero trailer preview: focus-triggered five-second delay, TMDB-selected YouTube Trailer/Teaser lookup, artwork fallback, and teardown when focus leaves the hero. The embedded player now attempts muted autoplay to better comply with TV WebView autoplay restrictions; device playback still requires testing.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
@@ -40,21 +41,22 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Next steps
 1. Install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
-2. Verify the deployed Render artwork service at its `/health` endpoint and confirm its `TMDB_READ_ACCESS_TOKEN` is configured, then verify a known TMDB match returns an eligible YouTube trailer.
-3. Test audible autoplay, focus-loss stop/disposal, and artwork fallback on both target sticks.
-4. Confirm YouTube embed playback/policy compatibility on both devices before considering a merge to main. CI success does not verify the external service or TMDB responses.
+2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
+3. Test focus-loss stop/disposal and artwork fallback on both target sticks. Preview is intentionally muted; opening the full trailer in YouTube remains available for audio.
+4. Confirm YouTube embed playback/policy compatibility on both devices before considering a merge to main. The Render `/health` response confirmed `tmdbConfigured:true`; a diagnostic artwork lookup returned a valid poster, background and 11-character YouTube trailer ID. This verifies API lookup, not embedded WebView playback.
 5. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
 6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
 7. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
-- Build #304 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, runtime service availability, live Einthusan sign-in or stream playback.
+- Build #315 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
 - Commits `acf8a2ec`, `410b2c07`, `b587519b` and `d6272a74` add/refine focus routing and focus restoration. Build #304 verifies the corrected Compose implementation compiles; actual navigation still requires physical-device testing.
 - Runs #302 and #303 failed on Compose focus-handler return types; #304 contains the fix and passed.
 - Render free web services can spin down; the first artwork lookup after inactivity may be delayed.
 - Direct playback still needs real account/session testing.
 - Auto and HD use the standard watch route; UHD adds the UHD request option. Do not assume Auto and HD are distinct stream variants without verification.
 - Stable signing secrets are needed for reliable in-place APK updates; otherwise CI uses a debug-signed APK.
+- UHD availability is now conservative: only a confirmed source labelled UHD enables the option; transient failures remain unknown, old schema-1 cache entries are ignored, and generic HLS fallback is no longer labelled UHD. Some genuine UHD delivered only through HLS may therefore not be advertised until resolution can be verified.
 - Live artwork service validation is defined in `.github/workflows/validate-live-artwork.yml`; APK builds run through `.github/workflows/android-tv-apk.yml`.
 
 ## Working agreement
