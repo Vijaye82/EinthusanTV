@@ -91,11 +91,20 @@ async function findMovieStill(movieId, fallbackBackdropPath) {
   }
 }
 
-async function findMovieTrailer(movieId) {
+const VIDEO_LANGUAGE_CODES = {
+  tamil: "ta", telugu: "te", hindi: "hi", malayalam: "ml",
+  kannada: "kn", bengali: "bn", punjabi: "pa", marathi: "mr",
+};
+
+async function findMovieTrailer(movieId, movieLanguage) {
   try {
     const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/videos");
-    url.searchParams.set("language", "en-US");
-    url.searchParams.set("include_video_language", "en,null");
+    const videoLanguage = VIDEO_LANGUAGE_CODES[String(movieLanguage ?? "").toLowerCase()];
+    // Request the film's original regional-language trailers as well as English
+    // and language-neutral uploads. The previous en,null filter excluded most
+    // Tamil/Telugu/Hindi trailers before the app could attempt playback.
+    url.searchParams.set("language", videoLanguage ? videoLanguage + "-IN" : "en-US");
+    url.searchParams.set("include_video_language", [videoLanguage, "en", "null"].filter(Boolean).join(","));
     const upstream = await fetch(url, {
       headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
       signal: AbortSignal.timeout(8_000),
@@ -185,7 +194,7 @@ async function searchMovie(item) {
   const [backdropPath, trailerId] = match
     ? await Promise.all([
       findMovieStill(match.id, match.backdrop_path),
-      findMovieTrailer(match.id),
+      findMovieTrailer(match.id, item.language),
     ])
     : [null, null];
   return {
