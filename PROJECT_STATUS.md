@@ -40,14 +40,15 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
 
 ## Next steps
-1. After UHD performance workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
+1. After the combined UHD and trailer workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
 2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
 3. Re-test the hero return-to-top behaviour after the scroll coordination change; check that the full top edge remains visible after moving down and back up.
 4. Inspect Android logs for `EinthusanTrailer` messages after a failed preview. The Render `/health` response confirmed `tmdbConfigured:true`; a diagnostic artwork lookup returned a valid poster, background and 11-character YouTube trailer ID. This verifies API lookup, not embedded WebView playback. Standalone YouTube plays on the user's stick but requires pressing Play.
 5. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
 6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
 7. Verify focus-triggered UHD checks, cache hits, background priority order and the server-rendered fast path on a signed-in device; compare timing with the previous resolver.
-8. Capture real device screenshots and keep this handover current.
+8. Verify inset live trailer playback on both devices; if embedded playback fails, use the visible `Watch Trailer` action and report the displayed error code.
+9. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
 - Build #318 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
