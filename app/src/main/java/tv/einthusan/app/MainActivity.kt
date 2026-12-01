@@ -397,8 +397,7 @@ private fun EinthusanTvApp() {
     // flooded with requests. Results survive app restarts for seven days.
     LaunchedEffect(catalogueMovies, accountState) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        val popular = catalogueMovies.withIndex()            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })
-            .map { it.value }
+        val popular = catalogueMovies.withIndex()            .sortedWith(compareByDescending<IndexedValue<CatalogMovie>> { it.value.rating ?: -1.0 }.thenBy { it.index })            .map { it.value }
             .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
             .take(30)
         for (movie in popular) {
@@ -580,7 +579,18 @@ private fun EinthusanTvApp() {
                         ) {
                             FeaturedHero(
                                 movie = featuredMovie,
-                                onHeroFocus = { scope.launch { homeContentScrollState.animateScrollTo(0) } },
+                                onHeroFocus = {
+                                    scope.launch {
+                                        // A focused child can trigger a second bring-into-view
+                                        // pass after the parent focus callback. Re-anchor after
+                                        // that layout pass so the complete hero remains visible.
+                                        homeContentScrollState.animateScrollTo(0)
+                                        delay(180)
+                                        homeContentScrollState.scrollTo(0)
+                                        delay(120)
+                                        homeContentScrollState.scrollTo(0)
+                                    }
+                                },
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                 onLookupTrailer = { movie ->
@@ -797,8 +807,7 @@ private fun EinthusanTvApp() {
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus)
-                            }
+                                }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus)                            }
                         }
                     }
                     }
@@ -1197,8 +1206,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                 val requester = remember(focusKey) {
                     focusRequesters.getOrPut(focusKey) {                        if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
-                }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
+                }                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id])
             }
         }
     }
@@ -1597,8 +1605,7 @@ private fun SignInPage(
                             modifier = Modifier.fillMaxWidth().focusRequester(emailFocus),
                             shape = RoundedCornerShape(11.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                                 cursorColor = Color(0xFFFF5962), focusedContainerColor = Color(0xFF202020),
                                 unfocusedContainerColor = Color(0xFF202020)
                             )
