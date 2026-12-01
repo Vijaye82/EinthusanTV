@@ -906,37 +906,6 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(movie: CatalogMovie, onPlay: () -> Unit, onDetails: () -> Unit, playFocusRequester: FocusRequester? = null) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
-    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
-
-    // Use the background cache immediately. If this title has not been scanned yet,
-    // retain the existing on-demand check and save its result for future visits.
-    LaunchedEffect(movie.id, cachedUhdAvailability) {
-        if (cachedUhdAvailability != null) {
-            uhdAvailable = cachedUhdAvailability
-        } else {
-            uhdAvailable = null
-            val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
-                EinthusanPlaybackRepository(accountRepository).resolve(
-                    PlaybackRequest(
-                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                        movie.language.lowercase(),
-                        PlaybackRequest.Quality.UHD
-                    )
-                )
-            }
-            val available = when (result) {
-                is PlaybackResult.Ready -> result.sources.any { it.label.equals("UHD", true) }
-                is PlaybackResult.Unavailable -> !result.message.contains("busy", true) &&
-                    !result.message.contains("capacity", true) &&
-                    !result.message.contains("rate-limit", true) &&
-                    !result.message.contains("try again", true)
-                else -> null
-            }
-            uhdAvailable = available
-            if (available != null) onUhdAvailability(available)
-        }
-    }
-
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(SurfaceDark, RoundedCornerShape(13.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))) {
         if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
@@ -1254,6 +1223,37 @@ private fun MovieDetails(
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester
 ) {
     var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
+    var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
+
+    // Use the background cache immediately. If this title has not been scanned yet,
+    // retain the existing on-demand check and save its result for future visits.
+    LaunchedEffect(movie.id, cachedUhdAvailability) {
+        if (cachedUhdAvailability != null) {
+            uhdAvailable = cachedUhdAvailability
+        } else {
+            uhdAvailable = null
+            val result = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(
+                    PlaybackRequest(
+                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                        movie.language.lowercase(),
+                        PlaybackRequest.Quality.UHD
+                    )
+                )
+            }
+            val available = when (result) {
+                is PlaybackResult.Ready -> result.sources.any { it.label.equals("UHD", true) }
+                is PlaybackResult.Unavailable -> !result.message.contains("busy", true) &&
+                    !result.message.contains("capacity", true) &&
+                    !result.message.contains("rate-limit", true) &&
+                    !result.message.contains("try again", true)
+                else -> null
+            }
+            uhdAvailable = available
+            if (available != null) onUhdAvailability(available)
+        }
+    }
+
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 455.dp)
