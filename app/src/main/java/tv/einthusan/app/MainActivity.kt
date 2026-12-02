@@ -825,7 +825,7 @@ private fun EinthusanTvApp() {
                                     downEntryFocus = recentEntryFocus,
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
-                                        scope.launch { homePlayFocusRequester.requestFocus() }
+                                        scope.launch { runCatching { homePlayFocusRequester.requestFocus() } }
                                     }
                                 ) { language = it }
                                 Spacer(Modifier.height(8.dp))
