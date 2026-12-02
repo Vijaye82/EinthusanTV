@@ -13,13 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #357 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46882196984
-- Source commit: `45d2c624b62bc85a5cf4a5a26121ed22847c9c37`
-- Commit: Home featured selection now independently verifies Tamil language through the artwork service and requires a landscape backdrop before showing a film, preventing a Hindi title such as Hanuman Ansh from being promoted by a mislabelled Tamil catalogue board. YouTube WebView embeds now identify the app using the stable `https://tv.einthusan.app/` referrer/base URL and matching player origin, per YouTube's WebView embed identity guidance.
-- Supporting commits: trailer referrer fix `4fcc0442d3f87b269fd3cba1259e276241612b38`; verified Tamil/backdrop lookup `7107ecc4c62b7c213f11208b49cf855627cfd967`.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-357
-- YouTube playback and backdrop selection still require physical TV verification.
+- Latest completed APK workflow: #358 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46887253329
+- Source commit: `c671ecfe81add5fb94e8104f30b579adee932391`
+- Commit: Restore a persistent Home featured shelf shell while Tamil verification/artwork is pending; do not substitute an unverified film. Route Up from Browse by language and Continue Watching to the fixed Home navigation after scrolling to the top. Initial and return-to-Home focus now target the fixed navigation, avoiding requests to a missing hero button.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-358
+- Physical Fire TV / Google TV navigation and shelf visibility still require user verification.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
