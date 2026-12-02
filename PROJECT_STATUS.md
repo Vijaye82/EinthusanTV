@@ -13,10 +13,10 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #346 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46860796871
-- Source commit: `3e3177146eec604b1df6d60aceffc557dcb95d7e`
-- Commit: Parse raw Einthusan trailer IDs with query suffixes; includes verified-language hero selection, on-demand movie-still lookup and WebView diagnostics.
+- Latest completed APK workflow: #348 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46863833355
+- Source commit: `b10b4c6115bdaa09b285c818f9e8187644229e71`
+- Commit: Launch the fallback trailer directly in the YouTube app, start the inline preview muted through the YouTube IFrame API, hide player controls, and remove the preview when playback ends. The Home hero now restores scroll position immediately on entry to avoid a visible animated jump. This verifies release compilation and APK packaging, not physical-device playback.
 - APK artifact and preview release published successfully.
 - APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
 - Builds #314 and #315 both passed, including APK packaging, artifact upload and preview release. Build #315 includes the conservative UHD/HLS labelling correction.
@@ -28,7 +28,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
 - Home featured hero: only shows a film when TMDB's confident match reports Tamil as the original language; avoids silently labelling a Hindi-original title as Tamil. Artwork API returns the matched original language; featured backdrop requests a dedicated TMDB movie still when one is missing. This is a language-origin check, not a guarantee that a dubbed release is the Tamil edition.
-- Home featured trailer: parses Einthusan's own `trailers[].source` ID (including raw IDs with query suffixes), then falls back to TMDB. WebView now logs YouTube console, navigation and HTTP failures and reports main-frame errors to the UI. Muted autoplay is still not confirmed on physical Fire TV / Google TV devices.
+- Home featured trailer: parses Einthusan's own `trailers[].source` ID (including raw IDs with query suffixes), then falls back to TMDB. A muted YouTube IFrame API preview attempts autoplay without visible player controls and removes itself when the trailer ends. On embed failure, a fallback action targets the YouTube app directly (no Android app chooser). WebView logs YouTube console and navigation errors. Autoplay and the YouTube-app intent still require physical Fire TV / Google TV verification.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
@@ -42,21 +42,21 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Next steps
 1. Physically verify that Home selects a Tamil-original feature and uses a genuine movie still backdrop on Fire TV and Google TV.
-2. Test embedded YouTube trailer playback; use the new WebView diagnostics to distinguish load failures from autoplay restrictions.
+2. Physically verify that the new YouTube IFrame API preview autoplays, disappears at the end, and that the fallback opens YouTube directly.
 3. Continue investigating the user's report that all app data appears reset after updates; the welcome intro is now remembered after first completion, but persistence loss is not yet explained.
 1. After the combined UHD and trailer workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
-2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
+2. Re-test the featured trailer preview on both target sticks after the IFrame API autoplay change; confirm it starts automatically and disappears at the end.
 3. Re-test the hero return-to-top behaviour after the scroll coordination change; check that the full top edge remains visible after moving down and back up.
 4. Inspect Android logs for `EinthusanTrailer` messages after a failed preview. The Render `/health` response confirmed `tmdbConfigured:true`; a diagnostic artwork lookup returned a valid poster, background and 11-character YouTube trailer ID. This verifies API lookup, not embedded WebView playback. Standalone YouTube plays on the user's stick but requires pressing Play.
 5. Add the required TMDB attribution in the app before public distribution; review TMDB's current attribution and usage requirements.
 6. Test catalogue loading, artwork, sign-in, UHD checks and authorised playback.
 7. Verify focus-triggered UHD checks, cache hits, background priority order and the server-rendered fast path on a signed-in device; compare timing with the previous resolver.
-8. Verify inset live trailer playback on both devices; if embedded playback fails, use the visible `Watch Trailer` action and report the displayed error code.
+8. Verify inset live trailer playback on both devices; if embedded playback fails, use `Open in YouTube` and confirm the YouTube app opens without an app chooser.
 9. Capture real device screenshots and keep this handover current.
 
 ## Testing notes
 - Build #318 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
-- Latest focus-scroll change removes the competing scroll animation previously launched from the hero focus callback; explicit D-pad Up handlers now wait for Compose focus/bring-into-view to settle before restoring scroll position zero.
+- Latest hero focus change restores the Home scroll position immediately rather than animating it, avoiding a visible vertical jump that could clip the top of the feature banner. The Continue Watching shelf fix is preserved.
 - Einthusan addon metadata includes `trailers: [{ source, type: "Trailer" }]`; Android parses this source first and uses TMDB only as fallback. The upstream addon repository was not modified.
 - The artwork API now includes the matched TMDB `original_language` code; Android maps supported regional codes and marks those matches as language-verified before selecting the Home Tamil hero. Original language may differ from the language of a dubbed Einthusan edition.
 - Featured hero requests a dedicated movie still if the current item has no backdrop; the shelves retain their poster-card layout.
