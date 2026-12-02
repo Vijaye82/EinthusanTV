@@ -611,7 +611,7 @@ private fun EinthusanTvApp() {
                     // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie == null && page == "HOME" && catalogueMovies.any { it.language.equals("Tamil", true) && it.languageVerified }) {
                         // Keep the editorial hero stable while users change browse filters.
-                        val featuredMovie = catalogueMovies.firstOrNull { it.language.equals("Tamil", true) && it.languageVerified }
+                        val featuredMovie = catalogueMovies.first { it.language.equals("Tamil", true) && it.languageVerified }
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
