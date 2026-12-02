@@ -878,8 +878,9 @@ private fun EinthusanTvApp() {
                                         onUpPressed = {
                                             scope.launch {
                                                 homeContentScrollState.animateScrollTo(0)
-                                                delay(100)
-                                                runCatching { homeNavFocus.requestFocus() }
+                                                delay(180)
+                                                // Return to the featured shelf's first action before the fixed nav.
+                                                runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
                                     )
@@ -893,8 +894,9 @@ private fun EinthusanTvApp() {
                                     onUpPressed = {
                                         scope.launch {
                                             homeContentScrollState.animateScrollTo(0)
-                                            delay(100)
-                                            runCatching { homeNavFocus.requestFocus() }
+                                            delay(180)
+                                            // Return to the featured shelf's first action before the fixed nav.
+                                            runCatching { homePlayFocusRequester.requestFocus() }
                                         }
                                     }
                                 ) { language = it }
