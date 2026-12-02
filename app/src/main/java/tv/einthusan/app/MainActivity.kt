@@ -620,16 +620,9 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
                         detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth()
-                            // Movie details are a single-screen TV layout: don't let focus
-                            // auto-scroll the card and crop its top when the Play row is focused.
-                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                    // The featured banner and every Home shelf share one scroll container.
-                    // The navigation remains fixed above this viewport, so focus/scroll can
-                    // move the banner naturally without ever clipping it behind the menu.
+
+                    // Keep the featured banner outside the scrolling shelves viewport.
+                    // Shelf scrolling and focus visibility can no longer crop the banner's top edge.
                     if (selectedMovie == null && page == "HOME") {
                         Box(
                             Modifier.fillMaxWidth()
@@ -711,6 +704,16 @@ private fun EinthusanTvApp() {
                             }
                         }
                     }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth()
+                            // Movie details are a single-screen TV layout: don't let focus
+                            // auto-scroll the card and crop its top when the Play row is focused.
+                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                    // The featured banner and every Home shelf share one scroll container.
+                    // The navigation remains fixed above this viewport, so focus/scroll can
+                    // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie != null) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
