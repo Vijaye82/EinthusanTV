@@ -103,7 +103,7 @@ private data class CatalogMovie(
     val title: String, val language: String, val year: String, val genre: String,
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
-    val rating: Double? = null, val cast: List<String> = emptyList()
+    val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null
 )
 
 private data class WatchProgress(
@@ -386,7 +386,7 @@ private fun EinthusanTvApp() {
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId,
-                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast
+                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId
                         )
                     }
                     catalogStatus = "${catalogueMovies.size} movies loaded"
@@ -607,7 +607,7 @@ private fun EinthusanTvApp() {
                     // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie == null && page == "HOME" && catalogueMovies.isNotEmpty()) {
                         // Keep the editorial hero stable while users change browse filters.
-                        val featuredMovie = catalogueMovies.first()
+                        val featuredMovie = catalogueMovies.firstOrNull { it.language.equals("Tamil", true) } ?: catalogueMovies.first()
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -626,7 +626,7 @@ private fun EinthusanTvApp() {
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                 onLookupTrailer = { movie: CatalogMovie ->
-                                    artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
+                                    movie.trailerId ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
                                 },
                                 onWatchTrailer = { trailerId ->
                                     runCatching {
