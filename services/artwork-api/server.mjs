@@ -201,6 +201,9 @@ async function searchMovie(item) {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
     backgroundUrl: backdropPath ? IMAGE_BASE + "/w1280" + backdropPath : null,
+    // TMDB original language is a stronger signal than the catalogue request path,
+    // which can contain dubbed/re-listed films from another language.
+    languageCode: match?.original_language || null,
     trailerId,
   };
 }
