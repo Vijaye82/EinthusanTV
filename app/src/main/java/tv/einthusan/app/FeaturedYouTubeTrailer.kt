@@ -3,6 +3,7 @@ package tv.einthusan.app
 import android.annotation.SuppressLint
 import android.util.Log
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -14,19 +15,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Muted YouTube embed preview for the featured film. Uses YouTube's own embed page
- * rather than constructing an IFrame API player inside loadDataWithBaseURL; this
- * gives WebView a normal HTTPS navigation and lets YouTube render its own player UI.
+ * Muted, inline YouTube preview. The IFrame API starts playback without requiring
+ * remote-control input and reports both playback errors and the ended event.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun FeaturedYouTubeTrailer(
     videoId: String,
     onPlaybackError: (Int) -> Unit,
+    onPlaybackEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val webView = remember(videoId) {
+    val webView = remember(videoId, onPlaybackError, onPlaybackEnded) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -38,6 +39,17 @@ internal fun FeaturedYouTubeTrailer(
             isFocusableInTouchMode = false
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun ended() {
+                    post { onPlaybackEnded() }
+                }
+
+                @JavascriptInterface
+                fun failed(code: Int) {
+                    post { onPlaybackError(code) }
+                }
+            }, "EinthusanTrailer")
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                     Log.d("EinthusanTrailer", "YouTube: ${message.message()} line=${message.lineNumber()}")
@@ -52,35 +64,43 @@ internal fun FeaturedYouTubeTrailer(
                 ) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        Log.e("EinthusanTrailer", "YouTube embed navigation failed: ${error.errorCode} ${error.description}")
+                        Log.e("EinthusanTrailer", "YouTube page failed: ${error.errorCode} ${error.description}")
                         onPlaybackError(error.errorCode)
                     }
                 }
-
-                override fun onReceivedHttpError(
-                    view: WebView,
-                    request: android.webkit.WebResourceRequest,
-                    errorResponse: android.webkit.WebResourceResponse
-                ) {
-                    super.onReceivedHttpError(view, request, errorResponse)
-                    if (request.isForMainFrame) {
-                        Log.e("EinthusanTrailer", "YouTube embed HTTP error: ${errorResponse.statusCode}")
-                        onPlaybackError(errorResponse.statusCode)
-                    }
-                }
-
-                override fun onPageFinished(view: WebView, url: String) {
-                    super.onPageFinished(view, url)
-                    Log.d("EinthusanTrailer", "YouTube embed page finished: $url")
-                }
             }
-            val embedUrl = "https://www.youtube.com/embed/$videoId?autoplay=1&mute=1&controls=1&playsinline=1&rel=0&modestbranding=1"
-            loadUrl(embedUrl)
+
+            val html = """
+                <!doctype html>
+                <html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head>
+                <body style="margin:0;background:#000;overflow:hidden">
+                <div id="player" style="position:absolute;inset:0"></div>
+                <script>
+                  var player;
+                  function onYouTubeIframeAPIReady() {
+                    player = new YT.Player('player', {
+                      width: '100%', height: '100%', videoId: '$videoId',
+                      playerVars: {autoplay:1, controls:0, disablekb:1, fs:0, modestbranding:1,
+                        playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://www.youtube.com'},
+                      events: {
+                        onReady: function(e) { e.target.mute(); e.target.playVideo(); },
+                        onStateChange: function(e) { if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended(); },
+                        onError: function(e) { EinthusanTrailer.failed(e.data); }
+                      }
+                    });
+                  }
+                  var tag=document.createElement('script');
+                  tag.src='https://www.youtube.com/iframe_api';
+                  document.head.appendChild(tag);
+                </script></body></html>
+            """.trimIndent()
+            loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
         }
     }
     DisposableEffect(webView) {
         onDispose {
             webView.stopLoading()
+            webView.removeJavascriptInterface("EinthusanTrailer")
             webView.loadUrl("about:blank")
             webView.destroy()
         }
