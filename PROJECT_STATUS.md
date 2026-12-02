@@ -13,11 +13,11 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow before current changes: #333 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46852009090
-- Source commit: `bc53110d0ff1846c65293c54944cb69597507a50`
-- Commit: Render featured trailer above hero artwork gradients
-- New Einthusan trailer parsing and Tamil hero selection commits are awaiting CI verification.
+- Latest completed APK workflow: #346 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46860796871
+- Source commit: `3e3177146eec604a3a...` (see branch head)
+- Commit: Parse raw Einthusan trailer IDs with query suffixes; includes verified-language hero selection, on-demand movie-still lookup and WebView diagnostics.
+- APK artifact and preview release published successfully.
 - APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
 - Builds #314 and #315 both passed, including APK packaging, artifact upload and preview release. Build #315 includes the conservative UHD/HLS labelling correction.
 - Main branch remains at build #284 (success), source commit `8b4c9c86d22e20dcd84e86662291bd7705882627`. Do not describe feature-branch changes as merged into main.
@@ -27,7 +27,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
-- Home featured hero trailer preview: focus-triggered five-second delay, prefers the YouTube trailer link already supplied in Einthusan's catalogue metadata, then falls back to TMDB. The embedded player attempts muted autoplay and tears down when focus leaves the hero. Device playback remains unverified; the user reports the poster/backdrop displays but no inset trailer appears.
+- Home featured hero: only shows a film when TMDB's confident match reports Tamil as the original language; avoids silently labelling a Hindi-original title as Tamil. Artwork API returns the matched original language; featured backdrop requests a dedicated TMDB movie still when one is missing. This is a language-origin check, not a guarantee that a dubbed release is the Tamil edition.
+- Home featured trailer: parses Einthusan's own `trailers[].source` ID (including raw IDs with query suffixes), then falls back to TMDB. WebView now logs YouTube console, navigation and HTTP failures and reports main-frame errors to the UI. Muted autoplay is still not confirmed on physical Fire TV / Google TV devices.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
@@ -40,8 +41,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
 
 ## Next steps
-1. Verify the new catalogue mapping reads Einthusan's `trailers[].source` field and that Home prefers a Tamil-labelled movie for the featured hero; validate on both Fire TV and Google TV.
-2. Re-test the featured trailer preview. If still absent, expose lookup/player diagnostics and determine whether the TV WebView blocks YouTube embeds.
+1. Physically verify that Home selects a Tamil-original feature and uses a genuine movie still backdrop on Fire TV and Google TV.
+2. Test embedded YouTube trailer playback; use the new WebView diagnostics to distinguish load failures from autoplay restrictions.
+3. Continue investigating the user's report that all app data appears reset after updates; the welcome intro is now remembered after first completion, but persistence loss is not yet explained.
 1. After the combined UHD and trailer workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
 2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
 3. Re-test the hero return-to-top behaviour after the scroll coordination change; check that the full top edge remains visible after moving down and back up.
@@ -55,7 +57,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 ## Testing notes
 - Build #318 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
 - Latest focus-scroll change removes the competing scroll animation previously launched from the hero focus callback; explicit D-pad Up handlers now wait for Compose focus/bring-into-view to settle before restoring scroll position zero.
-- Einthusan addon metadata includes `trailers: [{ source, type: "Trailer" }]`; the Android catalogue model now carries the source YouTube ID and prefers it over TMDB's separate video search. This Android change does not modify the separate upstream addon repository.
+- Einthusan addon metadata includes `trailers: [{ source, type: "Trailer" }]`; Android parses this source first and uses TMDB only as fallback. The upstream addon repository was not modified.
+- The artwork API now includes the matched TMDB `original_language` code; Android maps supported regional codes and marks those matches as language-verified before selecting the Home Tamil hero. Original language may differ from the language of a dubbed Einthusan edition.
+- Featured hero requests a dedicated movie still if the current item has no backdrop; the shelves retain their poster-card layout.
 - Commits `acf8a2ec`, `410b2c07`, `b587519b` and `d6272a74` add/refine focus routing and focus restoration. Build #304 verifies the corrected Compose implementation compiles; actual navigation still requires physical-device testing.
 - Runs #302 and #303 failed on Compose focus-handler return types; #304 contains the fix and passed.
 - Render free web services can spin down; the first artwork lookup after inactivity may be delayed.
