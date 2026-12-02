@@ -609,9 +609,10 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
-                    if (selectedMovie == null && page == "HOME" && catalogueMovies.any { it.language.equals("Tamil", true) && it.languageVerified }) {
-                        // Keep the editorial hero stable while users change browse filters.
-                        val featuredMovie = catalogueMovies.first { it.language.equals("Tamil", true) && it.languageVerified }
+                    if (selectedMovie == null && page == "HOME" && catalogueMovies.any { it.language.equals("Tamil", true) }) {
+                        // The source board itself identifies the language. Do not hide the
+                        // feature shelf while optional TMDB language verification is pending.
+                        val featuredMovie = catalogueMovies.first { it.language.equals("Tamil", true) }
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -814,7 +815,10 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
-                                            scope.launch { runCatching { homePlayFocusRequester.requestFocus() } }
+                                            scope.launch {
+                                                val target = if (catalogueMovies.any { it.language.equals("Tamil", true) }) homePlayFocusRequester else homeNavFocus
+                                                runCatching { target.requestFocus() }
+                                            }
                                         }
                                     )
                                 }
