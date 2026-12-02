@@ -1029,6 +1029,8 @@ private fun FeaturedHero(
                 onError = { backgroundFailed = true }
             )
         } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         if (trailerId != null && !trailerFailed) {
             Box(
                 Modifier.align(Alignment.CenterEnd)
@@ -1043,8 +1045,6 @@ private fun FeaturedHero(
                 )
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
             Text(movie.title, color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, maxLines = 2)
