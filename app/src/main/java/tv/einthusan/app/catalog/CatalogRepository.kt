@@ -212,7 +212,7 @@ class EinthusanCatalogRepository(
         if (value.isBlank()) return null
         return Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
             .find(value)?.groupValues?.getOrNull(1)
-            ?: value.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+            ?: Regex("^([A-Za-z0-9_-]{11})").find(value)?.groupValues?.getOrNull(1)
     }
 
     private fun JSONObject.toMovie(language: String): Movie? {
