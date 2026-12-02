@@ -103,7 +103,7 @@ private data class CatalogMovie(
     val title: String, val language: String, val year: String, val genre: String,
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
-    val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null
+    val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false
 )
 
 private data class WatchProgress(
@@ -387,7 +387,7 @@ private fun EinthusanTvApp() {
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId,
-                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId
+                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified
                         )
                     }
                     catalogStatus = "${catalogueMovies.size} movies loaded"
@@ -609,9 +609,9 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
-                    if (selectedMovie == null && page == "HOME" && catalogueMovies.isNotEmpty()) {
+                    if (selectedMovie == null && page == "HOME" && catalogueMovies.any { it.language.equals("Tamil", true) && it.languageVerified }) {
                         // Keep the editorial hero stable while users change browse filters.
-                        val featuredMovie = catalogueMovies.firstOrNull { it.language.equals("Tamil", true) } ?: catalogueMovies.first()
+                        val featuredMovie = catalogueMovies.firstOrNull { it.language.equals("Tamil", true) && it.languageVerified }
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
