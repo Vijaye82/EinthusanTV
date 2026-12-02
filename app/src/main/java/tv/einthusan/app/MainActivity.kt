@@ -621,8 +621,16 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: myListEntryFocus,
                         detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
 
-                    // Keep the featured banner outside the scrolling shelves viewport.
-                    // Shelf scrolling and focus visibility can no longer crop the banner's top edge.
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth()
+                            // Movie details are a single-screen TV layout: don't let focus
+                            // auto-scroll the card and crop its top when the Play row is focused.
+                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                    // The featured banner and every Home shelf share one scroll container.
+                    // The feature banner belongs to the same scroll area as the shelves below it.
+                    // Up returns to navigation without changing scroll; Down reveals the next shelf.
                     if (selectedMovie == null && page == "HOME") {
                         Box(
                             Modifier.fillMaxWidth()
@@ -638,9 +646,8 @@ private fun EinthusanTvApp() {
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
-                                    // Vertical position is owned by the explicit D-pad navigation
-                                    // handlers. Scrolling again on hero focus caused a second jump
-                                    // after the parent had already returned Home to offset zero.
+                                    // The parent scroll container moves this banner naturally as
+                                    // focus moves down through the shelves.
                                     onHeroFocus = {},
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -665,8 +672,7 @@ private fun EinthusanTvApp() {
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
                                     downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
-                                    // Moving Up to Home navigation must not reset the shelf scroll position.
-                                    // Moving Down remains responsible for revealing the focused shelf below.
+                                    // Preserve the current scroll position when moving Up to navigation.
                                     onUpPressed = {
                                         runCatching { homeNavFocus.requestFocus() }
                                     }
@@ -702,14 +708,7 @@ private fun EinthusanTvApp() {
                             }
                         }
                     }
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth()
-                            // Movie details are a single-screen TV layout: don't let focus
-                            // auto-scroll the card and crop its top when the Play row is focused.
-                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                    // The featured banner and every Home shelf share one scroll container.
+
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
                     if (selectedMovie != null) {
