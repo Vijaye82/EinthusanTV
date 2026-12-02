@@ -619,7 +619,15 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: exploreLanguageEntryFocus,
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
-                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
+                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus,
+                        onHomeFocused = {
+                            scope.launch {
+                                // Apply after D-pad focus/bring-into-view settles, so Home
+                                // always presents the complete feature shelf below navigation.
+                                delay(120)
+                                homeContentScrollState.scrollTo(0)
+                            }
+                        })
 
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
@@ -649,7 +657,11 @@ private fun EinthusanTvApp() {
                                     // Whenever focus returns to the feature shelf, reveal the
                                     // entire banner rather than only the focused Play button.
                                     onHeroFocus = {
-                                        scope.launch { homeContentScrollState.scrollTo(0) }
+                                        scope.launch {
+                                            // Let TV focus settle before restoring the full hero bounds.
+                                            delay(120)
+                                            homeContentScrollState.scrollTo(0)
+                                        }
                                     },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -680,7 +692,6 @@ private fun EinthusanTvApp() {
                                             // Restore the top of the shared Home scroll area before
                                             // handing focus to Home, so the complete feature shelf
                                             // is visible in both focus states.
-                                            homeContentScrollState.scrollTo(0)
                                             homeNavFocus.requestFocus()
                                         }
                                     }
@@ -1031,7 +1042,8 @@ private fun TopNavigation(
             Spacer(Modifier.weight(1f))
             items.forEachIndexed { index, (item, requester, entry) ->
                 NavButton(item, page == item, { onNavigate(item) }, requester,
-                    items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry)
+                    items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
+                    onFocused = if (item == "HOME") onHomeFocused else {})
             }
         }
     }
@@ -1237,7 +1249,10 @@ private fun SearchField(label: String, value: String, onValue: (String) -> Unit,
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged {
+                focused = it.isFocused
+                if (label == "HOME" && it.isFocused) onFocused()
+            },
         shape = RoundedCornerShape(11.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Color(0xFFFF5962),
@@ -1916,7 +1931,8 @@ private fun PlayerScreen(
 private fun NavButton(
     label: String, active: Boolean, onClick: () -> Unit,
     focusRequester: FocusRequester? = null, leftFocus: FocusRequester? = null,
-    rightFocus: FocusRequester? = null, downFocus: FocusRequester? = null
+    rightFocus: FocusRequester? = null, downFocus: FocusRequester? = null,
+    onFocused: () -> Unit = {}
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
