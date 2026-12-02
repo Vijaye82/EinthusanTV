@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -347,6 +349,7 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
+    val homeHeroBringIntoViewRequester = remember { BringIntoViewRequester() }
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
     val searchNavFocus = remember { FocusRequester() }
@@ -644,6 +647,9 @@ private fun EinthusanTvApp() {
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
+                                // Ask Compose to reveal the whole hero rectangle when its
+                                // controls receive focus, rather than only the focused button.
+                                .bringIntoViewRequester(homeHeroBringIntoViewRequester)
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
@@ -658,9 +664,10 @@ private fun EinthusanTvApp() {
                                     // entire banner rather than only the focused Play button.
                                     onHeroFocus = {
                                         scope.launch {
-                                            // Let TV focus settle before restoring the full hero bounds.
+                                            // Request the complete banner bounds so Compose does not
+                                            // leave only the focused Play control visible.
                                             delay(120)
-                                            homeContentScrollState.scrollTo(0)
+                                            homeHeroBringIntoViewRequester.bringIntoView()
                                         }
                                     },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
