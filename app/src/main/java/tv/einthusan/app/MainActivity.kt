@@ -1044,7 +1044,7 @@ private fun TopNavigation(
             items.forEachIndexed { index, (item, requester, entry) ->
                 NavButton(item, page == item, { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
-                    onFocused = if (item == "HOME") onHomeFocused else {})
+                    onFocused = { if (item == "HOME") onHomeFocused() })
             }
         }
     }
@@ -1252,7 +1252,6 @@ private fun SearchField(label: String, value: String, onValue: (String) -> Unit,
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged {
                 focused = it.isFocused
-                if (label == "HOME" && it.isFocused) onFocused()
             },
         shape = RoundedCornerShape(11.dp),
         colors = OutlinedTextFieldDefaults.colors(
@@ -1497,7 +1496,6 @@ private fun QualityPlayButton(
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) onFocused()
             },
         colors = ButtonDefaults.buttonColors(
             containerColor = if (focused) Color(0xFF454545) else Color(0xFF242424),
@@ -1972,7 +1970,10 @@ private fun NavButton(
             }
             // Use the filled focus state as the sole focus treatment. A second
             // modifier stroke on Material buttons creates a distracting double rim.
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            },
         colors = ButtonDefaults.buttonColors(
             // The page indicator below the navigation shows the active destination.
             // Keep the button itself neutral unless it currently has remote focus.
