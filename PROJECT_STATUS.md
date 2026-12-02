@@ -13,11 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #353 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46877096382
-- Source commit: `adb0be7771986682af1c7c04c0979c6933e7bb86`
-- Commit: Load all language catalogues concurrently and defer TMDB artwork enrichment from initial Home load; display the Tamil feature from the Tamil source board without waiting for optional TMDB language verification; route Up from Browse by language to the hero when present or Home navigation otherwise.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-353
+- Latest completed APK workflow: #354 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46880830667
+- Source commit: `7808ddaae64787370fb463d07a9c4c7c76ae5c3a`
+- Commit: Play the cinematic intro on every cold app launch without persisting completion; resolve and prefer the artwork-service cinematic backdrop even when a generic catalogue background exists; check for YouTube TV/YouTube app before opening trailer externally and use Silk Browser as the Fire TV fallback.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-354
+- YouTube embedded playback can still be rejected by YouTube (device/video-dependent error 152); external app/browser fallback is provided. Physical playback remains unverified.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
