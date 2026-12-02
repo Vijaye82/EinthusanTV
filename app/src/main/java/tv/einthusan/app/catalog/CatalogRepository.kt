@@ -25,14 +25,20 @@ class EinthusanCatalogRepository(
 ) : CatalogRepository {
     override suspend fun loadHome(): CatalogResult = withContext(Dispatchers.IO) {
         try {
-            val movies = languages.flatMap { language ->
-                requestMetas("/$language/catalog/movie/${language}_board.json")
-                    .mapNotNull { it.toMovie(language) }
+            // Fetch language boards concurrently. Serial requests made cold-start wait
+            // for every language in turn; the Einthusan posters are sufficient for the
+            // first Home render, while TMDB artwork is resolved lazily for the featured film.
+            val movies = coroutineScope {
+                languages.map { language ->
+                    async(Dispatchers.IO) {
+                        requestMetas("/$language/catalog/movie/${language}_board.json")
+                            .mapNotNull { it.toMovie(language) }
+                    }
+                }.awaitAll().flatten()
             }.distinctBy { it.id }.take(500)
-            val enrichedMovies = enrichArtwork(movies)
-            if (enrichedMovies.isEmpty()) CatalogResult.Failure(
+            if (movies.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(enrichedMovies.toSnapshot())
+            ) else CatalogResult.Success(movies.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
