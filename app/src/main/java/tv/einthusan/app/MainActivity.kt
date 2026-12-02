@@ -671,7 +671,14 @@ private fun EinthusanTvApp() {
                                     },
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
-                                    downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else languageFilterEntryFocus
+                                    downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
+                                    onUpPressed = {
+                                        scope.launch {
+                                            homeContentScrollState.scrollTo(0)
+                                            delay(80)
+                                            runCatching { homeNavFocus.requestFocus() }
+                                        }
+                                    }
                                 )
                             } else {
                                 // Keep the featured shelf and a valid focus target present while
@@ -865,7 +872,7 @@ private fun EinthusanTvApp() {
                                         },
                                         onToggleSaved = { },
                                         upEntryFocus = homePlayFocusRequester,
-                                        downEntryFocus = languageFilterEntryFocus,
+                                        downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
@@ -880,27 +887,10 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                ShelfHeading("Browse by language", "Find cinema from across the region")
-                                FilterChips(
-                                    languages, language,
-                                    upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else null,
-                                    downEntryFocus = recentEntryFocus,
-                                    firstChipFocusRequester = languageFilterEntryFocus,
-                                    onUpPressed = {
-                                        scope.launch {
-                                            // Return the scroll container to its exact top before
-                                            // focusing the first real hero action. The hero itself
-                                            // remains a focus group, not a separate focus stop.
-                                            homeContentScrollState.scrollTo(0)
-                                            runCatching { homePlayFocusRequester.requestFocus() }
-                                        }
-                                    }
-                                ) { language = it }
-                                Spacer(Modifier.height(8.dp))
                                 ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = languageFilterEntryFocus, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
+                                }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onMovieFocused = { startUhdCheck(it) })
                                 ShelfHeading("Explore by genre", "Choose a mood for your next movie")
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
@@ -1050,7 +1040,8 @@ private fun FeaturedHero(
     onWatchTrailer: (String) -> Unit,
     playFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
-    downFocusRequester: FocusRequester? = null
+    downFocusRequester: FocusRequester? = null,
+    onUpPressed: (() -> Unit)? = null
 ) {
     var liveBackgroundUrl by remember(movie.id) { mutableStateOf(movie.backgroundUrl) }
     var backgroundFailed by remember(movie.id) { mutableStateOf(false) }
@@ -1091,9 +1082,16 @@ private fun FeaturedHero(
                     false
                 } else {
                     when (event.key) {
-                        Key.DirectionUp -> upFocusRequester?.let { requester ->
-                            runCatching { requester.requestFocus(); true }.getOrDefault(false)
-                        } ?: false
+                        Key.DirectionUp -> {
+                            if (onUpPressed != null) {
+                                onUpPressed()
+                                true
+                            } else {
+                                upFocusRequester?.let { requester ->
+                                    runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                                } ?: false
+                            }
+                        }
                         Key.DirectionDown -> downFocusRequester?.let { requester ->
                             runCatching { requester.requestFocus(); true }.getOrDefault(false)
                         } ?: false
