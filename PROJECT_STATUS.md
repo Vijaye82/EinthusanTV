@@ -13,12 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #358 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46887253329
-- Source commit: `c671ecfe81add5fb94e8104f30b579adee932391`
-- Commit: Restore a persistent Home featured shelf shell while Tamil verification/artwork is pending; do not substitute an unverified film. Route Up from Browse by language and Continue Watching to the fixed Home navigation after scrolling to the top. Initial and return-to-Home focus now target the fixed navigation, avoiding requests to a missing hero button.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-358
-- Physical Fire TV / Google TV navigation and shelf visibility still require user verification.
+- Latest completed APK workflow: #363 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46896184083
+- Source commit: `676b745135e5f4ce209c6f4facf43f1348ea46b6`
+- Commit: Fix Home navigation scroll ownership. Catalogue refreshes no longer reset Home scroll position after initial focus. Up from Browse by language and Continue Watching now asks the complete featured shelf to come into view before focusing its first action; it no longer combines a manual scroll-to-top with focus auto-scroll.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-363
+- Physical Fire TV / Google TV behaviour remains to be verified by the user.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
