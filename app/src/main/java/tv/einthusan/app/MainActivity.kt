@@ -625,7 +625,7 @@ private fun EinthusanTvApp() {
                                 onHeroFocus = {
                                     scope.launch {
                                         delay(140)
-                                        homeContentScrollState.animateScrollTo(0)
+                                        homeContentScrollState.scrollTo(0)
                                     }
                                 },
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
@@ -635,7 +635,11 @@ private fun EinthusanTvApp() {
                                 },
                                 onWatchTrailer = { trailerId ->
                                     runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$trailerId")))
+                                        val youtubeIntent = Intent(
+                                            "com.google.android.youtube.intent.action.WATCH",
+                                            Uri.parse("https://www.youtube.com/watch?v=$trailerId")
+                                        ).setPackage("com.google.android.youtube")
+                                        context.startActivity(youtubeIntent)
                                     }
                                 },
                                 playFocusRequester = homePlayFocusRequester,
@@ -1052,7 +1056,8 @@ private fun FeaturedHero(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
-                    onPlaybackError = { code -> trailerFailed = true; trailerErrorCode = code }
+                    onPlaybackError = { code -> trailerFailed = true; trailerErrorCode = code },
+                    onPlaybackEnded = { trailerId = null }
                 )
             }
         }
@@ -1071,11 +1076,11 @@ private fun FeaturedHero(
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
                 SecondaryButton("ⓘ  More Info", onDetails)
-                if (trailerId != null) SecondaryButton("▶  Watch Trailer", { onWatchTrailer(trailerId!!) })
+                if (trailerId != null && trailerFailed) SecondaryButton("▶  Open in YouTube", { onWatchTrailer(trailerId!!) })
             }
             if (trailerFailed) {
                 Text(
-                    "Preview unavailable" + (trailerErrorCode?.let { " (YouTube error " + it + ")" } ?: "") + ". Select Watch Trailer to open it in YouTube.",
+                    "Preview unavailable" + (trailerErrorCode?.let { " (YouTube error " + it + ")" } ?: "") + ". Select Open in YouTube to play it.",
                     color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 1
                 )
             }
