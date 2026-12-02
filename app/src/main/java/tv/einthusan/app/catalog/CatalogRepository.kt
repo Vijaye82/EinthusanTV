@@ -94,6 +94,21 @@ class EinthusanCatalogRepository(
             if (serviceUrl.isBlank()) null else requestTrailer(id, title, year, language, serviceUrl)
         }
 
+    /**
+     * Only promote a Tamil catalogue entry when TMDB independently confirms Tamil
+     * and supplies a landscape backdrop. This prevents mislabelled Hindi titles or
+     * portrait/title artwork being used as the Home feature banner.
+     */
+    suspend fun lookupVerifiedTamilBackdrop(id: String, title: String, year: String): Pair<String, String>? =
+        withContext(Dispatchers.IO) {
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank()) return@withContext null
+            val artwork = requestArtwork(id, title, year, "Tamil", serviceUrl) ?: return@withContext null
+            val backdrop = artwork.backgroundUrl?.takeIf { it.isNotBlank() } ?: return@withContext null
+            if (!artwork.language.equals("Tamil", ignoreCase = true)) return@withContext null
+            (artwork.posterUrl ?: "") to backdrop
+        }
+
     private fun requestTrailer(id: String, title: String, year: String, language: String, serviceUrl: String): String? = runCatching {
         val query = listOf(
             "id" to id,
