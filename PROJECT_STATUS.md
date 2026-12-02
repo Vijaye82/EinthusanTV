@@ -13,12 +13,13 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #354 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46880830667
-- Source commit: `7808ddaae64787370fb463d07a9c4c7c76ae5c3a`
-- Commit: Play the cinematic intro on every cold app launch without persisting completion; resolve and prefer the artwork-service cinematic backdrop even when a generic catalogue background exists; check for YouTube TV/YouTube app before opening trailer externally and use Silk Browser as the Fire TV fallback.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-354
-- YouTube embedded playback can still be rejected by YouTube (device/video-dependent error 152); external app/browser fallback is provided. Physical playback remains unverified.
+- Latest completed APK workflow: #357 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46882196984
+- Source commit: `45d2c624b62bc85a5cf4a5a26121ed22847c9c37`
+- Commit: Home featured selection now independently verifies Tamil language through the artwork service and requires a landscape backdrop before showing a film, preventing a Hindi title such as Hanuman Ansh from being promoted by a mislabelled Tamil catalogue board. YouTube WebView embeds now identify the app using the stable `https://tv.einthusan.app/` referrer/base URL and matching player origin, per YouTube's WebView embed identity guidance.
+- Supporting commits: trailer referrer fix `4fcc0442d3f87b269fd3cba1259e276241612b38`; verified Tamil/backdrop lookup `7107ecc4c62b7c213f11208b49cf855627cfd967`.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-357
+- YouTube playback and backdrop selection still require physical TV verification.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
