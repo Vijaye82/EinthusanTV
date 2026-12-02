@@ -37,6 +37,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.*
@@ -345,6 +348,7 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
+    val homeHeroBringIntoViewRequester = rememberBringIntoViewRequester()
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
     val searchNavFocus = remember { FocusRequester() }
@@ -512,23 +516,17 @@ private fun EinthusanTvApp() {
     }
 
     LaunchedEffect(introVisible, catalogueMovies, page, selectedMovie) {
-        if (!introVisible && page == "HOME" && selectedMovie == null) {
-            // Always start Home at the top: retain no previous scroll offset that could
-            // put the poster shelves above the featured hero on a TV.
+        if (!introVisible && page == "HOME" && selectedMovie == null &&
+            !initialHomeFocusRequested && catalogueMovies.isNotEmpty()
+        ) {
+            // Set the initial position once only. Catalogue refreshes while the viewer is
+            // browsing must never reset the user's current shelf/scroll position.
             homeContentScrollState.scrollTo(0)
-            if (!initialHomeFocusRequested && catalogueMovies.isNotEmpty()) {
-                // Give the fixed navigation and Home content a frame to settle before
-                // assigning focus. Compose may scroll a verticalScroll container to reveal
-                // a focused child; restore the top after that initial focus transition so
-                // the top edge of the featured banner remains visible below the menu.
-                delay(350)
-                runCatching { homeNavFocus.requestFocus() }
-                // Focus can trigger Compose bring-into-view after requestFocus returns.
-                // Wait for that layout/focus pass, then make the final top position authoritative.
-                delay(320)
-                homeContentScrollState.scrollTo(0)
-                initialHomeFocusRequested = true
-            }
+            delay(250)
+            runCatching { homeNavFocus.requestFocus() }
+            delay(250)
+            homeContentScrollState.scrollTo(0)
+            initialHomeFocusRequested = true
         }
     }
 
@@ -639,6 +637,7 @@ private fun EinthusanTvApp() {
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
+                                .bringIntoViewRequester(homeHeroBringIntoViewRequester)
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
@@ -875,9 +874,9 @@ private fun EinthusanTvApp() {
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
                                             scope.launch {
-                                                homeContentScrollState.scrollTo(0)
-                                                delay(140)
-                                                // Restore the hero only after the scroll has settled.
+                                                // Bring the complete featured shelf into view first, then focus its
+                                                // first action. Do not also scroll the parent manually.
+                                                homeHeroBringIntoViewRequester.bringIntoView()
                                                 runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
@@ -891,9 +890,9 @@ private fun EinthusanTvApp() {
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
                                         scope.launch {
-                                            homeContentScrollState.animateScrollTo(0)
-                                            delay(180)
-                                            // Return to the featured shelf's first action before the fixed nav.
+                                            // Reveal the entire hero (not just its button) before moving focus.
+                                            // This is the only scroll request for this D-pad action.
+                                            homeHeroBringIntoViewRequester.bringIntoView()
                                             runCatching { homePlayFocusRequester.requestFocus() }
                                         }
                                     }
