@@ -621,8 +621,13 @@ private fun EinthusanTvApp() {
                                 onHeroFocus = {},
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
-                                onLookupTrailer = { movie ->
+                                onLookupTrailer = suspend { movie: CatalogMovie ->
                                     artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
+                                },
+                                onWatchTrailer = { trailerId ->
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$trailerId")))
+                                    }
                                 },
                                 playFocusRequester = homePlayFocusRequester,
                                 upFocusRequester = homeNavFocus,
