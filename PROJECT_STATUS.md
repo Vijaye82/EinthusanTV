@@ -13,12 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #364 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46903425355
-- Source commit: `261fb3bf593e12f7819ac75774481712c5ecfb74`
-- Commit: Rework Home return navigation to focus the entire 320dp featured hero container as one TV focus target, instead of focusing its smaller Play button. Compose can then bring the full hero bounds into view. From the hero container, Down moves to Play and Up moves to fixed Home navigation. Removed competing explicit bring-into-view calls from the shelf Up handlers.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-364
-- This is a targeted fix for the reported partial-banner/jump behaviour. Physical TV confirmation is still required; if it persists, inspect actual focus/scroll traces on-device rather than making another timing-only adjustment.
+- Latest completed APK workflow: #365 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46905180307
+- Source commit: `d38305bf2a5cb16ab553058b7fe5951499aa3a54`
+- Commit: Remove the extra focusable wrapper around the featured hero. The wrapper intercepted directional-key navigation and created an unwanted focus stop. Return-to-hero from Continue Watching/Browse by language now resets the shared Home scroll position to zero and requests focus on the actual Play button. The existing FeaturedHero focus group retains Up/Down routing to the top menu and next shelf.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-365
+- Device verification is still required. This specifically reverses the wrapper introduced in #364, which made focus navigation worse.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
