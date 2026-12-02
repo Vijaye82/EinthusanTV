@@ -649,7 +649,7 @@ private fun EinthusanTvApp() {
                                     // Whenever focus returns to the feature shelf, reveal the
                                     // entire banner rather than only the focused Play button.
                                     onHeroFocus = {
-                                        scope.launch { homeContentScrollState.animateScrollTo(0) }
+                                        scope.launch { homeContentScrollState.scrollTo(0) }
                                     },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -676,7 +676,13 @@ private fun EinthusanTvApp() {
                                     downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
                                     // Preserve the current scroll position when moving Up to navigation.
                                     onUpPressed = {
-                                        runCatching { homeNavFocus.requestFocus() }
+                                        scope.launch {
+                                            // Restore the top of the shared Home scroll area before
+                                            // handing focus to Home, so the complete feature shelf
+                                            // is visible in both focus states.
+                                            homeContentScrollState.scrollTo(0)
+                                            homeNavFocus.requestFocus()
+                                        }
                                     }
                                 )
                             } else {
