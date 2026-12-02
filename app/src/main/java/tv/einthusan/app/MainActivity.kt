@@ -649,12 +649,10 @@ private fun EinthusanTvApp() {
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
-                                    onHeroFocus = {
-                                        scope.launch {
-                                            delay(100)
-                                            homeContentScrollState.scrollTo(0)
-                                        }
-                                    },
+                                    // Vertical position is owned by the explicit D-pad navigation
+                                    // handlers. Scrolling again on hero focus caused a second jump
+                                    // after the parent had already returned Home to offset zero.
+                                    onHeroFocus = {},
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
@@ -877,9 +875,9 @@ private fun EinthusanTvApp() {
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
                                             scope.launch {
-                                                homeContentScrollState.animateScrollTo(0)
-                                                delay(180)
-                                                // Return to the featured shelf's first action before the fixed nav.
+                                                homeContentScrollState.scrollTo(0)
+                                                delay(140)
+                                                // Restore the hero only after the scroll has settled.
                                                 runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
