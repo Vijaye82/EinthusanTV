@@ -38,7 +38,12 @@ internal fun FeaturedYouTubeTrailer(
             isFocusableInTouchMode = false
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    Log.d("EinthusanTrailer", "YouTube: ${message.message()} line=${message.lineNumber()}")
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(
                     view: WebView,
@@ -48,7 +53,25 @@ internal fun FeaturedYouTubeTrailer(
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
                         Log.e("EinthusanTrailer", "YouTube embed navigation failed: ${error.errorCode} ${error.description}")
+                        onPlaybackError(error.errorCode)
                     }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: android.webkit.WebResourceRequest,
+                    errorResponse: android.webkit.WebResourceResponse
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request.isForMainFrame) {
+                        Log.e("EinthusanTrailer", "YouTube embed HTTP error: ${errorResponse.statusCode}")
+                        onPlaybackError(errorResponse.statusCode)
+                    }
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    Log.d("EinthusanTrailer", "YouTube embed page finished: $url")
                 }
             }
             val embedUrl = "https://www.youtube.com/embed/$videoId?autoplay=1&mute=1&controls=1&playsinline=1&rel=0&modestbranding=1"
