@@ -13,12 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #365 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46905180307
-- Source commit: `d38305bf2a5cb16ab553058b7fe5951499aa3a54`
-- Commit: Remove the extra focusable wrapper around the featured hero. The wrapper intercepted directional-key navigation and created an unwanted focus stop. Return-to-hero from Continue Watching/Browse by language now resets the shared Home scroll position to zero and requests focus on the actual Play button. The existing FeaturedHero focus group retains Up/Down routing to the top menu and next shelf.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-365
-- Device verification is still required. This specifically reverses the wrapper introduced in #364, which made focus navigation worse.
+- Latest completed APK workflow: #367 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46911787757
+- Source commit: `430b9c6a9e358eed5043efca92ee23e126df04d0`
+- Commit: Move the Home featured banner out of the vertically scrolling shelves container so the top navigation and full banner remain fixed while shelves scroll beneath. The earlier focus-routing changes and removal of the Browse by language shelf are retained. Build success verifies compilation, APK packaging, artifact upload and preview release; physical-device Up-navigation behaviour still needs confirmation.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-367
+- Device verification is still required on Fire TV Stick and Thomson Google TV Stick.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
