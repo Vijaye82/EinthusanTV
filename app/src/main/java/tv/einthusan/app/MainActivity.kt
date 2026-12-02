@@ -335,7 +335,8 @@ private fun EinthusanTvApp() {
     var returnFocusKey by remember { mutableStateOf<String?>(null) }
     var playerOpen by remember { mutableStateOf(false) }
     val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
-    var introVisible by remember { mutableStateOf(!appPreferences.getBoolean("intro_completed", false)) }
+    // Play the branded intro on every cold app launch. Do not persist completion across launches.
+    var introVisible by remember { mutableStateOf(true) }
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
@@ -550,10 +551,7 @@ private fun EinthusanTvApp() {
         Surface(Modifier.fillMaxSize(), color = Background) {
             AppUpdateChecker()
             if (introVisible) {
-                CinematicIntro(onFinished = {
-                    appPreferences.edit().putBoolean("intro_completed", true).commit()
-                    introVisible = false
-                })
+                CinematicIntro(onFinished = { introVisible = false })
             } else {
             if (playerOpen && selectedMovie != null) {
                 PlayerScreen(
@@ -636,10 +634,18 @@ private fun EinthusanTvApp() {
                                 },
                                 onWatchTrailer = { trailerId ->
                                     runCatching {
-                                        val youtubeIntent = Intent(
-                                            "com.google.android.youtube.intent.action.WATCH",
-                                            Uri.parse("https://www.youtube.com/watch?v=$trailerId")
-                                        ).setPackage("com.google.android.youtube")
+                                        val youtubeUri = Uri.parse("https://www.youtube.com/watch?v=$trailerId")
+                                        val youtubePackages = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+                                        val installedPackage = youtubePackages.firstOrNull { packageName ->
+                                            runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
+                                        }
+                                        val youtubeIntent = if (installedPackage != null) {
+                                            Intent("com.google.android.youtube.intent.action.WATCH", youtubeUri).setPackage(installedPackage)
+                                        } else {
+                                            // On Fire TV without the YouTube app, open the link in Silk directly
+                                            // rather than presenting Android's app chooser.
+                                            Intent(Intent.ACTION_VIEW, youtubeUri).setPackage("com.amazon.cloud9")
+                                        }
                                         context.startActivity(youtubeIntent)
                                     }
                                 },
@@ -995,14 +1001,20 @@ private fun FeaturedHero(
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerErrorCode by remember(movie.id) { mutableStateOf<Int?>(null) }
 
-    // The artwork is always the initial frame. Only fetch after the hero receives focus,
-    // wait five seconds, and discard the preview as soon as focus leaves the hero group.
+    // Resolve a real cinematic backdrop independently of remote focus. Prefer the
+    // dedicated artwork-service still over generic catalogue background artwork.
+    LaunchedEffect(movie.id) {
+        val still = runCatching { onLookupArtwork(movie)?.second }.getOrNull()
+        if (!still.isNullOrBlank()) {
+            liveBackgroundUrl = still
+            backgroundFailed = false
+        }
+    }
+
+    // Trailer lookup remains focus-triggered to avoid unnecessary requests. YouTube
+    // may reject individual embeds (e.g. error 152); expose the direct-app fallback.
     LaunchedEffect(movie.id, heroHasFocus) {
         if (heroHasFocus) {
-            if (liveBackgroundUrl.isNullOrBlank()) {
-                val still = runCatching { onLookupArtwork(movie)?.second }.getOrNull()
-                if (!still.isNullOrBlank()) liveBackgroundUrl = still
-            }
             delay(5_000L)
             val candidate = runCatching { onLookupTrailer(movie) }.getOrNull()
             if (!candidate.isNullOrBlank() && !trailerFailed) trailerId = candidate
