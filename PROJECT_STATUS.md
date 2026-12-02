@@ -13,6 +13,14 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
+- Latest completed APK workflow: #349 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46868540048
+- Source commit: `29daa0e70aa6a4fdd5e509e7518d00a946bd6408`
+- Commit: Overlay the existing HD and confirmed UHD badge artwork at the top of movie posters throughout the shared MovieShelf component.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
+
+## Previous verified development build
+- Workflow: Android TV APK
 - Latest completed APK workflow: #348 — success
 - Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46863833355
 - Source commit: `b10b4c6115bdaa09b285c818f9e8187644229e71`
@@ -36,6 +44,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - HD/UHD playback selection and corrected playback badge artwork.
 - Live TMDB artwork API in `services/artwork-api`, with the TMDB token kept on the service rather than in the APK.
 - Catalogue artwork enrichment (up to 40 titles per refresh, four concurrent lookups), on-demand lookup when movie details open, and fallback to Einthusan catalogue artwork.
+- Movie poster quality badges: use the supplied HD and UHD badge artwork at the top edge of every shared movie card; UHD is shown only when a confirmed positive UHD availability result is cached for that Einthusan ID and language. HD remains the standard app playback quality badge.
 - Movie-details viewport/focus work and UHD availability caching/checking.
 - TV remote focus routing: filter rows connect vertically to neighbouring sections; top navigation has explicit horizontal and page-entry targets; the Home hero connects to navigation and the first shelf; movie details return Up to the active navigation item; Settings has a defined entry target.
 - Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
