@@ -1017,7 +1017,8 @@ private fun TopNavigation(
     page: String, signedIn: Boolean, onNavigate: (String) -> Unit,
     homeNav: FocusRequester, moviesNav: FocusRequester, searchNav: FocusRequester,
     myListNav: FocusRequester, signInNav: FocusRequester,
-    homeEntry: FocusRequester, moviesEntry: FocusRequester, searchEntry: FocusRequester, myListEntry: FocusRequester, signInEntry: FocusRequester
+    homeEntry: FocusRequester, moviesEntry: FocusRequester, searchEntry: FocusRequester, myListEntry: FocusRequester, signInEntry: FocusRequester,
+    onHomeFocused: () -> Unit = {}
 ) {
     val accountDestination = if (signedIn) "SETTINGS" else "SIGN IN"
     val items = listOf(
@@ -1494,7 +1495,10 @@ private fun QualityPlayButton(
         modifier = modifier.height(58.dp).width(132.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            },
         colors = ButtonDefaults.buttonColors(
             containerColor = if (focused) Color(0xFF454545) else Color(0xFF242424),
             contentColor = Color.White
