@@ -11,6 +11,8 @@ _Development handover for the active feature branch. The Android TV APK workflow
 - No Hisense television-specific implementation or testing is assumed
 - The active feature branch contains work newer than the main branch and has not been merged into `main`.
 
+- Latest Home focus correction (commit `29fd8ad`): the feature banner now requests visibility for its full 320dp rectangle when focus enters the hero, instead of merely resetting the scroll offset. This targets the reported case where Home shows the full banner but moving Down to the hero clips its top. Build/device verification is pending.
+
 ## Latest verified development build
 - Workflow: Android TV APK
 - Latest completed APK workflow: #367 — success
