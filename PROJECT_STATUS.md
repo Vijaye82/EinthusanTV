@@ -15,7 +15,7 @@ _Development handover for the active feature branch. The Android TV APK workflow
 - Workflow: Android TV APK
 - Latest completed APK workflow: #346 — success
 - Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46860796871
-- Source commit: `3e3177146eec604a3a...` (see branch head)
+- Source commit: `3e3177146eec604b1df6d60aceffc557dcb95d7e`
 - Commit: Parse raw Einthusan trailer IDs with query suffixes; includes verified-language hero selection, on-demand movie-still lookup and WebView diagnostics.
 - APK artifact and preview release published successfully.
 - APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
