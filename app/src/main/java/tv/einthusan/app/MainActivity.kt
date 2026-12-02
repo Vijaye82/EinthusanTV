@@ -665,12 +665,10 @@ private fun EinthusanTvApp() {
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
                                     downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
+                                    // Moving Up to Home navigation must not reset the shelf scroll position.
+                                    // Moving Down remains responsible for revealing the focused shelf below.
                                     onUpPressed = {
-                                        scope.launch {
-                                            homeContentScrollState.scrollTo(0)
-                                            delay(80)
-                                            runCatching { homeNavFocus.requestFocus() }
-                                        }
+                                        runCatching { homeNavFocus.requestFocus() }
                                     }
                                 )
                             } else {
