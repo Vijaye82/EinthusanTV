@@ -683,7 +683,8 @@ private fun EinthusanTvApp() {
                             filtered, favourites, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                             { title -> favourites = if (title in favourites) favourites - title else favourites + title },
                             movieFocusRequesters, movieShelfStates, returnFocusKey,
-                            searchTitleFocus, searchActorFocus, searchDirectorFocus, searchGenreFocus, searchYearFocus, searchResultsFocus
+                            searchTitleFocus, searchActorFocus, searchDirectorFocus, searchGenreFocus, searchYearFocus, searchResultsFocus,
+                            uhdAvailabilityState
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -728,7 +729,8 @@ private fun EinthusanTvApp() {
                                     saved, favourites, "my-list", movieFocusRequesters, movieShelfStates, returnFocusKey,
                                     { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                                     { title -> favourites = favourites - title },
-                                    firstItemFocusRequester = myListEntryFocus
+                                    firstItemFocusRequester = myListEntryFocus,
+                                    uhdAvailability = uhdAvailabilityState
                                 )
                             }
                         }
@@ -779,7 +781,7 @@ private fun EinthusanTvApp() {
                             MovieShelf(filtered, favourites, "movies", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                 favourites = if (title in favourites) favourites - title else favourites + title
                             }, upEntryFocus = exploreYearEntryFocus, firstItemFocusRequester = exploreMoviesEntryFocus,
-                                onMovieFocused = { startUhdCheck(it) })
+                                onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
                         }
                         else -> {
                             if (catalogueMovies.isEmpty()) {
@@ -810,6 +812,7 @@ private fun EinthusanTvApp() {
                                         downEntryFocus = languageFilterEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
+                                        uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
                                             scope.launch { homePlayFocusRequester.requestFocus() }
                                         }
@@ -1103,7 +1106,8 @@ private fun SearchPage(
     movies: List<CatalogMovie>, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
-    genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester
+    genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
+    uhdAvailability: Map<String, Boolean>
 ) {
     PageHeading("Search", "Find films by title, cast, director or genre")
     Column(
@@ -1134,7 +1138,7 @@ private fun SearchPage(
         Spacer(Modifier.weight(1f))
         Text(movies.size.toString() + " titles", color = Color(0xFFFF6972), fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
-    MovieShelf(movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey, onSelect, onToggleSaved, upEntryFocus = yearFocus, firstItemFocusRequester = resultsFocus)
+    MovieShelf(movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey, onSelect, onToggleSaved, upEntryFocus = yearFocus, firstItemFocusRequester = resultsFocus, uhdAvailability = uhdAvailability)
 }
 
 @Composable
@@ -1210,7 +1214,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -1265,14 +1269,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true)
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -1301,6 +1305,26 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
+        Row(
+            Modifier.align(Alignment.TopStart).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.quality_hd_badge),
+                contentDescription = "HD",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.height(20.dp).widthIn(max = 42.dp)
+            )
+            if (uhdAvailable) {
+                Image(
+                    painter = painterResource(id = R.drawable.quality_uhd_badge),
+                    contentDescription = "UHD",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.height(20.dp).widthIn(max = 46.dp)
+                )
+            }
+        }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().height(82.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
