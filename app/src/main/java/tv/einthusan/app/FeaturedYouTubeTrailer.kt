@@ -74,6 +74,7 @@ internal fun FeaturedYouTubeTrailer(
                 <!doctype html>
                 <html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head>
                 <body style="margin:0;background:#000;overflow:hidden">
+                <meta name="referrer" content="strict-origin">
                 <div id="player" style="position:absolute;inset:0"></div>
                 <script>
                   var player;
@@ -81,7 +82,7 @@ internal fun FeaturedYouTubeTrailer(
                     player = new YT.Player('player', {
                       width: '100%', height: '100%', videoId: '$videoId',
                       playerVars: {autoplay:1, controls:0, disablekb:1, fs:0, modestbranding:1,
-                        playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://www.youtube.com'},
+                        playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://tv.einthusan.app'},
                       events: {
                         onReady: function(e) { e.target.mute(); e.target.playVideo(); },
                         onStateChange: function(e) { if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended(); },
@@ -94,7 +95,7 @@ internal fun FeaturedYouTubeTrailer(
                   document.head.appendChild(tag);
                 </script></body></html>
             """.trimIndent()
-            loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+            loadDataWithBaseURL("https://tv.einthusan.app/", html, "text/html", "UTF-8", null)
         }
     }
     DisposableEffect(webView) {
