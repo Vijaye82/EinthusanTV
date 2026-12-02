@@ -75,6 +75,7 @@ class EinthusanCatalogRepository(
         withContext(Dispatchers.IO) {
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
+                ?.let { it.posterUrl to it.backgroundUrl }
         }
 
     /**
