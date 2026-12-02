@@ -196,6 +196,14 @@ class EinthusanCatalogRepository(
         }
     }
 
+    private fun extractYouTubeId(source: String?): String? {
+        val value = source?.trim().orEmpty()
+        if (value.isBlank()) return null
+        return Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
+            .find(value)?.groupValues?.getOrNull(1)
+            ?: value.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+    }
+
     private fun JSONObject.toMovie(language: String): Movie? {
         val movieId = optString("id").takeIf { it.isNotBlank() } ?: return null
         val movieTitle = optString("name").takeIf { it.isNotBlank() } ?: return null
@@ -222,7 +230,10 @@ class EinthusanCatalogRepository(
             cast = cast,
             director = optString("director").takeIf { it.isNotBlank() },
             rating = rating,
-            runtimeMinutes = runtime
+            runtimeMinutes = runtime,
+            // Prefer the trailer URL extracted directly from the Einthusan film page.
+            trailerId = optJSONArray("trailers")?.optJSONObject(0)?.optString("source")
+                ?.let(::extractYouTubeId)
         )
     }
 
