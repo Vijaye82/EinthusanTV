@@ -63,8 +63,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.viewinterop.AndroidView
@@ -271,6 +275,7 @@ private fun EinthusanTvApp() {
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf("All") }
@@ -375,6 +380,27 @@ private fun EinthusanTvApp() {
         }.getOrDefault(emptyList()))
     }
 
+
+    LaunchedEffect(catalogueMovies) {
+        featuredTamilSelection = null
+        val candidates = catalogueMovies.filter { it.language.equals("Tamil", true) }.take(8)
+        if (candidates.isNotEmpty()) {
+            val verified = withTimeoutOrNull(20_000L) {
+                coroutineScope {
+                    candidates.map { movie ->
+                        async {
+                            movie to artworkRepository.lookupVerifiedTamilBackdrop(
+                                movie.id, movie.title, movie.year
+                            )?.second
+                        }
+                    }.awaitAll()
+                }
+            }.orEmpty()
+            featuredTamilSelection = verified.firstNotNullOfOrNull { (movie, backdrop) ->
+                backdrop?.let { movie to it }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         accountState = accountRepository.currentState()
@@ -607,10 +633,10 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
-                    if (selectedMovie == null && page == "HOME" && catalogueMovies.any { it.language.equals("Tamil", true) }) {
-                        // The source board itself identifies the language. Do not hide the
-                        // feature shelf while optional TMDB language verification is pending.
-                        val featuredMovie = catalogueMovies.first { it.language.equals("Tamil", true) }
+                    if (selectedMovie == null && page == "HOME" && featuredTamilSelection != null) {
+                        // Only feature a film independently verified as Tamil, with a
+                        // landscape TMDB backdrop. Never promote a mislabelled catalogue entry.
+                        val (featuredMovie, featuredBackdrop) = featuredTamilSelection!!
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -618,7 +644,7 @@ private fun EinthusanTvApp() {
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             FeaturedHero(
-                                movie = featuredMovie,
+                                movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
                                 onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                 // The hero owns the final top anchor whenever focus returns to it.
                                 onHeroFocus = {
