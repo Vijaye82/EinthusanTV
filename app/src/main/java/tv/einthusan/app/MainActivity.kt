@@ -814,7 +814,7 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
-                                            scope.launch { homePlayFocusRequester.requestFocus() }
+                                            scope.launch { runCatching { homePlayFocusRequester.requestFocus() } }
                                         }
                                     )
                                 }
