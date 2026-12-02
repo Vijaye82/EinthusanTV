@@ -13,11 +13,11 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #316 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46738703821
-- Source commit: `20ea15c8b7bd3baa3514a0b6bb4b1611dc57cf58`
-- Commit: Allow muted autoplay for featured trailer previews
-- Subsequent Home focus-scroll and trailer diagnostic commits are queued for CI verification.
+- Latest completed APK workflow before current changes: #333 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46852009090
+- Source commit: `bc53110d0ff1846c65293c54944cb69597507a50`
+- Commit: Render featured trailer above hero artwork gradients
+- New Einthusan trailer parsing and Tamil hero selection commits are awaiting CI verification.
 - APK artifact: `EinthusanTV-preview-apk` (uploaded successfully; preview release published)
 - Builds #314 and #315 both passed, including APK packaging, artifact upload and preview release. Build #315 includes the conservative UHD/HLS labelling correction.
 - Main branch remains at build #284 (success), source commit `8b4c9c86d22e20dcd84e86662291bd7705882627`. Do not describe feature-branch changes as merged into main.
@@ -27,7 +27,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 ## Implemented areas
 - Compose TV interface, catalogue browsing, language and genre filters, search and My List.
-- Home featured hero trailer preview: focus-triggered five-second delay, TMDB-selected YouTube Trailer/Teaser lookup, artwork fallback, and teardown when focus leaves the hero. The embedded player attempts muted autoplay. Current device feedback confirms no preview starts even though the standalone YouTube link works; the latest code now logs IFrame error codes and autoplay-blocked events for diagnosis.
+- Home featured hero trailer preview: focus-triggered five-second delay, prefers the YouTube trailer link already supplied in Einthusan's catalogue metadata, then falls back to TMDB. The embedded player attempts muted autoplay and tears down when focus leaves the hero. Device playback remains unverified; the user reports the poster/backdrop displays but no inset trailer appears.
 - Movie detail screen and Media3 / ExoPlayer playback screen.
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
@@ -40,6 +40,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Focus restoration after closing movie details returns to the originating shelf card (or the hero when opened there); returning from the player restores focus to the detail Play action.
 
 ## Next steps
+1. Verify the new catalogue mapping reads Einthusan's `trailers[].source` field and that Home prefers a Tamil-labelled movie for the featured hero; validate on both Fire TV and Google TV.
+2. Re-test the featured trailer preview. If still absent, expose lookup/player diagnostics and determine whether the TV WebView blocks YouTube embeds.
 1. After the combined UHD and trailer workflows pass, install the latest preview APK on both Amazon Fire TV Stick and Thomson Google TV Stick and validate the full D-pad path: top navigation, hero, filters, shelves, details, Settings, and return from player.
 2. Re-test the featured trailer preview on both target sticks after the muted-autoplay change; confirm whether it starts automatically while the hero is focused.
 3. Re-test the hero return-to-top behaviour after the scroll coordination change; check that the full top edge remains visible after moving down and back up.
@@ -53,7 +55,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 ## Testing notes
 - Build #318 confirms release compilation, APK packaging, artifact upload and preview release; it does not confirm physical-remote behaviour, embedded trailer playback, live Einthusan sign-in or stream playback.
 - Latest focus-scroll change removes the competing scroll animation previously launched from the hero focus callback; explicit D-pad Up handlers now wait for Compose focus/bring-into-view to settle before restoring scroll position zero.
-- Trailer player now logs YouTube IFrame error codes and `onAutoplayBlocked` events to Android logcat to distinguish embed restrictions from lookup failures.
+- Einthusan addon metadata includes `trailers: [{ source, type: "Trailer" }]`; the Android catalogue model now carries the source YouTube ID and prefers it over TMDB's separate video search. This Android change does not modify the separate upstream addon repository.
 - Commits `acf8a2ec`, `410b2c07`, `b587519b` and `d6272a74` add/refine focus routing and focus restoration. Build #304 verifies the corrected Compose implementation compiles; actual navigation still requires physical-device testing.
 - Runs #302 and #303 failed on Compose focus-handler return types; #304 contains the fix and passed.
 - Render free web services can spin down; the first artwork lookup after inactivity may be delayed.
