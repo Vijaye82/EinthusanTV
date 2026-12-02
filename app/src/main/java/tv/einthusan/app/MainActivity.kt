@@ -646,9 +646,11 @@ private fun EinthusanTvApp() {
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
-                                    // The parent scroll container moves this banner naturally as
-                                    // focus moves down through the shelves.
-                                    onHeroFocus = {},
+                                    // Whenever focus returns to the feature shelf, reveal the
+                                    // entire banner rather than only the focused Play button.
+                                    onHeroFocus = {
+                                        scope.launch { homeContentScrollState.animateScrollTo(0) }
+                                    },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
