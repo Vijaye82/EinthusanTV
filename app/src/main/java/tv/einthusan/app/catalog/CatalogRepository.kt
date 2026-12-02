@@ -137,13 +137,17 @@ class EinthusanCatalogRepository(
         return movies.map { movie ->
             val artwork = artworkById[movie.id] ?: return@map movie
             movie.copy(
-                posterUrl = artwork.first ?: movie.posterUrl,
-                backgroundUrl = artwork.second ?: movie.backgroundUrl
+                posterUrl = artwork.posterUrl ?: movie.posterUrl,
+                backgroundUrl = artwork.backgroundUrl ?: movie.backgroundUrl,
+                language = artwork.language ?: movie.language,
+                languageVerified = artwork.language != null
             )
         }
     }
 
-    private fun requestArtwork(id: String, title: String, year: String, language: String, serviceUrl: String): Pair<String?, String?>? = runCatching {
+    private data class ArtworkInfo(val posterUrl: String?, val backgroundUrl: String?, val language: String?)
+
+    private fun requestArtwork(id: String, title: String, year: String, language: String, serviceUrl: String): ArtworkInfo? = runCatching {
         val query = listOf(
             "id" to id,
             "title" to title,
@@ -170,7 +174,13 @@ class EinthusanCatalogRepository(
             val background = result.optString("backgroundUrl").takeIf {
                 it.startsWith("https://") || it.startsWith("http://")
             }
-            poster to background
+            val languageCode = result.optString("languageCode").takeIf { it.isNotBlank() && it != "null" }
+            val detectedLanguage = when (languageCode) {
+                "ta" -> "Tamil"; "hi" -> "Hindi"; "te" -> "Telugu"; "ml" -> "Malayalam"
+                "kn" -> "Kannada"; "bn" -> "Bengali"; "pa" -> "Punjabi"; "mr" -> "Marathi"
+                else -> null
+            }
+            ArtworkInfo(poster, background, detectedLanguage)
         } finally {
             connection.disconnect()
         }
@@ -233,7 +243,8 @@ class EinthusanCatalogRepository(
             runtimeMinutes = runtime,
             // Prefer the trailer URL extracted directly from the Einthusan film page.
             trailerId = optJSONArray("trailers")?.optJSONObject(0)?.optString("source")
-                ?.let(::extractYouTubeId)
+                ?.let(::extractYouTubeId),
+            languageVerified = false
         )
     }
 
