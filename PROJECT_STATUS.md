@@ -13,12 +13,12 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #363 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46896184083
-- Source commit: `676b745135e5f4ce209c6f4facf43f1348ea46b6`
-- Commit: Fix Home navigation scroll ownership. Catalogue refreshes no longer reset Home scroll position after initial focus. Up from Browse by language and Continue Watching now asks the complete featured shelf to come into view before focusing its first action; it no longer combines a manual scroll-to-top with focus auto-scroll.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-363
-- Physical Fire TV / Google TV behaviour remains to be verified by the user.
+- Latest completed APK workflow: #364 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46903425355
+- Source commit: `261fb3bf593e12f7819ac75774481712c5ecfb74`
+- Commit: Rework Home return navigation to focus the entire 320dp featured hero container as one TV focus target, instead of focusing its smaller Play button. Compose can then bring the full hero bounds into view. From the hero container, Down moves to Play and Up moves to fixed Home navigation. Removed competing explicit bring-into-view calls from the shelf Up handlers.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-364
+- This is a targeted fix for the reported partial-banner/jump behaviour. Physical TV confirmation is still required; if it persists, inspect actual focus/scroll traces on-device rather than making another timing-only adjustment.
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
