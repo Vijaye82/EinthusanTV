@@ -616,9 +616,13 @@ private fun EinthusanTvApp() {
                         ) {
                             FeaturedHero(
                                 movie = featuredMovie,
-                                // Scroll is coordinated by the explicit D-pad Up handlers below.
-                                // Do not launch a second scroll animation from the hero focus callback.
-                                onHeroFocus = {},
+                                // The hero owns the final top anchor whenever focus returns to it.
+                                onHeroFocus = {
+                                    scope.launch {
+                                        delay(140)
+                                        homeContentScrollState.animateScrollTo(0)
+                                    }
+                                },
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                 onLookupTrailer = { movie: CatalogMovie ->
@@ -798,19 +802,7 @@ private fun EinthusanTvApp() {
                                         firstItemFocusRequester = continueWatchingEntryFocus,
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         onUpPressed = {
-                                            scope.launch {
-                                                // Smoothly bring the featured banner back into view first.
-                                                // Then focus Play while it is already visible, avoiding
-                                                // Compose's abrupt automatic bring-into-view jump.
-                                                homeContentScrollState.animateScrollTo(0)
-                                                delay(180)
-                                                homePlayFocusRequester.requestFocus()
-                                                // Let Compose finish its focus/bring-into-view pass before
-                                                // applying the final top anchor. The hero callback itself
-                                                // deliberately does not start a competing scroll animation.
-                                                delay(350)
-                                                homeContentScrollState.scrollTo(0)
-                                            }
+                                            scope.launch { homePlayFocusRequester.requestFocus() }
                                         }
                                     )
                                 }
@@ -821,17 +813,7 @@ private fun EinthusanTvApp() {
                                     downEntryFocus = recentEntryFocus,
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
-                                        scope.launch {
-                                            // Smoothly bring the featured banner back into view first.
-                                                // Then focus Play while it is already visible, avoiding
-                                                // Compose's abrupt automatic bring-into-view jump.
-                                                homeContentScrollState.animateScrollTo(0)
-                                                delay(100)
-                                                homePlayFocusRequester.requestFocus()
-                                                // Re-anchor after Compose's automatic bring-into-view for Play.
-                                                delay(100)
-                                                homeContentScrollState.scrollTo(0)
-                                        }
+                                        scope.launch { homePlayFocusRequester.requestFocus() }
                                     }
                                 ) { language = it }
                                 Spacer(Modifier.height(8.dp))
