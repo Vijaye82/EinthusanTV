@@ -347,8 +347,6 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
-    val homeHeroFocusRequester = remember { FocusRequester() }
-    var homeHeroContainerFocused by remember { mutableStateOf(false) }
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
     val searchNavFocus = remember { FocusRequester() }
@@ -637,27 +635,6 @@ private fun EinthusanTvApp() {
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
-                                // Focus the whole hero as a single TV navigation target. This makes
-                                // Compose reveal the complete 320dp shelf, rather than scrolling
-                                // only enough to expose the smaller Play button at its bottom.
-                                .focusRequester(homeHeroFocusRequester)
-                                .focusable()
-                                .onFocusChanged { homeHeroContainerFocused = it.isFocused }
-                                .onPreviewKeyEvent { event ->
-                                    if (!homeHeroContainerFocused || event.type != KeyEventType.KeyDown) {
-                                        false
-                                    } else {
-                                        when (event.key) {
-                                            Key.DirectionUp -> {
-                                                runCatching { homeNavFocus.requestFocus(); true }.getOrDefault(false)
-                                            }
-                                            Key.DirectionDown -> {
-                                                runCatching { homePlayFocusRequester.requestFocus(); true }.getOrDefault(false)
-                                            }
-                                            else -> false
-                                        }
-                                    }
-                                }
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
@@ -894,9 +871,11 @@ private fun EinthusanTvApp() {
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
                                             scope.launch {
-                                                // Focus the full-size hero container. Compose then scrolls
-                                                // its complete bounds into view in one focus operation.
-                                                runCatching { homeHeroFocusRequester.requestFocus() }
+                                                // Restore the Home scroll origin before handing focus
+                                                // directly to the real Play control. Avoid an extra
+                                                // focusable wrapper around the hero.
+                                                homeContentScrollState.scrollTo(0)
+                                                runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
                                     )
@@ -909,9 +888,11 @@ private fun EinthusanTvApp() {
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
                                         scope.launch {
-                                            // Focus the full-size hero container so the TV scrolls
-                                            // the whole shelf into view, not just the small Play button.
-                                            runCatching { homeHeroFocusRequester.requestFocus() }
+                                            // Return the scroll container to its exact top before
+                                            // focusing the first real hero action. The hero itself
+                                            // remains a focus group, not a separate focus stop.
+                                            homeContentScrollState.scrollTo(0)
+                                            runCatching { homePlayFocusRequester.requestFocus() }
                                         }
                                     }
                                 ) { language = it }
