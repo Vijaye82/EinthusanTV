@@ -13,11 +13,14 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #349 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46868540048
-- Source commit: `29daa0e70aa6a4fdd5e509e7518d00a946bd6408`
-- Commit: Overlay the existing HD and confirmed UHD badge artwork at the top of movie posters throughout the shared MovieShelf component.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
+- Latest completed APK workflow: #350 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46869912534
+- Source commit: `7ee2d2092e7ffbb6daea5d02e1f4c7b573c6a1a6`
+- Commit: Guard Home shelf and language-filter return-to-hero focus requests so an uninitialised Compose FocusRequester cannot crash the app when the Home hero is not ready/attached.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-350
+
+## Previous verified development build
+- Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
 
 ## Previous verified development build
 - Workflow: Android TV APK
