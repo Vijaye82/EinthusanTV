@@ -522,7 +522,7 @@ private fun EinthusanTvApp() {
                 // a focused child; restore the top after that initial focus transition so
                 // the top edge of the featured banner remains visible below the menu.
                 delay(350)
-                runCatching { homePlayFocusRequester.requestFocus() }
+                runCatching { homeNavFocus.requestFocus() }
                 // Focus can trigger Compose bring-into-view after requestFocus returns.
                 // Wait for that layout/focus pass, then make the final top position authoritative.
                 delay(320)
@@ -550,7 +550,8 @@ private fun EinthusanTvApp() {
             if (returnFocusKey != null) {
                 movieFocusRequesters[returnFocusKey!!]?.let { runCatching { it.requestFocus() } }
             } else if (page == "HOME") {
-                runCatching { homePlayFocusRequester.requestFocus() }
+                homeContentScrollState.scrollTo(0)
+                runCatching { homeNavFocus.requestFocus() }
             }
         }
     }
@@ -633,52 +634,80 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
-                    if (selectedMovie == null && page == "HOME" && featuredTamilSelection != null) {
-                        // Only feature a film independently verified as Tamil, with a
-                        // landscape TMDB backdrop. Never promote a mislabelled catalogue entry.
-                        val (featuredMovie, featuredBackdrop) = featuredTamilSelection!!
+                    if (selectedMovie == null && page == "HOME") {
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
-                            FeaturedHero(
-                                movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
-                                onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
-                                // The hero owns the final top anchor whenever focus returns to it.
-                                onHeroFocus = {
-                                    scope.launch {
-                                        delay(140)
-                                        homeContentScrollState.scrollTo(0)
-                                    }
-                                },
-                                onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
-                                onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
-                                onLookupTrailer = { movie: CatalogMovie ->
-                                    movie.trailerId ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
-                                },
-                                onWatchTrailer = { trailerId ->
-                                    runCatching {
-                                        val youtubeUri = Uri.parse("https://www.youtube.com/watch?v=$trailerId")
-                                        val youtubePackages = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
-                                        val installedPackage = youtubePackages.firstOrNull { packageName ->
-                                            runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
+                            val verifiedFeature = featuredTamilSelection
+                            if (verifiedFeature != null) {
+                                // Only show a film independently verified as Tamil and matched
+                                // to a landscape backdrop. Never label an unverified title Tamil.
+                                val (featuredMovie, featuredBackdrop) = verifiedFeature
+                                FeaturedHero(
+                                    movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
+                                    onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
+                                    onHeroFocus = {
+                                        scope.launch {
+                                            delay(100)
+                                            homeContentScrollState.scrollTo(0)
                                         }
-                                        val youtubeIntent = if (installedPackage != null) {
-                                            Intent("com.google.android.youtube.intent.action.WATCH", youtubeUri).setPackage(installedPackage)
-                                        } else {
-                                            // On Fire TV without the YouTube app, open the link in Silk directly
-                                            // rather than presenting Android's app chooser.
-                                            Intent(Intent.ACTION_VIEW, youtubeUri).setPackage("com.amazon.cloud9")
+                                    },
+                                    onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
+                                    onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
+                                    onLookupTrailer = { movie: CatalogMovie ->
+                                        movie.trailerId ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
+                                    },
+                                    onWatchTrailer = { trailerId ->
+                                        runCatching {
+                                            val youtubeUri = Uri.parse("https://www.youtube.com/watch?v=$trailerId")
+                                            val youtubePackages = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+                                            val installedPackage = youtubePackages.firstOrNull { packageName ->
+                                                runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
+                                            }
+                                            val youtubeIntent = if (installedPackage != null) {
+                                                Intent("com.google.android.youtube.intent.action.WATCH", youtubeUri).setPackage(installedPackage)
+                                            } else {
+                                                Intent(Intent.ACTION_VIEW, youtubeUri).setPackage("com.amazon.cloud9")
+                                            }
+                                            context.startActivity(youtubeIntent)
                                         }
-                                        context.startActivity(youtubeIntent)
-                                    }
-                                },
-                                playFocusRequester = homePlayFocusRequester,
-                                upFocusRequester = homeNavFocus,
-                                downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else languageFilterEntryFocus
-                            )
+                                    },
+                                    playFocusRequester = homePlayFocusRequester,
+                                    upFocusRequester = homeNavFocus,
+                                    downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else languageFilterEntryFocus
+                                )
+                            } else {
+                                // Keep the featured shelf and a valid focus target present while
+                                // Tamil verification/artwork is unavailable. Never substitute a
+                                // potentially mislabelled film or a poster as a cinematic still.
+                                Column(
+                                    Modifier.fillMaxSize()
+                                        .background(
+                                            Brush.linearGradient(listOf(Color(0xFF252033), Color(0xFF11131D), Color(0xFF35202B))),
+                                            RoundedCornerShape(13.dp)
+                                        )
+                                        .padding(horizontal = 30.dp, vertical = 24.dp),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6A9D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Tamil cinema", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "We're selecting a verified Tamil film and its cinematic artwork.",
+                                        color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp
+                                    )
+                                    Spacer(Modifier.height(18.dp))
+                                    PrimaryButton(
+                                        "Browse Tamil films",
+                                        onClick = { language = "Tamil"; page = "MOVIES" },
+                                        focusRequester = homePlayFocusRequester
+                                    )
+                                }
+                            }
                         }
                     }
                     if (selectedMovie != null) {
@@ -848,8 +877,9 @@ private fun EinthusanTvApp() {
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
                                             scope.launch {
-                                                val target = if (catalogueMovies.any { it.language.equals("Tamil", true) }) homePlayFocusRequester else homeNavFocus
-                                                runCatching { target.requestFocus() }
+                                                homeContentScrollState.animateScrollTo(0)
+                                                delay(100)
+                                                runCatching { homeNavFocus.requestFocus() }
                                             }
                                         }
                                     )
@@ -861,7 +891,11 @@ private fun EinthusanTvApp() {
                                     downEntryFocus = recentEntryFocus,
                                     firstChipFocusRequester = languageFilterEntryFocus,
                                     onUpPressed = {
-                                        scope.launch { runCatching { homePlayFocusRequester.requestFocus() } }
+                                        scope.launch {
+                                            homeContentScrollState.animateScrollTo(0)
+                                            delay(100)
+                                            runCatching { homeNavFocus.requestFocus() }
+                                        }
                                     }
                                 ) { language = it }
                                 Spacer(Modifier.height(8.dp))
