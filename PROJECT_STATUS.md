@@ -13,11 +13,11 @@ _Development handover for the active feature branch. The Android TV APK workflow
 
 ## Latest verified development build
 - Workflow: Android TV APK
-- Latest completed APK workflow: #350 — success
-- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46869912534
-- Source commit: `7ee2d2092e7ffbb6daea5d02e1f4c7b573c6a1a6`
-- Commit: Guard Home shelf and language-filter return-to-hero focus requests so an uninitialised Compose FocusRequester cannot crash the app when the Home hero is not ready/attached.
-- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-350
+- Latest completed APK workflow: #351 — success
+- Run URL: https://github.com/Vijaye82/EinthusanTV/actions/runs/46870981143
+- Source commit: `db817954b4a9fc4068172f80983c88a959543cac`
+- Commit: Guard the remaining Home language-filter Up-navigation callback. Build #350 guarded the Continue Watching callback, but the language-filter callback was still making the same unguarded FocusRequester request at the crash line reported from the TV.
+- APK artifact and preview release published successfully: https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-351
 
 ## Previous verified development build
 - Build #349 — success; added HD and confirmed-UHD poster badges. https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-349
