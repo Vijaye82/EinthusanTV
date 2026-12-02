@@ -621,7 +621,7 @@ private fun EinthusanTvApp() {
                                 onHeroFocus = {},
                                 onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                 onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
-                                onLookupTrailer = suspend { movie: CatalogMovie ->
+                                onLookupTrailer = { movie: CatalogMovie ->
                                     artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
                                 },
                                 onWatchTrailer = { trailerId ->
