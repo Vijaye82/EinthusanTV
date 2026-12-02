@@ -334,7 +334,8 @@ private fun EinthusanTvApp() {
     val myListEntryFocus = remember { FocusRequester() }
     var returnFocusKey by remember { mutableStateOf<String?>(null) }
     var playerOpen by remember { mutableStateOf(false) }
-    var introVisible by remember { mutableStateOf(true) }
+    val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
+    var introVisible by remember { mutableStateOf(!appPreferences.getBoolean("intro_completed", false)) }
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
@@ -549,7 +550,10 @@ private fun EinthusanTvApp() {
         Surface(Modifier.fillMaxSize(), color = Background) {
             AppUpdateChecker()
             if (introVisible) {
-                CinematicIntro(onFinished = { introVisible = false })
+                CinematicIntro(onFinished = {
+                    appPreferences.edit().putBoolean("intro_completed", true).commit()
+                    introVisible = false
+                })
             } else {
             if (playerOpen && selectedMovie != null) {
                 PlayerScreen(
