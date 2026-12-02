@@ -620,6 +620,7 @@ private fun EinthusanTvApp() {
                         ) {
                             FeaturedHero(
                                 movie = featuredMovie,
+                                onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                 // The hero owns the final top anchor whenever focus returns to it.
                                 onHeroFocus = {
                                     scope.launch {
@@ -966,6 +967,7 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(
     movie: CatalogMovie,
+    onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onHeroFocus: () -> Unit,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
@@ -975,7 +977,8 @@ private fun FeaturedHero(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null
 ) {
-    var backgroundFailed by remember(movie.backgroundUrl) { mutableStateOf(false) }
+    var liveBackgroundUrl by remember(movie.id) { mutableStateOf(movie.backgroundUrl) }
+    var backgroundFailed by remember(movie.id) { mutableStateOf(false) }
     var heroHasFocus by remember(movie.id) { mutableStateOf(false) }
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
@@ -985,6 +988,10 @@ private fun FeaturedHero(
     // wait five seconds, and discard the preview as soon as focus leaves the hero group.
     LaunchedEffect(movie.id, heroHasFocus) {
         if (heroHasFocus) {
+            if (liveBackgroundUrl.isNullOrBlank()) {
+                val still = runCatching { onLookupArtwork(movie)?.second }.getOrNull()
+                if (!still.isNullOrBlank()) liveBackgroundUrl = still
+            }
             delay(5_000L)
             val candidate = runCatching { onLookupTrailer(movie) }.getOrNull()
             if (!candidate.isNullOrBlank() && !trailerFailed) trailerId = candidate
@@ -1023,9 +1030,9 @@ private fun FeaturedHero(
     ) {
         // Keep the cinematic backdrop visible at all times. The live trailer is a
         // separate inset screen so a failed YouTube embed never replaces the artwork.
-        if (!movie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        if (!liveBackgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(movie.backgroundUrl).crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(liveBackgroundUrl).crossfade(true).build(),
                 contentDescription = movie.title + " featured banner",
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.Center,
