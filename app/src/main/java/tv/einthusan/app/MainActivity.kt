@@ -17,6 +17,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -668,7 +673,25 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The feature banner belongs to the same scroll area as the shelves below it.
                     // Up returns to navigation without changing scroll; Down reveals the next shelf.
-                    if (selectedMovie == null && page == "HOME" && featuredHeroVisible) {
+                    AnimatedVisibility(
+                        visible = selectedMovie == null && page == "HOME" && featuredHeroVisible,
+                        enter = fadeIn(animationSpec = tween(240)) +
+                            slideInVertically(
+                                initialOffsetY = { -it / 10 },
+                                animationSpec = tween(280)
+                            ) + expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(280)
+                            ),
+                        exit = fadeOut(animationSpec = tween(160)) +
+                            slideOutVertically(
+                                targetOffsetY = { -it / 10 },
+                                animationSpec = tween(220)
+                            ) + shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(260)
+                            )
+                    ) {
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -728,7 +751,9 @@ private fun EinthusanTvApp() {
                                         // use the full viewport. Restore it explicitly on Up.
                                         featuredHeroVisible = false
                                         scope.launch {
-                                            withFrameNanos { }
+                                            // Let the hero finish its short exit before moving focus
+                                            // into the shelves' newly expanded viewport.
+                                            delay(280)
                                             val target = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus
                                             runCatching { target.requestFocus() }
                                         }
@@ -953,7 +978,9 @@ private fun EinthusanTvApp() {
                                             scope.launch {
                                                 homeContentScrollState.scrollTo(0)
                                                 featuredHeroVisible = true
-                                                withFrameNanos { }
+                                                // Wait for the enter/expand transition to finish so
+                                                // the Play button receives focus at its final position.
+                                                delay(300)
                                                 runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
