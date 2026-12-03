@@ -647,22 +647,9 @@ private fun EinthusanTvApp() {
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
-                                // Observe focus on the entire hero, including the placeholder
-                                // Browse button, then undo Compose's child-only auto-scroll.
+                                // Focus is corrected by the actual focused hero action below.
+                                // Avoid a second parent scroll competing with that correction.
                                 .focusGroup()
-                                .onFocusChanged { state ->
-                                    if (state.hasFocus) {
-                                        scope.launch {
-                                            // Let TV focus relocation settle, then smoothly reveal
-                                            // the complete hero. Avoid competing instant scrolls.
-                                            delay(120)
-                                            homeContentScrollState.animateScrollTo(
-                                                0,
-                                                animationSpec = tween(260)
-                                            )
-                                        }
-                                    }
-                                }
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
@@ -672,6 +659,15 @@ private fun EinthusanTvApp() {
                                 val (featuredMovie, featuredBackdrop) = verifiedFeature
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
+                                    onHeroFocus = {
+                                        scope.launch {
+                                            delay(250)
+                                            homeContentScrollState.animateScrollTo(
+                                                0,
+                                                animationSpec = tween(260)
+                                            )
+                                        }
+                                    },
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -1059,6 +1055,7 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(
     movie: CatalogMovie,
+    onHeroFocus: () -> Unit,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
@@ -1190,8 +1187,12 @@ private fun FeaturedHero(
             }
             if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
-                SecondaryButton("ⓘ  More Info", onDetails)
+                Box(Modifier.onFocusChanged { if (it.hasFocus) onHeroFocus() }) {
+                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
+                }
+                Box(Modifier.onFocusChanged { if (it.hasFocus) onHeroFocus() }) {
+                    SecondaryButton("ⓘ  More Info", onDetails)
+                }
             }
         }
     }
