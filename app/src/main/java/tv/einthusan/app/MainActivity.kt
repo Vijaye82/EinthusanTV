@@ -370,6 +370,7 @@ private fun EinthusanTvApp() {
     var introVisible by remember { mutableStateOf(true) }
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
+    var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
     val revealFeatured: (String) -> Unit = { source ->
@@ -667,7 +668,7 @@ private fun EinthusanTvApp() {
                     // The featured banner and every Home shelf share one scroll container.
                     // The feature banner belongs to the same scroll area as the shelves below it.
                     // Up returns to navigation without changing scroll; Down reveals the next shelf.
-                    if (selectedMovie == null && page == "HOME") {
+                    if (selectedMovie == null && page == "HOME" && featuredHeroVisible) {
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
@@ -722,6 +723,16 @@ private fun EinthusanTvApp() {
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
                                     downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
+                                    onDownPressed = {
+                                        // Remove the hero before moving into the shelves so they can
+                                        // use the full viewport. Restore it explicitly on Up.
+                                        featuredHeroVisible = false
+                                        scope.launch {
+                                            withFrameNanos { }
+                                            val target = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus
+                                            runCatching { target.requestFocus() }
+                                        }
+                                    },
                                     // Up from either hero action returns to the fixed top navigation.
                                     onUpPressed = {
                                         runCatching { homeNavFocus.requestFocus() }
@@ -938,13 +949,11 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
-                                            // Scroll the shared Home column fully to its origin
-                                            // before restoring focus. Requesting focus first lets
-                                            // Android's bring-into-view animation race this scroll
-                                            // and can leave the top of the hero clipped.
+                                            // Reveal the full hero first, then move focus into it.
                                             scope.launch {
-                                                homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
-                                                delay(120)
+                                                homeContentScrollState.scrollTo(0)
+                                                featuredHeroVisible = true
+                                                withFrameNanos { }
                                                 runCatching { homePlayFocusRequester.requestFocus() }
                                             }
                                         }
@@ -955,9 +964,11 @@ private fun EinthusanTvApp() {
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onUpPressed = {
+                                        // Reveal the full hero first, then move focus into it.
                                         scope.launch {
-                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
-                                            delay(120)
+                                            homeContentScrollState.scrollTo(0)
+                                            featuredHeroVisible = true
+                                            withFrameNanos { }
                                             runCatching { homePlayFocusRequester.requestFocus() }
                                         }
                                     },
@@ -1116,6 +1127,7 @@ private fun FeaturedHero(
     playFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
+    onDownPressed: (() -> Unit)? = null,
     onUpPressed: (() -> Unit)? = null
 ) {
     var liveBackgroundUrl by remember(movie.id) { mutableStateOf(movie.backgroundUrl) }
@@ -1193,9 +1205,16 @@ private fun FeaturedHero(
                                 } ?: false
                             }
                         }
-                        Key.DirectionDown -> downFocusRequester?.let { requester ->
-                            runCatching { requester.requestFocus(); true }.getOrDefault(false)
-                        } ?: false
+                        Key.DirectionDown -> {
+                            if (onDownPressed != null) {
+                                onDownPressed()
+                                true
+                            } else {
+                                downFocusRequester?.let { requester ->
+                                    runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                                } ?: false
+                            }
+                        }
                         else -> false
                     }
                 }
