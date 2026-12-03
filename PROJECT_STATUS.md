@@ -1,3 +1,5 @@
+- Follow-up focus correction (commit `bd8a188`): removed the explicit hero `bringIntoView` request, which could compete with Compose's automatic focus relocation. When focus enters the hero, the app now waits for automatic focus scrolling to settle and then restores the shared Home scroll position to the top. Build/device verification pending.
+
 # EinthusanTV — Project Handover
 
 _Development handover for the active feature branch. The Android TV APK workflow refreshes this file automatically on `main`; feature-branch checkpoints are maintained manually._
