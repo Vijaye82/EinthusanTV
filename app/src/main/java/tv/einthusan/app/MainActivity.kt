@@ -1894,6 +1894,7 @@ private fun SettingsPage(
 private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val reportFocus = remember { FocusRequester() }
     Column(
         Modifier.fillMaxWidth().padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1903,45 +1904,31 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
             "This report contains technical app events only. It does not include your Einthusan password or viewing history.",
             color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
         )
-        SecondaryButton("Back to Settings", onBack)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) } })
-            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(420f) } })
-            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) } })
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton("Back to Settings", onBack)
+            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
+            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
+            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
         }
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 500.dp)
+            Modifier.fillMaxWidth().height(330.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
+                .focusRequester(reportFocus)
                 .focusable()
                 .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) {
-                        false
-                    } else {
-                        when (event.key) {
-                            Key.DirectionDown -> {
-                                scope.launch { scrollState.animateScrollBy(220f) }
-                                true
-                            }
-                            Key.DirectionUp -> {
-                                scope.launch { scrollState.animateScrollBy(-220f) }
-                                true
-                            }
-                            Key.PageDown -> {
-                                scope.launch { scrollState.animateScrollBy(420f) }
-                                true
-                            }
-                            Key.PageUp -> {
-                                scope.launch { scrollState.animateScrollBy(-420f) }
-                                true
-                            }
-                            else -> false
+                    if (event.type != KeyEventType.KeyDown) false
+                    else when (event.key) {
+                        Key.DirectionDown, Key.PageDown -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
+                            true
                         }
+                        Key.DirectionUp, Key.PageUp -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
+                            true
+                        }
+                        else -> false
                     }
                 }
         ) {
@@ -1952,7 +1939,7 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
             )
         }
         Text(
-            "Select the report area, then use Up/Down on your remote to scroll. Page Up/Down moves further. Take photos in sections.",
+            "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
             color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
