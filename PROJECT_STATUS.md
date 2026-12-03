@@ -1,3 +1,9 @@
+## Featured Home shelf — cold-start recovery (3 December 2026)
+- The Home shelf was showing the Tamil placeholder because featured lookup only examined the first eight Tamil catalogue entries and abandoned the whole selection after 20 seconds. The artwork client also used a 10-second read timeout, shorter than the documented Render free-service cold start.
+- The correction checks the first 12 Tamil candidates, allows up to 75 seconds for the selection pass, and gives each artwork request up to 70 seconds to complete. The selection still requires TMDB original-language verification as Tamil and a real landscape backdrop; posters are not substituted.
+- The Home feature shelf layout, focus group, focus observer and 450ms scroll-settle behaviour are unchanged. App updater is untouched.
+- CI build and physical Fire TV / Google TV verification are pending. A successful build will not be treated as proof of a live artwork result or device behaviour.
+
 - Featured movie restoration: build #378 logs showed `ARTWORK_SERVICE_BASE_URL` was passed as an empty string by GitHub Actions. Since an empty environment value overrode the Gradle default, the app could not contact the artwork API and remained on the Tamil placeholder. Commit `ab3f414` changes Gradle configuration to ignore blank overrides and fall back to `https://einthusantv-live-artwork.onrender.com`. The featured selection continues to require TMDB-verified Tamil original language plus a landscape backdrop still; it does not stretch a poster into a banner. Build and live service/device verification pending.
 
 ## Home feature shelf — confirmed TV behaviour (protect this)
