@@ -1,6 +1,8 @@
 package tv.einthusan.app
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,6 +70,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -120,6 +123,26 @@ private data class WatchProgress(
     val fraction: Float get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
 
+
+private object TrailerDiagnostics {
+    private const val FILE_NAME = "trailer-diagnostics.txt"
+
+    fun record(context: android.content.Context, message: String) {
+        runCatching {
+            val file = File(context.filesDir, FILE_NAME)
+            synchronized(this) {
+                if (file.exists() && file.length() > 24000L) {
+                    file.writeText(file.readText().takeLast(16000))
+                }
+                file.appendText("${System.currentTimeMillis()} ${message.take(700)}\n")
+            }
+        }
+    }
+
+    fun read(context: android.content.Context): String =
+        runCatching { File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(20000) }
+            .getOrNull() ?: "No trailer diagnostic events recorded yet."
+}
 
 class MainActivity : ComponentActivity() {
     private val crashFile by lazy { File(filesDir, "startup-crash.txt") }
@@ -347,6 +370,16 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
+    var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
+    val revealFeatured: (String) -> Unit = { source ->
+        featuredRevealJob?.cancel()
+        featuredRevealJob = scope.launch {
+            delay(120)
+            TrailerDiagnostics.record(context, "FOCUS reveal source=$source scrollBefore=${homeContentScrollState.value}")
+            homeContentScrollState.animateScrollTo(0, animationSpec = tween(240))
+            TrailerDiagnostics.record(context, "FOCUS reveal complete source=$source scrollAfter=${homeContentScrollState.value}")
+        }
+    }
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
     val searchNavFocus = remember { FocusRequester() }
@@ -623,14 +656,7 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
                         detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus,
-                        onHomeFocused = {
-                            scope.launch {
-                                // Apply after D-pad focus/bring-into-view settles, so Home
-                                // always presents the complete feature shelf below navigation.
-                                delay(120)
-                                homeContentScrollState.scrollTo(0)
-                            }
-                        })
+                        onHomeFocused = { revealFeatured("Home navigation") })
 
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
@@ -659,15 +685,7 @@ private fun EinthusanTvApp() {
                                 val (featuredMovie, featuredBackdrop) = verifiedFeature
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
-                                    onHeroFocus = {
-                                        scope.launch {
-                                            delay(250)
-                                            homeContentScrollState.animateScrollTo(
-                                                0,
-                                                animationSpec = tween(260)
-                                            )
-                                        }
-                                    },
+                                    onHeroFocus = { revealFeatured("Featured action") },
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -845,6 +863,10 @@ private fun EinthusanTvApp() {
                             },
                             onHome = { page = "HOME" },
                             entryFocus = settingsEntryFocus,
+                            onCopyTrailerDiagnostics = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("EinthusanTV trailer diagnostics", TrailerDiagnostics.read(context)))
+                            },
                             onClearTemporaryFiles = {
                                 context.cacheDir.listFiles()?.filter {
                                     it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
@@ -1687,6 +1709,7 @@ private fun SettingsPage(
     onSignOut: () -> Unit,
     onHome: () -> Unit,
     entryFocus: FocusRequester,
+    onCopyTrailerDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
     PageHeading("Settings", "Manage your account and EinthusanTV")
@@ -1724,6 +1747,11 @@ private fun SettingsPage(
         Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
         Divider(color = Color.White.copy(alpha = 0.08f))
         Text("STORAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+        Text("TRAILER DIAGNOSTICS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+        Text("Copy trailer diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Records trailer lookup results, YouTube player errors and WebView loading events. Copy this report after reproducing the black trailer so it can be reviewed.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        SecondaryButton("Copy trailer diagnostics", onCopyTrailerDiagnostics)
+        Divider(color = Color.White.copy(alpha = 0.08f))
         Text("Temporary update files", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
         SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = entryFocus)
