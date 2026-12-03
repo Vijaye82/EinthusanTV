@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -721,15 +723,9 @@ private fun EinthusanTvApp() {
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
                                     downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
-                                    // Preserve the current scroll position when moving Up to navigation.
+                                    // Up from either hero action returns to the fixed top navigation.
                                     onUpPressed = {
-                                        scope.launch {
-                                            TrailerDiagnostics.record(context, "FOCUS return-to-featured requested scroll=${homeContentScrollState.value}")
-                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
-                                            delay(100)
-                                            runCatching { homePlayFocusRequester.requestFocus() }
-                                            TrailerDiagnostics.record(context, "FOCUS return-to-featured complete scroll=${homeContentScrollState.value}")
-                                        }
+                                        runCatching { homeNavFocus.requestFocus() }
                                     }
                                 )
                             } else {
@@ -1123,6 +1119,8 @@ private fun FeaturedHero(
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
+    val heroBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val heroFocusScope = rememberCoroutineScope()
 
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
     // dedicated artwork-service still over generic catalogue background artwork.
@@ -1174,6 +1172,10 @@ private fun FeaturedHero(
 
     Box(
         Modifier.fillMaxWidth().fillMaxHeight()
+            // Ask Compose to reveal the complete hero when any child button receives
+            // focus. Without this, the focused bottom-row button alone is brought into
+            // view and the parent scrolls just enough to crop the top of the banner.
+            .bringIntoViewRequester(heroBringIntoViewRequester)
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) {
@@ -1199,6 +1201,11 @@ private fun FeaturedHero(
             }
             .onFocusChanged { state ->
                 heroHasFocus = state.hasFocus
+                if (state.hasFocus) {
+                    heroFocusScope.launch {
+                        runCatching { heroBringIntoViewRequester.bringIntoView() }
+                    }
+                }
             }
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
