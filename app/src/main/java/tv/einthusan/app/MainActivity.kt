@@ -1804,6 +1804,7 @@ private fun SettingsPage(
 @Composable
 private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxWidth().padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1819,6 +1820,32 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) {
+                        false
+                    } else {
+                        when (event.key) {
+                            Key.DirectionDown -> {
+                                scope.launch { scrollState.animateScrollBy(220f) }
+                                true
+                            }
+                            Key.DirectionUp -> {
+                                scope.launch { scrollState.animateScrollBy(-220f) }
+                                true
+                            }
+                            Key.PageDown -> {
+                                scope.launch { scrollState.animateScrollBy(420f) }
+                                true
+                            }
+                            Key.PageUp -> {
+                                scope.launch { scrollState.animateScrollBy(-420f) }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                }
         ) {
             Text(
                 report,
@@ -1827,7 +1854,7 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
             )
         }
         Text(
-            "If the report is longer than one screen, take photos as you scroll down. Make sure the timestamps and error messages are readable.",
+            "Select the report area, then use Up/Down on your remote to scroll. Page Up/Down moves further. Take photos in sections.",
             color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
