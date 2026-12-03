@@ -729,10 +729,11 @@ private fun EinthusanTvApp() {
                                     // Preserve the current scroll position when moving Up to navigation.
                                     onUpPressed = {
                                         scope.launch {
-                                            // Restore the top of the shared Home scroll area before
-                                            // handing focus to Home, so the complete feature shelf
-                                            // is visible in both focus states.
-                                            homeNavFocus.requestFocus()
+                                            TrailerDiagnostics.record(context, "FOCUS return-to-featured requested scroll=${homeContentScrollState.value}")
+                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
+                                            delay(100)
+                                            runCatching { homePlayFocusRequester.requestFocus() }
+                                            TrailerDiagnostics.record(context, "FOCUS return-to-featured complete scroll=${homeContentScrollState.value}")
                                         }
                                     }
                                 )
@@ -805,7 +806,14 @@ private fun EinthusanTvApp() {
                                     focusRequester = trailerTestEntryFocus,
                                     modifier = Modifier.onPreviewKeyEvent { event ->
                                         if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-                                            Key.DirectionUp -> runCatching { homePlayFocusRequester.requestFocus(); true }.getOrDefault(false)
+                                            Key.DirectionUp -> {
+                                                scope.launch {
+                                                    homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
+                                                    delay(100)
+                                                    runCatching { homePlayFocusRequester.requestFocus() }
+                                                }
+                                                true
+                                            }
                                             Key.DirectionDown -> runCatching {
                                                 (if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus).requestFocus()
                                                 true
@@ -1897,6 +1905,15 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
             color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
         )
         SecondaryButton("Back to Settings", onBack)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) } })
+            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(420f) } })
+            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) } })
+        }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 500.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
