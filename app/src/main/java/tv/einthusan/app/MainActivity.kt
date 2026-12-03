@@ -905,6 +905,7 @@ private fun EinthusanTvApp() {
                             onBack = { page = "SETTINGS" }
                         )
                         "SETTINGS" -> SettingsPage(
+                            versionName = BuildConfig.VERSION_NAME,
                             accountState = accountState,
                             onSignIn = { page = "SIGN IN" },
                             onSignOut = {
@@ -1804,6 +1805,7 @@ private fun MovieDetails(
 
 @Composable
 private fun SettingsPage(
+    versionName: String,
     accountState: AccountState,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -1858,6 +1860,7 @@ private fun SettingsPage(
         Divider(color = Color.White.copy(alpha = 0.08f))
         Text("ABOUT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
         Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 12.sp)
         Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 10.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
