@@ -124,7 +124,7 @@ private data class WatchProgress(
 }
 
 
-private object TrailerDiagnostics {
+internal object TrailerDiagnostics {
     private const val FILE_NAME = "trailer-diagnostics.txt"
 
     fun record(context: android.content.Context, message: String) {
@@ -643,13 +643,7 @@ private fun EinthusanTvApp() {
                         page = destination
                         selectedMovie = null
                         playerOpen = false
-                        if (destination == "HOME") {
-                            scope.launch {
-                                homeContentScrollState.scrollTo(0)
-                                delay(180)
-                                homeContentScrollState.scrollTo(0)
-                            }
-                        }
+                        if (destination == "HOME") revealFeatured("Home navigation selection")
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
                         detailsEntryFocus ?: homePlayFocusRequester,
                         detailsEntryFocus ?: exploreLanguageEntryFocus,
