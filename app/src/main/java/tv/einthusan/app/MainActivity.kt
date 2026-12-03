@@ -1114,6 +1114,7 @@ private fun FeaturedHero(
         }
     }
 
+    // If YouTube never becomes ready, remove the inset instead of showing a blank panel.
     // A silent/blocked YouTube embed must not leave an empty black panel on screen.
     // If the player never reports ready, remove the inset after 20 seconds.
     LaunchedEffect(trailerId, trailerLoading) {
