@@ -938,9 +938,15 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
-                                            // Transfer focus first. The feature hero's single
-                                            // focus handler animates the shared scroll position.
-                                            runCatching { homePlayFocusRequester.requestFocus() }
+                                            // Scroll the shared Home column fully to its origin
+                                            // before restoring focus. Requesting focus first lets
+                                            // Android's bring-into-view animation race this scroll
+                                            // and can leave the top of the hero clipped.
+                                            scope.launch {
+                                                homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
+                                                delay(120)
+                                                runCatching { homePlayFocusRequester.requestFocus() }
+                                            }
                                         }
                                     )
                                 }
@@ -948,6 +954,13 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
+                                    onUpPressed = {
+                                        scope.launch {
+                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
+                                            delay(120)
+                                            runCatching { homePlayFocusRequester.requestFocus() }
+                                        }
+                                    },
                                     onMovieFocused = { startUhdCheck(it) })
                                 ShelfHeading("Explore by genre", "Choose a mood for your next movie")
                                 FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
