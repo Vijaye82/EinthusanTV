@@ -10,6 +10,7 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,7 +29,11 @@ internal fun FeaturedYouTubeTrailer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val webView = remember(videoId, onPlaybackError, onPlaybackEnded) {
+    val currentOnPlaybackReady = rememberUpdatedState(onPlaybackReady)
+    val currentOnPlaybackError = rememberUpdatedState(onPlaybackError)
+    val currentOnPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
+    // Keep the WebView stable across Compose recompositions; callbacks stay current.
+    val webView = remember(videoId) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -43,17 +48,17 @@ internal fun FeaturedYouTubeTrailer(
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun ready() {
-                    post { onPlaybackReady() }
+                    post { currentOnPlaybackReady.value() }
                 }
 
                 @JavascriptInterface
                 fun ended() {
-                    post { onPlaybackEnded() }
+                    post { currentOnPlaybackEnded.value() }
                 }
 
                 @JavascriptInterface
                 fun failed(code: Int) {
-                    post { onPlaybackError() }
+                    post { currentOnPlaybackError.value() }
                 }
             }, "EinthusanTrailer")
             webChromeClient = object : WebChromeClient() {
@@ -71,7 +76,7 @@ internal fun FeaturedYouTubeTrailer(
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
                         Log.e("EinthusanTrailer", "YouTube page failed: ${error.errorCode} ${error.description}")
-                        onPlaybackError()
+                        currentOnPlaybackError.value()
                     }
                 }
             }
@@ -90,8 +95,13 @@ internal fun FeaturedYouTubeTrailer(
                       playerVars: {autoplay:1, controls:0, disablekb:1, fs:0, modestbranding:1,
                         playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://tv.einthusan.app'},
                       events: {
-                        onReady: function(e) { EinthusanTrailer.ready(); e.target.mute(); e.target.playVideo(); },
-                        onStateChange: function(e) { if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended(); },
+                        // Player readiness is not proof that playback began. Keep the
+                        // native loading timeout active until YouTube reports PLAYING.
+                        onReady: function(e) { e.target.mute(); e.target.playVideo(); },
+                        onStateChange: function(e) {
+                          if (e.data === YT.PlayerState.PLAYING) EinthusanTrailer.ready();
+                          if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended();
+                        },
                         onError: function(e) { EinthusanTrailer.failed(e.data); }
                       }
                     });
