@@ -997,7 +997,13 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
-                                    onDownPressed = {\n                                        recentShelfVisible = false\n                                        scope.launch {\n                                            delay(240)\n                                            runCatching { recommendationsEntryFocus.requestFocus() }\n                                        }\n                                    },\n                                    onUpPressed = {
+                                    onDownPressed = {
+                                        recentShelfVisible = false
+                                        scope.launch {
+                                            delay(240)
+                                            runCatching { recommendationsEntryFocus.requestFocus() }
+                                        }
+                                    },\n                                    onUpPressed = {
                                         // Reveal the full hero first, then move focus into it.
                                         scope.launch {
                                             homeContentScrollState.scrollTo(0)
