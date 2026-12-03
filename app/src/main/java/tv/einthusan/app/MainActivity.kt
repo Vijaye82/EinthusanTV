@@ -690,7 +690,14 @@ private fun EinthusanTvApp() {
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
-                                        movie.trailerId ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language)
+                                        if (!movie.trailerId.isNullOrBlank()) {
+                                            TrailerDiagnostics.record(context, "LOOKUP cached trailer ID present title=${movie.title} id=${movie.trailerId}")
+                                            movie.trailerId
+                                        } else {
+                                            artworkRepository.lookupTrailer(
+                                                movie.id, movie.title, movie.year, movie.language
+                                            ) { message -> TrailerDiagnostics.record(context, message) }
+                                        }
                                     },
                                     onWatchTrailer = { trailerId ->
                                         runCatching {
@@ -1094,6 +1101,7 @@ private fun FeaturedHero(
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
+    val diagnosticContext = LocalContext.current
 
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
     // dedicated artwork-service still over generic catalogue background artwork.
@@ -1109,11 +1117,18 @@ private fun FeaturedHero(
     // may reject individual embeds (e.g. error 152); expose the direct-app fallback.
     LaunchedEffect(movie.id, heroHasFocus) {
         if (heroHasFocus) {
+            TrailerDiagnostics.record(diagnosticContext, "FOCUS hero entered title=${movie.title} movieId=${movie.id}")
             delay(5_000L)
-            val candidate = runCatching { onLookupTrailer(movie) }.getOrNull()
+            TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
+            val result = runCatching { onLookupTrailer(movie) }
+            val candidate = result.getOrNull()
+            if (result.isFailure) TrailerDiagnostics.record(diagnosticContext, "LOOKUP exception=${result.exceptionOrNull()?.javaClass?.simpleName}: ${result.exceptionOrNull()?.message}")
             if (!candidate.isNullOrBlank() && !trailerFailed) {
+                TrailerDiagnostics.record(diagnosticContext, "LOOKUP success trailerId=$candidate")
                 trailerLoading = true
                 trailerId = candidate
+            } else {
+                TrailerDiagnostics.record(diagnosticContext, "LOOKUP no trailer ID title=${movie.title}")
             }
         } else {
             trailerId = null
@@ -1130,6 +1145,7 @@ private fun FeaturedHero(
         val activeTrailerId = trailerId ?: return@LaunchedEffect
         delay(20_000L)
         if (trailerId == activeTrailerId) {
+            TrailerDiagnostics.record(diagnosticContext, "TIMEOUT remove trailer window videoId=$activeTrailerId after=20000ms")
             trailerFailed = true
             trailerLoading = false
         }
@@ -1190,9 +1206,19 @@ private fun FeaturedHero(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
-                    onPlaybackReady = { trailerLoading = false },
-                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
-                    onPlaybackEnded = { trailerId = null }
+                    onPlaybackReady = {
+                        TrailerDiagnostics.record(diagnosticContext, "PLAYER playback progress confirmed videoId=$trailerId")
+                        trailerLoading = false
+                    },
+                    onPlaybackError = {
+                        TrailerDiagnostics.record(diagnosticContext, "PLAYER error callback videoId=$trailerId")
+                        trailerFailed = true
+                        trailerLoading = false
+                    },
+                    onPlaybackEnded = {
+                        TrailerDiagnostics.record(diagnosticContext, "PLAYER ended videoId=$trailerId")
+                        trailerId = null
+                    }
                 )
             }
         }
