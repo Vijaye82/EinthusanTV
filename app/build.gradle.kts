@@ -10,8 +10,14 @@ android {
 
     defaultConfig {
         val catalogBaseUrl = providers.gradleProperty("einthusanCatalogBaseUrl").orNull ?: "https://einthusantv-k9mh.onrender.com"
-        val artworkServiceBaseUrl = providers.gradleProperty("artworkServiceBaseUrl")
-            .orElse(providers.environmentVariable("ARTWORK_SERVICE_BASE_URL")).orNull ?: "https://einthusantv-live-artwork.onrender.com"
+        // GitHub Actions may define ARTWORK_SERVICE_BASE_URL as an empty repository
+        // variable. Treat blank values as unset so the deployed artwork API default is
+        // still embedded in preview APKs instead of silently disabling featured artwork.
+        val artworkServiceBaseUrl = providers.gradleProperty("artworkServiceBaseUrl").orNull
+            ?.takeIf { it.isNotBlank() }
+            ?: providers.environmentVariable("ARTWORK_SERVICE_BASE_URL").orNull
+                ?.takeIf { it.isNotBlank() }
+            ?: "https://einthusantv-live-artwork.onrender.com"
         buildConfigField("String", "EINTHUSAN_CATALOG_BASE_URL", "\"$catalogBaseUrl\"")
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         applicationId = "tv.einthusan.app"
