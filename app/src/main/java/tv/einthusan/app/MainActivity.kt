@@ -1245,6 +1245,9 @@ private fun FeaturedHero(
                 Box(Modifier.onFocusChanged { if (it.hasFocus) onHeroFocus() }) {
                     SecondaryButton("ⓘ  More Info", onDetails)
                 }
+                if (trailerFailed && !trailerId.isNullOrBlank()) {
+                    SecondaryButton("▶  Watch trailer on YouTube", { onWatchTrailer(trailerId!!) })
+                }
             }
         }
     }
