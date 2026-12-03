@@ -301,6 +301,10 @@ private fun EinthusanTvApp() {
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
+    var trailerTestId by remember { mutableStateOf<String?>(null) }
+    var trailerTestTitle by remember { mutableStateOf<String?>(null) }
+    var trailerTestStatus by remember { mutableStateOf("Choose the test button to load a trailer in this separate shelf.") }
+    var trailerTestLoading by remember { mutableStateOf(false) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf("All") }
@@ -685,6 +689,7 @@ private fun EinthusanTvApp() {
                                 val (featuredMovie, featuredBackdrop) = verifiedFeature
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
+                                    enableInlineTrailer = false,
                                     // Do not scroll the parent when Play receives focus.
                                     // Android TV's bring-into-view handling already keeps the focused
                                     // button visible; a second animation here crops the banner.
@@ -756,6 +761,71 @@ private fun EinthusanTvApp() {
                                         "Browse Tamil films",
                                         onClick = { language = "Tamil"; page = "MOVIES" },
                                         focusRequester = homePlayFocusRequester
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (selectedMovie == null && page == "HOME") {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(Color(0xFF111111), RoundedCornerShape(13.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("YOUTUBE TRAILER TEST", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                            Text("Separate player test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("This test uses the same YouTube player in its own shelf, away from the Featured banner.", color = TextMuted, fontSize = 12.sp)
+                            val testMovie = featuredTamilSelection?.first
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PrimaryButton(
+                                    if (trailerTestLoading) "Loading…" else "Load featured film trailer",
+                                    onClick = {
+                                        if (!trailerTestLoading && testMovie != null) {
+                                            scope.launch {
+                                                trailerTestLoading = true
+                                                trailerTestId = null
+                                                trailerTestTitle = testMovie.title
+                                                trailerTestStatus = "Looking up an authorised YouTube trailer…"
+                                                val candidate = runCatching {
+                                                    if (!testMovie.trailerId.isNullOrBlank()) testMovie.trailerId
+                                                    else artworkRepository.lookupTrailer(testMovie.id, testMovie.title, testMovie.year, testMovie.language) { message -> TrailerDiagnostics.record(context, "TEST_SHELF $message") }
+                                                }.getOrNull()
+                                                trailerTestId = candidate
+                                                trailerTestStatus = if (candidate.isNullOrBlank()) "No YouTube trailer ID was found for this film." else "Trailer loaded. The muted preview should start automatically."
+                                                trailerTestLoading = false
+                                                TrailerDiagnostics.record(context, "TEST_SHELF lookup title=${testMovie.title} result=${if (candidate.isNullOrBlank()) "none" else candidate}")
+                                            }
+                                        }
+                                    },
+                                    compact = true
+                                )
+                                Text(trailerTestTitle ?: testMovie?.title ?: "Featured film not available", color = TextMuted, fontSize = 11.sp)
+                            }
+                            Text(trailerTestStatus, color = Color(0xFFB8D7FF), fontSize = 11.sp)
+                            if (trailerTestId != null) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(230.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                                ) {
+                                    FeaturedYouTubeTrailer(
+                                        videoId = trailerTestId!!,
+                                        onPlaybackReady = {
+                                            trailerTestStatus = "YouTube reports playback progress. Is the video visible?"
+                                            TrailerDiagnostics.record(context, "TEST_SHELF playback progress confirmed videoId=$trailerTestId")
+                                        },
+                                        onPlaybackError = {
+                                            trailerTestStatus = "The YouTube player reported an error. Check Trailer Diagnostics."
+                                            TrailerDiagnostics.record(context, "TEST_SHELF player error videoId=$trailerTestId")
+                                        },
+                                        onPlaybackEnded = {
+                                            trailerTestStatus = "The trailer finished."
+                                            TrailerDiagnostics.record(context, "TEST_SHELF ended videoId=$trailerTestId")
+                                        },
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                 }
                             }
@@ -1088,6 +1158,7 @@ private fun TopNavigation(
 @Composable
 private fun FeaturedHero(
     movie: CatalogMovie,
+    enableInlineTrailer: Boolean = true,
     onHeroFocus: () -> Unit,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onPlay: () -> Unit,
@@ -1119,8 +1190,8 @@ private fun FeaturedHero(
 
     // Trailer lookup remains focus-triggered to avoid unnecessary requests. YouTube
     // may reject individual embeds (e.g. error 152); expose the direct-app fallback.
-    LaunchedEffect(movie.id, heroHasFocus) {
-        if (heroHasFocus) {
+    LaunchedEffect(movie.id, heroHasFocus, enableInlineTrailer) {
+        if (enableInlineTrailer && heroHasFocus) {
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero entered title=${movie.title} movieId=${movie.id}")
             delay(5_000L)
             TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
@@ -1200,7 +1271,7 @@ private fun FeaturedHero(
         } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
-        if (trailerId != null && !trailerFailed) {
+        if (enableInlineTrailer && trailerId != null && !trailerFailed) {
             Box(
                 Modifier.align(Alignment.CenterEnd)
                     .fillMaxWidth(0.43f).fillMaxHeight(0.76f)
