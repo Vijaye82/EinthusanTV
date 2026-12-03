@@ -646,7 +646,6 @@ private fun EinthusanTvApp() {
                                 .height(320.dp)
                                 // Ask Compose to reveal the whole hero rectangle when its
                                 // controls receive focus, rather than only the focused button.
-                                .bringIntoViewRequester(homeHeroBringIntoViewRequester)
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
