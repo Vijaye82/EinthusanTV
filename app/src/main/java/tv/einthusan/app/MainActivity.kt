@@ -402,7 +402,6 @@ private fun EinthusanTvApp() {
     val detailsSaveFocus = remember { FocusRequester() }
     var initialHomeFocusRequested by remember { mutableStateOf(false) }
     var homeContentLaidOut by remember { mutableStateOf(false) }
-    var featuredHeroHasFocus by remember { mutableStateOf(false) }
     var favourites by remember {
         mutableStateOf(
             context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -659,12 +658,10 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: myListEntryFocus,
                         detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
 
+                    // Keep the featured hero outside the vertically scrolling shelf viewport.
+                    // Focus changes inside its buttons can no longer move the banner itself.
                     Column(
-                        Modifier.weight(1f).fillMaxWidth()
-                            .onGloballyPositioned { homeContentLaidOut = true }
-                            // Movie details are a single-screen TV layout: don't let focus
-                            // auto-scroll the card and crop its top when the Play row is focused.
-                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState, enabled = !featuredHeroHasFocus) else Modifier),
+                        Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     // The featured banner and every Home shelf share one scroll container.
@@ -692,8 +689,7 @@ private fun EinthusanTvApp() {
                                     // Android TV's bring-into-view handling already keeps the focused
                                     // button visible; a second animation here crops the banner.
                                     onHeroFocus = { focused ->
-                                        featuredHeroHasFocus = focused
-                                        TrailerDiagnostics.record(context, "FOCUS featured hero focused=$focused; parent scroll ${if (focused) "locked" else "enabled"}")
+                                        TrailerDiagnostics.record(context, "FOCUS featured hero focused=$focused; hero is outside shelf scroll viewport")
                                     },
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
@@ -764,8 +760,13 @@ private fun EinthusanTvApp() {
                     }
 
 
-                    // The navigation remains fixed above this viewport, so focus/scroll can
-                    // move the banner naturally without ever clipping it behind the menu.
+                    // Only shelves and non-Home pages scroll. The featured hero above is fixed.
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .onGloballyPositioned { homeContentLaidOut = true }
+                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     if (selectedMovie != null) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
@@ -968,6 +969,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it) })                            }
                         }
+                    }
                     }
                     }
                 }
