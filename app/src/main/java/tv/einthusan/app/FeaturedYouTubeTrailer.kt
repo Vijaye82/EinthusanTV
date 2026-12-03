@@ -58,6 +58,7 @@ internal fun FeaturedYouTubeTrailer(
 
                 @JavascriptInterface
                 fun failed(code: Int) {
+                    Log.e("EinthusanTrailer", "YouTube IFrame error=" + code + " videoId=" + videoId)
                     post { currentOnPlaybackError.value() }
                 }
             }, "EinthusanTrailer")
@@ -83,9 +84,11 @@ internal fun FeaturedYouTubeTrailer(
 
             val html = """
                 <!doctype html>
-                <html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head>
+                <html><head>
+                <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+                <meta name="referrer" content="strict-origin-when-cross-origin">
+                </head>
                 <body style="margin:0;background:#000;overflow:hidden">
-                <meta name="referrer" content="strict-origin">
                 <div id="player" style="position:absolute;inset:0"></div>
                 <script>
                   var player;
