@@ -301,10 +301,6 @@ private fun EinthusanTvApp() {
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
-    var trailerTestId by remember { mutableStateOf<String?>(null) }
-    var trailerTestTitle by remember { mutableStateOf<String?>(null) }
-    var trailerTestStatus by remember { mutableStateOf("Choose the test button to load a trailer in this separate shelf.") }
-    var trailerTestLoading by remember { mutableStateOf(false) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf("All") }
@@ -352,7 +348,6 @@ private fun EinthusanTvApp() {
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
     val recentEntryFocus = remember { FocusRequester() }
-    val trailerTestEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
@@ -690,7 +685,7 @@ private fun EinthusanTvApp() {
                                 val (featuredMovie, featuredBackdrop) = verifiedFeature
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
-                                    enableInlineTrailer = false,
+                                    enableInlineTrailer = true,
                                     // Do not scroll the parent when Play receives focus.
                                     // Android TV's bring-into-view handling already keeps the focused
                                     // button visible; a second animation here crops the banner.
@@ -725,7 +720,7 @@ private fun EinthusanTvApp() {
                                     },
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
-                                    downFocusRequester = trailerTestEntryFocus,
+                                    downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
                                     // Preserve the current scroll position when moving Up to navigation.
                                     onUpPressed = {
                                         scope.launch {
@@ -769,88 +764,6 @@ private fun EinthusanTvApp() {
                         }
                     }
 
-                    if (selectedMovie == null && page == "HOME") {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(Color(0xFF111111), RoundedCornerShape(13.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text("YOUTUBE TRAILER TEST", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                            Text("Separate player test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("This test uses the same YouTube player in its own shelf, away from the Featured banner.", color = TextMuted, fontSize = 12.sp)
-                            val testMovie = featuredTamilSelection?.first
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                PrimaryButton(
-                                    if (trailerTestLoading) "Loading…" else "Load featured film trailer",
-                                    onClick = {
-                                        if (!trailerTestLoading && testMovie != null) {
-                                            scope.launch {
-                                                trailerTestLoading = true
-                                                trailerTestId = null
-                                                trailerTestTitle = testMovie.title
-                                                trailerTestStatus = "Looking up an authorised YouTube trailer…"
-                                                val candidate = runCatching {
-                                                    if (!testMovie.trailerId.isNullOrBlank()) testMovie.trailerId
-                                                    else artworkRepository.lookupTrailer(testMovie.id, testMovie.title, testMovie.year, testMovie.language) { message -> TrailerDiagnostics.record(context, "TEST_SHELF $message") }
-                                                }.getOrNull()
-                                                trailerTestId = candidate
-                                                trailerTestStatus = if (candidate.isNullOrBlank()) "No YouTube trailer ID was found for this film." else "Trailer loaded. The muted preview should start automatically."
-                                                trailerTestLoading = false
-                                                TrailerDiagnostics.record(context, "TEST_SHELF lookup title=${testMovie.title} result=${if (candidate.isNullOrBlank()) "none" else candidate}")
-                                            }
-                                        }
-                                    },
-                                    compact = true,
-                                    focusRequester = trailerTestEntryFocus,
-                                    modifier = Modifier.onPreviewKeyEvent { event ->
-                                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-                                            Key.DirectionUp -> {
-                                                scope.launch {
-                                                    homeContentScrollState.animateScrollTo(0, animationSpec = tween(260))
-                                                    delay(100)
-                                                    runCatching { homePlayFocusRequester.requestFocus() }
-                                                }
-                                                true
-                                            }
-                                            Key.DirectionDown -> runCatching {
-                                                (if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus).requestFocus()
-                                                true
-                                            }.getOrDefault(false)
-                                            else -> false
-                                        }
-                                    }
-                                )
-                                Text(trailerTestTitle ?: testMovie?.title ?: "Featured film not available", color = TextMuted, fontSize = 11.sp)
-                            }
-                            Text(trailerTestStatus, color = Color(0xFFB8D7FF), fontSize = 11.sp)
-                            if (trailerTestId != null) {
-                                Box(
-                                    Modifier.fillMaxWidth().height(230.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
-                                ) {
-                                    FeaturedYouTubeTrailer(
-                                        videoId = trailerTestId!!,
-                                        onPlaybackReady = {
-                                            trailerTestStatus = "YouTube reports playback progress. Is the video visible?"
-                                            TrailerDiagnostics.record(context, "TEST_SHELF playback progress confirmed videoId=$trailerTestId")
-                                        },
-                                        onPlaybackError = {
-                                            trailerTestStatus = "The YouTube player reported an error. Check Trailer Diagnostics."
-                                            TrailerDiagnostics.record(context, "TEST_SHELF player error videoId=$trailerTestId")
-                                        },
-                                        onPlaybackEnded = {
-                                            trailerTestStatus = "The trailer finished."
-                                            TrailerDiagnostics.record(context, "TEST_SHELF ended videoId=$trailerTestId")
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
-                        }
-                    }
 
                     // The navigation remains fixed above this viewport, so focus/scroll can
                     // move the banner naturally without ever clipping it behind the menu.
