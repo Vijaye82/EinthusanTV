@@ -376,6 +376,7 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     var featuredHeroVisible by remember { mutableStateOf(true) }
+    var recentShelfVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
     val revealFeatured: (String) -> Unit = { source ->
@@ -987,11 +988,16 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                ShelfHeading("Recently added", "Fresh additions and recent releases")
+                                AnimatedVisibility(
+                                    visible = recentShelfVisible,
+                                    enter = fadeIn(animationSpec = tween(220)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(260)),
+                                    exit = fadeOut(animationSpec = tween(150)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(240))
+                                ) {
+                                    ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recentEntryFocus,
-                                    onUpPressed = {
+                                }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
+                                    onDownPressed = {\n                                        recentShelfVisible = false\n                                        scope.launch {\n                                            delay(240)\n                                            runCatching { recommendationsEntryFocus.requestFocus() }\n                                        }\n                                    },\n                                    onUpPressed = {
                                         // Reveal the full hero first, then move focus into it.
                                         scope.launch {
                                             homeContentScrollState.scrollTo(0)
@@ -1001,11 +1007,20 @@ private fun EinthusanTvApp() {
                                         }
                                     },
                                     onMovieFocused = { startUhdCheck(it) })
-                                ShelfHeading("Explore by genre", "Choose a mood for your next movie")
-                                FilterChips(genres, genre, upEntryFocus = recentEntryFocus, downEntryFocus = recommendationsEntryFocus, firstChipFocusRequester = genreFilterEntryFocus) { genre = it; page = "MOVIES" }
+
+                                }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = genreFilterEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                    favourites = if (title in favourites) favourites - title else favourites + title
+                                }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                    onUpPressed = {
+                                        scope.launch {
+                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(220))
+                                            recentShelfVisible = true
+                                            delay(280)
+                                            runCatching { recentEntryFocus.requestFocus() }
+                                        }
+                                    },
                                     onMovieFocused = { startUhdCheck(it) })                            }
                         }
                     }
@@ -1446,7 +1461,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -1480,12 +1495,17 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                                 }
                             }
                             Key.DirectionDown -> {
-                                downEntryFocus?.let { requester ->
-                                    // A destination in a vertically lazy/off-screen section may not
-                                    // be attached yet. Let Compose perform its normal focus search
-                                    // instead of crashing on an uninitialised FocusRequester.
-                                    runCatching { requester.requestFocus(); true }.getOrDefault(false)
-                                } ?: false
+                                if (onDownPressed != null) {
+                                    onDownPressed()
+                                    true
+                                } else {
+                                    downEntryFocus?.let { requester ->
+                                        // A destination in a vertically lazy/off-screen section may not
+                                        // be attached yet. Let Compose perform its normal focus search
+                                        // instead of crashing on an uninitialised FocusRequester.
+                                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                                    } ?: false
+                                }
                             }
                             else -> false
                         }
