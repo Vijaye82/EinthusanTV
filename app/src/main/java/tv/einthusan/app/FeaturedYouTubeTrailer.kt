@@ -157,7 +157,7 @@ internal fun FeaturedYouTubeTrailer(
                   function onYouTubeIframeAPIReady() {
                     player = new YT.Player('player', {
                       width: '100%', height: '100%', videoId: '$videoId',
-                      playerVars: {autoplay:1, controls:0, disablekb:1, fs:0, modestbranding:1,
+                      playerVars: {autoplay:1, mute:1, controls:0, disablekb:1, fs:0, modestbranding:1,
                         playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://tv.einthusan.app'},
                       events: {
                         // Player readiness is not proof that playback began. Keep the
