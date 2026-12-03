@@ -35,6 +35,7 @@ internal fun FeaturedYouTubeTrailer(
     // Keep the WebView stable across Compose recompositions; callbacks stay current.
     val webView = remember(videoId) {
         WebView(context).apply {
+            TrailerDiagnostics.record(context, "WEBVIEW created videoId=$videoId")
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
