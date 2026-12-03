@@ -180,8 +180,10 @@ class EinthusanCatalogRepository(
         }
         val connection = (URL("$serviceUrl/v1/artwork?$query").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 5_000
-            readTimeout = 10_000
+            // The free Render instance may need up to about a minute to wake.
+            // Do not discard the featured-film lookup during a normal cold start.
+            connectTimeout = 10_000
+            readTimeout = 70_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
         }
