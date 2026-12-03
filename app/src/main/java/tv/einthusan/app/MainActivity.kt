@@ -673,9 +673,9 @@ private fun EinthusanTvApp() {
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
-                                .height(320.dp)
-                                // Focus is corrected by the actual focused hero action below.
-                                // Avoid a second parent scroll competing with that correction.
+                                .height(280.dp)
+                                // Keep the banner compact enough to fit above the first shelf
+                                // on typical TV viewports when a bottom-aligned action receives focus.
                                 .focusGroup()
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
@@ -686,7 +686,10 @@ private fun EinthusanTvApp() {
                                 val (featuredMovie, featuredBackdrop) = verifiedFeature
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
-                                    onHeroFocus = { revealFeatured("Featured action") },
+                                    // Do not scroll the parent when Play receives focus.
+                                    // Android TV's bring-into-view handling already keeps the focused
+                                    // button visible; a second animation here crops the banner.
+                                    onHeroFocus = { TrailerDiagnostics.record(context, "FOCUS Play/Details focused; parent scroll left unchanged") },
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
