@@ -1085,7 +1085,7 @@ private fun FeaturedHero(
     var heroHasFocus by remember(movie.id) { mutableStateOf(false) }
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
-    var trailerErrorCode by remember(movie.id) { mutableStateOf<Int?>(null) }
+    var trailerLoading by remember(movie.id) { mutableStateOf(false) }
 
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
     // dedicated artwork-service still over generic catalogue background artwork.
@@ -1103,11 +1103,26 @@ private fun FeaturedHero(
         if (heroHasFocus) {
             delay(5_000L)
             val candidate = runCatching { onLookupTrailer(movie) }.getOrNull()
-            if (!candidate.isNullOrBlank() && !trailerFailed) trailerId = candidate
+            if (!candidate.isNullOrBlank() && !trailerFailed) {
+                trailerLoading = true
+                trailerId = candidate
+            }
         } else {
             trailerId = null
             trailerFailed = false
-            trailerErrorCode = null
+            trailerLoading = false
+        }
+    }
+
+    // A silent/blocked YouTube embed must not leave an empty black panel on screen.
+    // If the player never reports ready, remove the inset after 20 seconds.
+    LaunchedEffect(trailerId, trailerLoading) {
+        if (trailerId != null && trailerLoading) {
+            delay(20_000L)
+            if (trailerLoading) {
+                trailerFailed = true
+                trailerLoading = false
+            }
         }
     }
 
@@ -1168,7 +1183,8 @@ private fun FeaturedHero(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
-                    onPlaybackError = { code -> trailerFailed = true; trailerErrorCode = code },
+                    onPlaybackReady = { trailerLoading = false },
+                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
                     onPlaybackEnded = { trailerId = null }
                 )
             }
@@ -1198,13 +1214,6 @@ private fun FeaturedHero(
                 ) {
                     SecondaryButton("ⓘ  More Info", onDetails)
                 }
-                if (trailerId != null && trailerFailed) SecondaryButton("▶  Open in YouTube", { onWatchTrailer(trailerId!!) })
-            }
-            if (trailerFailed) {
-                Text(
-                    "Preview unavailable" + (trailerErrorCode?.let { " (YouTube error " + it + ")" } ?: "") + ". Select Open in YouTube to play it.",
-                    color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 1
-                )
             }
         }
     }
