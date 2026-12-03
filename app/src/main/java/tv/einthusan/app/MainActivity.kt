@@ -39,8 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -349,7 +347,6 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     val homeContentScrollState = rememberScrollState()
-    val homeHeroBringIntoViewRequester = remember { BringIntoViewRequester() }
     val homeNavFocus = remember { FocusRequester() }
     val moviesNavFocus = remember { FocusRequester() }
     val searchNavFocus = remember { FocusRequester() }
@@ -664,10 +661,11 @@ private fun EinthusanTvApp() {
                                     // entire banner rather than only the focused Play button.
                                     onHeroFocus = {
                                         scope.launch {
-                                            // Request the complete banner bounds so Compose does not
-                                            // leave only the focused Play control visible.
-                                            delay(120)
-                                            homeHeroBringIntoViewRequester.bringIntoView()
+                                            // Focus relocation can run after the focus callback and
+                                            // scroll only the focused control into view. Reassert the
+                                            // Home scroll origin after that automatic adjustment settles.
+                                            delay(450)
+                                            homeContentScrollState.scrollTo(0)
                                         }
                                     },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
