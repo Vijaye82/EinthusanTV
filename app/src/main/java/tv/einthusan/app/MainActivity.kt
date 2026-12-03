@@ -862,6 +862,10 @@ private fun EinthusanTvApp() {
                             passwordFocus = signInPasswordFocus,
                             submitFocus = signInSubmitFocus
                         )
+                        "TRAILER DIAGNOSTICS" -> TrailerDiagnosticsPage(
+                            report = TrailerDiagnostics.read(context),
+                            onBack = { page = "SETTINGS" }
+                        )
                         "SETTINGS" -> SettingsPage(
                             accountState = accountState,
                             onSignIn = { page = "SIGN IN" },
@@ -874,10 +878,7 @@ private fun EinthusanTvApp() {
                             },
                             onHome = { page = "HOME" },
                             entryFocus = settingsEntryFocus,
-                            onCopyTrailerDiagnostics = {
-                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("EinthusanTV trailer diagnostics", TrailerDiagnostics.read(context)))
-                            },
+                            onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
                             onClearTemporaryFiles = {
                                 context.cacheDir.listFiles()?.filter {
                                     it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
@@ -1742,7 +1743,7 @@ private fun SettingsPage(
     onSignOut: () -> Unit,
     onHome: () -> Unit,
     entryFocus: FocusRequester,
-    onCopyTrailerDiagnostics: () -> Unit,
+    onShowTrailerDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
     PageHeading("Settings", "Manage your account and EinthusanTV")
@@ -1780,9 +1781,9 @@ private fun SettingsPage(
         Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
         Divider(color = Color.White.copy(alpha = 0.08f))
         Text("TRAILER DIAGNOSTICS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("Copy trailer diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Records trailer lookup results, YouTube player errors and WebView loading events. Copy this report after reproducing the black trailer so it can be reviewed.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        SecondaryButton("Copy trailer diagnostics", onCopyTrailerDiagnostics)
+        Text("View trailer diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Shows trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open this report and take a photo of the screen.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
         Divider(color = Color.White.copy(alpha = 0.08f))
         Text("STORAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
         Text("Temporary update files", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1797,6 +1798,41 @@ private fun SettingsPage(
             if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
             SecondaryButton("Back to Home", onHome)
         }
+    }
+}
+
+@Composable
+private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
+    val scrollState = rememberScrollState()
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PageHeading("Trailer diagnostics", "Take a clear photo of this report and send it in the chat")
+        Text(
+            "This report contains technical app events only. It does not include your Einthusan password or viewing history.",
+            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("Back to Settings", onBack)
+            SecondaryButton("Refresh report", { /* The page refreshes when reopened. */ })
+        }
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 500.dp)
+                .background(Color(0xFF101018), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+        ) {
+            Text(
+                report,
+                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
+                color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
+            )
+        }
+        Text(
+            "If the report is longer than one screen, take photos as you scroll down. Make sure the timestamps and error messages are readable.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
