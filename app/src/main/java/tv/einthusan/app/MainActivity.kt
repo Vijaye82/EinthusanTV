@@ -1258,10 +1258,10 @@ private fun FeaturedHero(
             }
             if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Box(Modifier.onFocusChanged { if (it.hasFocus) onHeroFocus() }) {
+                Box(Modifier) {
                     PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
                 }
-                Box(Modifier.onFocusChanged { if (it.hasFocus) onHeroFocus() }) {
+                Box(Modifier) {
                     SecondaryButton("ⓘ  More Info", onDetails)
                 }
                 if (trailerFailed && !trailerId.isNullOrBlank()) {
