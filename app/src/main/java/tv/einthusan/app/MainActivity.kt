@@ -653,8 +653,13 @@ private fun EinthusanTvApp() {
                                 .onFocusChanged { state ->
                                     if (state.hasFocus) {
                                         scope.launch {
-                                            delay(450)
-                                            homeContentScrollState.scrollTo(0)
+                                            // Let TV focus relocation settle, then smoothly reveal
+                                            // the complete hero. Avoid competing instant scrolls.
+                                            delay(120)
+                                            homeContentScrollState.animateScrollTo(
+                                                0,
+                                                animationSpec = tween(260)
+                                            )
                                         }
                                     }
                                 }
@@ -668,17 +673,6 @@ private fun EinthusanTvApp() {
                                 FeaturedHero(
                                     movie = featuredMovie.copy(backgroundUrl = featuredBackdrop),
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
-                                    // Whenever focus returns to the feature shelf, reveal the
-                                    // entire banner rather than only the focused Play button.
-                                    onHeroFocus = {
-                                        scope.launch {
-                                            // Focus relocation can run after the focus callback and
-                                            // scroll only the focused control into view. Reassert the
-                                            // Home scroll origin after that automatic adjustment settles.
-                                            delay(450)
-                                            homeContentScrollState.scrollTo(0)
-                                        }
-                                    },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
@@ -912,13 +906,9 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
-                                            scope.launch {
-                                                // Restore the Home scroll origin before handing focus
-                                                // directly to the real Play control. Avoid an extra
-                                                // focusable wrapper around the hero.
-                                                homeContentScrollState.scrollTo(0)
-                                                runCatching { homePlayFocusRequester.requestFocus() }
-                                            }
+                                            // Transfer focus first. The feature hero's single
+                                            // focus handler animates the shared scroll position.
+                                            runCatching { homePlayFocusRequester.requestFocus() }
                                         }
                                     )
                                 }
@@ -1070,7 +1060,6 @@ private fun TopNavigation(
 private fun FeaturedHero(
     movie: CatalogMovie,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
-    onHeroFocus: () -> Unit,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
@@ -1153,9 +1142,7 @@ private fun FeaturedHero(
                 }
             }
             .onFocusChanged { state ->
-                val wasFocused = heroHasFocus
                 heroHasFocus = state.hasFocus
-                if (state.hasFocus && !wasFocused) onHeroFocus()
             }
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
@@ -1203,23 +1190,8 @@ private fun FeaturedHero(
             }
             if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                // Reassert the full-banner scroll position whenever either hero
-                // action receives focus. The parent hero only reports entry into the
-                // group, so moving More Info -> Play otherwise misses the correction.
-                Box(
-                    Modifier.focusGroup().onFocusChanged { state ->
-                        if (state.hasFocus) onHeroFocus()
-                    }
-                ) {
-                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
-                }
-                Box(
-                    Modifier.focusGroup().onFocusChanged { state ->
-                        if (state.hasFocus) onHeroFocus()
-                    }
-                ) {
-                    SecondaryButton("ⓘ  More Info", onDetails)
-                }
+                PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
+                SecondaryButton("ⓘ  More Info", onDetails)
             }
         }
     }
