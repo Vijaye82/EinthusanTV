@@ -89,6 +89,26 @@ internal fun FeaturedYouTubeTrailer(
                 <div id="player" style="position:absolute;inset:0"></div>
                 <script>
                   var player;
+                  var progressWatch = null;
+                  var lastPlaybackTime = 0;
+                  var lastProgressAt = 0;
+                  function startPlaybackProgressWatch() {
+                    if (progressWatch !== null) clearInterval(progressWatch);
+                    lastPlaybackTime = player.getCurrentTime() || 0;
+                    lastProgressAt = Date.now();
+                    progressWatch = setInterval(function() {
+                      if (!player || typeof player.getCurrentTime !== 'function') return;
+                      var current = player.getCurrentTime() || 0;
+                      if (current > lastPlaybackTime + 0.25) {
+                        lastPlaybackTime = current;
+                        lastProgressAt = Date.now();
+                      } else if (Date.now() - lastProgressAt > 12000) {
+                        clearInterval(progressWatch);
+                        progressWatch = null;
+                        EinthusanTrailer.failed(0);
+                      }
+                    }, 2000);
+                  }
                   function onYouTubeIframeAPIReady() {
                     player = new YT.Player('player', {
                       width: '100%', height: '100%', videoId: '$videoId',
@@ -99,10 +119,23 @@ internal fun FeaturedYouTubeTrailer(
                         // native loading timeout active until YouTube reports PLAYING.
                         onReady: function(e) { e.target.mute(); e.target.playVideo(); },
                         onStateChange: function(e) {
-                          if (e.data === YT.PlayerState.PLAYING) EinthusanTrailer.ready();
-                          if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended();
+                          if (e.data === YT.PlayerState.PLAYING) {
+                            EinthusanTrailer.ready();
+                            startPlaybackProgressWatch();
+                          } else if (e.data === YT.PlayerState.ENDED) {
+                            if (progressWatch !== null) clearInterval(progressWatch);
+                            progressWatch = null;
+                            EinthusanTrailer.ended();
+                          } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) {
+                            if (progressWatch !== null) clearInterval(progressWatch);
+                            progressWatch = null;
+                          }
                         },
-                        onError: function(e) { EinthusanTrailer.failed(e.data); }
+                        onError: function(e) {
+                          if (progressWatch !== null) clearInterval(progressWatch);
+                          progressWatch = null;
+                          EinthusanTrailer.failed(e.data);
+                        }
                       }
                     });
                   }
