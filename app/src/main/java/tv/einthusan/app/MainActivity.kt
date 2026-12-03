@@ -644,8 +644,17 @@ private fun EinthusanTvApp() {
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
                                 .height(320.dp)
-                                // Ask Compose to reveal the whole hero rectangle when its
-                                // controls receive focus, rather than only the focused button.
+                                // Observe focus on the entire hero, including the placeholder
+                                // Browse button, then undo Compose's child-only auto-scroll.
+                                .focusGroup()
+                                .onFocusChanged { state ->
+                                    if (state.hasFocus) {
+                                        scope.launch {
+                                            delay(450)
+                                            homeContentScrollState.scrollTo(0)
+                                        }
+                                    }
+                                }
                                 .clip(RoundedCornerShape(13.dp))
                         ) {
                             val verifiedFeature = featuredTamilSelection
