@@ -71,7 +71,7 @@ internal fun FeaturedYouTubeTrailer(
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
                         Log.e("EinthusanTrailer", "YouTube page failed: ${error.errorCode} ${error.description}")
-                        onPlaybackError(error.errorCode)
+                        onPlaybackError()
                     }
                 }
             }
