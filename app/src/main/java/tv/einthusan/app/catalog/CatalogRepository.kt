@@ -88,11 +88,19 @@ class EinthusanCatalogRepository(
      * Resolve a TMDB-listed YouTube trailer for the Home hero only. The service filters
      * videos to Trailer/Teaser types, so the client never guesses from a title or URL.
      */
-    suspend fun lookupTrailer(id: String, title: String, year: String, language: String): String? =
-        withContext(Dispatchers.IO) {
-            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
-            if (serviceUrl.isBlank()) null else requestTrailer(id, title, year, language, serviceUrl)
+    suspend fun lookupTrailer(
+        id: String, title: String, year: String, language: String,
+        onDiagnostic: (String) -> Unit = {}
+    ): String? = withContext(Dispatchers.IO) {
+        val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+        if (serviceUrl.isBlank()) {
+            onDiagnostic("LOOKUP skipped: artwork service URL is blank")
+            null
+        } else {
+            onDiagnostic("LOOKUP request title=${title.take(100)} year=$year language=$language id=$id")
+            requestTrailer(id, title, year, language, serviceUrl, onDiagnostic)
         }
+    }
 
     /**
      * Only promote a Tamil catalogue entry when TMDB independently confirms Tamil
@@ -109,7 +117,10 @@ class EinthusanCatalogRepository(
             (artwork.posterUrl ?: "") to backdrop
         }
 
-    private fun requestTrailer(id: String, title: String, year: String, language: String, serviceUrl: String): String? = runCatching {
+    private fun requestTrailer(
+        id: String, title: String, year: String, language: String, serviceUrl: String,
+        onDiagnostic: (String) -> Unit
+    ): String? = runCatching {
         val query = listOf(
             "id" to id,
             "title" to title,
@@ -131,10 +142,14 @@ class EinthusanCatalogRepository(
             val status = connection.responseCode
             if (status !in 200..299) throw IllegalStateException("Trailer lookup HTTP $status")
             val body = connection.inputStream.bufferedReader().use { it.readText() }
-            JSONObject(body).optString("trailerId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+            val returnedId = JSONObject(body).optString("trailerId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+            onDiagnostic("LOOKUP HTTP=$status result=${if (returnedId == null) "NO_TRAILER_ID" else "TRAILER_ID_RETURNED"}")
+            returnedId
         } finally {
             connection.disconnect()
         }
+    }.onFailure { error ->
+        onDiagnostic("LOOKUP failed: ${error.javaClass.simpleName}: ${error.message}")
     }.getOrNull()
 
     private suspend fun enrichArtwork(movies: List<Movie>): List<Movie> {
