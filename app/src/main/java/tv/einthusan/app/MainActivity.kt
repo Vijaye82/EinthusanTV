@@ -83,6 +83,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
 import tv.einthusan.app.account.AccountState
@@ -402,6 +403,7 @@ private fun EinthusanTvApp() {
     val detailsPlayFocus = remember { FocusRequester() }
     val detailsSaveFocus = remember { FocusRequester() }
     var initialHomeFocusRequested by remember { mutableStateOf(false) }
+    var homeContentLaidOut by remember { mutableStateOf(false) }
     var favourites by remember {
         mutableStateOf(
             context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -558,17 +560,15 @@ private fun EinthusanTvApp() {
             .edit().putString("watch_progress", json.toString()).apply()
     }
 
-    LaunchedEffect(introVisible, catalogueMovies, page, selectedMovie) {
-        if (!introVisible && page == "HOME" && selectedMovie == null &&
+    LaunchedEffect(introVisible, homeContentLaidOut, catalogueMovies, page, selectedMovie) {
+        if (!introVisible && homeContentLaidOut && page == "HOME" && selectedMovie == null &&
             !initialHomeFocusRequested && catalogueMovies.isNotEmpty()
         ) {
-            // Set the initial position once only. Catalogue refreshes while the viewer is
-            // browsing must never reset the user's current shelf/scroll position.
+            // Wait for the actual Home content layout instead of guessing with fixed delays.
+            // Run once only so later catalogue refreshes never pull the viewer back to the top.
             homeContentScrollState.scrollTo(0)
-            delay(250)
+            withFrameNanos { }
             runCatching { homeNavFocus.requestFocus() }
-            delay(250)
-            homeContentScrollState.scrollTo(0)
             initialHomeFocusRequested = true
         }
     }
@@ -662,6 +662,7 @@ private fun EinthusanTvApp() {
 
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
+                            .onGloballyPositioned { homeContentLaidOut = true }
                             // Movie details are a single-screen TV layout: don't let focus
                             // auto-scroll the card and crop its top when the Play row is focused.
                             .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
@@ -1098,6 +1099,7 @@ private fun TopNavigation(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun FeaturedHero(
     movie: CatalogMovie,
     enableInlineTrailer: Boolean = true,
