@@ -102,6 +102,7 @@ internal fun FeaturedYouTubeTrailer(
                       if (current > lastPlaybackTime + 0.25) {
                         lastPlaybackTime = current;
                         lastProgressAt = Date.now();
+                        EinthusanTrailer.ready();
                       } else if (Date.now() - lastProgressAt > 12000) {
                         clearInterval(progressWatch);
                         progressWatch = null;
@@ -120,7 +121,6 @@ internal fun FeaturedYouTubeTrailer(
                         onReady: function(e) { e.target.mute(); e.target.playVideo(); },
                         onStateChange: function(e) {
                           if (e.data === YT.PlayerState.PLAYING) {
-                            EinthusanTrailer.ready();
                             startPlaybackProgressWatch();
                           } else if (e.data === YT.PlayerState.ENDED) {
                             if (progressWatch !== null) clearInterval(progressWatch);
