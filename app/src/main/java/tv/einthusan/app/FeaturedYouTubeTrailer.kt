@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Muted, inline YouTube preview. The IFrame API starts playback without requiring
+ * Muted, inline YouTube preview. A readiness callback lets the hero remove a stalled panel. The IFrame API starts playback without requiring
  * remote-control input and reports both playback errors and the ended event.
  */
 @SuppressLint("SetJavaScriptEnabled")
