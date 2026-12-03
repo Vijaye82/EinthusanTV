@@ -7,6 +7,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -37,7 +38,15 @@ internal fun FeaturedYouTubeTrailer(
         WebView(context).apply {
             TrailerDiagnostics.record(context, "WEBVIEW created videoId=$videoId")
             setBackgroundColor(android.graphics.Color.BLACK)
+            // YouTube's iframe is a hardware-composited video surface on Android TV.
+            // Keep the WebView on the hardware layer and record the actual runtime state.
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            TrailerDiagnostics.record(
+                context,
+                "WEBVIEW runtime api=${android.os.Build.VERSION.SDK_INT} hardwareAccelerated=$isHardwareAccelerated layerType=$layerType"
+            )
             settings.javaScriptEnabled = true
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowContentAccess = false
@@ -80,6 +89,12 @@ internal fun FeaturedYouTubeTrailer(
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    TrailerDiagnostics.record(context, "WEBVIEW renderer gone didCrash=${detail.didCrash()} priority=${detail.rendererPriorityAtExit()}")
+                    currentOnPlaybackError.value()
+                    return true
+                }
+
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     TrailerDiagnostics.record(context, "WEBVIEW page started url=${url.take(240)}")
                 }
