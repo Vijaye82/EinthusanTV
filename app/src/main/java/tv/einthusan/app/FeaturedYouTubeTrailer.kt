@@ -48,7 +48,13 @@ internal fun FeaturedYouTubeTrailer(
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun ready() {
+                    TrailerDiagnostics.record(context, "YOUTUBE media time advanced videoId=$videoId")
                     post { currentOnPlaybackReady.value() }
+                }
+
+                @JavascriptInterface
+                fun stateChanged(state: Int) {
+                    TrailerDiagnostics.record(context, "YOUTUBE player state=$state videoId=$videoId")
                 }
 
                 @JavascriptInterface
@@ -59,22 +65,39 @@ internal fun FeaturedYouTubeTrailer(
                 @JavascriptInterface
                 fun failed(code: Int) {
                     Log.e("EinthusanTrailer", "YouTube IFrame error=" + code + " videoId=" + videoId)
+                    TrailerDiagnostics.record(context, "YOUTUBE IFrame error=$code videoId=$videoId")
                     post { currentOnPlaybackError.value() }
                 }
             }, "EinthusanTrailer")
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        TrailerDiagnostics.record(context, "WEBVIEW console error: ${message.message().take(300)}")
+                    }
                     Log.d("EinthusanTrailer", "YouTube: ${message.message()} line=${message.lineNumber()}")
                     return true
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    TrailerDiagnostics.record(context, "WEBVIEW page started url=${url.take(240)}")
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    TrailerDiagnostics.record(context, "WEBVIEW page finished url=${url.take(240)}")
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                    TrailerDiagnostics.record(context, "WEBVIEW HTTP error status=${response.statusCode} url=${request.url.toString().take(220)}")
+                }
+
                 override fun onReceivedError(
                     view: WebView,
                     request: android.webkit.WebResourceRequest,
                     error: android.webkit.WebResourceError
                 ) {
                     super.onReceivedError(view, request, error)
+                    TrailerDiagnostics.record(context, "WEBVIEW load error code=${error.errorCode} mainFrame=${request.isForMainFrame} description=${error.description} url=${request.url.toString().take(180)}")
                     if (request.isForMainFrame) {
                         Log.e("EinthusanTrailer", "YouTube page failed: ${error.errorCode} ${error.description}")
                         currentOnPlaybackError.value()
@@ -123,6 +146,7 @@ internal fun FeaturedYouTubeTrailer(
                         // native loading timeout active until YouTube reports PLAYING.
                         onReady: function(e) { e.target.mute(); e.target.playVideo(); },
                         onStateChange: function(e) {
+                          EinthusanTrailer.stateChanged(e.data);
                           if (e.data === YT.PlayerState.PLAYING) {
                             startPlaybackProgressWatch();
                           } else if (e.data === YT.PlayerState.ENDED) {
