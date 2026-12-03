@@ -1813,10 +1813,7 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
             "This report contains technical app events only. It does not include your Einthusan password or viewing history.",
             color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton("Back to Settings", onBack)
-            SecondaryButton("Refresh report", { /* The page refreshes when reopened. */ })
-        }
+        SecondaryButton("Back to Settings", onBack)
         Box(
             Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 500.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
