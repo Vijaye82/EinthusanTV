@@ -1003,7 +1003,8 @@ private fun EinthusanTvApp() {
                                             delay(240)
                                             runCatching { recommendationsEntryFocus.requestFocus() }
                                         }
-                                    },\n                                    onUpPressed = {
+                                    },
+                                    onUpPressed = {
                                         // Reveal the full hero first, then move focus into it.
                                         scope.launch {
                                             homeContentScrollState.scrollTo(0)
