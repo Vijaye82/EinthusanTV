@@ -352,6 +352,7 @@ private fun EinthusanTvApp() {
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
     val recentEntryFocus = remember { FocusRequester() }
+    val trailerTestEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
@@ -724,7 +725,7 @@ private fun EinthusanTvApp() {
                                     },
                                     playFocusRequester = homePlayFocusRequester,
                                     upFocusRequester = homeNavFocus,
-                                    downFocusRequester = if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus,
+                                    downFocusRequester = trailerTestEntryFocus,
                                     // Preserve the current scroll position when moving Up to navigation.
                                     onUpPressed = {
                                         scope.launch {
@@ -800,7 +801,18 @@ private fun EinthusanTvApp() {
                                             }
                                         }
                                     },
-                                    compact = true
+                                    compact = true,
+                                    focusRequester = trailerTestEntryFocus,
+                                    modifier = Modifier.onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                            Key.DirectionUp -> runCatching { homePlayFocusRequester.requestFocus(); true }.getOrDefault(false)
+                                            Key.DirectionDown -> runCatching {
+                                                (if (hasContinueMovies) continueWatchingEntryFocus else recentEntryFocus).requestFocus()
+                                                true
+                                            }.getOrDefault(false)
+                                            else -> false
+                                        }
+                                    }
                                 )
                                 Text(trailerTestTitle ?: testMovie?.title ?: "Featured film not available", color = TextMuted, fontSize = 11.sp)
                             }
