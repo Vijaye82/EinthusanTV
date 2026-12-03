@@ -22,7 +22,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 internal fun FeaturedYouTubeTrailer(
     videoId: String,
-    onPlaybackError: (Int) -> Unit,
+    onPlaybackReady: () -> Unit,
+    onPlaybackError: () -> Unit,
     onPlaybackEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -41,13 +42,18 @@ internal fun FeaturedYouTubeTrailer(
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             addJavascriptInterface(object {
                 @JavascriptInterface
+                fun ready() {
+                    post { onPlaybackReady() }
+                }
+
+                @JavascriptInterface
                 fun ended() {
                     post { onPlaybackEnded() }
                 }
 
                 @JavascriptInterface
                 fun failed(code: Int) {
-                    post { onPlaybackError(code) }
+                    post { onPlaybackError() }
                 }
             }, "EinthusanTrailer")
             webChromeClient = object : WebChromeClient() {
@@ -84,7 +90,7 @@ internal fun FeaturedYouTubeTrailer(
                       playerVars: {autoplay:1, controls:0, disablekb:1, fs:0, modestbranding:1,
                         playsinline:1, rel:0, iv_load_policy:3, enablejsapi:1, origin:'https://tv.einthusan.app'},
                       events: {
-                        onReady: function(e) { e.target.mute(); e.target.playVideo(); },
+                        onReady: function(e) { EinthusanTrailer.ready(); e.target.mute(); e.target.playVideo(); },
                         onStateChange: function(e) { if (e.data === YT.PlayerState.ENDED) EinthusanTrailer.ended(); },
                         onError: function(e) { EinthusanTrailer.failed(e.data); }
                       }
