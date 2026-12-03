@@ -372,12 +372,19 @@ private fun EinthusanTvApp() {
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
     val revealFeatured: (String) -> Unit = { source ->
-        featuredRevealJob?.cancel()
-        featuredRevealJob = scope.launch {
-            delay(120)
-            TrailerDiagnostics.record(context, "FOCUS reveal source=$source scrollBefore=${homeContentScrollState.value}")
-            homeContentScrollState.animateScrollTo(0, animationSpec = tween(240))
-            TrailerDiagnostics.record(context, "FOCUS reveal complete source=$source scrollAfter=${homeContentScrollState.value}")
+        // Home navigation and the focused hero button can report the same transition.
+        // Let the first reveal finish; don't cancel/restart the animation on the second event.
+        if (featuredRevealJob?.isActive != true && homeContentScrollState.value > 0) {
+            featuredRevealJob = scope.launch {
+                delay(120)
+                TrailerDiagnostics.record(context, "FOCUS reveal source=$source scrollBefore=${homeContentScrollState.value}")
+                if (homeContentScrollState.value > 0) {
+                    homeContentScrollState.animateScrollTo(0, animationSpec = tween(240))
+                }
+                TrailerDiagnostics.record(context, "FOCUS reveal complete source=$source scrollAfter=${homeContentScrollState.value}")
+            }
+        } else {
+            TrailerDiagnostics.record(context, "FOCUS reveal skipped source=$source scroll=${homeContentScrollState.value} active=${featuredRevealJob?.isActive}")
         }
     }
     val homeNavFocus = remember { FocusRequester() }
