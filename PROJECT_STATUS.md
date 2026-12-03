@@ -1,6 +1,14 @@
-- Photo-based diagnosis: the two supplied TV photos show the Home placeholder state (`Tamil cinema` / `Browse Tamil films`), not a populated film hero. The focused placeholder button was not covered by the inner FeaturedHero focus callback, so Compose could auto-scroll that child and leave the shelf shifted. Commit `b23ae0e` adds focus observation to the outer hero container so the full shelf is restored for both placeholder and populated-hero states. Build/device verification pending.
+## Home feature shelf — confirmed TV behaviour (protect this)
+- **User-confirmed working on the TV** after commit `b23ae0e` (build #378 passed): when Home navigation is focused, the complete feature shelf is visible; moving Down onto the feature shelf must leave its entire top and bottom visible; moving Down again into the shelves scrolls the feature shelf away; moving Up from lower shelves restores the complete feature shelf.
+- Keep the top navigation outside the Home vertical scroll container. Keep the feature shelf and the Home shelves together inside the same `homeContentScrollState` vertical scroll container.
+- **Do not remove or bypass** the outer feature `Box`'s `.focusGroup()` and `.onFocusChanged` handler. It is essential for the fallback `Tamil cinema` / `Browse Tamil films` placeholder as well as the populated `FeaturedHero`. When focus enters the outer feature area, wait 450ms for Compose/TV automatic child focus scrolling to settle, then call `homeContentScrollState.scrollTo(0)` to reveal the full shelf.
+- The inner `FeaturedHero` focus handling is separate and must remain compatible. Do not move the feature shelf outside the shared scroll container, pin it, or replace this behaviour with a child-only `bringIntoView` request.
+- Treat any change to this layout, focus routing, focus modifiers, or the 450ms settle-and-reset sequence as a regression risk. Preserve this behaviour and re-test the complete D-pad path on a physical TV before accepting such changes.
+- Confirmed by the user on their TV; build #378 verifies compilation/package only. Run: https://github.com/Vijaye82/EinthusanTV/actions/runs/47008219420
 
-- Follow-up focus correction (commit `bd8a188`): removed the explicit hero `bringIntoView` request, which could compete with Compose's automatic focus relocation. When focus enters the hero, the app now waits for automatic focus scrolling to settle and then restores the shared Home scroll position to the top. Build/device verification pending.
+- Commit `b23ae0e` adds focus observation to the outer hero container for both the placeholder and populated-hero states. The user has now confirmed this behaviour works on their TV; build #378 passed.
+
+- Earlier attempts to correct hero focus scrolling are superseded by the user-confirmed outer-container fix in `b23ae0e`.
 
 # EinthusanTV — Project Handover
 
