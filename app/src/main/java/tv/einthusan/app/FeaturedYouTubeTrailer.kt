@@ -38,9 +38,11 @@ internal fun FeaturedYouTubeTrailer(
         WebView(context).apply {
             TrailerDiagnostics.record(context, "WEBVIEW created videoId=$videoId")
             setBackgroundColor(android.graphics.Color.BLACK)
-            // YouTube's iframe is a hardware-composited video surface on Android TV.
-            // Keep the WebView on the hardware layer and record the actual runtime state.
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            // Keep the Activity/WebView hardware-accelerated, but do not force an extra
+            // hardware display layer. On some Fire TV WebView builds that extra layer can
+            // leave HTML5 video black while the YouTube IFrame API reports PLAYING.
+            // LAYER_TYPE_NONE lets WebView use its normal compositor/video overlay path.
+            setLayerType(View.LAYER_TYPE_NONE, null)
             TrailerDiagnostics.record(
                 context,
                 "WEBVIEW runtime api=${android.os.Build.VERSION.SDK_INT} hardwareAccelerated=$isHardwareAccelerated layerType=$layerType"
