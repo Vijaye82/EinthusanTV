@@ -656,8 +656,7 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: exploreLanguageEntryFocus,
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
-                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus,
-                        onHomeFocused = { revealFeatured("Home navigation") })
+                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
 
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
