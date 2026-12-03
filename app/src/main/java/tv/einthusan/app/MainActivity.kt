@@ -1187,7 +1187,17 @@ private fun FeaturedHero(
             if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
-                SecondaryButton("ⓘ  More Info", onDetails)
+                // More Info sits lower in the hero and can trigger Compose/TV's
+                // child-only automatic scroll, clipping the banner's top edge.
+                // Observe focus on this control separately: the hero root only sees
+                // the initial entry into the group, not movement between its buttons.
+                Box(
+                    Modifier.focusGroup().onFocusChanged { state ->
+                        if (state.hasFocus) onHeroFocus()
+                    }
+                ) {
+                    SecondaryButton("ⓘ  More Info", onDetails)
+                }
                 if (trailerId != null && trailerFailed) SecondaryButton("▶  Open in YouTube", { onWatchTrailer(trailerId!!) })
             }
             if (trailerFailed) {
