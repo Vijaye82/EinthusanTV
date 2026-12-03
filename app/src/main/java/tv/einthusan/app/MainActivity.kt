@@ -385,9 +385,12 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(catalogueMovies) {
         featuredTamilSelection = null
-        val candidates = catalogueMovies.filter { it.language.equals("Tamil", true) }.take(8)
+        // Render's free service can take around a minute to wake after inactivity.
+        // Check a wider slice of Tamil titles and allow the first cold-start request to finish;
+        // the service still independently verifies original language and a real backdrop.
+        val candidates = catalogueMovies.filter { it.language.equals("Tamil", true) }.take(12)
         if (candidates.isNotEmpty()) {
-            val verified = withTimeoutOrNull(20_000L) {
+            val verified = withTimeoutOrNull(75_000L) {
                 coroutineScope {
                     candidates.map { movie ->
                         async {
