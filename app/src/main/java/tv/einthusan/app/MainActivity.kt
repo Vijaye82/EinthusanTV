@@ -39,8 +39,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -404,6 +402,7 @@ private fun EinthusanTvApp() {
     val detailsSaveFocus = remember { FocusRequester() }
     var initialHomeFocusRequested by remember { mutableStateOf(false) }
     var homeContentLaidOut by remember { mutableStateOf(false) }
+    var featuredHeroHasFocus by remember { mutableStateOf(false) }
     var favourites by remember {
         mutableStateOf(
             context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -665,7 +664,7 @@ private fun EinthusanTvApp() {
                             .onGloballyPositioned { homeContentLaidOut = true }
                             // Movie details are a single-screen TV layout: don't let focus
                             // auto-scroll the card and crop its top when the Play row is focused.
-                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState, enabled = !featuredHeroHasFocus) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     // The featured banner and every Home shelf share one scroll container.
@@ -692,7 +691,10 @@ private fun EinthusanTvApp() {
                                     // Do not scroll the parent when Play receives focus.
                                     // Android TV's bring-into-view handling already keeps the focused
                                     // button visible; a second animation here crops the banner.
-                                    onHeroFocus = { TrailerDiagnostics.record(context, "FOCUS Play/Details focused; parent scroll left unchanged") },
+                                    onHeroFocus = { focused ->
+                                        featuredHeroHasFocus = focused
+                                        TrailerDiagnostics.record(context, "FOCUS featured hero focused=$focused; parent scroll ${if (focused) "locked" else "enabled"}")
+                                    },
                                     onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
@@ -1103,7 +1105,7 @@ private fun TopNavigation(
 private fun FeaturedHero(
     movie: CatalogMovie,
     enableInlineTrailer: Boolean = true,
-    onHeroFocus: () -> Unit,
+    onHeroFocus: (Boolean) -> Unit,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
@@ -1121,8 +1123,6 @@ private fun FeaturedHero(
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
-    val heroBringIntoViewRequester = remember { BringIntoViewRequester() }
-    val heroFocusScope = rememberCoroutineScope()
 
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
     // dedicated artwork-service still over generic catalogue background artwork.
@@ -1174,10 +1174,7 @@ private fun FeaturedHero(
 
     Box(
         Modifier.fillMaxWidth().fillMaxHeight()
-            // Ask Compose to reveal the complete hero when any child button receives
-            // focus. Without this, the focused bottom-row button alone is brought into
-            // view and the parent scrolls just enough to crop the top of the banner.
-            .bringIntoViewRequester(heroBringIntoViewRequester)
+            // Keep focus within the hero as one group; the parent scroll is locked while focused.
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) {
@@ -1203,11 +1200,7 @@ private fun FeaturedHero(
             }
             .onFocusChanged { state ->
                 heroHasFocus = state.hasFocus
-                if (state.hasFocus) {
-                    heroFocusScope.launch {
-                        runCatching { heroBringIntoViewRequester.bringIntoView() }
-                    }
-                }
+                onHeroFocus(state.hasFocus)
             }
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
