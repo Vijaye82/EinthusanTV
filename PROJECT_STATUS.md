@@ -1,3 +1,5 @@
+- Photo-based diagnosis: the two supplied TV photos show the Home placeholder state (`Tamil cinema` / `Browse Tamil films`), not a populated film hero. The focused placeholder button was not covered by the inner FeaturedHero focus callback, so Compose could auto-scroll that child and leave the shelf shifted. Commit `b23ae0e` adds focus observation to the outer hero container so the full shelf is restored for both placeholder and populated-hero states. Build/device verification pending.
+
 - Follow-up focus correction (commit `bd8a188`): removed the explicit hero `bringIntoView` request, which could compete with Compose's automatic focus relocation. When focus enters the hero, the app now waits for automatic focus scrolling to settle and then restores the shared Home scroll position to the top. Build/device verification pending.
 
 # EinthusanTV — Project Handover
