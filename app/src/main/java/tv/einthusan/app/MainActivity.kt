@@ -1103,16 +1103,16 @@ private fun FeaturedHero(
         }
     }
 
-    // If YouTube never becomes ready, remove the inset instead of showing a blank panel.
-    // A silent/blocked YouTube embed must not leave an empty black panel on screen.
-    // If the player never reports ready, remove the inset after 20 seconds.
-    LaunchedEffect(trailerId, trailerLoading) {
-        if (trailerId != null && trailerLoading) {
-            delay(20_000L)
-            if (trailerLoading) {
-                trailerFailed = true
-                trailerLoading = false
-            }
+    // Hard lifetime for the embedded preview. YouTube can report PLAYING or
+    // advance its media clock while the WebView still renders a black frame; do not
+    // let those callbacks cancel the fallback. Remove the inset 20 seconds after
+    // it appears, regardless of the player callbacks.
+    LaunchedEffect(trailerId) {
+        val activeTrailerId = trailerId ?: return@LaunchedEffect
+        delay(20_000L)
+        if (trailerId == activeTrailerId) {
+            trailerFailed = true
+            trailerLoading = false
         }
     }
 
