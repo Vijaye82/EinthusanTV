@@ -1,3 +1,13 @@
+## User-approved Home navigation baseline — 4 December 2026 (checkpoint)
+- **Treat this as the known-good baseline and first revert point** for future Home-screen navigation/layout work.
+- Branch: `feature/live-artwork-service`
+- Baseline commit: `a7808cce72b32a51b9436232e9f9afadae9b45ab`
+- Android TV APK build: **#435 — success**. Run: https://github.com/Vijaye82/EinthusanTV/actions/runs/47277622179
+- Home shelves are ordinary vertically stacked sections in one shared vertical scroll area: Continue watching (when populated), Recently added (with its heading), then Your next favourite film. Each shelf scrolls horizontally through films; Up/Down navigates naturally between shelves. The old Recently added hide/show state and custom shelf visibility handlers are removed.
+- The featured hero keeps its existing hide/restore behaviour. Do not change that behaviour as part of shelf navigation work unless the user explicitly asks.
+- The user has approved this state as the baseline. Before future Home navigation changes, preserve this checkpoint; if a change regresses the agreed behaviour, revert to this commit rather than layering more speculative focus fixes.
+- This is a development-branch checkpoint only; it has **not** been merged into `main`. Build success verifies compilation/APK packaging, while physical TV behaviour remains subject to the user's device testing.
+
 ## Featured Home shelf — cold-start recovery (3 December 2026)
 - The Home shelf was showing the Tamil placeholder because featured lookup only examined the first eight Tamil catalogue entries and abandoned the whole selection after 20 seconds. The artwork client also used a 10-second read timeout, shorter than the documented Render free-service cold start.
 - The correction checks the first 12 Tamil candidates, allows up to 75 seconds for the selection pass, and gives each artwork request up to 70 seconds to complete. The selection still requires TMDB original-language verification as Tamil and a real landscape backdrop; posters are not substituted.
