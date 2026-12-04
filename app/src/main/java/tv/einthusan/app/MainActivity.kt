@@ -996,7 +996,9 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it) })                            }
+                                    onMovieFocused = { startUhdCheck(it) })
+                                ExperimentalYouTubeTrailerShelf(filtered.firstOrNull { !it.trailerId.isNullOrBlank() })
+                            }
                         }
                     }
                     }
@@ -2315,4 +2317,82 @@ private fun SecondaryButton(
         shape = RoundedCornerShape(9.dp),
         contentPadding = PaddingValues(horizontal = if (compact) 9.dp else 15.dp, vertical = if (compact) 3.dp else 8.dp)
     ) { Text(label, fontSize = if (compact) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+/** Separate test player; no Compose layer is placed over the YouTube iframe. */
+@Composable
+private fun ExperimentalYouTubeTrailerShelf(movie: CatalogMovie?) {
+    if (movie == null) return
+    var hasFocus by remember(movie.id) { mutableStateOf(false) }
+    var playerReady by remember(movie.id) { mutableStateOf(false) }
+    var player by remember(movie.id) {
+        mutableStateOf<com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer?>(null)
+    }
+
+    LaunchedEffect(hasFocus, playerReady, player) {
+        val activePlayer = player ?: return@LaunchedEffect
+        if (!playerReady) return@LaunchedEffect
+        if (hasFocus) {
+            runCatching { activePlayer.mute(); activePlayer.play() }
+        } else {
+            runCatching { activePlayer.pause() }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ShelfHeading("Experimental YouTube trailers", "Separate playback test — focus the button below to play")
+        AndroidView(
+            factory = { viewContext ->
+                val options = com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions.Builder(viewContext)
+                    .controls(1)
+                    .autoplay(0)
+                    .build()
+                com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView(viewContext).apply {
+                    enableAutomaticInitialization = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    initialize(
+                        object : com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener() {
+                            override fun onReady(readyPlayer: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer) {
+                                player = readyPlayer
+                                playerReady = true
+                                readyPlayer.mute()
+                                if (hasFocus) readyPlayer.loadVideo(movie.trailerId!!, 0f)
+                                else readyPlayer.cueVideo(movie.trailerId!!, 0f)
+                            }
+                        },
+                        true,
+                        options
+                    )
+                    (viewContext as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(this)
+                }
+            },
+            update = { },
+            modifier = Modifier.width(480.dp).height(270.dp)
+        )
+        Button(
+            onClick = {
+                val activePlayer = player ?: return@Button
+                runCatching { activePlayer.mute(); activePlayer.loadVideo(movie.trailerId!!, 0f) }
+            },
+            modifier = Modifier
+                .widthIn(min = 280.dp)
+                .height(48.dp)
+                .onFocusChanged { state ->
+                    hasFocus = state.isFocused
+                    if (state.isFocused && playerReady) {
+                        runCatching { player?.mute(); player?.play() }
+                    }
+                },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (hasFocus) Color(0xFF43536A) else SurfaceRaised,
+                contentColor = Color.White
+            )
+        ) {
+            Text(if (hasFocus) "Playing preview • ${movie.title}" else "Focus to preview • ${movie.title}", fontWeight = FontWeight.Bold)
+        }
+    }
 }
