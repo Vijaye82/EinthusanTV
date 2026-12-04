@@ -1848,8 +1848,13 @@ private fun SettingsPage(
     onShowTrailerDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    PageHeading("Settings", "Manage your account and EinthusanTV")
+    val settingsScrollState = rememberScrollState()
     Column(
+        Modifier.fillMaxSize().verticalScroll(settingsScrollState).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PageHeading("Settings", "Manage your account and EinthusanTV")
+        Column(
         Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
             .padding(22.dp),
@@ -1902,6 +1907,8 @@ private fun SettingsPage(
             SecondaryButton("Back to Home", onHome)
         }
     }
+    }
+
 }
 
 @Composable
