@@ -88,6 +88,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import tv.einthusan.app.catalog.CatalogResult
+import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
 import tv.einthusan.app.account.AccountState
 import tv.einthusan.app.account.SignInRequest
@@ -306,6 +307,10 @@ private fun EinthusanTvApp() {
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    // Search results are fetched independently; they do not depend on Home's shelf snapshot.
+    var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
@@ -487,6 +492,40 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Search independently queries the catalogue API. Home's in-memory shelf list
+    // is deliberately not used here. Debounce typing to avoid a request per key.
+    LaunchedEffect(page, query, language, genre, year, alphabetical) {
+        if (page == "SEARCH") {
+            delay(450)
+            searchLoading = true
+            searchStatus = "Searching the Einthusan catalogue…"
+            when (val result = artworkRepository.search(
+                CatalogQuery(
+                    language = language.takeIf { it != "All" },
+                    genre = genre.takeIf { it != "All" },
+                    year = year.takeIf { it != "All" }?.toIntOrNull(),
+                    search = query.trim().takeIf { it.isNotBlank() },
+                    sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
+                )
+            )) {
+                is CatalogResult.Success -> {
+                    remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                        CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified
+                        )
+                    }
+                    searchStatus = "Catalogue search complete"
+                }
+                is CatalogResult.Failure -> searchStatus = result.message
+            }
+            searchLoading = false
+        }
+    }
 
     // Focused titles are checked immediately; the background queue then prioritises
     // saved titles, recent releases and catalogue popularity. Keep checks serial because
@@ -615,6 +654,10 @@ private fun EinthusanTvApp() {
             (year == "All" || movie.year == year) &&
             (query.isBlank() || movie.title.contains(query, true) || movie.language.contains(query, true)) &&
             (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
+            (director.isBlank() || movie.director.contains(director, true))
+    }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
+    val searchFiltered = remoteSearchMovies.filter { movie ->
+        (actor.isBlank() || movie.leadActor.contains(actor, true) || movie.cast.any { it.contains(actor, true) }) &&
             (director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
     val hasContinueMovies = watchProgress.any { progress -> catalogueMovies.any { it.id == progress.movieId } }
@@ -835,11 +878,11 @@ private fun EinthusanTvApp() {
                         "SEARCH" -> SearchPage(
                             query, { query = it }, actor, { actor = it }, director, { director = it },
                             genre, { genre = it }, year, { year = it }, alphabetical, { alphabetical = it },
-                            filtered, favourites, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                            searchFiltered, favourites, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                             { title -> favourites = if (title in favourites) favourites - title else favourites + title },
                             movieFocusRequesters, movieShelfStates, returnFocusKey,
                             searchTitleFocus, searchActorFocus, searchDirectorFocus, searchGenreFocus, searchYearFocus, searchResultsFocus,
-                            uhdAvailabilityState
+                            uhdAvailabilityState, searchStatus, searchLoading
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -1329,9 +1372,9 @@ private fun SearchPage(
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
-    uhdAvailability: Map<String, Boolean>
+    uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean
 ) {
-    PageHeading("Search", "Find films by title, cast, director or genre")
+    PageHeading("Search", "Search the full catalogue independently of the Home shelves")
     Column(
         Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)).padding(18.dp),
@@ -1355,7 +1398,7 @@ private fun SearchPage(
     Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Search results", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Browse matching films", color = TextMuted, fontSize = 11.sp)
+            Text(if (searchLoading) "Searching…" else searchStatus, color = TextMuted, fontSize = 11.sp)
         }
         Spacer(Modifier.weight(1f))
         Text(movies.size.toString() + " titles", color = Color(0xFFFF6972), fontSize = 13.sp, fontWeight = FontWeight.Bold)
