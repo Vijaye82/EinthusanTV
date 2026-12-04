@@ -376,7 +376,6 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     var featuredHeroVisible by remember { mutableStateOf(true) }
-    var recentShelfVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
     val revealFeatured: (String) -> Unit = { source ->
@@ -973,13 +972,6 @@ private fun EinthusanTvApp() {
                                         upEntryFocus = homePlayFocusRequester,
                                         downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
-                                        onDownPressed = {
-                                            scope.launch {
-                                                recentShelfVisible = true
-                                                withFrameNanos { }
-                                                runCatching { recentEntryFocus.requestFocus() }
-                                            }
-                                        },
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
@@ -995,35 +987,11 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                AnimatedVisibility(
-                                    visible = recentShelfVisible,
-                                    enter = fadeIn(animationSpec = tween(220)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(260)),
-                                    exit = fadeOut(animationSpec = tween(150)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(240))
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
-                                    onDownPressed = {
-                                        recentShelfVisible = false
-                                        scope.launch {
-                                            delay(240)
-                                            runCatching { recommendationsEntryFocus.requestFocus() }
-                                        }
-                                    },
-                                    onUpPressed = {
-                                        // Reveal the full hero first, then move focus into it.
-                                        scope.launch {
-                                            homeContentScrollState.scrollTo(0)
-                                            featuredHeroVisible = true
-                                            withFrameNanos { }
-                                            runCatching { homePlayFocusRequester.requestFocus() }
-                                        }
-                                    },
                                     onMovieFocused = { startUhdCheck(it) })
-                                    }
-                                }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
