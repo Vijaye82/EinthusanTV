@@ -1000,7 +1000,8 @@ private fun EinthusanTvApp() {
                                     enter = fadeIn(animationSpec = tween(220)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(260)),
                                     exit = fadeOut(animationSpec = tween(150)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(240))
                                 ) {
-                                    ShelfHeading("Recently added", "Fresh additions and recent releases")
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        ShelfHeading("Recently added", "Fresh additions and recent releases")
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
@@ -1021,7 +1022,7 @@ private fun EinthusanTvApp() {
                                         }
                                     },
                                     onMovieFocused = { startUhdCheck(it) })
-
+                                    }
                                 }
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
