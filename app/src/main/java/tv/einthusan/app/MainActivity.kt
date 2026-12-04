@@ -1347,7 +1347,10 @@ private fun FeaturedHero(
                 )
             }
         }
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.76f).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        // Keep the synopsis and actions in the left column while the trailer is visible.
+        // The previous 76% width extended underneath the right-side video inset.
+        val detailsWidth = if (enableInlineTrailer && trailerId != null && !trailerFailed) 0.52f else 0.76f
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(detailsWidth).padding(start = 28.dp, end = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
             Text(movie.title, color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
