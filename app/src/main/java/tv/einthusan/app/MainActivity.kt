@@ -314,7 +314,7 @@ private fun EinthusanTvApp() {
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
-    var language by remember { mutableStateOf(appPreferences.getString("catalogue_language", "All") ?: "All") }
+    var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
     var genre by remember { mutableStateOf("All") }
     var year by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
