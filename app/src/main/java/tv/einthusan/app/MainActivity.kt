@@ -973,6 +973,13 @@ private fun EinthusanTvApp() {
                                         upEntryFocus = homePlayFocusRequester,
                                         downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
+                                        onDownPressed = {
+                                            scope.launch {
+                                                recentShelfVisible = true
+                                                withFrameNanos { }
+                                                runCatching { recentEntryFocus.requestFocus() }
+                                            }
+                                        },
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         onUpPressed = {
