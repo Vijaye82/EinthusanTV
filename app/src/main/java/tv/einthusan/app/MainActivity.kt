@@ -1809,67 +1809,94 @@ private fun SettingsPage(
     onShowTrailerDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    val settingsScrollState = rememberScrollState()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(settingsScrollState).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    val sections = listOf("Account", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
+    var selectedSection by remember { mutableStateOf("Account") }
+
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        PageHeading("Settings", "Manage your account and EinthusanTV")
         Column(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        Text("ACCOUNT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text(
-            when (accountState) {
-                is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
-                is AccountState.Error -> "Session needs attention"
-                else -> "Not signed in"
-            },
-            color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold
-        )
-        Text(
-            when (accountState) {
-                is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
-                is AccountState.Error -> accountState.message
-                else -> "Sign in to access playback features available to your account."
-            },
-            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
-        )
-        if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn)
-        Divider(color = Color.White.copy(alpha = 0.08f))
-        Text("APP UPDATE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("Automatic update checks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("EinthusanTV checks for a newer release when the app starts. Available updates are offered for download and installation through Android.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        Divider(color = Color.White.copy(alpha = 0.08f))
-        Text("PLAYBACK", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        Divider(color = Color.White.copy(alpha = 0.08f))
-        Text("TRAILER DIAGNOSTICS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("View trailer diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Shows trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open this report and take a photo of the screen.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
-        Divider(color = Color.White.copy(alpha = 0.08f))
-        Text("STORAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("Temporary update files", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-        SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = entryFocus)
-        Divider(color = Color.White.copy(alpha = 0.08f))
-        Text("ABOUT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-        Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 12.sp)
-        Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 10.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
-            SecondaryButton("Back to Home", onHome)
+            Modifier.weight(0.34f).fillMaxHeight()
+                .background(SurfaceDark, RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+            Text("Manage EinthusanTV", color = TextMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(4.dp))
+            sections.forEach { section ->
+                SecondaryButton(
+                    label = (if (selectedSection == section) "›  " else "   ") + section,
+                    onClick = { selectedSection = section },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            SecondaryButton("Back to Home", onHome, modifier = Modifier.fillMaxWidth())
+        }
+
+        Column(
+            Modifier.weight(0.66f).fillMaxHeight()
+                .background(SurfaceDark, RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 26.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+            when (selectedSection) {
+                "Account" -> {
+                    Text("Your account", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when (accountState) {
+                            is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
+                            is AccountState.Error -> "Session needs attention"
+                            else -> "Not signed in"
+                        },
+                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        when (accountState) {
+                            is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
+                            is AccountState.Error -> accountState.message
+                            else -> "Sign in to access playback features available to your account."
+                        },
+                        color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp
+                    )
+                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn)
+                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
+                }
+                "App update" -> {
+                    Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Automatic update checks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("EinthusanTV checks for a newer release when the app starts. Available updates are offered for download and installation through Android.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+                "Playback" -> {
+                    Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+                "Trailer diagnostics" -> {
+                    Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("View trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open the report and take a photo of the screen.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
+                }
+                "Storage" -> {
+                    Text("Temporary files", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = entryFocus)
+                }
+                "About" -> {
+                    Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
+                    Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 13.sp)
+                    Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 11.sp)
+                }
+            }
         }
     }
-    }
-
 }
 
 @Composable
