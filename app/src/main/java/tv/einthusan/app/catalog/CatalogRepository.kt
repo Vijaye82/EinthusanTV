@@ -48,11 +48,15 @@ class EinthusanCatalogRepository(
         try {
             val selectedLanguages = query.language?.let { listOf(it.lowercase()) } ?: languages
             val searchTerm = query.search?.trim().orEmpty()
-            val movies = selectedLanguages.flatMap { language ->
-                val encoded = URLEncoder.encode(searchTerm, "UTF-8")
-                val suffix = if (searchTerm.isNotBlank()) "?search=$encoded" else ""
-                requestMetas("/$language/catalog/movie/$language.json$suffix")
-                    .mapNotNull { it.toMovie(language) }
+            val movies = coroutineScope {
+                selectedLanguages.map { language ->
+                    async(Dispatchers.IO) {
+                        val encoded = URLEncoder.encode(searchTerm, "UTF-8")
+                        val suffix = if (searchTerm.isNotBlank()) "?search=$encoded" else ""
+                        requestAllMetas("/$language/catalog/movie/$language.json$suffix")
+                            .mapNotNull { it.toMovie(language) }
+                    }
+                }.awaitAll().flatten()
             }.distinctBy { it.id }.filter { movie ->
                 (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
                     (query.year == null || movie.year == query.year)
@@ -64,7 +68,7 @@ class EinthusanCatalogRepository(
                     CatalogQuery.Sort.RECENT -> list
                 }
             }
-            CatalogResult.Success(enrichArtwork(movies).toSnapshot())
+            CatalogResult.Success(movies.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
         }
@@ -225,6 +229,28 @@ class EinthusanCatalogRepository(
         }
     }.getOrNull()
 
+    /**
+     * Read every page exposed by the Stremio-compatible catalogue. The standard
+     * skip parameter is used in 100-item increments. If an addon ignores paging,
+     * duplicate IDs terminate the scan instead of looping forever.
+     */
+    private fun requestAllMetas(path: String): List<JSONObject> {
+        val collected = linkedMapOf<String, JSONObject>()
+        var skip = 0
+        repeat(100) {
+            val separator = if (path.contains("?")) "&" else "?"
+            val page = requestMetas(path + separator + "skip=" + skip)
+            if (page.isEmpty()) return collected.values.toList()
+            val before = collected.size
+            page.forEach { item ->
+                val id = item.optString("id").takeIf { it.isNotBlank() }
+                if (id != null) collected.putIfAbsent(id, item)
+            }
+            if (collected.size == before || page.size < 100) return collected.values.toList()
+            skip += page.size
+        }
+        return collected.values.toList()
+    }
     private fun requestMetas(path: String): List<JSONObject> {
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
