@@ -996,14 +996,6 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onUpPressed = {
-                                        scope.launch {
-                                            homeContentScrollState.animateScrollTo(0, animationSpec = tween(220))
-                                            recentShelfVisible = true
-                                            delay(280)
-                                            runCatching { recentEntryFocus.requestFocus() }
-                                        }
-                                    },
                                     onMovieFocused = { startUhdCheck(it) })                            }
                         }
                     }
