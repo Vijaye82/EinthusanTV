@@ -1217,6 +1217,7 @@ private fun FeaturedHero(
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
+    var trailerPlaybackStarted by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
 
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
@@ -1242,6 +1243,7 @@ private fun FeaturedHero(
             if (!candidate.isNullOrBlank() && !trailerFailed) {
                 TrailerDiagnostics.record(diagnosticContext, "LOOKUP success trailerId=$candidate")
                 trailerLoading = true
+                trailerPlaybackStarted = false
                 trailerId = candidate
             } else {
                 TrailerDiagnostics.record(diagnosticContext, "LOOKUP no trailer ID title=${movie.title}")
@@ -1253,15 +1255,13 @@ private fun FeaturedHero(
         }
     }
 
-    // Hard lifetime for the embedded preview. YouTube can report PLAYING or
-    // advance its media clock while the WebView still renders a black frame; do not
-    // let those callbacks cancel the fallback. Remove the inset 20 seconds after
-    // it appears, regardless of the player callbacks.
+    // Allow slower TV devices and connections enough time to initialise and buffer.
+    // Once YouTube confirms PLAYING, do not impose an arbitrary lifetime on the preview.
     LaunchedEffect(trailerId) {
         val activeTrailerId = trailerId ?: return@LaunchedEffect
-        delay(20_000L)
-        if (trailerId == activeTrailerId) {
-            TrailerDiagnostics.record(diagnosticContext, "TIMEOUT remove trailer window videoId=$activeTrailerId after=20000ms")
+        delay(45_000L)
+        if (trailerId == activeTrailerId && !trailerPlaybackStarted) {
+            TrailerDiagnostics.record(diagnosticContext, "TIMEOUT trailer did not start videoId=$activeTrailerId after=45000ms")
             trailerFailed = true
             trailerLoading = false
         }
@@ -1334,6 +1334,7 @@ private fun FeaturedHero(
                     onPlaybackReady = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER playback progress confirmed videoId=$trailerId")
                         trailerLoading = false
+                        trailerPlaybackStarted = true
                     },
                     onPlaybackError = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER error callback videoId=$trailerId")
