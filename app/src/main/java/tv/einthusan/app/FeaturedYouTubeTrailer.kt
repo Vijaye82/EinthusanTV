@@ -75,6 +75,16 @@ internal fun FeaturedYouTubeTrailer(
                 }
 
                 @JavascriptInterface
+                fun diagnostic(message: String) {
+                    TrailerDiagnostics.record(context, "YOUTUBE $message")
+                }
+
+                @JavascriptInterface
+                fun autoplayBlocked() {
+                    TrailerDiagnostics.record(context, "YOUTUBE autoplay blocked by browser policy")
+                }
+
+                @JavascriptInterface
                 fun failed(code: Int) {
                     Log.e("EinthusanTrailer", "YouTube IFrame error=" + code + " videoId=" + videoId)
                     TrailerDiagnostics.record(context, "YOUTUBE IFrame error=$code videoId=$videoId")
@@ -162,7 +172,17 @@ internal fun FeaturedYouTubeTrailer(
                       events: {
                         // Player readiness is not proof that playback began. Keep the
                         // native loading timeout active until YouTube reports PLAYING.
-                        onReady: function(e) { e.target.mute(); e.target.playVideo(); },
+                        onReady: function(e) {
+                          var frame = e.target.getIframe();
+                          var rect = frame.getBoundingClientRect();
+                          frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+                          EinthusanTrailer.diagnostic('ready viewport=' + Math.round(rect.width) + 'x' + Math.round(rect.height) + ' playerSize=' + e.target.getSize().width + 'x' + e.target.getSize().height + ' videoLoaded=' + e.target.getVideoLoadedFraction());
+                          e.target.mute();
+                          e.target.playVideo();
+                        },
+                        onAutoplayBlocked: function() {
+                          EinthusanTrailer.autoplayBlocked();
+                        },
                         onStateChange: function(e) {
                           EinthusanTrailer.stateChanged(e.data);
                           if (e.data === YT.PlayerState.PLAYING) {
