@@ -314,7 +314,7 @@ private fun EinthusanTvApp() {
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
-    var language by remember { mutableStateOf("All") }
+    var language by remember { mutableStateOf(appPreferences.getString("catalogue_language", "All") ?: "All") }
     var genre by remember { mutableStateOf("All") }
     var year by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
@@ -582,6 +582,10 @@ private fun EinthusanTvApp() {
         }
     }
 
+    LaunchedEffect(language) {
+        appPreferences.edit().putString("catalogue_language", language).apply()
+    }
+
     LaunchedEffect(favourites) {
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -713,6 +717,16 @@ private fun EinthusanTvApp() {
                         Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                    if (page == "HOME") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text("Browse by language", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                languages.forEach { option ->
+                                    ChoiceChip(option, language == option, { language = option })
+                                }
+                            }
+                        }
+                    }
                     // The featured banner and every Home shelf share one scroll container.
                     // The feature banner belongs to the same scroll area as the shelves below it.
                     // Up returns to navigation without changing scroll; Down reveals the next shelf.
@@ -949,6 +963,9 @@ private fun EinthusanTvApp() {
                         )
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
+                            languages = languages,
+                            selectedLanguage = language,
+                            onLanguageChange = { language = it },
                             accountState = accountState,
                             onSignIn = { page = "SIGN IN" },
                             onSignOut = {
@@ -1846,6 +1863,9 @@ private fun MovieDetails(
 @Composable
 private fun SettingsPage(
     versionName: String,
+    languages: List<String>,
+    selectedLanguage: String,
+    onLanguageChange: (String) -> Unit,
     accountState: AccountState,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -1854,7 +1874,7 @@ private fun SettingsPage(
     onShowTrailerDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    val sections = listOf("Account", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
+    val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
     var selectedSection by remember { mutableStateOf("Account") }
 
     Row(
@@ -1911,6 +1931,19 @@ private fun SettingsPage(
                     )
                     if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn)
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
+                }
+                "Language" -> {
+                    Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose which language appears across Home and catalogue browsing. Your choice is saved automatically and takes effect immediately.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        languages.chunked(3).forEach { rowLanguages ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                rowLanguages.forEach { option ->
+                                    ChoiceChip(option, selectedLanguage == option, { onLanguageChange(option) })
+                                }
+                            }
+                        }
+                    }
                 }
                 "App update" -> {
                     Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
