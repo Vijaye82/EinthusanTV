@@ -16,7 +16,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFram
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 /**
- * Inline, muted YouTube preview using the same YouTubePlayerView implementation
+ * Inline YouTube trailer using the same YouTubePlayerView implementation
  * as the experimental Home shelf. This keeps both preview surfaces on one player
  * stack and reports actual player state rather than inferring playback from WebView time.
  */
@@ -52,9 +52,9 @@ internal fun FeaturedYouTubeTrailer(
                         TrailerDiagnostics.record(context, "PLAYER onReady videoId=$videoId")
                         playerState.value = readyPlayer
                         readyState.value = true
-                        // Match the already-working Home shelf: explicitly mute, then play.
+                        // Start the featured trailer with audio enabled by default.
                         runCatching {
-                            readyPlayer.mute()
+                            readyPlayer.unMute()
                             readyPlayer.loadVideo(videoId, 0f)
                         }.onFailure {
                             TrailerDiagnostics.record(context, "PLAYER start exception videoId=$videoId message=${it.message}")
