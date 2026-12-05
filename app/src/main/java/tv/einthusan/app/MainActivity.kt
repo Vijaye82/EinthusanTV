@@ -602,7 +602,9 @@ private fun EinthusanTvApp() {
         // On language changes, the newly selected Home catalogue moves to the front.
         val isStartupScan = !startupUhdScanStarted
         if (isStartupScan) startupUhdScanStarted = true
-        val selectedHomeMovies = filtered.distinctBy {
+        val selectedHomeMovies = catalogueMovies.filter {
+            language == "All" || it.language.equals(language, ignoreCase = true)
+        }.distinctBy {
             "${it.einthusanId ?: it.id}|${it.language.lowercase()}"
         }
         val selectedKeys = selectedHomeMovies.map {
