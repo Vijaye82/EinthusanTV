@@ -437,19 +437,21 @@ private fun EinthusanTvApp() {
     }
 
 
-    LaunchedEffect(catalogueMovies) {
+    LaunchedEffect(catalogueMovies, language) {
         featuredTamilSelection = null
-        // Render's free service can take around a minute to wake after inactivity.
-        // Check a wider slice of Tamil titles and allow the first cold-start request to finish;
-        // the service still independently verifies original language and a real backdrop.
-        val candidates = catalogueMovies.filter { it.language.equals("Tamil", true) }.take(12)
+        // Re-select the feature whenever the saved catalogue language changes.
+        // For "All", use each candidate's own language and still verify it with TMDB.
+        val candidates = catalogueMovies
+            .filter { language == "All" || it.language.equals(language, ignoreCase = true) }
+            .take(12)
         if (candidates.isNotEmpty()) {
             val verified = withTimeoutOrNull(75_000L) {
                 coroutineScope {
                     candidates.map { movie ->
                         async {
-                            movie to artworkRepository.lookupVerifiedTamilBackdrop(
-                                movie.id, movie.title, movie.year
+                            val expectedLanguage = if (language == "All") movie.language else language
+                            movie to artworkRepository.lookupVerifiedLanguageBackdrop(
+                                movie.id, movie.title, movie.year, expectedLanguage
                             )?.second
                         }
                     }.awaitAll()
@@ -815,7 +817,7 @@ private fun EinthusanTvApp() {
                                 )
                             } else {
                                 // Keep the featured shelf and a valid focus target present while
-                                // Tamil verification/artwork is unavailable. Never substitute a
+                                // Matching-language verification/artwork is unavailable. Never substitute a
                                 // potentially mislabelled film or a poster as a cinematic still.
                                 Column(
                                     Modifier.fillMaxSize()
@@ -828,16 +830,16 @@ private fun EinthusanTvApp() {
                                 ) {
                                     Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6A9D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                     Spacer(Modifier.height(12.dp))
-                                    Text("Tamil cinema", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (language == "All") "Discover cinema" else "$language cinema", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        "We're selecting a verified Tamil film and its cinematic artwork.",
+                                        if (language == "All") "We're selecting a film and cinematic artwork from your catalogue." else "We're selecting a verified $language film and its cinematic artwork.",
                                         color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp
                                     )
                                     Spacer(Modifier.height(18.dp))
                                     PrimaryButton(
-                                        "Browse Tamil films",
-                                        onClick = { language = "Tamil"; page = "MOVIES" },
+                                        if (language == "All") "Browse films" else "Browse $language films",
+                                        onClick = { page = "MOVIES" },
                                         focusRequester = homePlayFocusRequester
                                     )
                                 }
