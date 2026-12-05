@@ -931,13 +931,20 @@ private fun EinthusanTvApp() {
                         )
                     } else when (page) {
                         "SEARCH" -> SearchPage(
-                            query, { query = it }, actor, { actor = it }, director, { director = it },
-                            genre, { genre = it }, year, { year = it }, alphabetical, { alphabetical = it },
-                            searchFiltered, favourites, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
-                            { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                            movieFocusRequesters, movieShelfStates, returnFocusKey,
-                            searchTitleFocus, searchActorFocus, searchDirectorFocus, searchGenreFocus, searchYearFocus, searchResultsFocus,
-                            uhdAvailabilityState, searchStatus, searchLoading
+                            selectedLanguage = language,
+                            query = query, onQuery = { query = it },
+                            actor = actor, onActor = { actor = it },
+                            director = director, onDirector = { director = it },
+                            genre = genre, onGenre = { genre = it },
+                            year = year, onYear = { year = it },
+                            alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
+                            movies = searchFiltered, favourites = favourites,
+                            onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                            onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                            focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates, restoreFocusKey = returnFocusKey,
+                            titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
+                            genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
+                            uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -1477,6 +1484,7 @@ private fun ShelfHeading(title: String, subtitle: String) {
 }
 @Composable
 private fun SearchPage(
+    selectedLanguage: String,
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
@@ -1486,36 +1494,89 @@ private fun SearchPage(
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean
 ) {
-    PageHeading("Search", "Search the full catalogue independently of the Home shelves")
+    val activeFilters = listOf(
+        query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(),
+        genre != "All", year != "All", alphabetical
+    ).count { it }
+    val yearOptions = listOf("All") + (2026 downTo 2000).map(Int::toString)
+    PageHeading("Search", "Find films across the Einthusan catalogue")
     Column(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth()
+            .background(
+                Brush.horizontalGradient(listOf(Color(0xFF241316), Color(0xFF191919), SurfaceDark)),
+                RoundedCornerShape(18.dp)
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(18.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-        Text("SEARCH YOUR WAY", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SearchField("Movie title or language", query, onQuery, Modifier.weight(1.4f), titleFocus, genreFocus)
-            SearchField("Actor", actor, onActor, Modifier.weight(1f), actorFocus, genreFocus)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SEARCH & DISCOVER", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+                Text("Your cinema, narrowed down", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (selectedLanguage == "All") "Searching all languages from Settings"
+                    else "Language: $selectedLanguage  •  Managed in Settings",
+                    color = TextMuted, fontSize = 11.sp
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (activeFilters > 0) {
+                SecondaryButton("Clear filters  ×", onClick = {
+                    onQuery("")
+                    onActor("")
+                    onDirector("")
+                    onGenre("All")
+                    onYear("All")
+                    onAlphabetical(false)
+                })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SearchField("Movie title", query, onQuery, Modifier.weight(1.45f), titleFocus, genreFocus)
+            SearchField("Cast / actor", actor, onActor, Modifier.weight(1f), actorFocus, genreFocus)
             SearchField("Director", director, onDirector, Modifier.weight(1f), directorFocus, genreFocus)
         }
-        Text("FILTER BY GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        FilterChips(listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure"), genre, upEntryFocus = titleFocus, downEntryFocus = yearFocus, firstChipFocusRequester = genreFocus, onSelect = onGenre)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("YEAR", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-            FilterChips(listOf("All", "2024", "2023", "2022"), year, upEntryFocus = genreFocus, downEntryFocus = resultsFocus, firstChipFocusRequester = yearFocus, onSelect = onYear)
-            Spacer(Modifier.weight(1f))
-            SecondaryButton(if (alphabetical) "A–Z ✓" else "Sort A–Z", onClick = { onAlphabetical(!alphabetical) })
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            FilterChips(
+                listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure", "Crime", "Mystery", "Horror", "Musical"),
+                genre, upEntryFocus = titleFocus, downEntryFocus = yearFocus,
+                firstChipFocusRequester = genreFocus, onSelect = onGenre
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("RELEASE YEAR", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Spacer(Modifier.weight(1f))
+                SecondaryButton(if (alphabetical) "A–Z  ✓" else "Sort: Recent", onClick = { onAlphabetical(!alphabetical) })
+            }
+            FilterChips(
+                yearOptions, year, upEntryFocus = genreFocus, downEntryFocus = resultsFocus,
+                firstChipFocusRequester = yearFocus, onSelect = onYear
+            )
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Search results", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(if (searchLoading) "Searching…" else searchStatus, color = TextMuted, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Results", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    searchLoading -> "Searching the $selectedLanguage catalogue…"
+                    movies.isEmpty() -> searchStatus
+                    else -> "$searchStatus  •  $activeFilters active filter${if (activeFilters == 1) "" else "s"}"
+                },
+                color = TextMuted, fontSize = 11.sp
+            )
         }
         Spacer(Modifier.weight(1f))
-        Text(movies.size.toString() + " titles", color = Color(0xFFFF6972), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("${movies.size} FILMS", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
     }
-    MovieShelf(movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey, onSelect, onToggleSaved, upEntryFocus = yearFocus, firstItemFocusRequester = resultsFocus, uhdAvailability = uhdAvailability)
+    MovieShelf(
+        movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey,
+        onSelect, onToggleSaved, upEntryFocus = yearFocus,
+        firstItemFocusRequester = resultsFocus, uhdAvailability = uhdAvailability
+    )
 }
 
 @Composable
