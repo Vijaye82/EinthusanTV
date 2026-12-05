@@ -356,14 +356,24 @@ private fun EinthusanTvApp() {
     val uhdAvailabilityState = remember {
         androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { putAll(uhdAvailability) }
     }
-    fun saveUhdAvailability(key: String, available: Boolean) {
-        uhdAvailabilityState[key] = available
+    fun persistUhdAvailability() {
         val json = JSONObject()
         uhdAvailabilityState.forEach { (entryKey, value) ->
             json.put(entryKey, JSONObject().put("schema", 3).put("available", value).put("checkedAt", System.currentTimeMillis()))
         }
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit().putString("uhd_availability", json.toString()).apply()
+    }
+    fun saveUhdAvailability(key: String, available: Boolean) {
+        uhdAvailabilityState[key] = available
+        persistUhdAvailability()
+    }
+    fun pruneUhdAvailability(validKeys: Set<String>) {
+        val removed = uhdAvailabilityState.keys.filter { it !in validKeys }
+        if (removed.isNotEmpty()) {
+            removed.forEach(uhdAvailabilityState::remove)
+            persistUhdAvailability()
+        }
     }
 
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -572,22 +582,24 @@ private fun EinthusanTvApp() {
         }
     }
 
-    LaunchedEffect(catalogueMovies, accountState, favourites) {
+    // Keep the saved UHD index aligned with the full live catalogue, then scan every
+    // title in the selected Home language. Results for other languages remain cached.
+    LaunchedEffect(catalogueMovies) {
+        if (catalogueMovies.isEmpty()) return@LaunchedEffect
+        val validKeys = catalogueMovies.map {
+            "${it.einthusanId ?: it.id}|${it.language.lowercase()}"
+        }.toSet()
+        pruneUhdAvailability(validKeys)
+    }
+
+    LaunchedEffect(catalogueMovies, accountState, language) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        val queued = catalogueMovies.withIndex()
-            .sortedWith(
-                compareByDescending<IndexedValue<CatalogMovie>> { it.value.title in favourites }
-                    .thenByDescending { it.value.year.toIntOrNull() ?: 0 }
-                    .thenByDescending { it.value.rating ?: -1.0 }
-                    .thenBy { it.index }
-            )
-            .map { it.value }
+        val queued = catalogueMovies
+            .filter { language == "All" || it.language.equals(language, ignoreCase = true) }
             .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
-            .take(60)
         for (movie in queued) {
             val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-            if (uhdAvailabilityState.containsKey(key)) continue
-            if (uhdCheckInFlight.containsKey(key)) continue
+            if (uhdAvailabilityState.containsKey(key) || uhdCheckInFlight.containsKey(key)) continue
             startUhdCheck(movie, debounceMs = 0L)
             while (uhdCheckInFlight.containsKey(key)) delay(250L)
             delay(350L)
@@ -1770,8 +1782,6 @@ private fun MovieDetails(
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
-    var uhdCheckTimedOut by remember(movie.id) { mutableStateOf(false) }
-    var uhdRetry by remember(movie.id) { mutableIntStateOf(0) }
 
     // Look up this exact title when its details open, even when it falls outside
     // the small home-page artwork enrichment batch.
@@ -1787,9 +1797,8 @@ private fun MovieDetails(
 
     // Use the background cache immediately. If this title has not been scanned yet,
     // retain the existing on-demand check and save its result for future visits.
-    LaunchedEffect(movie.id, cachedUhdAvailability, uhdRetry) {
-        uhdCheckTimedOut = false
-        if (cachedUhdAvailability != null && uhdRetry == 0) {
+    LaunchedEffect(movie.id, cachedUhdAvailability) {
+        if (cachedUhdAvailability != null) {
             uhdAvailable = cachedUhdAvailability
         } else {
             uhdAvailable = null
@@ -1804,7 +1813,6 @@ private fun MovieDetails(
             }
             val available = classifyUhdAvailability(result)
             uhdAvailable = available
-            uhdCheckTimedOut = available == null
             if (available != null) onUhdAvailability(available)
         }
     }
@@ -1889,15 +1897,6 @@ private fun MovieDetails(
                             contentDescription = "4K Ultra HD",
                             onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
                         )
-                    } else if (uhdAvailable == null && uhdCheckTimedOut) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("UHD check timed out", color = Color(0xFFFFD166), fontSize = 10.sp)
-                            TextButton(onClick = { uhdRetry++ }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                                Text("Retry", color = Color.White, fontSize = 11.sp)
-                            }
-                        }
-                    } else if (uhdAvailable == null) {
-                        Text("Checking UHD…", color = TextMuted, fontSize = 11.sp)
                     }
                     SecondaryButton(
                         if (saved) "♥  In My List" else "+  My List",
