@@ -1052,6 +1052,19 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
+                                    onUpPressed = if (continueMovies.isEmpty()) {
+                                        {
+                                            // The featured hero is hidden while browsing shelves.
+                                            // Restore it before requesting focus, otherwise the
+                                            // Home Play FocusRequester points at a detached node.
+                                            scope.launch {
+                                                homeContentScrollState.scrollTo(0)
+                                                featuredHeroVisible = true
+                                                delay(320)
+                                                runCatching { homePlayFocusRequester.requestFocus() }
+                                            }
+                                        }
+                                    } else null,
                                     onMovieFocused = { startUhdCheck(it) })
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
