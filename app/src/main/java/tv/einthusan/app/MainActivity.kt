@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
+import tv.einthusan.app.catalog.DiscoveryPerson
 import tv.einthusan.app.account.AccountState
 import tv.einthusan.app.account.SignInRequest
 import tv.einthusan.app.account.EinthusanAccountRepository
@@ -319,6 +320,9 @@ private fun EinthusanTvApp() {
     var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
+    var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
+    var discoveryLoading by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
     var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
@@ -547,6 +551,20 @@ private fun EinthusanTvApp() {
                 is CatalogResult.Failure -> searchStatus = result.message
             }
             searchLoading = false
+        }
+    }
+
+    LaunchedEffect(page, language) {
+        if (page == "SEARCH") {
+            discoveryLoading = true
+            val results = kotlinx.coroutines.coroutineScope {
+                val actors = async { artworkRepository.loadDiscoveryPeople("actors", language) }
+                val directors = async { artworkRepository.loadDiscoveryPeople("directors", language) }
+                actors.await() to directors.await()
+            }
+            discoveryActors = results.first
+            discoveryDirectors = results.second
+            discoveryLoading = false
         }
     }
 
@@ -944,7 +962,9 @@ private fun EinthusanTvApp() {
                             focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates, restoreFocusKey = returnFocusKey,
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
-                            uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading
+                            uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
+                            actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
+                            onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" }
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -1495,7 +1515,9 @@ private fun SearchPage(
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
-    uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean
+    uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
+    actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
+    onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit
 ) {
     val activeFilters = listOf(
         query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(),
