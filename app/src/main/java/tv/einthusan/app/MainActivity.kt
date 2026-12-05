@@ -718,16 +718,6 @@ private fun EinthusanTvApp() {
                         Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                    if (page == "HOME") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Text("Browse by language", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                languages.forEach { option ->
-                                    ChoiceChip(option, language == option, { language = option })
-                                }
-                            }
-                        }
-                    }
                     // The featured banner and every Home shelf share one scroll container.
                     // The feature banner belongs to the same scroll area as the shelves below it.
                     // Up returns to navigation without changing scroll; Down reveals the next shelf.
@@ -968,7 +958,10 @@ private fun EinthusanTvApp() {
                             versionName = BuildConfig.VERSION_NAME,
                             languages = languages,
                             selectedLanguage = language,
-                            onLanguageChange = { language = it },
+                            onLanguageChange = {
+                                language = it
+                                appPreferences.edit().putString("catalogue_language", it).apply()
+                            },
                             accountState = accountState,
                             onSignIn = { page = "SIGN IN" },
                             onSignOut = {
