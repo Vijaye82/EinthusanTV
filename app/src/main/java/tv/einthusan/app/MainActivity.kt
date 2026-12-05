@@ -1627,15 +1627,15 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
-        Row(
-            Modifier.align(Alignment.TopStart).padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.End
         ) {
-            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
             if (uhdAvailable) {
                 QualityBadge(isUhd = true, modifier = Modifier.height(20.dp))
             }
+            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
         }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().height(82.dp)
