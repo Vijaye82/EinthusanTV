@@ -1937,10 +1937,15 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
-                // Reserve a fixed header/trailer band so the synopsis and controls
-                // always remain inside the detail card.
+                // Keep the synopsis in its own flexible area above the fixed controls.
+                // Longer synopses give the text area more room by reducing the trailer band.
+                val trailerBandHeight = when {
+                    movie.description.length > 420 -> 116.dp
+                    movie.description.length > 260 -> 132.dp
+                    else -> 150.dp
+                }
                 Row(
-                    Modifier.fillMaxWidth().height(150.dp),
+                    Modifier.fillMaxWidth().height(trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1963,6 +1968,7 @@ private fun MovieDetails(
                         Box(
                             Modifier.weight(1f).fillMaxHeight()
                                 .widthIn(max = 320.dp)
+                                .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
