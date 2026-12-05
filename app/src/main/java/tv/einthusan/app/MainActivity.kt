@@ -1916,10 +1916,19 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(0.82f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        Modifier.weight(0.92f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Top
+                    ) {
                         Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.height(9.dp))
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Spacer(Modifier.height(9.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
@@ -1931,8 +1940,32 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
+                        if (movie.description.isNotBlank()) {
+                            Spacer(Modifier.height(13.dp))
+                            Text(
+                                movie.description,
+                                color = Color(0xFFE0DCE2),
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                maxLines = 7
+                            )
+                        }
+                        if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
+                            Spacer(Modifier.height(9.dp))
+                            Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                            Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp, maxLines = 1)
+                        }
+                        if (movie.director.isNotBlank()) {
+                            Spacer(Modifier.height(5.dp))
+                            Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp, maxLines = 1)
+                        }
                     }
-                    Box(Modifier.weight(1.18f).aspectRatio(16f / 9f).border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.weight(1.08f).fillMaxHeight()
+                            .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (trailerId != null && !trailerFailed) {
                             FeaturedYouTubeTrailer(
                                 videoId = trailerId!!,
@@ -1948,21 +1981,12 @@ private fun MovieDetails(
                         }
                     }
                 }
-                if (movie.description.isNotBlank()) {
-                    Spacer(Modifier.height(14.dp))
-                    Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 4)
-                }
-                if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp, maxLines = 1)
-                }
-                if (movie.director.isNotBlank()) {
-                    Spacer(Modifier.height(5.dp))
-                    Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp, maxLines = 1)
-                }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
                     QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
                     if (uhdAvailable == true) {
