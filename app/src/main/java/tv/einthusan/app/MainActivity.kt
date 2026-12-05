@@ -1645,16 +1645,6 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
-        Column(
-            Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            if (uhdAvailable) {
-                QualityBadge(isUhd = true, modifier = Modifier.height(20.dp))
-            }
-            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
-        }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().height(82.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
@@ -1673,6 +1663,16 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.75f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color(0xFFE50914)))
             }
+        }
+        Column(
+            Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            if (uhdAvailable) {
+                QualityBadge(isUhd = true, modifier = Modifier.height(20.dp))
+            }
+            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -1722,7 +1722,7 @@ private fun QualityBadge(
     large: Boolean = false,
     contentDescription: String = if (isUhd) "UHD" else "HD"
 ) {
-    val badgeColor = if (isUhd) Color(0xFF4393CE) else Color(0xFFFF8248)
+    val badgeColor = if (isUhd) Color(0xFF168FE8) else Color(0xFFFF702E)
     Box(
         modifier = modifier
             .width(if (large) 55.dp else if (isUhd) 42.dp else 30.dp)
