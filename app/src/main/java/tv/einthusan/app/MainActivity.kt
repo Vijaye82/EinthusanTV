@@ -1455,9 +1455,12 @@ private fun FeaturedHero(
             }
             if (movie.description.isNotBlank()) Text(
                 movie.description,
-                color = Color.White.copy(alpha = 0.86f),
+                color = Color.White.copy(alpha = 0.90f),
                 fontSize = 12.sp,
-                maxLines = if (trailerVisible) 3 else 3,
+                // Give the featured synopsis more room. The inline trailer narrows
+                // the copy column, so keep a smaller safe line count in that state;
+                // More Info continues to expose the complete, scrollable synopsis.
+                maxLines = if (trailerVisible) 3 else 5,
                 lineHeight = 16.sp
             )
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
