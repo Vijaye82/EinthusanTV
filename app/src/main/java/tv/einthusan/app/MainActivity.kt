@@ -1072,6 +1072,17 @@ private fun EinthusanTvApp() {
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                    // The featured hero is removed while browsing the shelves. Restore it
+                                    // explicitly from this final Home shelf so Up never targets a detached
+                                    // Play button or requires repeated remote presses to recover focus.
+                                    onUpPressed = {
+                                        scope.launch {
+                                            homeContentScrollState.scrollTo(0)
+                                            featuredHeroVisible = true
+                                            delay(320)
+                                            runCatching { homePlayFocusRequester.requestFocus() }
+                                        }
+                                    },
                                     onMovieFocused = { startUhdCheck(it) })
                                 ExperimentalYouTubeTrailerShelf(filtered.firstOrNull { !it.trailerId.isNullOrBlank() })
                             }
