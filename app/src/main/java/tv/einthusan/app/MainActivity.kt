@@ -1275,6 +1275,14 @@ private fun FeaturedHero(
     var trailerPlaybackStarted by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
 
+    // Give the remote an immediately visible, actionable default on first entry.
+    LaunchedEffect(movie.id, playFocusRequester) {
+        delay(250L)
+        playFocusRequester?.let { requester ->
+            runCatching { requester.requestFocus() }
+        }
+    }
+
     // Resolve a real cinematic backdrop independently of remote focus. Prefer the
     // dedicated artwork-service still over generic catalogue background artwork.
     LaunchedEffect(movie.id) {
@@ -1413,26 +1421,19 @@ private fun FeaturedHero(
                 )
             }
         }
-        // Align copy to the trailer's top edge while it is visible, and keep
-        // the synopsis/actions in the clear left column. Restore the wide,
-        // bottom-aligned copy when the trailer is hidden.
+        // Keep the actions visible from the first frame. When a trailer arrives,
+        // animate the whole copy/action column narrower while keeping it bottom-aligned.
         val trailerVisible = enableInlineTrailer && trailerId != null && !trailerFailed
         val detailsWidthTarget = if (trailerVisible) 0.52f else 0.76f
         val detailsWidth by animateFloatAsState(
             targetValue = detailsWidthTarget,
-            animationSpec = tween(durationMillis = 650),
+            animationSpec = tween(durationMillis = 700),
             label = "featuredDetailsWidth"
         )
-        val detailsTopTarget = if (trailerVisible) maxHeight * 0.10f else maxHeight * 0.38f
-        val detailsTopPadding by androidx.compose.animation.core.animateDpAsState(
-            targetValue = detailsTopTarget,
-            animationSpec = tween(durationMillis = 650),
-            label = "featuredDetailsVerticalPosition"
-        )
         Column(
-            Modifier.align(Alignment.TopStart)
+            Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(detailsWidth)
-                .padding(start = 28.dp, end = 12.dp, top = detailsTopPadding, bottom = 20.dp),
+                .padding(start = 28.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
@@ -1449,15 +1450,15 @@ private fun FeaturedHero(
                 movie.description,
                 color = Color.White.copy(alpha = 0.86f),
                 fontSize = 12.sp,
-                maxLines = if (trailerVisible) 6 else 3,
+                maxLines = if (trailerVisible) 3 else 3,
                 lineHeight = 16.sp
             )
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier) {
-                    PrimaryButton("▶  Play", onPlay, compact = true, focusRequester = playFocusRequester, modifier = Modifier.height(38.dp))
+                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
                 }
                 Box(Modifier) {
-                    SecondaryButton("ⓘ  More Info", onDetails, compact = true, modifier = Modifier.height(38.dp))
+                    SecondaryButton("ⓘ  More Info", onDetails)
                 }
                 if (trailerFailed && !trailerId.isNullOrBlank()) {
                     SecondaryButton("▶  Watch trailer on YouTube", { onWatchTrailer(trailerId!!) })
