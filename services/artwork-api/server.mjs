@@ -228,6 +228,50 @@ async function cachedLookup(item) {
   return { ...(await lookup), id: item.id };
 }
 
+
+const DISCOVERY_DIRECTORS = [
+  "Alfred Hitchcock", "Brian De Palma", "Christopher Nolan", "David Fincher",
+  "David Lynch", "Denis Villeneuve", "Martin Scorsese", "Steven Spielberg",
+  "S. S. Rajamouli", "Mani Ratnam", "Shankar", "Lokesh Kanagaraj",
+  "Sanjay Leela Bhansali", "Gautham Vasudev Menon",
+];
+const DISCOVERY_ACTORS = [
+  "Rajinikanth", "Kamal Haasan", "Vijay", "Ajith Kumar", "Suriya",
+  "Dhanush", "Vikram", "Mohanlal", "Mammootty", "Allu Arjun",
+  "Mahesh Babu", "Prabhas", "Shah Rukh Khan", "Aamir Khan",
+];
+
+async function searchPerson(name, locale) {
+  const url = new URL(TMDB_API + "/search/person");
+  url.searchParams.set("query", name);
+  url.searchParams.set("language", locale);
+  const upstream = await fetch(url, {
+    headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!upstream.ok) throw new Error("TMDB people search HTTP " + upstream.status);
+  const payload = await upstream.json();
+  const person = (Array.isArray(payload.results) ? payload.results : [])
+    .filter((item) => item && item.profile_path)
+    .sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0))[0];
+  if (!person) return null;
+  return {
+    id: String(person.id),
+    name: String(person.name || name),
+    knownFor: String(person.known_for_department || ""),
+    profileUrl: IMAGE_BASE + "/w500" + person.profile_path,
+  };
+}
+
+async function discoveryPeople(kind, language) {
+  const locale = LANGUAGE_LOCALES[String(language || "").toLowerCase()] || "en-US";
+  const names = kind === "directors" ? DISCOVERY_DIRECTORS : DISCOVERY_ACTORS;
+  const results = await Promise.all(names.map((name) => searchPerson(name, locale).catch(() => null)));
+  return results.filter(Boolean).filter((person, index, all) =>
+    all.findIndex((candidate) => candidate.id === person.id) === index
+  );
+}
+
 const server = createServer(async (request, response) => {
   if (request.method === "OPTIONS") {
     response.writeHead(204, {
@@ -242,10 +286,23 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN) });
   }
-  if (request.method !== "GET" || url.pathname !== "/v1/artwork") {
+  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people"].includes(url.pathname)) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
+  if (url.pathname === "/v1/discovery/people") {
+    const kind = url.searchParams.get("kind") === "directors" ? "directors" : "actors";
+    const language = url.searchParams.get("language") || "All";
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many discovery requests. Please retry shortly." });
+    try {
+      const people = await discoveryPeople(kind, language);
+      return sendJson(response, 200, { kind, language, people }, "public, max-age=86400");
+    } catch (error) {
+      console.error("People discovery failed:", error);
+      return sendJson(response, 502, { error: "People discovery is temporarily unavailable." });
+    }
+  }
 
   const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
   if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many artwork requests. Please retry shortly." });
