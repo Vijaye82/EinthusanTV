@@ -1623,19 +1623,9 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.quality_hd_badge),
-                contentDescription = "HD",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.height(20.dp).widthIn(max = 42.dp)
-            )
+            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
             if (uhdAvailable) {
-                Image(
-                    painter = painterResource(id = R.drawable.quality_uhd_badge),
-                    contentDescription = "UHD",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.height(20.dp).widthIn(max = 46.dp)
-                )
+                QualityBadge(isUhd = true, modifier = Modifier.height(20.dp))
             }
         }
         Box(
@@ -1697,10 +1687,38 @@ private fun FallbackPosterArtwork(movie: CatalogMovie, modifier: Modifier = Modi
     }
 }
 
+
+@Composable
+private fun QualityBadge(
+    isUhd: Boolean,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    contentDescription: String = if (isUhd) "UHD" else "HD"
+) {
+    val badgeColor = if (isUhd) Color(0xFF4393CE) else Color(0xFFFF8248)
+    Box(
+        modifier = modifier
+            .width(if (large) 55.dp else if (isUhd) 42.dp else 30.dp)
+            .clip(RoundedCornerShape(if (large) 9.dp else 5.dp))
+            .background(badgeColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (isUhd) "UHD" else "HD",
+            color = Color.White,
+            fontSize = if (large) 25.sp else 11.sp,
+            fontWeight = FontWeight.Black,
+            fontStyle = if (isUhd) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic,
+            letterSpacing = if (large) (-0.7).sp else (-0.2).sp,
+            maxLines = 1
+        )
+    }
+}
+
 @Composable
 private fun QualityPlayButton(
     label: String,
-    badgeRes: Int,
+    isUhd: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null,
@@ -1723,8 +1741,8 @@ private fun QualityPlayButton(
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Image(painter = painterResource(id = badgeRes), contentDescription = contentDescription,
-                contentScale = ContentScale.Fit, modifier = Modifier.height(43.dp).width(55.dp))
+            QualityBadge(isUhd = isUhd, modifier = Modifier.height(43.dp), large = true,
+                contentDescription = contentDescription)
             Text("▶  $label", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -1850,7 +1868,7 @@ private fun MovieDetails(
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
                     QualityPlayButton(
                         label = "Play",
-                        badgeRes = R.drawable.quality_hd_badge,
+                        isUhd = false,
                         contentDescription = "1080 Full HD",
                         onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() },
                         focusRequester = playFocus
@@ -1858,7 +1876,7 @@ private fun MovieDetails(
                     if (uhdAvailable == true) {
                         QualityPlayButton(
                             label = "Play",
-                            badgeRes = R.drawable.quality_uhd_badge,
+                            isUhd = true,
                             contentDescription = "4K Ultra HD",
                             onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }
                         )
