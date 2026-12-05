@@ -67,9 +67,10 @@ function isRateLimited(ip) {
 async function findMovieStill(movieId, fallbackBackdropPath) {
   try {
     const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/images");
-    // Null-language images are international/unlabelled stills; English images
-    // are also eligible. These are actual movie backdrops rather than posters.
-    url.searchParams.set("include_image_language", "en,null");
+    // Do not restrict image languages here. Regional films often have only
+    // Tamil/Telugu/Hindi-tagged backdrops; filtering to en,null can hide every
+    // genuine landscape still and leave the app with no featured artwork.
+    // The /images endpoint returns backdrops separately from portrait posters.
     const upstream = await fetch(url, {
       headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
       signal: AbortSignal.timeout(8_000),
