@@ -1848,8 +1848,11 @@ private fun MovieDetails(
     LaunchedEffect(movie.id, cachedUhdAvailability) {
         if (cachedUhdAvailability != null) {
             uhdAvailable = cachedUhdAvailability
+            // Prefer UHD automatically when the saved catalogue confirms it.
+            onQualityChange(if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
         } else {
             uhdAvailable = null
+            onQualityChange(PlaybackRequest.Quality.HD)
             val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
                 EinthusanPlaybackRepository(accountRepository).resolve(
                     PlaybackRequest(
@@ -1861,7 +1864,10 @@ private fun MovieDetails(
             }
             val available = classifyUhdAvailability(result)
             uhdAvailable = available
-            if (available != null) onUhdAvailability(available)
+            if (available != null) {
+                onUhdAvailability(available)
+                onQualityChange(if (available) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+            }
         }
     }
 
