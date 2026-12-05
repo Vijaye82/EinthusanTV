@@ -595,14 +595,24 @@ private fun EinthusanTvApp() {
     var startupUhdScanStarted by remember { mutableStateOf(false) }
     LaunchedEffect(catalogueMovies, accountState, language) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        // On startup scan the full catalogue; on language changes scan that language.
-        // A confirmed UHD title stays cached, while HD-only/unknown titles are rechecked
-        // so a newly added UHD rendition is picked up on the next scan.
+        // Prioritise the movies actually shown on the Home scene in the selected
+        // language, so their poster badges update first. On cold startup, scan the
+        // remaining languages only after the selected Home catalogue is covered.
+        // On language changes, the newly selected Home catalogue moves to the front.
         val isStartupScan = !startupUhdScanStarted
         if (isStartupScan) startupUhdScanStarted = true
-        val queued = (if (isStartupScan) catalogueMovies else catalogueMovies.filter {
-            language == "All" || it.language.equals(language, ignoreCase = true)
-        }).distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
+        val selectedHomeMovies = filtered.distinctBy {
+            "${it.einthusanId ?: it.id}|${it.language.lowercase()}"
+        }
+        val selectedKeys = selectedHomeMovies.map {
+            "${it.einthusanId ?: it.id}|${it.language.lowercase()}"
+        }.toSet()
+        val otherLanguages = if (isStartupScan) catalogueMovies.filter {
+            "${it.einthusanId ?: it.id}|${it.language.lowercase()}" !in selectedKeys
+        } else emptyList()
+        val queued = (selectedHomeMovies + otherLanguages).distinctBy {
+            "${it.einthusanId ?: it.id}|${it.language.lowercase()}"
+        }
         for (movie in queued) {
             val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
             if (uhdAvailabilityState[key] == true || uhdCheckInFlight.containsKey(key)) continue
