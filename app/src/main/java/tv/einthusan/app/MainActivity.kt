@@ -1816,6 +1816,7 @@ private fun MovieDetails(
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
     var trailerStarted by remember(movie.id) { mutableStateOf(false) }
+    var trailerEnded by remember(movie.id) { mutableStateOf(false) }
 
     LaunchedEffect(movie.id) {
         trailerLoading = true
@@ -1916,19 +1917,20 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
+                // The title and trailer share the upper area. The synopsis is placed
+                // below them; its measured height naturally determines how much
+                // vertical room remains for the trailer.
                 Row(
                     Modifier.weight(1f).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
-                        Modifier.weight(0.92f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Top
+                        Modifier.weight(0.92f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Spacer(Modifier.height(9.dp))
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                        Spacer(Modifier.height(9.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
@@ -1940,46 +1942,46 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (movie.description.isNotBlank()) {
-                            Spacer(Modifier.height(13.dp))
-                            Text(
-                                movie.description,
-                                color = Color(0xFFE0DCE2),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                maxLines = 7
-                            )
-                        }
-                        if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
-                            Spacer(Modifier.height(9.dp))
-                            Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                            Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp, maxLines = 1)
-                        }
-                        if (movie.director.isNotBlank()) {
-                            Spacer(Modifier.height(5.dp))
-                            Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp, maxLines = 1)
+                    }
+                    if (!trailerEnded && !trailerFailed) {
+                        Box(
+                            Modifier.weight(1.08f).fillMaxHeight()
+                                .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (trailerId != null) {
+                                FeaturedYouTubeTrailer(
+                                    videoId = trailerId!!,
+                                    onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
+                                    onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else if (trailerLoading) {
+                                Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
+                            }
                         }
                     }
-                    Box(
-                        Modifier.weight(1.08f).fillMaxHeight()
-                            .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
-                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (trailerId != null && !trailerFailed) {
-                            FeaturedYouTubeTrailer(
-                                videoId = trailerId!!,
-                                onPlaybackReady = { trailerStarted = true; trailerLoading = false },
-                                onPlaybackError = { trailerFailed = true; trailerLoading = false },
-                                onPlaybackEnded = { trailerId = null; trailerLoading = false },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else if (trailerLoading) {
-                            Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
-                        } else if (trailerFailed) {
-                            Text("Trailer unavailable", color = TextMuted, fontSize = 12.sp)
-                        }
-                    }
+                }
+                if (movie.description.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        movie.description,
+                        color = Color(0xFFE0DCE2),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        maxLines = 7
+                    )
+                }
+                if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
+                    Spacer(Modifier.height(7.dp))
+                    Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp, maxLines = 1)
+                }
+                if (movie.director.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp, maxLines = 1)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(
