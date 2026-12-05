@@ -60,3 +60,11 @@ interface CatalogRepository {
     suspend fun loadHome(): CatalogResult
     suspend fun search(query: CatalogQuery): CatalogResult
 }
+
+/** A real person portrait returned by the live discovery service. */
+data class DiscoveryPerson(
+    val id: String,
+    val name: String,
+    val knownFor: String,
+    val profileUrl: String
+)
