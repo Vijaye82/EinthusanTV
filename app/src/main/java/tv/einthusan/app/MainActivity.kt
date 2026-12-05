@@ -595,8 +595,9 @@ private fun EinthusanTvApp() {
     var startupUhdScanStarted by remember { mutableStateOf(false) }
     LaunchedEffect(catalogueMovies, accountState, language) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        // On each cold app launch, refresh every catalogue title even when a previous
-        // result is saved: Einthusan can add a UHD rendition days after release.
+        // On startup scan the full catalogue; on language changes scan that language.
+        // A confirmed UHD title stays cached, while HD-only/unknown titles are rechecked
+        // so a newly added UHD rendition is picked up on the next scan.
         val isStartupScan = !startupUhdScanStarted
         if (isStartupScan) startupUhdScanStarted = true
         val queued = (if (isStartupScan) catalogueMovies else catalogueMovies.filter {
@@ -604,8 +605,8 @@ private fun EinthusanTvApp() {
         }).distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
         for (movie in queued) {
             val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-            if ((!isStartupScan && uhdAvailabilityState.containsKey(key)) || uhdCheckInFlight.containsKey(key)) continue
-            startUhdCheck(movie, debounceMs = 0L, forceRefresh = isStartupScan)
+            if (uhdAvailabilityState[key] == true || uhdCheckInFlight.containsKey(key)) continue
+            startUhdCheck(movie, debounceMs = 0L, forceRefresh = true)
             while (uhdCheckInFlight.containsKey(key)) delay(250L)
             delay(350L)
         }
