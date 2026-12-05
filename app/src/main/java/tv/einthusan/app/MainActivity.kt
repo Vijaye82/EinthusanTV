@@ -1417,10 +1417,24 @@ private fun FeaturedHero(
         // the synopsis/actions in the clear left column. Restore the wide,
         // bottom-aligned copy when the trailer is hidden.
         val trailerVisible = enableInlineTrailer && trailerId != null && !trailerFailed
-        val detailsWidth = if (trailerVisible) 0.52f else 0.76f
-        val detailsAlignment = if (trailerVisible) Alignment.TopStart else Alignment.BottomStart
-        val detailsTopPadding = if (trailerVisible) maxHeight * 0.12f else 0.dp
-        Column(Modifier.align(detailsAlignment).fillMaxWidth(detailsWidth).padding(start = 28.dp, end = 12.dp, top = detailsTopPadding, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        val detailsWidthTarget = if (trailerVisible) 0.52f else 0.76f
+        val detailsWidth by animateFloatAsState(
+            targetValue = detailsWidthTarget,
+            animationSpec = tween(durationMillis = 650),
+            label = "featuredDetailsWidth"
+        )
+        val detailsTopTarget = if (trailerVisible) maxHeight * 0.10f else maxHeight * 0.38f
+        val detailsTopPadding by androidx.compose.animation.core.animateDpAsState(
+            targetValue = detailsTopTarget,
+            animationSpec = tween(durationMillis = 650),
+            label = "featuredDetailsVerticalPosition"
+        )
+        Column(
+            Modifier.align(Alignment.TopStart)
+                .fillMaxWidth(detailsWidth)
+                .padding(start = 28.dp, end = 12.dp, top = detailsTopPadding, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
             Text(movie.title, color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1431,13 +1445,19 @@ private fun FeaturedHero(
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            if (movie.description.isNotBlank()) Text(movie.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, maxLines = if (trailerVisible) 4 else 2, lineHeight = 16.sp)
+            if (movie.description.isNotBlank()) Text(
+                movie.description,
+                color = Color.White.copy(alpha = 0.86f),
+                fontSize = 12.sp,
+                maxLines = if (trailerVisible) 6 else 3,
+                lineHeight = 16.sp
+            )
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier) {
-                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
+                    PrimaryButton("▶  Play", onPlay, compact = true, focusRequester = playFocusRequester, modifier = Modifier.height(38.dp))
                 }
                 Box(Modifier) {
-                    SecondaryButton("ⓘ  More Info", onDetails)
+                    SecondaryButton("ⓘ  More Info", onDetails, compact = true, modifier = Modifier.height(38.dp))
                 }
                 if (trailerFailed && !trailerId.isNullOrBlank()) {
                     SecondaryButton("▶  Watch trailer on YouTube", { onWatchTrailer(trailerId!!) })
