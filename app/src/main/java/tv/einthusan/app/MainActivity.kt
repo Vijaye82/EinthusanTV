@@ -1339,8 +1339,11 @@ private fun FeaturedHero(
         if (enableInlineTrailer && trailerId != null && !trailerFailed) {
             Box(
                 Modifier.align(Alignment.CenterEnd)
-                    .fillMaxWidth(0.43f).fillMaxHeight(0.76f)
+                    // Match the frame to the YouTube player's native 16:9 video shape.
+                    // Derive width from the available height instead of using a screen-width fraction.
                     .padding(end = 22.dp)
+                    .fillMaxHeight(0.76f)
+                    .aspectRatio(16f / 9f)
                     // Draw the outline without clipping the WebView's video surface.
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             ) {
