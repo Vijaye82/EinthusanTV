@@ -33,7 +33,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build Fire TV and Google TV APKs
         env:
           ANDROID_KEYSTORE_ENCRYPTED_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -47,15 +47,16 @@ jobs:
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/einthusan-release.jks"
             export ANDROID_KEY_ALIAS="${ANDROID_KEY_ALIAS:-einthusan-tv}"
             export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
-            gradle --no-daemon :app:assembleRelease -x lintVitalAnalyzeRelease -PversionCode=${{ github.run_number }}
-            cp app/build/outputs/apk/release/app-release.apk release/EinthusanTV-preview.apk
-            echo "Built stable-key signed APK."
+            gradle --no-daemon :app:assembleFireTvRelease :app:assembleGoogleTvRelease -x lintVitalAnalyzeFireTvRelease -x lintVitalAnalyzeGoogleTvRelease -PversionCode=${{ github.run_number }}
+            cp app/build/outputs/apk/fireTv/release/app-fireTv-release.apk release/EinthusanTV-FireTV.apk
+            cp app/build/outputs/apk/googleTv/release/app-googleTv-release.apk release/EinthusanTV-GoogleTV.apk
+            echo "Built stable-key signed Fire TV and Google TV APKs."
           else
-            echo "::warning::Signing secrets are not configured. Building a temporary debug APK; in-place updates will not work reliably until stable signing is configured."
-            gradle --no-daemon :app:assembleDebug -PversionCode=${{ github.run_number }} -PcrashReportUrl="$CRASH_REPORT_URL"
-            cp app/build/outputs/apk/debug/app-debug.apk release/EinthusanTV-preview.apk
+            echo "::warning::Signing secrets are not configured. Building temporary debug APKs; in-place updates will not work reliably until stable signing is configured."
+            gradle --no-daemon :app:assembleFireTvDebug :app:assembleGoogleTvDebug -PversionCode=${{ github.run_number }}
+            cp app/build/outputs/apk/fireTv/debug/app-fireTv-debug.apk release/EinthusanTV-FireTV.apk
+            cp app/build/outputs/apk/googleTv/debug/app-googleTv-debug.apk release/EinthusanTV-GoogleTV.apk
           fi
-
       - name: Update project handover
         if: always() && github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -122,8 +123,8 @@ jobs:
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EinthusanTV-preview-apk
-          path: release/EinthusanTV-preview.apk
+          name: EinthusanTV-device-apks
+          path: release/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -134,4 +135,4 @@ jobs:
           name: EinthusanTV Preview Build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: release/EinthusanTV-preview.apk
+          files: release/EinthusanTV-FireTV.apk\n            release/EinthusanTV-GoogleTV.apk
