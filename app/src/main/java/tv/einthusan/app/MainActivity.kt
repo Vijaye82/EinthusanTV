@@ -99,11 +99,20 @@ import tv.einthusan.app.playback.PlaybackRequest
 import tv.einthusan.app.playback.PlaybackResult
 
 private fun classifyUhdAvailability(result: PlaybackResult?): Boolean? = when (result) {
-    is PlaybackResult.Ready -> result.sources.any { it.label.equals("UHD", true) }
+    is PlaybackResult.Ready -> when {
+        result.sources.any { it.label.equals("UHD", true) } -> true
+        result.sources.any { it.label.equals("HD", true) } -> false
+        // A generic HLS URL does not identify its available renditions. Treat it as
+        // unknown rather than caching a false negative and hiding the UHD option.
+        else -> null
+    }
     is PlaybackResult.Unavailable -> {
         val message = result.message.lowercase()
-        if (listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains)) null
-        else false
+        when {
+            listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
+            listOf("premium", "uhd unavailable", "uhd not available", "no uhd").any(message::contains) -> false
+            else -> null
+        }
     }
     is PlaybackResult.Failure, null -> null
 }
@@ -337,7 +346,7 @@ private fun EinthusanTvApp() {
                 // Version 2 stores only confirmed UHD stream results. Discard the
                 // earlier cache, which could incorrectly treat generic Unavailable
                 // responses as proof that UHD existed.
-                if (item.optInt("schema", 0) == 2 &&
+                if (item.optInt("schema", 0) == 3 &&
                     checkedAt > 0L && now - checkedAt < 7L * 24L * 60L * 60L * 1000L) {
                     put(key, item.optBoolean("available"))
                 }
@@ -351,7 +360,7 @@ private fun EinthusanTvApp() {
         uhdAvailabilityState[key] = available
         val json = JSONObject()
         uhdAvailabilityState.forEach { (entryKey, value) ->
-            json.put(entryKey, JSONObject().put("schema", 2).put("available", value).put("checkedAt", System.currentTimeMillis()))
+            json.put(entryKey, JSONObject().put("schema", 3).put("available", value).put("checkedAt", System.currentTimeMillis()))
         }
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit().putString("uhd_availability", json.toString()).apply()
