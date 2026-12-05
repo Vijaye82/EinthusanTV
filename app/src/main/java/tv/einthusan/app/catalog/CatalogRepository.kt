@@ -9,8 +9,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import tv.einthusan.app.catalog.DiscoveryPersonEncoder
-import java.net.URL
+import java.net.URLEncoder
 
 /**
  * Adapter for the Stremio-compatible Einthusan addon catalogue routes.
