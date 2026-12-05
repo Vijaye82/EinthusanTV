@@ -135,4 +135,6 @@ jobs:
           name: EinthusanTV Preview Build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: release/EinthusanTV-FireTV.apk\n            release/EinthusanTV-GoogleTV.apk
+          files: |
+            release/EinthusanTV-FireTV.apk
+            release/EinthusanTV-GoogleTV.apk
