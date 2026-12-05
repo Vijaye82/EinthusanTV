@@ -1322,18 +1322,25 @@ private fun FeaturedHero(
             .background(SurfaceDark, RoundedCornerShape(13.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
     ) {
-        // Keep the cinematic backdrop visible at all times. The live trailer is a
-        // separate inset screen so a failed YouTube embed never replaces the artwork.
+        // The Home hero must use a real landscape movie still from the artwork service.
+        // Never substitute the portrait poster: if the still is unavailable or fails to load,
+        // keep the cinematic background neutral until a genuine still can be shown.
         if (!liveBackgroundUrl.isNullOrBlank() && !backgroundFailed) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(liveBackgroundUrl).crossfade(true).build(),
-                contentDescription = movie.title + " featured banner",
+                contentDescription = movie.title + " movie still",
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
                 onError = { backgroundFailed = true }
             )
-        } else PosterArtwork(movie, Modifier.fillMaxSize(), imageAlignment = Alignment.TopCenter)
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(listOf(Color(0xFF252033), Color(0xFF11131D), Color(0xFF35202B)))
+                )
+            )
+        }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF080808).copy(alpha = 0.98f), Color(0xFF080808).copy(alpha = 0.88f), Color(0xFF080808).copy(alpha = 0.34f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         if (enableInlineTrailer && trailerId != null && !trailerFailed) {
