@@ -757,7 +757,9 @@ private fun EinthusanTvApp() {
                                 // Keep the banner compact enough to fit above the first shelf
                                 // on typical TV viewports when a bottom-aligned action receives focus.
                                 .focusGroup()
-                                .clip(RoundedCornerShape(13.dp))
+                                // Keep the embedded YouTube WebView outside Compose clipping.
+                                // Some Fire TV video surfaces render transparent when an ancestor
+                                // applies a rounded clip layer.
                         ) {
                             val verifiedFeature = featuredTamilSelection
                             if (verifiedFeature != null) {
@@ -1339,7 +1341,7 @@ private fun FeaturedHero(
                 Modifier.align(Alignment.CenterEnd)
                     .fillMaxWidth(0.43f).fillMaxHeight(0.76f)
                     .padding(end = 22.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    // Draw the outline without clipping the WebView's video surface.
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             ) {
                 FeaturedYouTubeTrailer(
