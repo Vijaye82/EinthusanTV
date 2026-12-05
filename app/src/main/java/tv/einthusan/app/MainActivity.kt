@@ -1961,8 +1961,8 @@ private fun MovieDetails(
                     }
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.08f).fillMaxHeight()
-                                .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                            Modifier.weight(1f).fillMaxHeight()
+                                .widthIn(max = 320.dp)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
