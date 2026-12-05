@@ -554,16 +554,16 @@ private fun EinthusanTvApp() {
     // each resolver may create a WebView and Einthusan should not be flooded.
     val uhdCheckInFlight = remember { mutableStateMapOf<String, Boolean>() }
     val uhdCheckMutex = remember { Mutex() }
-    fun startUhdCheck(movie: CatalogMovie, debounceMs: Long = 450L) {
+    fun startUhdCheck(movie: CatalogMovie, debounceMs: Long = 450L, forceRefresh: Boolean = false) {
         val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-        if (uhdAvailabilityState.containsKey(key) || uhdCheckInFlight.containsKey(key) ||
+        if ((!forceRefresh && uhdAvailabilityState.containsKey(key)) || uhdCheckInFlight.containsKey(key) ||
             accountState !is AccountState.SignedIn) return
         uhdCheckInFlight[key] = true
         scope.launch {
             try {
                 if (debounceMs > 0) delay(debounceMs)
                 uhdCheckMutex.withLock {
-                    if (uhdAvailabilityState.containsKey(key)) return@withLock
+                    if (!forceRefresh && uhdAvailabilityState.containsKey(key)) return@withLock
                     val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
                         EinthusanPlaybackRepository(accountRepository).resolve(
                             PlaybackRequest(
@@ -592,15 +592,20 @@ private fun EinthusanTvApp() {
         pruneUhdAvailability(validKeys)
     }
 
+    var startupUhdScanStarted by remember { mutableStateOf(false) }
     LaunchedEffect(catalogueMovies, accountState, language) {
         if (accountState !is AccountState.SignedIn || catalogueMovies.isEmpty()) return@LaunchedEffect
-        val queued = catalogueMovies
-            .filter { language == "All" || it.language.equals(language, ignoreCase = true) }
-            .distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
+        // On each cold app launch, refresh every catalogue title even when a previous
+        // result is saved: Einthusan can add a UHD rendition days after release.
+        val isStartupScan = !startupUhdScanStarted
+        if (isStartupScan) startupUhdScanStarted = true
+        val queued = (if (isStartupScan) catalogueMovies else catalogueMovies.filter {
+            language == "All" || it.language.equals(language, ignoreCase = true)
+        }).distinctBy { "${it.einthusanId ?: it.id}|${it.language.lowercase()}" }
         for (movie in queued) {
             val key = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-            if (uhdAvailabilityState.containsKey(key) || uhdCheckInFlight.containsKey(key)) continue
-            startUhdCheck(movie, debounceMs = 0L)
+            if ((!isStartupScan && uhdAvailabilityState.containsKey(key)) || uhdCheckInFlight.containsKey(key)) continue
+            startUhdCheck(movie, debounceMs = 0L, forceRefresh = isStartupScan)
             while (uhdCheckInFlight.containsKey(key)) delay(250L)
             delay(350L)
         }
