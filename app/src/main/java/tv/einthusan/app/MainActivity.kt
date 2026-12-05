@@ -1917,7 +1917,7 @@ private fun MovieDetails(
             )
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(0.82f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                         Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1932,7 +1932,7 @@ private fun MovieDetails(
                             }
                         }
                     }
-                    Box(Modifier.weight(1f).aspectRatio(16f / 9f).border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1.18f).aspectRatio(16f / 9f).border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                         if (trailerId != null && !trailerFailed) {
                             FeaturedYouTubeTrailer(
                                 videoId = trailerId!!,
@@ -1964,9 +1964,9 @@ private fun MovieDetails(
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
-                    QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
+                    QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
                     if (uhdAvailable == true) {
-                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() })
+                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(132.dp).height(58.dp))
                 }
