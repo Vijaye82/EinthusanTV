@@ -346,8 +346,9 @@ private fun EinthusanTvApp() {
                 // Version 2 stores only confirmed UHD stream results. Discard the
                 // earlier cache, which could incorrectly treat generic Unavailable
                 // responses as proof that UHD existed.
-                if (item.optInt("schema", 0) == 3 &&
-                    checkedAt > 0L && now - checkedAt < 7L * 24L * 60L * 60L * 1000L) {
+                // Keep confirmed results indefinitely. HD-only entries are still
+                // rechecked by the startup/language scan; confirmed UHD stays fast.
+                if (item.optInt("schema", 0) == 3 && checkedAt > 0L) {
                     put(key, item.optBoolean("available"))
                 }
             }
