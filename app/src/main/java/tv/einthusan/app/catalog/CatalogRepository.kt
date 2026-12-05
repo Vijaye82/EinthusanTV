@@ -8,7 +8,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
-import java.net.URLEncoder
+import java.net.URL
+import tv.einthusan.app.catalog.DiscoveryPersonEncoder
 import java.net.URL
 
 /**
@@ -123,6 +124,38 @@ class EinthusanCatalogRepository(
         if (!artwork.language.equals(expectedLanguage, ignoreCase = true)) return@withContext null
         (artwork.posterUrl ?: "") to backdrop
     }
+
+    suspend fun loadDiscoveryPeople(kind: String, language: String): List<DiscoveryPerson> =
+        withContext(Dispatchers.IO) {
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank()) return@withContext emptyList()
+            val query = "kind=${URLEncoder.encode(kind, "UTF-8")}&language=${URLEncoder.encode(language, "UTF-8")}"
+            val connection = (URL("$serviceUrl/v1/discovery/people?$query").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 35_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+            }
+            try {
+                if (connection.responseCode !in 200..299) return@withContext emptyList()
+                val payload = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val people = payload.optJSONArray("people") ?: return@withContext emptyList()
+                (0 until people.length()).mapNotNull { index ->
+                    val person = people.optJSONObject(index) ?: return@mapNotNull null
+                    val image = person.optString("profileUrl")
+                    if (!image.startsWith("https://")) return@mapNotNull null
+                    DiscoveryPerson(
+                        id = person.optString("id"),
+                        name = person.optString("name"),
+                        knownFor = person.optString("knownFor"),
+                        profileUrl = image
+                    )
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
 
     private fun requestTrailer(
         id: String, title: String, year: String, language: String, serviceUrl: String,
