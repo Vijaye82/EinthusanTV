@@ -1519,11 +1519,6 @@ private fun SearchPage(
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit
 ) {
-    val activeFilters = listOf(
-        query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(),
-        genre != "All", year != "All", alphabetical
-    ).count { it }
-    val yearOptions = listOf("All") + (2026 downTo 2000).map(Int::toString)
     val activeFilters = listOf(query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(), genre != "All", year != "All", alphabetical).count { it }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(
