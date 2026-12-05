@@ -898,6 +898,12 @@ private fun EinthusanTvApp() {
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
+                            onLookupTrailer = { movie ->
+                                if (!movie.trailerId.isNullOrBlank()) movie.trailerId
+                                else artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
+                                    TrailerDiagnostics.record(context, message)
+                                }
+                            },
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             onUhdAvailability = { available ->
                                 saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
@@ -1790,6 +1796,7 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
+    onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
     onBack: () -> Unit, onPlay: () -> Unit,
@@ -1799,6 +1806,28 @@ private fun MovieDetails(
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
+    var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
+    var trailerFailed by remember(movie.id) { mutableStateOf(false) }
+    var trailerLoading by remember(movie.id) { mutableStateOf(false) }
+    var trailerStarted by remember(movie.id) { mutableStateOf(false) }
+
+    LaunchedEffect(movie.id) {
+        trailerLoading = true
+        val result = runCatching { onLookupTrailer(movie) }.getOrNull()
+        if (!result.isNullOrBlank()) {
+            trailerId = result
+        } else {
+            trailerLoading = false
+        }
+    }
+    LaunchedEffect(trailerId) {
+        val activeId = trailerId ?: return@LaunchedEffect
+        delay(45_000L)
+        if (trailerId == activeId && !trailerStarted) {
+            trailerFailed = true
+            trailerLoading = false
+        }
+    }
 
     // Look up this exact title when its details open, even when it falls outside
     // the small home-page artwork enrichment batch.
@@ -1874,22 +1903,49 @@ private fun MovieDetails(
                 Modifier.width(270.dp).height(405.dp),
                 contentScale = ContentScale.Fit
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-                Text(movie.title, color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(movie.language.uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("•", color = TextMuted)
-                    Text(movie.year, color = TextMuted, fontSize = 13.sp)
-                    Text("•", color = TextMuted)
-                    Text(movie.genre, color = TextMuted, fontSize = 13.sp)
-                    movie.rating?.let {
-                        Text("•", color = TextMuted)
-                        Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("•", color = TextMuted)
+                            Text(movie.year, color = TextMuted, fontSize = 12.sp)
+                            Text("•", color = TextMuted)
+                            Text(movie.genre, color = TextMuted, fontSize = 12.sp)
+                            movie.rating?.let {
+                                Text("•", color = TextMuted)
+                                Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (movie.description.isNotBlank()) {
+                            Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 4)
+                        }
                     }
-                }
-                if (movie.description.isNotBlank()) {
-                    Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 16.sp, lineHeight = 23.sp, maxLines = 4)
+                    Box(
+                        Modifier.weight(1f).aspectRatio(16f / 9f)
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (trailerId != null && !trailerFailed) {
+                            FeaturedYouTubeTrailer(
+                                videoId = trailerId!!,
+                                onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                                onPlaybackError = { trailerFailed = true; trailerLoading = false },
+                                onPlaybackEnded = { trailerId = null; trailerLoading = false },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (trailerLoading) {
+                            Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
+                        } else if (trailerFailed) {
+                            Text("Trailer unavailable", color = TextMuted, fontSize = 12.sp)
+                        }
+                    }
                 }
                 if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
                     Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
