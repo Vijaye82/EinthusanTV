@@ -1089,12 +1089,12 @@ private fun EinthusanTvApp() {
                                             }
                                         }
                                     } else null,
-                                    onMovieFocused = { startUhdCheck(it) })
+                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it) })
+                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
                             }
                         }
                     }
