@@ -2065,12 +2065,12 @@ private fun MovieDetails(
                     contentScale = ContentScale.Fit
                 )
                 Column(Modifier.weight(1f).height(365.dp)) {
-                    // The trailer flexes into whatever vertical space remains after the
-                    // complete synopsis and the fixed action buttons have been measured.
+                    // Keep the player in a fixed, compact 16:9 slot. The synopsis below
+                    // gets its own bounded, scrollable region so it can never draw over
+                    // the AndroidView/WebView video surface.
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.fillMaxWidth()
-                                .widthIn(max = 360.dp)
+                            Modifier.widthIn(max = 284.dp).fillMaxWidth()
                                 .aspectRatio(16f / 9f)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
@@ -2088,21 +2088,25 @@ private fun MovieDetails(
                             }
                         }
                     } else {
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(8.dp))
                     }
-                    if (movie.description.isNotBlank()) {
-                        Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (movie.description.isNotBlank()) {
+                            Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp)
+                        }
+                        if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
+                            Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                            Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp)
+                        }
+                        if (movie.director.isNotBlank()) {
+                            Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
+                        }
                     }
-                    if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
-                        Spacer(Modifier.height(7.dp))
-                        Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                        Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp)
-                    }
-                    if (movie.director.isNotBlank()) {
-                        Spacer(Modifier.height(5.dp))
-                        Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
-                    }
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                         SecondaryButton("Back", onBack, compact = true, focusRequester = backFocus, modifier = Modifier.width(92.dp).height(44.dp))
                         QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
