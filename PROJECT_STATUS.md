@@ -5,7 +5,8 @@
 - Active branch: `feature/live-artwork-service`
 - Latest commit: `042385fc7c0b26471533e07735bcae446aebf402` — **Polish movie details trailer and action button sizing**
 - Previous confirmed successful build: Preview 522, run https://github.com/Vijaye82/EinthusanTV/actions/runs/47593354348
-- Preview 523 is building from the latest commit: https://github.com/Vijaye82/EinthusanTV/actions/runs/47594410137
+- Preview 523 — **SUCCESS** for the Movie Details layout changes, source commit `042385fc7c0b26471533e07735bcae446aebf402`: https://github.com/Vijaye82/EinthusanTV/actions/runs/47594410137
+- The handover refresh itself is committed separately as `f6064773caa050d5da084bca1a66b2d975c46d9d`.
 - User confirms that featured Tamil selection / landscape artwork and YouTube trailer fixes (handover items 1 and 2) are DONE. Do not repeat that work unless a new issue is reported.
 
 ## Latest change — Movie Details layout polish
