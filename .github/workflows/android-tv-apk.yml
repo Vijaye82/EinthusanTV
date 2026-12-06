@@ -48,12 +48,12 @@ jobs:
             export ANDROID_KEY_ALIAS="${ANDROID_KEY_ALIAS:-einthusan-tv}"
             export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
             gradle --no-daemon :app:assembleRelease -PversionCode=${{ github.run_number }}
-            cp app/build/outputs/apk/release/app-release.apk release/EinthusanTV.apk
+            cp app/build/outputs/apk/release/app-release.apk release/EinthusanTV.apk\n            cp app/build/outputs/apk/release/app-release.apk release/EinthusanTV-preview.apk
             echo "Built stable-key signed universal Android TV APK."
           else
             echo "::warning::Signing secrets are not configured. Building a debug-signed APK; it cannot update an installation signed with a different key."
             gradle --no-daemon :app:assembleDebug -PversionCode=${{ github.run_number }}
-            cp app/build/outputs/apk/debug/app-debug.apk release/EinthusanTV.apk
+            cp app/build/outputs/apk/debug/app-debug.apk release/EinthusanTV.apk\n            cp app/build/outputs/apk/debug/app-debug.apk release/EinthusanTV-preview.apk
           fi
       - name: Update project handover
         if: always() && github.ref == 'refs/heads/main'
@@ -133,4 +133,4 @@ jobs:
           name: EinthusanTV Preview Build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: release/EinthusanTV.apk
+          files: |\n            release/EinthusanTV.apk\n            release/EinthusanTV-preview.apk
