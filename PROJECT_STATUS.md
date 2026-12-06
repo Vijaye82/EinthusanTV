@@ -1,3 +1,9 @@
+## Trailer frame border alignment — 6 December 2026
+- Updated both the Home featured trailer frame and Movie Details inline trailer frame so the player surface is clipped to the same rounded rectangle used by its border.
+- The featured trailer player now explicitly fills its 16:9 frame. This avoids the outline appearing larger than the actual video surface and keeps the border aligned with the video corners.
+- No YouTube player, buffering, playback, or lookup behaviour was changed.
+- Source commit: `b5e1be69ed15a68fd718deb573556f8a038a356c`. Android build verification pending; verify both trailer surfaces on TV after installing.
+
 ## Settings sidebar fit refinement — 6 December 2026
 - Tightened the left navigation spacing again after TV feedback showed the final Back to Home option still pushed the sidebar into vertical scrolling.
 - Reduced each Settings option and Back to Home button from 38dp to 32dp, reduced gaps from 5dp to 3dp, and trimmed inner padding. The outer panel retains visible rounded borders with a balanced top/bottom inset.
