@@ -1,3 +1,9 @@
+## Featured banner artwork corner fit — 6 December 2026
+- TV screenshot clarified that the remaining visual issue is the static featured landscape backdrop extending square into the rounded hero border, not the YouTube trailer frame.
+- Applied a 13dp rounded clip to the featured background AsyncImage only, matching the hero panel's rounded border. The clip is on the image modifier itself; it does not wrap or clip the parent container or YouTube player.
+- Trailer frame and FeaturedYouTubeTrailer implementation are untouched by this change. This is intended to make the still image fit neatly inside the curved banner border.
+- Source commit: `d95da35f0a3f8f4eefe616aa036d421ce79c6785`. Android build verification pending; check the banner corners on TV after install.
+
 ## Trailer playback border regression reverted — 6 December 2026
 - User reported trailer playback stopped working properly after the rounded-frame border change.
 - Reverted only the trailer-frame modifications from commit `b5e1be69ed15a68fd718deb573556f8a038a356c`: removed clipping from the Home featured trailer container, removed the forced `Modifier.fillMaxSize()` from the YouTube player call, and removed clipping from the Movie Details trailer frame.
