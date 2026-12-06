@@ -1,3 +1,9 @@
+## Featured synopsis transition — 6 December 2026
+- Added a smooth 850ms synopsis transition tied to inline trailer visibility on the Home featured banner.
+- As a trailer appears, the synopsis subtly fades and glides toward the right while the existing details column narrows; when the trailer disappears, the animation reverses and the synopsis fades back across the wider banner.
+- Kept the synopsis readable during the transition (subtle 18% fade only) and left trailer playback, sizing, and movie details behaviour unchanged.
+- Source commit: `c0c8edc70832671ba74ecf7ab3bbc3663676bd6a`. Android build verification pending; visual timing should be checked on TV.
+
 ## Trailer frame border alignment — 6 December 2026
 - Updated both the Home featured trailer frame and Movie Details inline trailer frame so the player surface is clipped to the same rounded rectangle used by its border.
 - The featured trailer player now explicitly fills its 16:9 frame. This avoids the outline appearing larger than the actual video surface and keeps the border aligned with the video corners.
