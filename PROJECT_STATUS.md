@@ -1,5 +1,15 @@
 # Current handover — 6 December 2026
 
+## TMDB poster matching safety — 6 December 2026
+- Tightened the live artwork service so a TMDB result is only eligible when title similarity is at least 0.90.
+- When catalogue year is present, TMDB must return that exact release year; missing or different years are rejected.
+- For supported regional catalogue languages, TMDB original language must match the requested language. Unknown or conflicting language results are rejected.
+- Rejected matches return no TMDB poster/backdrop, allowing Android to retain the original Einthusan catalogue artwork. Trailer lookup is also skipped for rejected matches.
+- Added Node tests for exact Tamil/year match, wrong language, wrong year, missing year, weak title similarity and missing catalogue year; CI now runs these tests.
+- Files changed: `services/artwork-api/match-policy.mjs`, `match-policy.test.mjs`, `server.mjs`, package scripts and artwork validation workflow.
+- Changes are on `feature/live-artwork-service`; artwork API validation run pending. No Android app code or updater was changed.
+- Haiku's precise TMDB match is not yet proven from a live service request; this change prevents uncertain same-title matches from replacing catalogue artwork.
+
 ## Active development checkpoint
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active branch: `feature/live-artwork-service`
