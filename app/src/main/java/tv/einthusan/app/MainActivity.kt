@@ -135,6 +135,72 @@ private data class CatalogMovie(
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false
 )
 
+private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache"
+private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+
+private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
+    runCatching {
+        val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+        val root = JSONObject(prefs.getString(HOME_CATALOGUE_CACHE_KEY, "{}") ?: "{}")
+        val savedAt = root.optLong("savedAt", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > HOME_CATALOGUE_CACHE_TTL_MS) {
+            return@runCatching emptyList()
+        }
+        val items = root.optJSONArray("movies") ?: return@runCatching emptyList()
+        (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val poster = item.optString("posterUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val background = item.optString("backgroundUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val castArray = item.optJSONArray("cast")
+            CatalogMovie(
+                title = title,
+                language = item.optString("language"),
+                year = item.optString("year", "—"),
+                genre = item.optString("genre", "Cinema"),
+                leadActor = item.optString("leadActor"),
+                director = item.optString("director"),
+                description = item.optString("description"),
+                id = item.optString("id", title),
+                einthusanId = item.optString("einthusanId").takeIf { it.isNotBlank() },
+                posterUrl = poster,
+                backgroundUrl = background,
+                rating = item.optDouble("rating").takeIf { it > 0.0 },
+                cast = castArray?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList(),
+                trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
+                languageVerified = item.optBoolean("languageVerified")
+            )
+        }
+    }.getOrDefault(emptyList())
+
+private fun persistHomeCatalogueCache(context: android.content.Context, movies: List<CatalogMovie>) {
+    runCatching {
+        // Keep the most useful recent catalogue entries, not an unbounded copy of every board.
+        val items = JSONArray()
+        movies.take(350).forEach { movie ->
+            items.put(JSONObject()
+                .put("title", movie.title)
+                .put("language", movie.language)
+                .put("year", movie.year)
+                .put("genre", movie.genre)
+                .put("leadActor", movie.leadActor)
+                .put("director", movie.director)
+                .put("description", movie.description.take(1200))
+                .put("id", movie.id)
+                .put("einthusanId", movie.einthusanId ?: "")
+                .put("posterUrl", movie.posterUrl ?: "")
+                .put("backgroundUrl", movie.backgroundUrl ?: "")
+                .put("rating", movie.rating ?: 0.0)
+                .put("cast", JSONArray(movie.cast.take(12)))
+                .put("trailerId", movie.trailerId ?: "")
+                .put("languageVerified", movie.languageVerified))
+        }
+        val root = JSONObject().put("schema", 1).put("savedAt", System.currentTimeMillis()).put("movies", items)
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString(HOME_CATALOGUE_CACHE_KEY, root.toString()).apply()
+    }
+}
+
 private data class WatchProgress(
     val movieId: String,
     val positionMs: Long,
@@ -320,7 +386,7 @@ private fun EinthusanTvApp() {
     var accountState by remember { mutableStateOf<AccountState>(AccountState.SignedOut) }
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
-    var catalogueMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
@@ -328,7 +394,7 @@ private fun EinthusanTvApp() {
     var discoveryLoading by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
-    var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
+    var catalogStatus by remember { mutableStateOf(if (catalogueMovies.isNotEmpty()) "Showing saved catalogue while refreshing…" else "Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
     // Restore the last independently verified feature immediately while the live
@@ -553,7 +619,7 @@ private fun EinthusanTvApp() {
         suspend fun refreshCatalogue() {
             when (val result = artworkRepository.loadHome()) {
                 is CatalogResult.Success -> {
-                    catalogueMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                    val freshMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
                         CatalogMovie(
                             title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
@@ -562,7 +628,9 @@ private fun EinthusanTvApp() {
                             posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified
                         )
                     }
-                    catalogStatus = "${catalogueMovies.size} movies loaded"
+                    catalogueMovies = freshMovies
+                    persistHomeCatalogueCache(context, freshMovies)
+                    catalogStatus = "${freshMovies.size} movies loaded"
                 }
                 is CatalogResult.Failure -> {
                     if (catalogueMovies.isEmpty()) catalogStatus = result.message
