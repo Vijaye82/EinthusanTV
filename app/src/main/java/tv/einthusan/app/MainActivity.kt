@@ -2007,7 +2007,7 @@ private fun MovieDetails(
 
     Box(
         Modifier.fillMaxWidth()
-            .heightIn(min = 550.dp)
+            .heightIn(min = 455.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                     runCatching { upFocusRequester.requestFocus(); true }.getOrDefault(false)
@@ -2021,11 +2021,11 @@ private fun MovieDetails(
                 model = ImageRequest.Builder(LocalContext.current).data(artworkMovie.backgroundUrl).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(550.dp),
+                modifier = Modifier.fillMaxWidth().height(455.dp),
                 onError = { backgroundFailed = true }
             )
             Box(
-                Modifier.fillMaxWidth().height(550.dp)
+                Modifier.fillMaxWidth().height(455.dp)
                     .background(
                         Brush.horizontalGradient(
                             0f to Color(0xFF101010).copy(alpha = 0.97f),
@@ -2035,44 +2035,49 @@ private fun MovieDetails(
                     )
             )
         }
-        Column(
+        Row(
             Modifier.fillMaxWidth().padding(26.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(30.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Movie identity sits above the poster, giving it a stable full-width line.
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("•", color = TextMuted)
-                    Text(movie.year, color = TextMuted, fontSize = 12.sp)
-                    Text("•", color = TextMuted)
-                    Text(movie.genre, color = TextMuted, fontSize = 12.sp)
-                    movie.rating?.let {
-                        Text("•", color = TextMuted)
-                        Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+            PosterArtwork(
+                artworkMovie,
+                Modifier.width(270.dp).height(405.dp),
+                contentScale = ContentScale.Fit
+            )
+            Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
+                // Keep the synopsis in its own flexible area above the fixed controls.
+                // Longer synopses give the text area more room by reducing the trailer band.
+                val trailerBandHeight = when {
+                    movie.description.length > 420 -> 116.dp
+                    movie.description.length > 260 -> 132.dp
+                    else -> 150.dp
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().height(365.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                PosterArtwork(
-                    artworkMovie,
-                    Modifier.width(220.dp).height(365.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Column(Modifier.weight(1f).height(365.dp)) {
-                    // Keep the player in a fixed, compact 16:9 slot. The synopsis below
-                    // gets its own bounded, scrollable region so it can never draw over
-                    // the AndroidView/WebView video surface.
+                Row(
+                    Modifier.fillMaxWidth().height(trailerBandHeight),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("•", color = TextMuted)
+                            Text(movie.year, color = TextMuted, fontSize = 12.sp)
+                            Text("•", color = TextMuted)
+                            Text(movie.genre, color = TextMuted, fontSize = 12.sp)
+                            movie.rating?.let {
+                                Text("•", color = TextMuted)
+                                Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.widthIn(max = 284.dp).fillMaxWidth()
-                                .aspectRatio(16f / 9f)
+                            Modifier.weight(1f).fillMaxHeight()
+                                .widthIn(max = 320.dp)
+                                .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -2088,34 +2093,31 @@ private fun MovieDetails(
                                 Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
                             }
                         }
-                    } else {
-                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (movie.description.isNotBlank()) {
-                            Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp)
-                        }
-                        if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
-                            Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                            Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp)
-                        }
-                        if (movie.director.isNotBlank()) {
-                            Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
-                        }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (movie.description.isNotBlank()) {
+                        Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        SecondaryButton("Back", onBack, compact = true, focusRequester = backFocus, modifier = Modifier.width(92.dp).height(44.dp))
-                        QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
-                        if (uhdAvailable == true) {
-                            QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
-                        }
-                        SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, compact = true, focusRequester = saveFocus, modifier = Modifier.width(108.dp).height(44.dp))
+                    if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
+                        Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp)
                     }
+                    if (movie.director.isNotBlank()) {
+                        Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
+                    SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
+                    QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
+                    if (uhdAvailable == true) {
+                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
+                    }
+                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(132.dp).height(58.dp))
                 }
             }
         }
