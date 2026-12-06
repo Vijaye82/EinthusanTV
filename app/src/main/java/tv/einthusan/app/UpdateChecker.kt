@@ -92,7 +92,7 @@ private fun findLatestUpdate(installedVersion: Long): AppUpdate? {
             val assets = release.optJSONArray("assets") ?: continue
             for (assetIndex in 0 until assets.length()) {
                 val asset = assets.getJSONObject(assetIndex)
-                if (asset.optString("name") == "EinthusanTV-preview.apk") {
+                if (asset.optString("name") == "EinthusanTV.apk") {
                     val apkUrl = asset.optString("browser_download_url")
                     if (apkUrl.startsWith("https://github.com/")) {
                         newestUpdate = AppUpdate(versionCode, "0.1.$versionCode", apkUrl)
