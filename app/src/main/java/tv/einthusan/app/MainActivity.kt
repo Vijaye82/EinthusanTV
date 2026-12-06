@@ -1568,8 +1568,9 @@ private fun FeaturedHero(
                     .padding(top = 22.dp, end = 22.dp)
                     .fillMaxHeight(0.76f)
                     .aspectRatio(16f / 9f)
-                    // Draw the outline without clipping the WebView's video surface.
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    // Square-corner outline matches the 16:9 player exactly.
+                    // Do not clip or round the WebView surface; that can break Fire TV playback.
+                    .border(1.dp, Color.White.copy(alpha = 0.35f))
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
