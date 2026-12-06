@@ -649,7 +649,7 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical) {
+    LaunchedEffect(page, query.takeIf { !alphabetical || it.length > 1 }, language, genre, year, alphabetical) {
         if (page == "SEARCH") {
             delay(450)
             searchLoading = true
@@ -659,7 +659,7 @@ private fun EinthusanTvApp() {
                     language = language.takeIf { it != "All" },
                     genre = genre.takeIf { it != "All" },
                     year = year.takeIf { it != "All" }?.toIntOrNull(),
-                    search = query.trim().takeIf { it.isNotBlank() },
+                    search = query.trim().takeIf { it.isNotBlank() && it.length > 1 },
                     sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
                 )
             )) {
