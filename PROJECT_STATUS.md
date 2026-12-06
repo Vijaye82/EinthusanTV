@@ -1,3 +1,9 @@
+## Settings sidebar fit refinement — 6 December 2026
+- Tightened the left navigation spacing again after TV feedback showed the final Back to Home option still pushed the sidebar into vertical scrolling.
+- Reduced each Settings option and Back to Home button from 38dp to 32dp, reduced gaps from 5dp to 3dp, and trimmed inner padding. The outer panel retains visible rounded borders with a balanced top/bottom inset.
+- All seven Settings options plus Back to Home should now fit together in the visible left panel without scrolling; the right-hand content panel remains alongside it.
+- Source commit: `76b49710f2bb77ec0c2ac5c7d5097604ebea7f94`. Android build verification pending; physical TV check still required.
+
 ## Alphabet selector and catalogue results — 6 December 2026
 - Removed the individual 0–9 selector buttons and added one **Numerical** option; selecting it filters titles whose first non-space character is a digit.
 - Alphabet letters retain the blue selected state after focus moves away. The currently focused letter/option receives a separate white outline, so focus and selection are visually distinct.
