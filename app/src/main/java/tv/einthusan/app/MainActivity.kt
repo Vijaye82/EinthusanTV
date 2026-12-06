@@ -663,7 +663,8 @@ private fun EinthusanTvApp() {
                     language = language.takeIf { it != "All" },
                     genre = genre.takeIf { it != "All" },
                     year = year.takeIf { it != "All" }?.toIntOrNull(),
-                    search = query.trim().takeIf { it.isNotBlank() && it.length > 1 },
+                    search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
+                    alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                     sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
                 )
             )) {
