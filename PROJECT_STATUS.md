@@ -1,3 +1,10 @@
+## Alphabet selector and catalogue results — 6 December 2026
+- Removed the individual 0–9 selector buttons and added one **Numerical** option; selecting it filters titles whose first non-space character is a digit.
+- Alphabet letters retain the blue selected state after focus moves away. The currently focused letter/option receives a separate white outline, so focus and selection are visually distinct.
+- Alphabet browsing now requests the full language catalogue feed rather than sending a one-character search term to the add-on search endpoint. The existing catalogue adapter pages through the feed with `skip` and the UI filters the returned titles by starting character. Single-character selections do not trigger a new catalogue download for every letter.
+- Important source distinction: the Android app currently reads the configured Stremio-compatible Einthusan catalogue JSON feed, not the Einthusan website's rendered HTML page. The app now uses the complete paginated feed for alphabet filtering, but this does not guarantee an exact match to every item/order shown on the website. Do not claim direct website-page parity unless Einthusan provides an authorised endpoint for it; avoid automated scraping/crawling of the website.
+- Source commits: `1c13bf6016c3cb6f2159e9bfbee01871dda305c0` (selector/focus) and `f18b98ccb5aa0d12b76b63442c34e72f41ce7184` (full-feed alphabet browse). Android build verification pending.
+
 ## Settings panel top spacing — 6 December 2026
 - Increased the Settings content area's top inset from 10dp to 18dp while retaining the compact left navigation and wider right content panel.
 - This gives both rounded panel borders additional breathing room below the top navigation so their upper corners are not visually clipped. Menu sizing and Settings actions are unchanged.
