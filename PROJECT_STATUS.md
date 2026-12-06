@@ -1,3 +1,9 @@
+## On-screen sign-in diagnostics — 6 December 2026
+- Replaced the Account settings "Share sign-in diagnostics" action with "View sign-in diagnostics".
+- Added a dedicated on-screen report page that reads the existing app-private diagnostic log, displays an empty-state message when no events have been recorded, and supports remote-control scrolling with Up/Down, Page Up/Down, and Top/More/Bottom controls.
+- Kept the existing privacy protections: the report contains technical session events and cookie names/expiry metadata, never passwords or cookie values. No sign-in flow or updater changes.
+- Source commit: `5227673940e8d96465f05b627c45a2f04687d2bf`. Android build verification pending.
+
 ## Featured trailer focus-lifecycle and synopsis visibility fix — 6 December 2026
 - User-provided Trailer diagnostics show repeated `PLAYER state=BUFFERING` / `PLAYING` cycles, plus `PLAYER_VIEW disposed` after the featured hero loses focus and another player creation after focus returns.
 - Root cause found in `FeaturedHero`: the focus-keyed trailer lookup effect set `trailerId = null` whenever the hero lost focus. That removed `FeaturedYouTubeTrailer`, released its YouTube WebView, and forced a fresh player/stream initialisation on refocus.
