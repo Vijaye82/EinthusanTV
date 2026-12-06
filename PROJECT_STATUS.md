@@ -1,3 +1,9 @@
+## Featured synopsis readability correction — 6 December 2026
+- User's Fire TV photo showed the synopsis fading too far while the inline trailer appeared and the visible text ending abruptly.
+- Removed the 92% opacity fade. The synopsis now remains fully opaque/readable while its width animates; retained only a subtle horizontal glide.
+- Added ellipsis overflow so a narrowed preview ends cleanly instead of appearing cut off mid-line. Trailer border and player lifecycle/playback code are untouched.
+- Source commit: `b46ae0b081b9de7da6088db2e2f5afb910fc0892`. Android build verification pending; physical TV check still required.
+
 ## On-screen sign-in diagnostics — 6 December 2026
 - Replaced the Account settings "Share sign-in diagnostics" action with "View sign-in diagnostics".
 - Added a dedicated on-screen report page that reads the existing app-private diagnostic log, displays an empty-state message when no events have been recorded, and supports remote-control scrolling with Up/Down, Page Up/Down, and Top/More/Bottom controls.
