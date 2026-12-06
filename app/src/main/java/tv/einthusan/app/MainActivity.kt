@@ -1504,7 +1504,13 @@ private fun FeaturedHero(
 
 @Composable
 private fun ShelfHeading(title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedB@Composable
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = TextMuted, fontSize = 11.sp)
+    }
+}
+
+@Composable
 private fun SearchPage(
     selectedLanguage: String,
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
@@ -1700,14 +1706,6 @@ private fun DiscoveryPeopleShelf(
     }
 }
 
-nes = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun SearchField(label: String, value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier, focusRequester: FocusRequester? = null, downEntryFocus: FocusRequester? = null) {
