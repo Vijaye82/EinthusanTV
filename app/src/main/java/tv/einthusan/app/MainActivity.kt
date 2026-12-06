@@ -2431,15 +2431,15 @@ private fun SettingsPage(
     var selectedSection by remember { mutableStateOf("Account") }
 
     Row(
-        Modifier.fillMaxSize().padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 10.dp),
+        Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(
             Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 11.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
             Text("Manage EinthusanTV", color = TextMuted, fontSize = 10.sp, maxLines = 1)
@@ -2447,7 +2447,7 @@ private fun SettingsPage(
             sections.forEach { section ->
                 var focused by remember(section) { mutableStateOf(false) }
                 Box(
-                    Modifier.fillMaxWidth().height(38.dp)
+                    Modifier.fillMaxWidth().height(32.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             when {
@@ -2478,7 +2478,7 @@ private fun SettingsPage(
                 }
             }
             Spacer(Modifier.weight(1f))
-            SecondaryButton("Back to Home", onHome, compact = true, modifier = Modifier.fillMaxWidth().height(38.dp))
+            SecondaryButton("Back to Home", onHome, compact = true, modifier = Modifier.fillMaxWidth().height(32.dp))
         }
 
         Column(
