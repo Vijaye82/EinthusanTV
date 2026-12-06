@@ -48,6 +48,13 @@ android {
         }
     }
 
+    lint {
+        // Work around an upstream AndroidX lifecycle lint detector binary incompatibility
+        // with the Kotlin analysis API used by this project. This detector crashes lint
+        // itself; it does not indicate an application source error.
+        disable += "NullSafeMutableLiveData"
+    }
+
     buildFeatures { compose = true; buildConfig = true }
 
     compileOptions {
