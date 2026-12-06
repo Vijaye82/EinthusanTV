@@ -1520,67 +1520,93 @@ private fun SearchPage(
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit
 ) {
+    var activeSection by remember { mutableStateOf("Top Actors") }
     val activeFilters = listOf(query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(), genre != "All", year != "All", alphabetical).count { it }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(
-            Modifier.fillMaxWidth().background(Color(0xFF0B0D0D), RoundedCornerShape(12.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF111315), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("FIND YOUR NEXT FAVOURITE", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                    Text("Search films", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Catalogue language: $selectedLanguage  •  Set in Settings", color = TextMuted, fontSize = 11.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("EINTHUSAN DISCOVERY", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                Text("Find your next film", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Browsing the $selectedLanguage catalogue", color = TextMuted, fontSize = 11.sp)
+            }
+            ChoiceChip("Top Actors", activeSection == "Top Actors", { activeSection = "Top Actors" })
+            ChoiceChip("Directors", activeSection == "Directors", { activeSection = "Directors" })
+            ChoiceChip("Search", activeSection == "Search", { activeSection = "Search" })
+        }
+        // Quick discovery categories echo the website's Alphabet / Year / Cast / Director navigation.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip("A–Z", alphabetical, { onAlphabetical(!alphabetical) })
+            ChoiceChip("Year", year != "All", { activeSection = "Search" })
+            ChoiceChip("Cast", actor.isNotBlank(), { activeSection = "Search" })
+            ChoiceChip("Director", director.isNotBlank(), { activeSection = "Search" })
+            ChoiceChip("Genre", genre != "All", { activeSection = "Search" })
+            if (activeFilters > 0) ChoiceChip("Clear filters", false, {
+                onQuery(""); onActor(""); onDirector(""); onGenre("All"); onYear("All"); onAlphabetical(false)
+            })
+        }
+        when (activeSection) {
+            "Top Actors" -> DiscoveryPeopleShelf("Top Actors", actors, discoveryLoading, onActorSelected)
+            "Directors" -> DiscoveryPeopleShelf("Popular Directors", directors, discoveryLoading, onDirectorSelected)
+            else -> {
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Search catalogue", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("Language: $selectedLanguage", color = TextMuted, fontSize = 11.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SearchField("Movie title", query, onQuery, Modifier.weight(1.25f), titleFocus, genreFocus)
+                        SearchField("Actor / Cast", actor, onActor, Modifier.weight(1f), actorFocus, genreFocus)
+                        SearchField("Director", director, onDirector, Modifier.weight(1f), directorFocus, genreFocus)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Spacer(Modifier.width(10.dp))
+                        FilterChips(
+                            listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure", "Crime", "Mystery", "Horror", "Musical"),
+                            genre, upEntryFocus = titleFocus, downEntryFocus = yearFocus, firstChipFocusRequester = genreFocus, onSelect = onGenre
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("RELEASE YEAR", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Spacer(Modifier.width(10.dp))
+                        FilterChips(listOf("All") + (2026 downTo 2000).map(Int::toString), year,
+                            upEntryFocus = genreFocus, downEntryFocus = resultsFocus, firstChipFocusRequester = yearFocus, onSelect = onYear)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                if (activeFilters > 0) SecondaryButton("Clear filters ×", onClick = {
-                    onQuery(""); onActor(""); onDirector(""); onGenre("All"); onYear("All"); onAlphabetical(false)
-                })
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SearchField("Title", query, onQuery, Modifier.weight(1.35f), titleFocus, genreFocus)
-                SearchField("Actor", actor, onActor, Modifier.weight(1f), actorFocus, genreFocus)
-                SearchField("Director", director, onDirector, Modifier.weight(1f), directorFocus, genreFocus)
-            }
-            Text("GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-            FilterChips(
-                listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure", "Crime", "Mystery", "Horror", "Musical"),
-                genre, upEntryFocus = titleFocus, downEntryFocus = yearFocus, firstChipFocusRequester = genreFocus, onSelect = onGenre
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("RELEASE YEAR", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Spacer(Modifier.weight(1f))
-                SecondaryButton(if (alphabetical) "A–Z ✓" else "Sort: Recent", onClick = { onAlphabetical(!alphabetical) })
-            }
-            FilterChips(
-                listOf("All") + (2026 downTo 2000).map(Int::toString), year,
-                upEntryFocus = genreFocus, downEntryFocus = resultsFocus, firstChipFocusRequester = yearFocus, onSelect = onYear
-            )
         }
-        DiscoveryPeopleShelf("Actors", actors, discoveryLoading, onActorSelected)
-        DiscoveryPeopleShelf("Legendary Directors", directors, discoveryLoading, onDirectorSelected)
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Results", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text(
-                when {
-                    searchLoading -> "Searching the $selectedLanguage catalogue…"
-                    movies.isEmpty() -> searchStatus
-                    else -> "$searchStatus  •  $activeFilters active filter${if (activeFilters == 1) "" else "s"}"
-                },
-                color = TextMuted, fontSize = 11.sp
-            )
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Results", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        searchLoading -> "Searching the $selectedLanguage catalogue…"
+                        movies.isEmpty() -> searchStatus
+                        else -> "$searchStatus  •  $activeFilters active filter${if (activeFilters == 1) "" else "s"}"
+                    },
+                    color = TextMuted, fontSize = 11.sp
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text("${movies.size} FILMS", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
-        Spacer(Modifier.weight(1f))
-        Text("${movies.size} FILMS", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        MovieShelf(
+            movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey,
+            onSelect, onToggleSaved, upEntryFocus = yearFocus,
+            firstItemFocusRequester = resultsFocus, uhdAvailability = uhdAvailability
+        )
     }
-    MovieShelf(
-        movies, favourites, "search", focusRequesters, shelfStates, restoreFocusKey,
-        onSelect, onToggleSaved, upEntryFocus = yearFocus,
-        firstItemFocusRequester = resultsFocus, uhdAvailability = uhdAvailability
-    )
 }
 
 @Composable
@@ -1590,33 +1616,49 @@ private fun DiscoveryPeopleShelf(
     loading: Boolean,
     onSelect: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("BROWSE PEOPLE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        }
         if (people.isEmpty()) {
             Text(if (loading) "Loading portraits…" else "People discovery is temporarily unavailable.", color = TextMuted, fontSize = 12.sp)
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(224.dp).focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 5.dp)
+                modifier = Modifier.fillMaxWidth().height(126.dp).focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
-                    Box(
-                        Modifier.width(148.dp).fillMaxHeight()
-                            .graphicsLayer { scaleX = if (focused) 1.035f else 1f; scaleY = if (focused) 1.035f else 1f }
-                            .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF55B9FF) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
-                            .clip(RoundedCornerShape(12.dp))
-                            .onFocusChanged { focused = it.isFocused }
-                            .clickable { onSelect(person.name) }
-                            .focusable()
+                    Column(
+                        Modifier.width(82.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                            .clickable { onSelect(person.name) }.focusable(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        AsyncImage(model = person.profileUrl, contentDescription = person.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(66.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.96f)))))
+                        AsyncImage(
+                            model = person.profileUrl,
+                            contentDescription = person.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(66.dp).graphicsLayer {
+                                scaleX = if (focused) 1.08f else 1f
+                                scaleY = if (focused) 1.08f else 1f
+                            }.clip(RoundedCornerShape(50)).border(
+                                if (focused) 3.dp else 1.dp,
+                                if (focused) Color(0xFF55B9FF) else Color.White.copy(alpha = 0.12f),
+                                RoundedCornerShape(50)
+                            )
+                        )
                         Text(
-                            person.name.uppercase(),
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 7.dp, vertical = 11.dp),
-                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp,
+                            person.name,
+                            color = if (focused) Color.White else Color(0xFFD7D7D7),
+                            fontSize = 9.sp, lineHeight = 11.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
