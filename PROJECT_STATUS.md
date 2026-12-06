@@ -1,3 +1,10 @@
+## Featured synopsis / trailer transition refinement — 6 December 2026
+- Clarified from user feedback that the visual issue is the synopsis transition as the featured trailer appears/disappears, not the banner artwork corners.
+- Refined only the synopsis transition: use a 900ms FastOutSlowIn easing, animate the synopsis container's content size as the text column changes width, glide the text 42dp toward the right while fading it by 42%, and reverse the same motion when the trailer leaves.
+- Removed the conditional 8/9-line switch so the synopsis keeps a consistent line limit during the width animation, avoiding an abrupt text reflow jump.
+- No changes to the trailer player, its frame/border, or playback/lifecycle behaviour.
+- Source commit: `4622a604873fb115b858f85eb97c11eec4237bcd`. Android build verification pending; judge the transition on TV after installing.
+
 ## Featured banner artwork corner fit — 6 December 2026
 - TV screenshot clarified that the remaining visual issue is the static featured landscape backdrop extending square into the rounded hero border, not the YouTube trailer frame.
 - Applied a 13dp rounded clip to the featured background AsyncImage only, matching the hero panel's rounded border. The clip is on the image modifier itself; it does not wrap or clip the parent container or YouTube player.
