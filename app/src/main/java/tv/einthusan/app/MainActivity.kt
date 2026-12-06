@@ -328,10 +328,41 @@ private fun EinthusanTvApp() {
     var discoveryLoading by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
-    var featuredTamilSelection by remember { mutableStateOf<Pair<CatalogMovie, String>?>(null) }
     var catalogStatus by remember { mutableStateOf("Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
+    // Restore the last independently verified feature immediately while the live
+    // catalogue and background artwork refresh load. Cache only a real landscape still.
+    var featuredTamilSelection by remember(language) {
+        mutableStateOf(runCatching {
+            val cached = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                .getString("verified_feature_cache", "{}") ?: "{}")
+            val savedAt = cached.optLong("savedAt", 0L)
+            val backdrop = cached.optString("backdropUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            if (cached.optString("language") != language ||
+                System.currentTimeMillis() - savedAt > 7L * 24L * 60L * 60L * 1000L ||
+                backdrop == null
+            ) return@runCatching null
+            val movie = CatalogMovie(
+                title = cached.optString("title"),
+                language = cached.optString("movieLanguage"),
+                year = cached.optString("year"),
+                genre = cached.optString("genre", "Cinema"),
+                leadActor = cached.optString("leadActor"),
+                director = cached.optString("director"),
+                description = cached.optString("description"),
+                id = cached.optString("id"),
+                einthusanId = cached.optString("einthusanId").takeIf { it.isNotBlank() },
+                posterUrl = cached.optString("posterUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                backgroundUrl = backdrop,
+                rating = cached.optDouble("rating").takeIf { !it.isNaN() && it > 0.0 },
+                cast = (cached.optJSONArray("cast")?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList()),
+                trailerId = cached.optString("trailerId").takeIf { it.isNotBlank() },
+                languageVerified = true
+            )
+            if (movie.id.isBlank() || movie.title.isBlank() || movie.language.isBlank()) null else movie to backdrop
+        }.getOrNull())
+    }
     var genre by remember { mutableStateOf("All") }
     var year by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
@@ -465,27 +496,53 @@ private fun EinthusanTvApp() {
 
 
     LaunchedEffect(catalogueMovies, language) {
-        featuredTamilSelection = null
-        // Re-select the feature whenever the saved catalogue language changes.
-        // For "All", use each candidate's own language and still verify it with TMDB.
+        // Keep the last verified feature visible while the next candidate batch is checked.
+        // Process small batches and stop as soon as a verified landscape still is found.
         val candidates = catalogueMovies
             .filter { language == "All" || it.language.equals(language, ignoreCase = true) }
             .take(12)
         if (candidates.isNotEmpty()) {
-            val verified = withTimeoutOrNull(75_000L) {
-                coroutineScope {
-                    candidates.map { movie ->
-                        async {
-                            val expectedLanguage = if (language == "All") movie.language else language
-                            movie to artworkRepository.lookupVerifiedLanguageBackdrop(
-                                movie.id, movie.title, movie.year, expectedLanguage
-                            )?.second
-                        }
-                    }.awaitAll()
+            val selected = withTimeoutOrNull(75_000L) {
+                for (batch in candidates.chunked(3)) {
+                    val results = coroutineScope {
+                        batch.map { movie ->
+                            async {
+                                val expectedLanguage = if (language == "All") movie.language else language
+                                movie to artworkRepository.lookupVerifiedLanguageBackdrop(
+                                    movie.id, movie.title, movie.year, expectedLanguage
+                                )?.second
+                            }
+                        }.awaitAll()
+                    }
+                    val match = results.firstNotNullOfOrNull { (movie, backdrop) ->
+                        backdrop?.let { movie to it }
+                    }
+                    if (match != null) return@withTimeoutOrNull match
                 }
-            }.orEmpty()
-            featuredTamilSelection = verified.firstNotNullOfOrNull { (movie, backdrop) ->
-                backdrop?.let { movie to it }
+                null
+            }
+            if (selected != null) {
+                featuredTamilSelection = selected
+                val (movie, backdrop) = selected
+                val cached = JSONObject()
+                    .put("language", language)
+                    .put("movieLanguage", movie.language)
+                    .put("id", movie.id)
+                    .put("title", movie.title)
+                    .put("year", movie.year)
+                    .put("genre", movie.genre)
+                    .put("leadActor", movie.leadActor)
+                    .put("director", movie.director)
+                    .put("description", movie.description)
+                    .put("einthusanId", movie.einthusanId ?: "")
+                    .put("posterUrl", movie.posterUrl ?: "")
+                    .put("backdropUrl", backdrop)
+                    .put("rating", movie.rating ?: 0.0)
+                    .put("cast", JSONArray(movie.cast))
+                    .put("trailerId", movie.trailerId ?: "")
+                    .put("savedAt", System.currentTimeMillis())
+                context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("verified_feature_cache", cached.toString()).apply()
             }
         }
     }
@@ -828,7 +885,8 @@ private fun EinthusanTvApp() {
                                     onHeroFocus = { focused ->
                                         TrailerDiagnostics.record(context, "FOCUS featured hero focused=$focused; hero is outside shelf scroll viewport")
                                     },
-                                    onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
+                                    // The selected feature already carries its verified still; avoid a duplicate artwork request here.
+                                    onLookupArtwork = { null },
                                     onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
