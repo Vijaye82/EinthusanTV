@@ -1,5 +1,18 @@
 # Current handover — 6 December 2026
 
+## Home catalogue cache — 6 December 2026
+- Home now restores up to 350 cached catalogue entries from app-private SharedPreferences before the network refresh, allowing the existing Home shelves to populate immediately after launch.
+- A successful fresh catalogue load replaces the in-memory list and refreshes the local cache. Cache lifetime is seven days; failed network refreshes leave the saved shelf content visible.
+- Cache includes the movie metadata and artwork URLs used by the existing cards. Search remains independently queried; the verified featured hero cache and its focus behaviour are unchanged.
+- Source commit: `82e3758c08ae1f8f36675dd3b24b2851660585a5`. Android build verification pending.
+
+## Daily sign-out investigation — 6 December 2026
+- Current account repository already stores Einthusan cookies in Android EncryptedSharedPreferences and restores unexpired cookies at app startup. Passwords are not stored.
+- `currentState()` checks the remote account page for profile/logout/sign-out markers. If markup is inconclusive, it returns an Error and deliberately retains saved cookies; it does not clear the session.
+- Cookies are saved with their expiry metadata. A cookie being present locally does not prove Einthusan still accepts it; the server can invalidate a session independently.
+- No evidence yet identifies the exact daily sign-out cause. Do not extend or fabricate cookie lifetimes. Next diagnostic step should record cookie names/domains/expiry metadata (never values), HTTP status/redirect outcome, and a safe account-page marker result to distinguish server expiry from response-detection issues.
+- No account/session code changed in this checkpoint.
+
 ## TMDB poster matching safety — 6 December 2026
 - Tightened the live artwork service so a TMDB result is only eligible when title similarity is at least 0.90.
 - When catalogue year is present, TMDB must return that exact release year; missing or different years are rejected.
