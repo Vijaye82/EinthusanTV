@@ -1,3 +1,8 @@
+## Latest fixes requested from TV diagnostics — 6 December 2026
+- Featured synopsis: removed the fade and horizontal translation entirely. The copy stays stationary and fully opaque while its width naturally reflows with the animated details column; adjusted type size/line spacing and allowed up to seven lines before a clean ellipsis. No YouTube player, trailer frame, or playback lifecycle code changed.
+- Sign-in diagnostics: corrected report line breaks so events display as separate lines rather than literal `\\n` text. Added explicit account-check begin, result, confirmation, inconclusive, and exception events, including response length and safe cookie metadata only. No passwords, cookie values, page contents, or request bodies are recorded.
+- Current branch HEAD before these fixes: `2d93345bc7929dc06e07c1f4b040afa6a700b205`. Android build verification pending.
+
 ## First-generation Fire TV 4K trailer preparation and square movie-detail frame — 6 December 2026
 - For Fire TV Stick 4K first generation (Amazon model `AFTMM`) only, the embedded YouTube player now cues the trailer and waits 15 seconds before requesting playback. The 4K Max and other devices retain their existing immediate start path.
 - This is a best-effort player warm-up, not a guaranteed 15-second locally stored video buffer; YouTube controls actual streaming and may still rebuffer.
