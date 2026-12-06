@@ -1,5 +1,8 @@
 package tv.einthusan.app
 
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +37,11 @@ internal fun FeaturedYouTubeTrailer(
     val currentOnPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
     val playerState = remember(videoId) { mutableStateOf<YouTubePlayer?>(null) }
     val readyState = remember(videoId) { mutableStateOf(false) }
+    val startHandler = remember(videoId) { Handler(Looper.getMainLooper()) }
+    val pendingStart = remember(videoId) { mutableStateOf<Runnable?>(null) }
+    // First-generation Fire TV Stick 4K (AFTMM) benefits from a slower start.
+    // Cue the stream, allow a short preparation window, then begin playback.
+    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 15_000L else 0L
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -52,10 +60,23 @@ internal fun FeaturedYouTubeTrailer(
                         TrailerDiagnostics.record(context, "PLAYER onReady videoId=$videoId")
                         playerState.value = readyPlayer
                         readyState.value = true
-                        // Start the featured trailer with audio enabled by default.
+                        // Prepare the stream before playback on the older AFTMM stick.
+                        // YouTube owns the actual buffer; cueVideo is a best-effort warm-up,
+                        // not a guarantee that 15 seconds of video are stored locally.
                         runCatching {
                             readyPlayer.unMute()
-                            readyPlayer.loadVideo(videoId, 0f)
+                            if (preparationDelayMs > 0L) {
+                                TrailerDiagnostics.record(context, "PLAYER legacy 4K preparation delay=" + preparationDelayMs + "ms videoId=" + videoId)
+                                readyPlayer.cueVideo(videoId, 0f)
+                                val start = Runnable {
+                                    TrailerDiagnostics.record(context, "PLAYER legacy 4K delayed start videoId=" + videoId)
+                                    readyPlayer.play()
+                                }
+                                pendingStart.value = start
+                                startHandler.postDelayed(start, preparationDelayMs)
+                            } else {
+                                readyPlayer.loadVideo(videoId, 0f)
+                            }
                         }.onFailure {
                             TrailerDiagnostics.record(context, "PLAYER start exception videoId=$videoId message=${it.message}")
                             currentOnPlaybackError.value()
@@ -95,6 +116,8 @@ internal fun FeaturedYouTubeTrailer(
     DisposableEffect(playerView) {
         onDispose {
             TrailerDiagnostics.record(context, "PLAYER_VIEW disposed videoId=$videoId")
+            pendingStart.value?.let(startHandler::removeCallbacks)
+            pendingStart.value = null
             playerState.value = null
             readyState.value = false
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
