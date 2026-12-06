@@ -803,8 +803,8 @@ private fun EinthusanTvApp() {
                         Box(
                             Modifier.fillMaxWidth()
                                 .padding(top = 12.dp)
-                                .height(280.dp)
-                                // Keep the banner compact enough to fit above the first shelf
+                                .height(340.dp)
+                                // Give the featured synopsis enough vertical room while the inline trailer plays.
                                 // on typical TV viewports when a bottom-aligned action receives focus.
                                 .focusGroup()
                                 // Keep the embedded YouTube WebView outside Compose clipping.
@@ -1480,7 +1480,7 @@ private fun FeaturedHero(
                 // Give the featured synopsis more room. The inline trailer narrows
                 // the copy column, so keep a smaller safe line count in that state;
                 // More Info continues to expose the complete, scrollable synopsis.
-                maxLines = if (trailerVisible) 3 else 5,
+                maxLines = if (trailerVisible) 5 else 6,
                 lineHeight = 16.sp
             )
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
