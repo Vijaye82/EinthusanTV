@@ -1,3 +1,9 @@
+## Settings navigation layout — 6 December 2026
+- Reduced the left Settings navigation panel's padding, heading size and gaps, and replaced the tall menu buttons with compact 38dp focusable options.
+- All seven Settings sections plus Back to Home are intended to fit in the sidebar without vertical scrolling. The content panel now receives 70% of the available width, keeping the selected section visible alongside the menu.
+- Existing Settings sections and actions are unchanged; this is a layout/focus presentation change only.
+- Source commit: `c015ce17560d9f74ff69758719ee0c24c81ec69c`. Android build verification pending; confirm the complete menu fits on the user's TV.
+
 ## Alphabet search improvements — 6 December 2026
 - Reworked Search > Alphabet to show digits 0–9 first, followed by A–Z, in two compact rows of 18 selectable characters. This keeps the complete selector visible without horizontal scrolling.
 - Selecting a character filters results to titles that begin with that character and resets pagination.
