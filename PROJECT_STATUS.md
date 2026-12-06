@@ -1,3 +1,8 @@
+## Square-corner featured trailer outline — 6 December 2026
+- Changed the featured inline trailer's decorative outline from rounded corners to square/right-angle corners so it follows the rectangular 16:9 video frame.
+- Outline only; no clipping, masking, or rounded shape is applied to the YouTube WebView surface, protecting Fire TV playback.
+- Source commit: `973ec9e9b522ea211807a8ed36affd557370c831`. Android build verification pending.
+
 ## Featured synopsis readability correction — 6 December 2026
 - User's Fire TV photo showed the synopsis fading too far while the inline trailer appeared and the visible text ending abruptly.
 - Removed the 92% opacity fade. The synopsis now remains fully opaque/readable while its width animates; retained only a subtle horizontal glide.
