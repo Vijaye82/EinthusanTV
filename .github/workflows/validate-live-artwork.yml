@@ -29,6 +29,8 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Test strict artwork matching rules
+        run: npm test
       - name: Verify health endpoint starts without a TMDB secret
         run: |
           PORT=18765 node server.mjs > /tmp/artwork-api.log 2>&1 &
