@@ -1558,7 +1558,9 @@ private fun FeaturedHero(
                 contentDescription = movie.title + " movie still",
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize(),
+                // Clip only the static backdrop image to the hero's rounded panel.
+                // Keep the YouTube player surface completely un-clipped for Fire TV playback.
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)),
                 onError = { backgroundFailed = true }
             )
         } else {
