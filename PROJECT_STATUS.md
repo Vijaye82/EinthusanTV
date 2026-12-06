@@ -1,3 +1,10 @@
+## Alphabet selector two-row layout and catalogue-source diagnosis — 6 December 2026
+- Reworked Search > Alphabet into exactly two balanced rows: Numerical plus A–M on the first row, N–Z on the second. Each option remains individually focusable, with a white focus border and persistent blue selected state.
+- Investigated the incomplete results against the upstream sources. The configured app feed is the public Asaddon Stremio addon at `einthusantv-k9mh.onrender.com`. Its README describes a recently-added catalogue, and its catalogue route obtains titles via `getAllRecentMovies(15, language)`; this is not the website's full alphabetical archive.
+- Confirmed the website's own alphabet pages use `/movie/results/?alpha=A&find=Alphabets&lang=tamil` and `/movie/results/?find=Numbers&lang=tamil`, with their own `page=` pagination. The live A page advertises hundreds of results (currently 341) while the Numerical page advertises 56. These cannot be reconstructed reliably from the recent-movies addon feed.
+- Do not describe the existing addon feed as the full website catalogue. A true fix needs a supported/authorised data interface for the website's alphabetical result pages, or explicit permission/technical details for a server-side integration. No speculative HTML scraper or guessed page parser has been added.
+- Source commit for two-row selector: `2568ac6883d97c01bb633f84ee318772eca83696`. Android build verification pending.
+
 ## Featured synopsis transition — 6 December 2026
 - Added a smooth 850ms synopsis transition tied to inline trailer visibility on the Home featured banner.
 - As a trailer appears, the synopsis subtly fades and glides toward the right while the existing details column narrows; when the trailer disappears, the animation reverses and the synopsis fades back across the wider banner.
