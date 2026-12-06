@@ -1420,11 +1420,11 @@ private fun FeaturedHero(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080808).copy(alpha = 0.12f), Color(0xFF080808).copy(alpha = 0.62f)))))
         if (enableInlineTrailer && trailerId != null && !trailerFailed) {
             Box(
-                Modifier.align(Alignment.CenterEnd)
+                Modifier.align(Alignment.TopEnd)
                     // Match the frame to the YouTube player's native 16:9 video shape.
                     // Derive width from the available height instead of using a screen-width fraction.
-                    .padding(end = 22.dp)
-                    .fillMaxHeight(0.68f)
+                    .padding(top = 22.dp, end = 22.dp)
+                    .fillMaxHeight(0.76f)
                     .aspectRatio(16f / 9f)
                     // Draw the outline without clipping the WebView's video surface.
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
@@ -1451,16 +1451,17 @@ private fun FeaturedHero(
         // Keep the actions visible from the first frame. When a trailer arrives,
         // animate the whole copy/action column narrower while keeping it bottom-aligned.
         val trailerVisible = enableInlineTrailer && trailerId != null && !trailerFailed
-        val detailsWidthTarget = if (trailerVisible) 0.40f else 0.76f
+        val detailsWidthTarget = if (trailerVisible) 0.46f else 0.76f
         val detailsWidth by animateFloatAsState(
             targetValue = detailsWidthTarget,
             animationSpec = tween(durationMillis = 700),
             label = "featuredDetailsWidth"
         )
         Column(
-            Modifier.align(Alignment.BottomStart)
+            Modifier.align(Alignment.TopStart)
                 .fillMaxWidth(detailsWidth)
-                .padding(start = 28.dp, end = 12.dp, bottom = 24.dp),
+                .fillMaxHeight()
+                .padding(start = 28.dp, top = 24.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("FEATURED ON EINTHUSAN", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
