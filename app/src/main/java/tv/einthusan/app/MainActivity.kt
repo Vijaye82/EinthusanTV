@@ -1679,7 +1679,14 @@ private fun SearchPage(
     var alphabetPage by remember(query) { mutableStateOf(0) }
     val displayedMovies = remember(movies, selectedOption, alphabetical, query) {
         when (selectedOption) {
-            "Alphabet" -> movies.filter { query.isBlank() || it.title.trimStart().startsWith(query, ignoreCase = true) }.sortedBy { it.title.lowercase() }
+            "Alphabet" -> movies.filter { movie ->
+                val first = movie.title.trimStart().firstOrNull()
+                when {
+                    query == "#" -> first?.isDigit() == true
+                    query.isBlank() -> true
+                    else -> movie.title.trimStart().startsWith(query, ignoreCase = true)
+                }
+            }.sortedBy { it.title.lowercase() }
             "Popularity" -> movies.sortedByDescending { it.rating ?: 0.0 }
             "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
             else -> movies
@@ -1742,13 +1749,36 @@ private fun SearchPage(
             when (selectedOption) {
                 "Alphabet" -> {
                     Text("Choose a starting letter", color = TextMuted, fontSize = 12.sp)
-                    val alphabetChoices = ('0'..'9').map { it.toString() } + ('A'..'Z').map { it.toString() }
+                    val alphabetChoices = ('A'..'Z').map { it.toString() }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            val numericalSelected = query == "#"
+                            var numericalFocused by remember { mutableStateOf(false) }
+                            Box(
+                                Modifier.weight(2f).height(31.dp).clip(RoundedCornerShape(7.dp))
+                                    .background(if (numericalSelected) Color(0xFF55B9FF) else Color(0xFF202326))
+                                    .border(if (numericalFocused) 2.dp else 1.dp, if (numericalFocused) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
+                                    .clickable { alphabetPage = 0; onQuery("#"); onAlphabetical(true) }
+                                    .onFocusChanged { numericalFocused = it.isFocused }.focusable(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Numerical", color = if (numericalSelected) Color(0xFF07131D) else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.weight(16f))
+                        }
                         alphabetChoices.chunked(18).forEach { rowChoices ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 rowChoices.forEach { letter ->
                                     val selected = query.equals(letter, true)
-                                    Box(Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp)).background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326)).border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp)).clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }.focusable(), contentAlignment = Alignment.Center) {
+                                    var focused by remember(letter) { mutableStateOf(false) }
+                                    Box(
+                                        Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
+                                            .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
+                                            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                            .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
+                                            .onFocusChanged { focused = it.isFocused }.focusable(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
