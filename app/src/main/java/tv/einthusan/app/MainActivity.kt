@@ -1628,15 +1628,30 @@ private fun FeaturedHero(
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            if (movie.description.isNotBlank()) Text(
-                movie.description,
-                color = Color.White.copy(alpha = 0.90f),
-                fontSize = 12.sp,
-                // Keep the synopsis visible above the actions; the actions are anchored
-                // at the bottom of the hero so they don't consume the copy area.
-                maxLines = if (trailerVisible) 8 else 9,
-                lineHeight = 16.sp
+            val synopsisTransition by animateFloatAsState(
+                targetValue = if (trailerVisible) 1f else 0f,
+                animationSpec = tween(durationMillis = 850),
+                label = "featuredSynopsisTrailerTransition"
             )
+            if (movie.description.isNotBlank()) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = 1f - (synopsisTransition * 0.18f)
+                            translationX = synopsisTransition * 18.dp.toPx()
+                        }
+                ) {
+                    Text(
+                        movie.description,
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 12.sp,
+                        // Keep the synopsis visible above the actions; the actions are anchored
+                        // at the bottom of the hero so they don't consume the copy area.
+                        maxLines = if (trailerVisible) 8 else 9,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
             Spacer(Modifier.weight(1f))
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier) {
