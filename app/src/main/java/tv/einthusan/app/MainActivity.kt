@@ -2401,32 +2401,58 @@ private fun SettingsPage(
     var selectedSection by remember { mutableStateOf("Account") }
 
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp)
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(
-            Modifier.weight(0.34f).fillMaxHeight()
+            Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+                .padding(horizontal = 11.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
-            Text("Manage EinthusanTV", color = TextMuted, fontSize = 12.sp)
-            Spacer(Modifier.height(4.dp))
+            Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
+            Text("Manage EinthusanTV", color = TextMuted, fontSize = 10.sp, maxLines = 1)
+            Spacer(Modifier.height(1.dp))
             sections.forEach { section ->
-                SecondaryButton(
-                    label = (if (selectedSection == section) "›  " else "   ") + section,
-                    onClick = { selectedSection = section },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                var focused by remember(section) { mutableStateOf(false) }
+                Box(
+                    Modifier.fillMaxWidth().height(38.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                selectedSection == section && focused -> Color(0xFF8BC5FF)
+                                selectedSection == section -> Color(0xFF397FC4)
+                                focused -> Color(0xFF454545)
+                                else -> SurfaceRaised
+                            }
+                        )
+                        .border(
+                            if (focused) 2.dp else 1.dp,
+                            if (focused) Color.White else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable { selectedSection = section }
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusable(),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        (if (selectedSection == section) "›  " else "   ") + section,
+                        Modifier.padding(horizontal = 9.dp),
+                        color = if (selectedSection == section && focused) Color(0xFF101820) else Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = if (selectedSection == section) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
-            SecondaryButton("Back to Home", onHome, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Back to Home", onHome, compact = true, modifier = Modifier.fillMaxWidth().height(38.dp))
         }
 
         Column(
-            Modifier.weight(0.66f).fillMaxHeight()
+            Modifier.weight(0.70f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                 .padding(horizontal = 26.dp, vertical = 22.dp),
