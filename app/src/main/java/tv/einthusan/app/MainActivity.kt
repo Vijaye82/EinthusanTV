@@ -1617,32 +1617,25 @@ private fun FeaturedHero(
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            val synopsisTransition by animateFloatAsState(
-                targetValue = if (trailerVisible) 1f else 0f,
-                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-                label = "featuredSynopsisTrailerTransition"
-            )
             if (movie.description.isNotBlank()) {
+                // Keep the synopsis stationary and fully opaque. Only its available width
+                // changes with the details column, so text reflows naturally instead of
+                // sliding/fading underneath the trailer or being clipped mid-line.
                 Box(
                     Modifier.fillMaxWidth()
                         .animateContentSize(
-                            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+                            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
                         )
-                        .graphicsLayer {
-                            // Keep the synopsis fully legible throughout the layout transition.
-                            // Only glide it slightly as the text column narrows/widens.
-                            translationX = synopsisTransition * 18.dp.toPx()
-                        }
                 ) {
                     Text(
                         movie.description,
+                        modifier = Modifier.fillMaxWidth(),
                         color = Color.White,
-                        fontSize = 12.sp,
-                        // Show a clean ending rather than clipping the final visible line
-                        // when the trailer temporarily narrows the synopsis column.
-                        maxLines = if (trailerVisible) 5 else 9,
+                        fontSize = 11.sp,
+                        maxLines = 7,
+                        softWrap = true,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp
+                        lineHeight = 15.sp
                     )
                 }
             }
