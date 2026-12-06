@@ -1,3 +1,9 @@
+## Trailer playback border regression reverted — 6 December 2026
+- User reported trailer playback stopped working properly after the rounded-frame border change.
+- Reverted only the trailer-frame modifications from commit `b5e1be69ed15a68fd718deb573556f8a038a356c`: removed clipping from the Home featured trailer container, removed the forced `Modifier.fillMaxSize()` from the YouTube player call, and removed clipping from the Movie Details trailer frame.
+- Restored the original behaviour of drawing the outline without clipping the WebView video surface. No playback logic, synopsis transition, Settings, catalogue, or updater code was changed.
+- Revert commit: `7529615b06c983f2e435593ceab4972a2499bc81`. Android build verification pending; user should retest trailer playback after installing the successful build.
+
 ## Settings remote-focus navigation — 6 December 2026
 - Settings sidebar selection now follows Android TV / Fire TV remote focus. As the user moves Up/Down through sections, the focused section becomes the selected blue item and the right-hand panel immediately switches to that section.
 - Clicking/tapping a section continues to work. Existing selected/focused colour treatment is retained; no Settings actions or updater behaviour changed.
