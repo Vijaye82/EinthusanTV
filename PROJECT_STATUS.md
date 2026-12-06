@@ -1,3 +1,10 @@
+## First-generation Fire TV 4K trailer preparation and square movie-detail frame — 6 December 2026
+- For Fire TV Stick 4K first generation (Amazon model `AFTMM`) only, the embedded YouTube player now cues the trailer and waits 15 seconds before requesting playback. The 4K Max and other devices retain their existing immediate start path.
+- This is a best-effort player warm-up, not a guaranteed 15-second locally stored video buffer; YouTube controls actual streaming and may still rebuffer.
+- Pending delayed start is cancelled when the player view is disposed. Diagnostic events record the device-specific warm-up and delayed start without recording personal data.
+- Movie Details trailer outline now uses square corners, matching the Featured trailer. Only the outline changed; the YouTube WebView is not clipped or masked.
+- Commits: `34b2b54b8b333a0ded6fd284be8323a9badb2d6b` and `e91afd9c7f0982b277216620583a69a8c10e064d`. Android build verification pending.
+
 ## Square-corner featured trailer outline — 6 December 2026
 - Changed the featured inline trailer's decorative outline from rounded corners to square/right-angle corners so it follows the rectangular 16:9 video frame.
 - Outline only; no clipping, masking, or rounded shape is applied to the YouTube WebView surface, protecting Fire TV playback.
