@@ -1630,24 +1630,29 @@ private fun FeaturedHero(
             }
             val synopsisTransition by animateFloatAsState(
                 targetValue = if (trailerVisible) 1f else 0f,
-                animationSpec = tween(durationMillis = 850),
+                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
                 label = "featuredSynopsisTrailerTransition"
             )
             if (movie.description.isNotBlank()) {
                 Box(
                     Modifier.fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+                        )
                         .graphicsLayer {
-                            alpha = 1f - (synopsisTransition * 0.18f)
-                            translationX = synopsisTransition * 18.dp.toPx()
+                            // Fade the synopsis back while it glides toward the right as the
+                            // trailer takes space; reverse the same motion when the trailer leaves.
+                            alpha = 1f - (synopsisTransition * 0.42f)
+                            translationX = synopsisTransition * 42.dp.toPx()
                         }
                 ) {
                     Text(
                         movie.description,
                         color = Color.White.copy(alpha = 0.90f),
                         fontSize = 12.sp,
-                        // Keep the synopsis visible above the actions; the actions are anchored
-                        // at the bottom of the hero so they don't consume the copy area.
-                        maxLines = if (trailerVisible) 8 else 9,
+                        // Keep a consistent line limit so the synopsis does not jump when
+                        // the available text column changes width.
+                        maxLines = 9,
                         lineHeight = 16.sp
                     )
                 }
