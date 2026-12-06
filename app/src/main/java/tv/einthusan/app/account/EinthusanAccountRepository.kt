@@ -50,7 +50,7 @@ class EinthusanAccountRepository(
                 if (file.exists() && file.length() > 24_000L) {
                     file.writeText(file.readText().takeLast(16_000))
                 }
-                file.appendText("${System.currentTimeMillis()} ${message.take(500)}\\n")
+                file.appendText("${System.currentTimeMillis()} ${message.take(500)}\n")
             }
         }
     }
@@ -149,26 +149,32 @@ class EinthusanAccountRepository(
 
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
         if (!signedIn) {
-            recordSessionDiagnostic("account check signed out before request; cookies=${cookieSummary()}")
+            recordSessionDiagnostic("account check skipped reason=signed_out_before_request cookies=${cookieSummary()}")
             return@withContext AccountState.SignedOut
         }
+        recordSessionDiagnostic("account check begin path=/account/?lang=tamil cookies=${cookieSummary()}")
         runCatching {
             val accountPage = request("GET", "/account/?lang=tamil", "$baseUrl/")
             val hasProfile = accountPage.contains("profile", true)
             val hasLogout = accountPage.contains("logout", true)
             val hasSignOut = accountPage.contains("sign out", true)
             val looksSignedIn = hasProfile || hasLogout || hasSignOut
-            recordSessionDiagnostic("account page markers profile=$hasProfile logout=$hasLogout signOut=$hasSignOut cookies=${cookieSummary()}")
+            recordSessionDiagnostic("account check result markers profile=$hasProfile logout=$hasLogout signOut=$hasSignOut responseLength=${accountPage.length} cookies=${cookieSummary()}")
             if (!looksSignedIn) {
+                recordSessionDiagnostic("account check inconclusive action=retain_saved_cookies")
                 // Einthusan may return a challenge, maintenance page or changed account markup.
                 // Do not erase a valid saved session based on an inconclusive HTML response.
                 // Only an explicit user sign-out clears the encrypted cookies.
                 AccountState.Error("Einthusan could not confirm the saved session. Your sign-in has been kept; try again shortly.")
             } else {
+                recordSessionDiagnostic("account check confirmed signed_in=true")
                 persistCookies()
                 AccountState.SignedIn(signedInName)
             }
-        }.getOrElse { AccountState.Error("Could not verify your Einthusan session: " + (it.message ?: "connection error")) }
+        }.getOrElse {
+            recordSessionDiagnostic("account check failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} cookies=${cookieSummary()}")
+            AccountState.Error("Could not verify your Einthusan session: " + (it.message ?: "connection error"))
+        }
     }
 
     override suspend fun signIn(signInRequest: SignInRequest): AccountState = withContext(Dispatchers.IO) {
