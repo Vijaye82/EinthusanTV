@@ -1676,14 +1676,18 @@ private fun SearchPage(
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
     var selectedOption by remember { mutableStateOf<String?>(null) }
     var composerQuery by remember { mutableStateOf("") }
-    val displayedMovies = remember(movies, selectedOption, alphabetical) {
+    var alphabetPage by remember(query) { mutableStateOf(0) }
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query) {
         when (selectedOption) {
-            "Alphabet" -> movies.sortedBy { it.title.lowercase() }
+            "Alphabet" -> movies.filter { query.isBlank() || it.title.trimStart().startsWith(query, ignoreCase = true) }.sortedBy { it.title.lowercase() }
             "Popularity" -> movies.sortedByDescending { it.rating ?: 0.0 }
             "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
             else -> movies
         }
     }
+    val alphabetPageSize = 20
+    val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
+    val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (selectedOption == null) {
             Column(
@@ -1713,7 +1717,7 @@ private fun SearchPage(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF202326))
                                     .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                                    .clickable { selectedOption = option }.focusable(),
+                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery(""); onAlphabetical(true) } }.focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -1738,9 +1742,19 @@ private fun SearchPage(
             when (selectedOption) {
                 "Alphabet" -> {
                     Text("Choose a starting letter", color = TextMuted, fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ('0'..'9').forEach { letter -> ChoiceChip(letter.toString(), query.equals(letter.toString(), true), { onQuery(letter.toString()); onAlphabetical(true) }) }
-                        ('A'..'Z').forEach { letter -> ChoiceChip(letter.toString(), query.equals(letter.toString(), true), { onQuery(letter.toString()); onAlphabetical(true) }) }
+                    val alphabetChoices = ('0'..'9').map { it.toString() } + ('A'..'Z').map { it.toString() }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        alphabetChoices.chunked(18).forEach { rowChoices ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                rowChoices.forEach { letter ->
+                                    val selected = query.equals(letter, true)
+                                    Box(Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp)).background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326)).border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp)).clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }.focusable(), contentAlignment = Alignment.Center) {
+                                        Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                repeat(18 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
                 "Year" -> FilterChips(listOf("All") + (2026 downTo 1950).map(Int::toString), year, onSelect = onYear)
@@ -1773,10 +1787,19 @@ private fun SearchPage(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(8.dp)
                 ) {
-                    items(displayedMovies, key = { it.id }) { movie ->
+                    items(visibleMovies, key = { it.id }) { movie ->
                         SearchMovieTile(movie, favourites.contains(movie.id), onOpen = {
                             onSelect(movie, "search|${movie.id}")
                         }, onSave = { onToggleSaved(movie.id) })
+                    }
+                }
+                if (selectedOption == "Alphabet" && alphabetPageCount > 1) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        SecondaryButton("‹ Previous", onClick = { alphabetPage = (alphabetPage - 1).coerceAtLeast(0) })
+                        Spacer(Modifier.width(18.dp))
+                        Text("Page ${alphabetPage + 1} of $alphabetPageCount", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(18.dp))
+                        PrimaryButton("Next ›", onClick = { alphabetPage = (alphabetPage + 1).coerceAtMost(alphabetPageCount - 1) })
                     }
                 }
             }
