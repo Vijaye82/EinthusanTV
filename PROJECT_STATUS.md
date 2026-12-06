@@ -1,3 +1,11 @@
+## Featured trailer focus-lifecycle and synopsis visibility fix — 6 December 2026
+- User-provided Trailer diagnostics show repeated `PLAYER state=BUFFERING` / `PLAYING` cycles, plus `PLAYER_VIEW disposed` after the featured hero loses focus and another player creation after focus returns.
+- Root cause found in `FeaturedHero`: the focus-keyed trailer lookup effect set `trailerId = null` whenever the hero lost focus. That removed `FeaturedYouTubeTrailer`, released its YouTube WebView, and forced a fresh player/stream initialisation on refocus.
+- Changed lookup to wait for the hero's first focus (and the existing 5-second delay), then keep the trailer ID/player alive when focus moves away. The player is still released naturally when the featured hero/movie is actually removed or changed. No clipping or border changes.
+- Synopsis now fades almost completely while moving right into the trailer area, and uses a shorter five-line preview while the trailer is present so it does not visibly run into the narrowed column; it returns to nine lines when the trailer leaves.
+- Source commit: `2972ee395d6f1ac6303702b510882fd16e5598ce`. Android build verification pending. Physical Fire TV test is still required to confirm the repeated buffering and text transition are resolved.
+- Build #549 passed after adding the missing Compose animation imports (`a95694e25ea31aede8429dd811660759c1c472c7`).
+
 ## Build #548 compile fix — 6 December 2026
 - Build #548 failed at Kotlin compilation because the synopsis transition refinement referenced `FastOutSlowInEasing` and `animateContentSize` without importing them.
 - Added the two missing Compose imports. No UI logic or playback behaviour changed in this correction.
