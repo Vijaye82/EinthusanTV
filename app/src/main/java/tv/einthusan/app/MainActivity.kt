@@ -84,6 +84,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1474,12 +1475,17 @@ private fun FeaturedHero(
         }
     }
 
-    // Trailer lookup remains focus-triggered to avoid unnecessary requests. YouTube
-    // may reject individual embeds (e.g. error 152); expose the direct-app fallback.
-    LaunchedEffect(movie.id, heroHasFocus, enableInlineTrailer) {
-        if (enableInlineTrailer && heroHasFocus) {
+    // Start the preview after the hero first receives focus, but do not tie the
+    // player's lifetime to focus. Moving the remote to another control must not
+    // clear trailerId: doing so disposes the WebView and makes playback restart.
+    LaunchedEffect(movie.id, enableInlineTrailer) {
+        if (enableInlineTrailer) {
+            snapshotFlow { heroHasFocus }.first { it }
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero entered title=${movie.title} movieId=${movie.id}")
             delay(5_000L)
+            // If focus moved during the initial delay, wait for it to return before
+            // starting the preview; once started, playback remains alive without focus.
+            snapshotFlow { heroHasFocus }.first { it }
             TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
             val result = runCatching { onLookupTrailer(movie) }
             val candidate = result.getOrNull()
@@ -1492,10 +1498,6 @@ private fun FeaturedHero(
             } else {
                 TrailerDiagnostics.record(diagnosticContext, "LOOKUP no trailer ID title=${movie.title}")
             }
-        } else {
-            trailerId = null
-            trailerFailed = false
-            trailerLoading = false
         }
     }
 
@@ -1644,8 +1646,10 @@ private fun FeaturedHero(
                         .graphicsLayer {
                             // Fade the synopsis back while it glides toward the right as the
                             // trailer takes space; reverse the same motion when the trailer leaves.
-                            alpha = 1f - (synopsisTransition * 0.42f)
-                            translationX = synopsisTransition * 42.dp.toPx()
+                            // Fade almost completely as the column narrows so the
+                            // synopsis never remains visibly chopped beside the trailer.
+                            alpha = 1f - (synopsisTransition * 0.92f)
+                            translationX = synopsisTransition * 30.dp.toPx()
                         }
                 ) {
                     Text(
@@ -1654,7 +1658,7 @@ private fun FeaturedHero(
                         fontSize = 12.sp,
                         // Keep a consistent line limit so the synopsis does not jump when
                         // the available text column changes width.
-                        maxLines = 9,
+                        maxLines = if (trailerVisible) 5 else 9,
                         lineHeight = 16.sp
                     )
                 }
