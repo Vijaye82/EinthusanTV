@@ -1424,7 +1424,7 @@ private fun FeaturedHero(
                     // Match the frame to the YouTube player's native 16:9 video shape.
                     // Derive width from the available height instead of using a screen-width fraction.
                     .padding(end = 22.dp)
-                    .fillMaxHeight(0.76f)
+                    .fillMaxHeight(0.68f)
                     .aspectRatio(16f / 9f)
                     // Draw the outline without clipping the WebView's video surface.
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
@@ -1451,7 +1451,7 @@ private fun FeaturedHero(
         // Keep the actions visible from the first frame. When a trailer arrives,
         // animate the whole copy/action column narrower while keeping it bottom-aligned.
         val trailerVisible = enableInlineTrailer && trailerId != null && !trailerFailed
-        val detailsWidthTarget = if (trailerVisible) 0.52f else 0.76f
+        val detailsWidthTarget = if (trailerVisible) 0.40f else 0.76f
         val detailsWidth by animateFloatAsState(
             targetValue = detailsWidthTarget,
             animationSpec = tween(durationMillis = 700),
