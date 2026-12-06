@@ -1578,7 +1578,8 @@ private fun FeaturedHero(
                     .padding(top = 22.dp, end = 22.dp)
                     .fillMaxHeight(0.76f)
                     .aspectRatio(16f / 9f)
-                    // Draw the outline without clipping the WebView's video surface.
+                    // Clip the player and draw its outline on the same rounded 16:9 frame.
+                    .clip(RoundedCornerShape(12.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             ) {
                 FeaturedYouTubeTrailer(
@@ -1596,7 +1597,8 @@ private fun FeaturedHero(
                     onPlaybackEnded = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER ended videoId=$trailerId")
                         trailerId = null
-                    }
+                    },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
@@ -2363,6 +2365,7 @@ private fun MovieDetails(
                             Modifier.weight(1.6f).fillMaxHeight()
                                 .widthIn(max = 420.dp)
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                                .clip(RoundedCornerShape(10.dp))
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
