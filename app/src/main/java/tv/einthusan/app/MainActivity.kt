@@ -2056,12 +2056,12 @@ private fun MovieDetails(
             }
             Row(
                 Modifier.fillMaxWidth().height(365.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 PosterArtwork(
                     artworkMovie,
-                    Modifier.width(244.dp).height(365.dp),
+                    Modifier.width(220.dp).height(365.dp),
                     contentScale = ContentScale.Fit
                 )
                 Column(Modifier.weight(1f).height(365.dp)) {
@@ -2069,9 +2069,9 @@ private fun MovieDetails(
                     // complete synopsis and the fixed action buttons have been measured.
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1f, fill = false).fillMaxWidth()
+                            Modifier.fillMaxWidth()
+                                .widthIn(max = 360.dp)
                                 .aspectRatio(16f / 9f)
-                                .widthIn(max = 520.dp)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
