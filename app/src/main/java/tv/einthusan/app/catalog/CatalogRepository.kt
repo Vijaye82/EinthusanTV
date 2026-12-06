@@ -118,7 +118,7 @@ class EinthusanCatalogRepository(
         if (serviceUrl.isBlank() || expectedLanguage.isBlank() || expectedLanguage == "All") {
             return@withContext null
         }
-        val artwork = requestArtwork(id, title, year, expectedLanguage, serviceUrl) ?: return@withContext null
+        val artwork = requestArtwork(id, title, year, expectedLanguage, serviceUrl, includeTrailer = false) ?: return@withContext null
         val backdrop = artwork.backgroundUrl?.takeIf { it.isNotBlank() } ?: return@withContext null
         if (!artwork.language.equals(expectedLanguage, ignoreCase = true)) return@withContext null
         (artwork.posterUrl ?: "") to backdrop
@@ -223,12 +223,16 @@ class EinthusanCatalogRepository(
 
     private data class ArtworkInfo(val posterUrl: String?, val backgroundUrl: String?, val language: String?)
 
-    private fun requestArtwork(id: String, title: String, year: String, language: String, serviceUrl: String): ArtworkInfo? = runCatching {
+    private fun requestArtwork(
+        id: String, title: String, year: String, language: String, serviceUrl: String,
+        includeTrailer: Boolean = true
+    ): ArtworkInfo? = runCatching {
         val query = listOf(
             "id" to id,
             "title" to title,
             "year" to year,
-            "language" to language
+            "language" to language,
+            "includeTrailer" to includeTrailer.toString()
         ).joinToString("&") { (key, value) ->
             "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
