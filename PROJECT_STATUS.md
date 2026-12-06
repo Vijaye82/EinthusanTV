@@ -22,6 +22,19 @@
 - Source commit: `3782e65215308321eb20ee8c759d2d792fb29946`.
 - Android TV build and physical TV verification pending.
 
+## Feature shelf speed improvements — 6 December 2026
+- The TV now restores the last independently verified feature and genuine landscape backdrop from a 7-day local cache, so a repeat launch can show the shelf immediately while refreshing in the background.
+- Refresh checks up to 12 candidates in batches of three and stops after the first successful batch match rather than waiting for all 12 requests.
+- Featured artwork verification now calls the artwork API with `includeTrailer=false`, avoiding an unnecessary YouTube trailer lookup during shelf selection. Trailer requests remain enabled by default for existing callers; cache keys distinguish artwork-only and trailer-inclusive results.
+- The featured hero no longer repeats the same artwork lookup after selection because it already receives the verified backdrop.
+- Changes are on `feature/live-artwork-service`:
+  - `adf24efe035d5370ec75d0d2c27d2d3b0f147e44` — local cache and early candidate selection
+  - `7f115f0fde857b370b000d464b8e4292c5389295` — skip trailer lookup for feature verification
+  - `ec17b218b2c95f48c1d1f9e3a9e9921c03d782b6` — optional trailer lookup and separate cache keys
+- Artwork API workflow run #17 succeeded: https://github.com/Vijaye82/EinthusanTV/actions/runs/47595634181
+- Android TV build #527 and earlier queued builds for the same change set are pending/in progress. Do not distribute an APK until the final branch-head build succeeds.
+- Physical TV testing is still required to confirm the shelf appears immediately on subsequent launches and refreshes correctly.
+
 ## User guardrails
 - Never merge into `main` without explicit permission.
 - Do not modify the existing working app updater.
