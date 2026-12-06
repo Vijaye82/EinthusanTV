@@ -1,3 +1,8 @@
+## Settings remote-focus navigation — 6 December 2026
+- Settings sidebar selection now follows Android TV / Fire TV remote focus. As the user moves Up/Down through sections, the focused section becomes the selected blue item and the right-hand panel immediately switches to that section.
+- Clicking/tapping a section continues to work. Existing selected/focused colour treatment is retained; no Settings actions or updater behaviour changed.
+- Source commit: `ada0e91b3a6053d890daaea6fe301234473a0cd3`. Android build verification pending; confirm focus movement and right-panel updates with the TV remote.
+
 ## Alphabet selector two-row layout and catalogue-source diagnosis — 6 December 2026
 - Reworked Search > Alphabet into exactly two balanced rows: Numerical plus A–M on the first row, N–Z on the second. Each option remains individually focusable, with a white focus border and persistent blue selected state.
 - Investigated the incomplete results against the upstream sources. The configured app feed is the public Asaddon Stremio addon at `einthusantv-k9mh.onrender.com`. Its README describes a recently-added catalogue, and its catalogue route obtains titles via `getAllRecentMovies(15, language)`; this is not the website's full alphabetical archive.
