@@ -1161,6 +1161,11 @@ private fun EinthusanTvApp() {
                             report = TrailerDiagnostics.read(context),
                             onBack = { page = "SETTINGS" }
                         )
+                        "SIGN-IN DIAGNOSTICS" -> SignInDiagnosticsPage(
+                            report = File(context.filesDir, "account-session-diagnostics.txt")
+                                .takeIf { it.exists() }?.readText().orEmpty(),
+                            onBack = { page = "SETTINGS" }
+                        )
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
                             languages = languages,
@@ -1181,29 +1186,7 @@ private fun EinthusanTvApp() {
                             onHome = { page = "HOME" },
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
-                            onShareAccountDiagnostics = {
-                                val diagnosticFile = File(context.filesDir, "account-session-diagnostics.txt")
-                                if (diagnosticFile.exists() && diagnosticFile.length() > 0L) {
-                                    runCatching {
-                                        val diagnosticUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            diagnosticFile
-                                        )
-                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_STREAM, diagnosticUri)
-                                            putExtra(Intent.EXTRA_SUBJECT, "EinthusanTV sign-in diagnostics")
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(shareIntent, "Share sign-in diagnostics"))
-                                    }.onFailure {
-                                        android.widget.Toast.makeText(context, "Could not open sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-                                    }
-                                } else {
-                                    android.widget.Toast.makeText(context, "No sign-in diagnostic events recorded yet. Use the app, then try again.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
+                            onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
                             onClearTemporaryFiles = {
                                 context.cacheDir.listFiles()?.filter {
                                     it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
@@ -2465,7 +2448,7 @@ private fun SettingsPage(
     onHome: () -> Unit,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
-    onShareAccountDiagnostics: () -> Unit,
+    onShowAccountDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
@@ -2556,7 +2539,7 @@ private fun SettingsPage(
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
                     Spacer(Modifier.height(8.dp))
                     Text("If your app signs you out unexpectedly, share this small technical report so we can investigate. It contains cookie names and expiry details, but never passwords or cookie values.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                    SecondaryButton("Share sign-in diagnostics", onShareAccountDiagnostics)
+                    SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
                 }
                 "Language" -> {
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -2600,6 +2583,61 @@ private fun SettingsPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SignInDiagnosticsPage(report: String, onBack: () -> Unit) {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val reportFocus = remember { FocusRequester() }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PageHeading("Sign-in diagnostics", "Review the app's recent account-session events")
+        Text(
+            "This report shows technical sign-in events and cookie names/expiry details only. It never contains your password or cookie values.",
+            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton("Back to Settings", onBack)
+            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
+            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
+            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
+        }
+        Box(
+            Modifier.fillMaxWidth().height(330.dp)
+                .background(Color(0xFF101018), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .focusRequester(reportFocus)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) false
+                    else when (event.key) {
+                        Key.DirectionDown, Key.PageDown -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
+                            true
+                        }
+                        Key.DirectionUp, Key.PageUp -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+        ) {
+            Text(
+                report.ifBlank { "No sign-in diagnostic events recorded yet. Use the app and return here to check again." },
+                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
+                color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
+            )
+        }
+        Text(
+            "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
