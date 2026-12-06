@@ -8,21 +8,6 @@ android {
     namespace = "tv.einthusan.app"
     compileSdk = 35
 
-    flavorDimensions += "device"
-
-    productFlavors {
-        create("fireTv") {
-            dimension = "device"
-            manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
-            manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_current_app_icon"
-        }
-        create("googleTv") {
-            dimension = "device"
-            manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
-            manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_google_tv_round_icon"
-        }
-    }
-
     defaultConfig {
         val catalogBaseUrl = providers.gradleProperty("einthusanCatalogBaseUrl").orNull ?: "https://einthusantv-k9mh.onrender.com"
         // GitHub Actions may define ARTWORK_SERVICE_BASE_URL as an empty repository
@@ -36,6 +21,8 @@ android {
         buildConfigField("String", "EINTHUSAN_CATALOG_BASE_URL", "\"$catalogBaseUrl\"")
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         applicationId = "tv.einthusan.app"
+        manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
+        manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_current_app_icon"
         minSdk = 23
         targetSdk = 28
         val buildNumber = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
