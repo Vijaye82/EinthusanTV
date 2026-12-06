@@ -1,5 +1,6 @@
 package tv.einthusan.app
 
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1627,21 +1628,19 @@ private fun FeaturedHero(
                             animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
                         )
                         .graphicsLayer {
-                            // Fade the synopsis back while it glides toward the right as the
-                            // trailer takes space; reverse the same motion when the trailer leaves.
-                            // Fade almost completely as the column narrows so the
-                            // synopsis never remains visibly chopped beside the trailer.
-                            alpha = 1f - (synopsisTransition * 0.92f)
-                            translationX = synopsisTransition * 30.dp.toPx()
+                            // Keep the synopsis fully legible throughout the layout transition.
+                            // Only glide it slightly as the text column narrows/widens.
+                            translationX = synopsisTransition * 18.dp.toPx()
                         }
                 ) {
                     Text(
                         movie.description,
-                        color = Color.White.copy(alpha = 0.90f),
+                        color = Color.White,
                         fontSize = 12.sp,
-                        // Keep a consistent line limit so the synopsis does not jump when
-                        // the available text column changes width.
+                        // Show a clean ending rather than clipping the final visible line
+                        // when the trailer temporarily narrows the synopsis column.
                         maxLines = if (trailerVisible) 5 else 9,
+                        overflow = TextOverflow.Ellipsis,
                         lineHeight = 16.sp
                     )
                 }
