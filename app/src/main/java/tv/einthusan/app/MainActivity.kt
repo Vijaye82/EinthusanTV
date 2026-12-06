@@ -2401,7 +2401,7 @@ private fun SettingsPage(
     var selectedSection by remember { mutableStateOf("Account") }
 
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxSize().padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(
