@@ -24,6 +24,8 @@ android {
         manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
         manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_current_app_icon"
         minSdk = 23
+        // Keep the established Android TV target for compatibility with older Fire TV
+        // and Google TV devices. This app is distributed as a sideloaded APK, not via Play.
         targetSdk = 28
         val buildNumber = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
         versionCode = buildNumber
@@ -53,6 +55,9 @@ android {
         // with the Kotlin analysis API used by this project. This detector crashes lint
         // itself; it does not indicate an application source error.
         disable += "NullSafeMutableLiveData"
+        // The legacy target SDK is intentional for sideloaded Android TV compatibility;
+        // Google Play's target-API policy does not apply to this distribution channel.
+        disable += "ExpiredTargetSdkVersion"
     }
 
     buildFeatures { compose = true; buildConfig = true }
