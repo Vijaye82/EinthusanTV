@@ -2140,14 +2140,16 @@ private fun MovieDetails(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(0.68f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
                             Text(movie.year, color = TextMuted, fontSize = 12.sp)
-                            Text("•", color = TextMuted)
-                            Text(movie.genre, color = TextMuted, fontSize = 12.sp)
+                            if (movie.genre.isNotBlank() && !movie.genre.equals("Cinema", ignoreCase = true)) {
+                                Text("•", color = TextMuted)
+                                Text(movie.genre, color = TextMuted, fontSize = 12.sp)
+                            }
                             movie.rating?.let {
                                 Text("•", color = TextMuted)
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
