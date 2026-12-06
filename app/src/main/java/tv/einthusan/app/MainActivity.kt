@@ -1767,12 +1767,14 @@ private fun SearchPage(
                 "Alphabet" -> {
                     Text("Choose a starting letter", color = TextMuted, fontSize = 12.sp)
                     val alphabetChoices = ('A'..'Z').map { it.toString() }
+                    val firstAlphabetRow = alphabetChoices.take(13)
+                    val secondAlphabetRow = alphabetChoices.drop(13)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             val numericalSelected = query == "#"
                             var numericalFocused by remember { mutableStateOf(false) }
                             Box(
-                                Modifier.weight(2f).height(31.dp).clip(RoundedCornerShape(7.dp))
+                                Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
                                     .background(if (numericalSelected) Color(0xFF55B9FF) else Color(0xFF202326))
                                     .border(if (numericalFocused) 2.dp else 1.dp, if (numericalFocused) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
                                     .clickable { alphabetPage = 0; onQuery("#"); onAlphabetical(true) }
@@ -1781,26 +1783,37 @@ private fun SearchPage(
                             ) {
                                 Text("Numerical", color = if (numericalSelected) Color(0xFF07131D) else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(Modifier.weight(16f))
-                        }
-                        alphabetChoices.chunked(18).forEach { rowChoices ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                rowChoices.forEach { letter ->
-                                    val selected = query.equals(letter, true)
-                                    var focused by remember(letter) { mutableStateOf(false) }
-                                    Box(
-                                        Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                            .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
-                                            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
-                                            .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
-                                            .onFocusChanged { focused = it.isFocused }.focusable(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
+                            firstAlphabetRow.forEach { letter ->
+                                val selected = query.equals(letter, true)
+                                var focused by remember(letter) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
+                                        .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                        .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
+                                        .onFocusChanged { focused = it.isFocused }.focusable(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
-                                repeat(18 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
                             }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            secondAlphabetRow.forEach { letter ->
+                                val selected = query.equals(letter, true)
+                                var focused by remember(letter) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
+                                        .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                        .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
+                                        .onFocusChanged { focused = it.isFocused }.focusable(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            repeat(13 - secondAlphabetRow.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
