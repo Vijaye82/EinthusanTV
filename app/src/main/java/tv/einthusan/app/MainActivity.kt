@@ -1905,7 +1905,7 @@ private fun QualityPlayButton(
     var focused by remember { mutableStateOf(false) }
     Button(
         onClick = onClick,
-        modifier = modifier.height(58.dp).width(132.dp)
+        modifier = modifier.height(44.dp).width(112.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged {
@@ -1919,7 +1919,7 @@ private fun QualityPlayButton(
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QualityBadge(isUhd = isUhd, modifier = Modifier.height(43.dp), large = true,
+            QualityBadge(isUhd = isUhd, modifier = Modifier.height(30.dp), large = false,
                 contentDescription = contentDescription)
             Text("▶  $label", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
@@ -2055,23 +2055,23 @@ private fun MovieDetails(
                 }
             }
             Row(
-                Modifier.fillMaxWidth().height(405.dp),
-                horizontalArrangement = Arrangement.spacedBy(30.dp),
+                Modifier.fillMaxWidth().height(365.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 PosterArtwork(
                     artworkMovie,
-                    Modifier.width(270.dp).height(405.dp),
+                    Modifier.width(244.dp).height(365.dp),
                     contentScale = ContentScale.Fit
                 )
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).height(365.dp)) {
                     // The trailer flexes into whatever vertical space remains after the
                     // complete synopsis and the fixed action buttons have been measured.
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1f).fillMaxWidth()
-                                .widthIn(max = 520.dp)
+                            Modifier.weight(1f, fill = false).fillMaxWidth()
                                 .aspectRatio(16f / 9f)
+                                .widthIn(max = 520.dp)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -2102,14 +2102,14 @@ private fun MovieDetails(
                         Spacer(Modifier.height(5.dp))
                         Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
-                        SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
+                    Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        SecondaryButton("Back", onBack, compact = true, focusRequester = backFocus, modifier = Modifier.width(92.dp).height(44.dp))
                         QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
                         if (uhdAvailable == true) {
                             QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
                         }
-                        SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(132.dp).height(58.dp))
+                        SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, compact = true, focusRequester = saveFocus, modifier = Modifier.width(108.dp).height(44.dp))
                     }
                 }
             }
