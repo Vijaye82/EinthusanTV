@@ -2198,7 +2198,7 @@ private fun MovieDetails(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
-                    SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(132.dp).height(58.dp))
+                    SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
                     if (uhdAvailable == true) {
                         QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
