@@ -41,6 +41,27 @@ class EinthusanAccountRepository(
 
     private val appContext = context.applicationContext
     private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
+
+    // Diagnostics deliberately record cookie metadata only: never cookie values, passwords or page contents.
+    private fun recordSessionDiagnostic(message: String) {
+        runCatching {
+            val file = java.io.File(appContext.filesDir, "account-session-diagnostics.txt")
+            synchronized(this) {
+                if (file.exists() && file.length() > 24_000L) {
+                    file.writeText(file.readText().takeLast(16_000))
+                }
+                file.appendText("${System.currentTimeMillis()} ${message.take(500)}\\n")
+            }
+        }
+    }
+
+    private fun cookieSummary(): String {
+        val now = System.currentTimeMillis()
+        return cookies.cookieStore.cookies.joinToString(";") { cookie ->
+            val expiry = if (cookie.maxAge < 0L) "session" else "${cookie.maxAge}s"
+            "${cookie.name}@${cookie.domain ?: "?"} path=${cookie.path ?: "/"} expiry=$expiry expired=${cookie.hasExpired()}"
+        }.take(1200).ifBlank { "none" }
+    }
     private val sessionPrefs by lazy {
         val masterKey = MasterKey.Builder(appContext)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -85,6 +106,7 @@ class EinthusanAccountRepository(
             .putString("cookies", array.toString())
             .putString("display_name", signedInName.orEmpty())
             .apply()
+        recordSessionDiagnostic("cookies persisted count=${cookies.cookieStore.cookies.size} summary=${cookieSummary()}")
     }
 
     private fun restoreCookies() {
@@ -117,18 +139,26 @@ class EinthusanAccountRepository(
                 }
             }
             signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
+            recordSessionDiagnostic("restore complete storedCount=${array.length()} restoredCount=${cookies.cookieStore.cookies.size} signedIn=$signedIn summary=${cookieSummary()}")
         }.onFailure {
             // A damaged/stale preference must not crash app startup or silently wipe the session.
             signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
+            recordSessionDiagnostic("restore failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} restoredCount=${cookies.cookieStore.cookies.size} signedIn=$signedIn")
         }
     }
 
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
-        if (!signedIn) return@withContext AccountState.SignedOut
+        if (!signedIn) {
+            recordSessionDiagnostic("account check signed out before request; cookies=${cookieSummary()}")
+            return@withContext AccountState.SignedOut
+        }
         runCatching {
             val accountPage = request("GET", "/account/?lang=tamil", "$baseUrl/")
-            val looksSignedIn = accountPage.contains("profile", true) ||
-                accountPage.contains("logout", true) || accountPage.contains("sign out", true)
+            val hasProfile = accountPage.contains("profile", true)
+            val hasLogout = accountPage.contains("logout", true)
+            val hasSignOut = accountPage.contains("sign out", true)
+            val looksSignedIn = hasProfile || hasLogout || hasSignOut
+            recordSessionDiagnostic("account page markers profile=$hasProfile logout=$hasLogout signOut=$hasSignOut cookies=${cookieSummary()}")
             if (!looksSignedIn) {
                 // Einthusan may return a challenge, maintenance page or changed account markup.
                 // Do not erase a valid saved session based on an inconclusive HTML response.
@@ -472,6 +502,7 @@ class EinthusanAccountRepository(
         }
 
     override suspend fun signOut() = withContext(Dispatchers.IO) {
+        recordSessionDiagnostic("explicit sign out requested")
         signedIn = false
         signedInName = null
         cookies.cookieStore.removeAll()
@@ -512,6 +543,9 @@ class EinthusanAccountRepository(
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             cookies.put(url.toURI(), connection.headerFields)
+            if (path.startsWith("/account/") || path.startsWith("/login/") || path.startsWith("/ajax/login/")) {
+                recordSessionDiagnostic("HTTP $method ${url.path} status=$status finalPath=${connection.url.path} cookiesAfterResponse=${cookieSummary()}")
+            }
             persistCookies()
             val stream = if (status in 200..299 || status in 300..399) connection.inputStream else connection.errorStream
             return stream?.bufferedReader()?.use { it.readText() }.orEmpty()
