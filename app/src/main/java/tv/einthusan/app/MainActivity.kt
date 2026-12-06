@@ -2387,7 +2387,7 @@ private fun MovieDetails(
                             Modifier.weight(1.6f).fillMaxHeight()
                                 .widthIn(max = 420.dp)
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                                .border(1.dp, Color.White.copy(alpha = 0.35f)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (trailerId != null) {
