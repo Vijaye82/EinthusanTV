@@ -1,5 +1,12 @@
 # Current handover — 6 December 2026
 
+## Einthusan session diagnostics — 6 December 2026
+- User confirmed the Settings account action changes to "Sign in" when the issue occurs. This corresponds to the app's `AccountState.SignedOut` path, not merely an inconclusive account-page verification warning.
+- Added bounded app-private `account-session-diagnostics.txt` logging for cookie restore/persist summaries, cookie names/domains/paths/expiry metadata (never values), account-page marker outcomes, relevant HTTP status/final path, and explicit sign-out events.
+- Diagnostics do not log passwords, cookie values, account page contents, or request bodies. They are local to the app and bounded to avoid unbounded file growth.
+- Source commit: `9a9c5b9dd30544ff356e21f543e13178a5885ed6`. Android build verification pending.
+- Next step after user tests this build: if sign-out recurs, retrieve the local diagnostic file through a suitable in-app sharing/export action or add a safe export path, then distinguish local cookie loss/expiry from server-side invalidation.
+
 ## Home catalogue cache — 6 December 2026
 - Home now restores up to 350 cached catalogue entries from app-private SharedPreferences before the network refresh, allowing the existing Home shelves to populate immediately after launch.
 - A successful fresh catalogue load replaces the in-memory list and refreshes the local cache. Cache lifetime is seven days; failed network refreshes leave the saved shelf content visible.
