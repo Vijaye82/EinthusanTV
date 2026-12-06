@@ -2141,7 +2141,7 @@ private fun MovieDetails(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(0.78f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2158,8 +2158,8 @@ private fun MovieDetails(
                     }
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1f).fillMaxHeight()
-                                .widthIn(max = 320.dp)
+                            Modifier.weight(1.32f).fillMaxHeight()
+                                .widthIn(max = 420.dp)
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
@@ -2178,6 +2178,9 @@ private fun MovieDetails(
                         }
                     }
                 }
+                // Add a deliberate two-line breathing gap below the trailer/title row
+                // so the synopsis sits lower and the preview has more visual presence.
+                Spacer(Modifier.height(40.dp))
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
