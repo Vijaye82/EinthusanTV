@@ -16,6 +16,12 @@
 - Gap below the trailer/title row reduced from 40dp to 22dp.
 - Physical TV verification of the new sizing is still required; do not claim it is confirmed until the user tests it.
 
+## Latest change — Movie Details label cleanup
+- Removed the Einthusan brand prefix from the small section heading; it now reads **MOVIE DETAILS**.
+- Suppressed the generic `Cinema` category from the language/year metadata row, while preserving meaningful genres and ratings.
+- Source commit: `3782e65215308321eb20ee8c759d2d792fb29946`.
+- Android TV build and physical TV verification pending.
+
 ## User guardrails
 - Never merge into `main` without explicit permission.
 - Do not modify the existing working app updater.
