@@ -2130,16 +2130,16 @@ private fun MovieDetails(
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 val trailerBandHeight = when {
-                    movie.description.length > 420 -> 116.dp
-                    movie.description.length > 260 -> 132.dp
-                    else -> 150.dp
+                    movie.description.length > 420 -> 160.dp
+                    movie.description.length > 260 -> 175.dp
+                    else -> 190.dp
                 }
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(0.78f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(0.68f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("EINTHUSAN  •  MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2156,7 +2156,7 @@ private fun MovieDetails(
                     }
                     if (!trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.32f).fillMaxHeight()
+                            Modifier.weight(1.6f).fillMaxHeight()
                                 .widthIn(max = 420.dp)
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
@@ -2178,7 +2178,7 @@ private fun MovieDetails(
                 }
                 // Add a deliberate two-line breathing gap below the trailer/title row
                 // so the synopsis sits lower and the preview has more visual presence.
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(22.dp))
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -2201,7 +2201,7 @@ private fun MovieDetails(
                     if (uhdAvailable == true) {
                         QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
                     }
-                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(132.dp).height(58.dp))
+                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
             }
         }
