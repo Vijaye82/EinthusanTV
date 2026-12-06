@@ -1,3 +1,10 @@
+## Alphabet search improvements — 6 December 2026
+- Reworked Search > Alphabet to show digits 0–9 first, followed by A–Z, in two compact rows of 18 selectable characters. This keeps the complete selector visible without horizontal scrolling.
+- Selecting a character filters results to titles that begin with that character and resets pagination.
+- Alphabet results are shown 20 movies at a time in the existing scrollable poster grid, with Previous / Next page controls and a page counter.
+- Entering Alphabet clears any previous search term so the selected initial is applied cleanly.
+- Source commit: `8cd17fa19743a1e0284dfbadbd4e9e53fb6d6aa8`. Android build verification pending; physical TV remote testing is still required.
+
 # Current handover — 6 December 2026
 
 ## Einthusan session diagnostics — 6 December 2026
