@@ -1,3 +1,9 @@
+## Website-backed search and A–Z catalogue — 6 December 2026
+- Replaced the limited Stremio search source for title searches and A–Z selections with the public Einthusan website results pages, following the current EinTamil Kodi add-on's approach.
+- Search uses `/movie/results/?lang=<language>&query=<term>`; A–Z uses `find=Alphabets&alpha=<letter>`; Numerical uses `find=Numbers`.
+- The Android repository extracts movie ID, title, poster and synopsis, then follows the site's published next-page link (bounded to 20 pages / 120 titles per language per request). Home and non-search discovery continue using the existing Stremio feed; updater and playback code are untouched.
+- This is the first implementation pass. Android build and live TV runtime validation are pending; verify the live HTML card parser and page navigation before describing website parity as complete.
+
 ## Latest fixes requested from TV diagnostics — 6 December 2026
 - Featured synopsis: removed the fade and horizontal translation entirely. The copy stays stationary and fully opaque while its width naturally reflows with the animated details column; adjusted type size/line spacing and allowed up to seven lines before a clean ellipsis. No YouTube player, trailer frame, or playback lifecycle code changed.
 - Sign-in diagnostics: corrected report line breaks so events display as separate lines rather than literal `\\n` text. Added explicit account-check begin, result, confirmation, inconclusive, and exception events, including response length and safe cookie metadata only. No passwords, cookie values, page contents, or request bodies are recorded.
