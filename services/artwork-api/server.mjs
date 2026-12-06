@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { isConfidentMovieMatch } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
@@ -166,25 +167,33 @@ async function searchMovie(item) {
   const ranked = results
     .filter((movie) => movie && (movie.poster_path || movie.backdrop_path))
     .map((movie) => {
-      const releaseYear = Number(String(movie.release_date ?? "").slice(0, 4)) || null;
       const similarity = Math.max(
         titleSimilarity(String(movie.title ?? ""), title),
         titleSimilarity(String(movie.original_title ?? ""), title),
       );
-      const titleMatch = similarity >= 0.82;
-      const yearMatch = !wantedYear || !releaseYear || releaseYear === wantedYear;
-      return { movie, similarity, score: (titleMatch ? 4 : 0) + (yearMatch ? 2 : 0) + (movie.poster_path ? 1 : 0) };
+      const accepted = isConfidentMovieMatch(movie, {
+        similarity,
+        year: wantedYear,
+        language: item.language,
+      });
+      return { movie, similarity, accepted };
     })
-    .sort((a, b) => b.score - a.score);
+    // Reject uncertain results before ranking. A wrong-language or wrong-year
+    // title collision must never win merely because it has a poster.
+    .filter((candidate) => candidate.accepted)
+    .sort((a, b) =>
+      (Number(Boolean(b.movie.poster_path)) - Number(Boolean(a.movie.poster_path))) ||
+      (b.similarity - a.similarity)
+    );
 
   const best = ranked[0];
-  const match = best && best.similarity >= 0.82 && (!wantedYear || !Number(String(best.movie.release_date ?? "").slice(0, 4)) || Number(String(best.movie.release_date ?? "").slice(0, 4)) === wantedYear) ? best.movie : undefined;
+  const match = best?.movie;
   console.info("TMDB artwork search", JSON.stringify({
     title, year: year ?? null, requestedLocale: language, searches: searchDiagnostics,
     imageCandidates: ranked.length,
     topCandidates: ranked.slice(0, 3).map(({ movie, score, similarity }) => ({
       title: movie.title, originalTitle: movie.original_title,
-      releaseDate: movie.release_date, score, titleSimilarity: Number(similarity.toFixed(3)),
+      releaseDate: movie.release_date, originalLanguage: movie.original_language, titleSimilarity: Number(similarity.toFixed(3)),
       hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path),
     })),
     matched: Boolean(match),
