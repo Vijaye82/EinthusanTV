@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { isConfidentMovieMatch } from "./match-policy.mjs";
+
+const haikuTamil2026 = {
+  title: "Haiku",
+  original_title: "Haiku",
+  release_date: "2026-10-23",
+  original_language: "ta",
+  poster_path: "/haiku-poster.jpg",
+};
+
+test("accepts exact title, year and Tamil original-language match", () => {
+  assert.equal(isConfidentMovieMatch(haikuTamil2026, {
+    similarity: 1, year: 2026, language: "Tamil",
+  }), true);
+});
+
+test("rejects same-title film with a different original language", () => {
+  assert.equal(isConfidentMovieMatch({
+    ...haikuTamil2026, original_language: "en",
+  }, { similarity: 1, year: 2026, language: "Tamil" }), false);
+});
+
+test("rejects same-title film from a different year", () => {
+  assert.equal(isConfidentMovieMatch({
+    ...haikuTamil2026, release_date: "2020-01-01",
+  }, { similarity: 1, year: 2026, language: "Tamil" }), false);
+});
+
+test("rejects candidates with no release year when catalogue year is known", () => {
+  assert.equal(isConfidentMovieMatch({
+    ...haikuTamil2026, release_date: "",
+  }, { similarity: 1, year: 2026, language: "Tamil" }), false);
+});
+
+test("rejects candidates whose title similarity is below the stricter threshold", () => {
+  assert.equal(isConfidentMovieMatch(haikuTamil2026, {
+    similarity: 0.89, year: 2026, language: "Tamil",
+  }), false);
+});
+
+test("still allows a strong match when the catalogue has no year", () => {
+  assert.equal(isConfidentMovieMatch(haikuTamil2026, {
+    similarity: 1, year: null, language: "Tamil",
+  }), true);
+});
