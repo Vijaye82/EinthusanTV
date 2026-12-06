@@ -1,3 +1,8 @@
+## Build #548 compile fix — 6 December 2026
+- Build #548 failed at Kotlin compilation because the synopsis transition refinement referenced `FastOutSlowInEasing` and `animateContentSize` without importing them.
+- Added the two missing Compose imports. No UI logic or playback behaviour changed in this correction.
+- Fix commit: `a95694e25ea31aede8429dd811660759c1c472c7`. New Android build verification pending.
+
 ## Featured synopsis / trailer transition refinement — 6 December 2026
 - Clarified from user feedback that the visual issue is the synopsis transition as the featured trailer appears/disappears, not the banner artwork corners.
 - Refined only the synopsis transition: use a 900ms FastOutSlowIn easing, animate the synopsis container's content size as the text column changes width, glide the text 42dp toward the right while fading it by 42%, and reverse the same motion when the trailer leaves.
