@@ -2494,7 +2494,10 @@ private fun SettingsPage(
                             RoundedCornerShape(8.dp)
                         )
                         .clickable { selectedSection = section }
-                        .onFocusChanged { focused = it.isFocused }
+                        .onFocusChanged {
+                            focused = it.isFocused
+                            if (it.isFocused) selectedSection = section
+                        }
                         .focusable(),
                     contentAlignment = Alignment.CenterStart
                 ) {
