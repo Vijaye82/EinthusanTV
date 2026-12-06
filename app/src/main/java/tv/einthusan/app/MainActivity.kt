@@ -1178,6 +1178,29 @@ private fun EinthusanTvApp() {
                             onHome = { page = "HOME" },
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
+                            onShareAccountDiagnostics = {
+                                val diagnosticFile = File(context.filesDir, "account-session-diagnostics.txt")
+                                if (diagnosticFile.exists() && diagnosticFile.length() > 0L) {
+                                    runCatching {
+                                        val diagnosticUri = FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            diagnosticFile
+                                        )
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_STREAM, diagnosticUri)
+                                            putExtra(Intent.EXTRA_SUBJECT, "EinthusanTV sign-in diagnostics")
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Share sign-in diagnostics"))
+                                    }.onFailure {
+                                        android.widget.Toast.makeText(context, "Could not open sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                } else {
+                                    android.widget.Toast.makeText(context, "No sign-in diagnostic events recorded yet. Use the app, then try again.", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
                             onClearTemporaryFiles = {
                                 context.cacheDir.listFiles()?.filter {
                                     it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
@@ -2348,6 +2371,7 @@ private fun SettingsPage(
     onHome: () -> Unit,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
+    onShareAccountDiagnostics: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
@@ -2407,6 +2431,9 @@ private fun SettingsPage(
                     )
                     if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn)
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
+                    Spacer(Modifier.height(8.dp))
+                    Text("If your app signs you out unexpectedly, share this small technical report so we can investigate. It contains cookie names and expiry details, but never passwords or cookie values.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    SecondaryButton("Share sign-in diagnostics", onShareAccountDiagnostics)
                 }
                 "Language" -> {
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
