@@ -48,13 +48,16 @@ class EinthusanCatalogRepository(
         try {
             val selectedLanguages = query.language?.let { listOf(it.lowercase()) } ?: languages
             val searchTerm = query.search?.trim().orEmpty()
+            val alphabet = query.alphabet?.trim()?.uppercase()
             val movies = coroutineScope {
                 selectedLanguages.map { language ->
                     async(Dispatchers.IO) {
-                        val encoded = URLEncoder.encode(searchTerm, "UTF-8")
-                        val suffix = if (searchTerm.isNotBlank()) "?search=$encoded" else ""
-                        requestAllMetas("/$language/catalog/movie/$language.json$suffix")
-                            .mapNotNull { it.toMovie(language) }
+                        if (searchTerm.isNotBlank() || alphabet != null) {
+                            requestWebsiteResults(language, searchTerm, alphabet)
+                        } else {
+                            requestAllMetas("/$language/catalog/movie/$language.json")
+                                .mapNotNull { it.toMovie(language) }
+                        }
                     }
                 }.awaitAll().flatten()
             }.distinctBy { it.id }.filter { movie ->
@@ -73,6 +76,104 @@ class EinthusanCatalogRepository(
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
         }
     }
+
+    /**
+     * Search and A–Z browsing follow the same public results pages as the Einthusan Kodi
+     * add-on. The Stremio feed is intentionally retained for Home and non-search discovery,
+     * because it is a recently-added feed rather than the complete website archive.
+     */
+    private fun requestWebsiteResults(language: String, searchTerm: String, alphabet: String?): List<Movie> {
+        val base = "https://einthusan.tv/movie/results/"
+        val firstQuery = buildList {
+            add("lang=${URLEncoder.encode(language, "UTF-8")}")
+            when {
+                alphabet == "#" -> add("find=Numbers")
+                alphabet != null -> {
+                    add("find=Alphabets")
+                    add("alpha=${URLEncoder.encode(alphabet, "UTF-8")}")
+                }
+                searchTerm.isNotBlank() -> add("query=${URLEncoder.encode(searchTerm, "UTF-8")}")
+            }
+        }.joinToString("&")
+        var nextUrl: String? = "$base?$firstQuery"
+        val found = linkedMapOf<String, Movie>()
+
+        // Kodi exposes the next-page link rather than attempting an unbounded catalogue crawl.
+        // Fetch enough adjacent pages to fill the TV results grid while keeping requests bounded.
+        repeat(20) {
+            val pageUrl = nextUrl ?: return found.values.toList()
+            val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            }
+            val html = try {
+                val status = connection.responseCode
+                if (status !in 200..299) throw IllegalStateException("Einthusan search HTTP $status")
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+
+            val cardPattern = Regex(
+                """<div class="block1">.*?href="[^"]*watch/([^/"]+)/\?lang=([^"]+)".*?<img[^>]+src="([^"]+)".*?<h3>(.*?)</h3>.*?<i class([^>]*)>.*?<p class="[^"]*synopsis">(.*?)</p>""",
+                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+            )
+            cardPattern.findAll(html).forEach { match ->
+                val movieId = match.groupValues[1]
+                val movieLanguage = match.groupValues[2].ifBlank { language }
+                val title = cleanWebsiteText(match.groupValues[4])
+                if (movieId.isNotBlank() && title.isNotBlank()) {
+                    val rawPoster = cleanWebsiteText(match.groupValues[3])
+                    val poster = when {
+                        rawPoster.startsWith("//") -> "https:$rawPoster"
+                        rawPoster.startsWith("/") -> "https://einthusan.tv$rawPoster"
+                        rawPoster.startsWith("http") -> rawPoster
+                        else -> null
+                    }
+                    val synopsis = cleanWebsiteText(match.groupValues[6]).takeIf { it.isNotBlank() }
+                    val id = "einthusan_${movieLanguage}_$movieId"
+                    found.putIfAbsent(id, Movie(
+                        id = id,
+                        einthusanId = movieId,
+                        title = title,
+                        language = movieLanguage.replaceFirstChar { it.uppercase() },
+                        year = null,
+                        synopsis = synopsis,
+                        posterUrl = poster,
+                        languageVerified = false
+                    ))
+                }
+            }
+
+            val nextMatches = Regex(
+                """data-disabled="([^"]*)"\s+href="([^"]+)"""",
+                RegexOption.IGNORE_CASE
+            ).findAll(html).toList()
+            val next = nextMatches.lastOrNull()?.takeIf { it.groupValues[1] != "true" }?.groupValues?.get(2)
+                ?.replace("&amp;", "&")
+            nextUrl = when {
+                next.isNullOrBlank() -> null
+                next.startsWith("http") -> next
+                next.startsWith("/") -> "https://einthusan.tv$next"
+                else -> "https://einthusan.tv/$next"
+            }
+            if (found.size >= 120 || nextUrl == null) return found.values.toList()
+        }
+        return found.values.toList()
+    }
+
+    private fun cleanWebsiteText(value: String): String = value
+        .replace(Regex("<[^>]+>"), " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 
 
     /**
