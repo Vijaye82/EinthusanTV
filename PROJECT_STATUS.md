@@ -1,3 +1,29 @@
+# Current handover — 6 December 2026
+
+## Active development checkpoint
+- Repository: https://github.com/Vijaye82/EinthusanTV
+- Active branch: `feature/live-artwork-service`
+- Latest commit: `042385fc7c0b26471533e07735bcae446aebf402` — **Polish movie details trailer and action button sizing**
+- Previous confirmed successful build: Preview 522, run https://github.com/Vijaye82/EinthusanTV/actions/runs/47593354348
+- Preview 523 is building from the latest commit: https://github.com/Vijaye82/EinthusanTV/actions/runs/47594410137
+- User confirms that featured Tamil selection / landscape artwork and YouTube trailer fixes (handover items 1 and 2) are DONE. Do not repeat that work unless a new issue is reported.
+
+## Latest change — Movie Details layout polish
+- Back, Play and My List actions now use matching 112dp × 44dp dimensions.
+- Trailer band height increased to 160dp / 175dp / 190dp based on synopsis length.
+- Trailer column receives more horizontal weight; title/details column slightly reduced.
+- Gap below the trailer/title row reduced from 40dp to 22dp.
+- Physical TV verification of the new sizing is still required; do not claim it is confirmed until the user tests it.
+
+## User guardrails
+- Never merge into `main` without explicit permission.
+- Do not modify the existing working app updater.
+- Work only on `feature/live-artwork-service`.
+- Build success confirms compilation and packaging, not physical Fire TV / Google TV behaviour.
+- User prefers simple, nontechnical instructions and expects the assistant to make repository changes, commits and build checks.
+
+---
+
 ## User-approved Home navigation baseline — 4 December 2026 (checkpoint)
 - **Treat this as the known-good baseline and first revert point** for future Home-screen navigation/layout work.
 - Branch: `feature/live-artwork-service`
