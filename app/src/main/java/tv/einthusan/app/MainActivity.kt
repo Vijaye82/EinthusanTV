@@ -1584,7 +1584,7 @@ private fun SearchPage(
                 "Alphabet" -> {
                     Text("Choose a starting letter", color = TextMuted, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ("0".."9").forEach { letter -> ChoiceChip(letter, query.equals(letter, true), { onQuery(letter); onAlphabetical(true) }) }
+                        ('0'..'9').forEach { letter -> ChoiceChip(letter.toString(), query.equals(letter.toString(), true), { onQuery(letter.toString()); onAlphabetical(true) }) }
                         ('A'..'Z').forEach { letter -> ChoiceChip(letter.toString(), query.equals(letter.toString(), true), { onQuery(letter.toString()); onAlphabetical(true) }) }
                     }
                 }
