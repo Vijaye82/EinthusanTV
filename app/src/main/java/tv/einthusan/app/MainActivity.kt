@@ -1478,12 +1478,12 @@ private fun FeaturedHero(
                 movie.description,
                 color = Color.White.copy(alpha = 0.90f),
                 fontSize = 12.sp,
-                // Give the featured synopsis more room. The inline trailer narrows
-                // the copy column, so keep a smaller safe line count in that state;
-                // More Info continues to expose the complete, scrollable synopsis.
-                maxLines = if (trailerVisible) 5 else 6,
+                // Keep the synopsis visible above the actions; the actions are anchored
+                // at the bottom of the hero so they don't consume the copy area.
+                maxLines = if (trailerVisible) 8 else 9,
                 lineHeight = 16.sp
             )
+            Spacer(Modifier.weight(1f))
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier) {
                     PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
