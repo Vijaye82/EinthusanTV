@@ -195,7 +195,7 @@ async function searchMovie(item) {
   const [backdropPath, trailerId] = match
     ? await Promise.all([
       findMovieStill(match.id, match.backdrop_path),
-      findMovieTrailer(match.id, item.language),
+      item.includeTrailer ? findMovieTrailer(match.id, item.language) : Promise.resolve(null),
     ])
     : [null, null];
   return {
@@ -210,7 +210,7 @@ async function searchMovie(item) {
 }
 
 async function cachedLookup(item) {
-  const key = [item.title, item.year ?? "", item.language ?? ""].join("|").toLocaleLowerCase();
+  const key = [item.title, item.year ?? "", item.language ?? "", item.includeTrailer ? "trailer" : "artwork"].join("|").toLocaleLowerCase();
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return { ...hit.value, id: item.id };
   if (inFlight.has(key)) return { ...(await inFlight.get(key)), id: item.id };
@@ -312,6 +312,7 @@ const server = createServer(async (request, response) => {
     title: (url.searchParams.get("title") ?? "").slice(0, 160),
     year: url.searchParams.get("year"),
     language: url.searchParams.get("language"),
+    includeTrailer: url.searchParams.get("includeTrailer") !== "false",
   };
   if (!item.id || !item.title.trim()) {
     return sendJson(response, 400, { error: "Both id and title query parameters are required." });
