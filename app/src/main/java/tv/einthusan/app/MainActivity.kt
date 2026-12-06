@@ -1520,7 +1520,7 @@ private fun SearchPage(
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit
 ) {
     val activeFilters = listOf(query.isNotBlank(), actor.isNotBlank(), director.isNotBlank(), genre != "All", year != "All", alphabetical).count { it }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF0B0D0D), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp)).padding(16.dp),
