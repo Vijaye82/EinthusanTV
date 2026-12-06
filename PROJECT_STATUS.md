@@ -1,3 +1,8 @@
+## Settings panel top spacing — 6 December 2026
+- Increased the Settings content area's top inset from 10dp to 18dp while retaining the compact left navigation and wider right content panel.
+- This gives both rounded panel borders additional breathing room below the top navigation so their upper corners are not visually clipped. Menu sizing and Settings actions are unchanged.
+- Source commit: `0c7eb6308145ed6c367da39cf88b5b20f30f1ca9`. Android build verification pending; inspect the updated page on the TV for the border/corner result.
+
 ## Settings navigation layout — 6 December 2026
 - Reduced the left Settings navigation panel's padding, heading size and gaps, and replaced the tall menu buttons with compact 38dp focusable options.
 - All seven Settings sections plus Back to Home are intended to fit in the sidebar without vertical scrolling. The content panel now receives 70% of the available width, keeping the selected section visible alongside the menu.
