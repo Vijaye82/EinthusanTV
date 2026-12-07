@@ -206,7 +206,7 @@ class EinthusanAccountRepository(
         val decoded = Html.fromHtml(raw.orEmpty(), Html.FROM_HTML_MODE_LEGACY).toString()
         val cleaned = decoded.filter { character ->
             character.isLetterOrDigit() || character.isWhitespace() || character in setOf(' ', '-', '\'', '.', '_')
-        }.replace(Regex("\\s+"), " ").trim()
+        }.replace(Regex("\s+"), " ").trim()
         return cleaned.takeIf { it.isNotBlank() }?.take(80)
     }
 
@@ -215,7 +215,7 @@ class EinthusanAccountRepository(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
                 .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
             Html.FROM_HTML_MODE_LEGACY
-        ).toString().replace(Regex("\\s+"), " ").trim()
+        ).toString().replace(Regex("\s+"), " ").trim()
         // Einthusan currently presents registration as a relative age, not an exact date.
         val value = Regex(
             """(?i)\bRegistration\b\s*:?\s*(.+?)(?=\s+Payment History\b|$)"""
@@ -229,12 +229,12 @@ class EinthusanAccountRepository(
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
 
         fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
-            .toString().replace(Regex("\\s+"), " ").trim()
+            .toString().replace(Regex("\s+"), " ").trim()
 
         // First try the site's table layout, accepting either td or th cells.
-        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
+        val rows = Regex("(?is)<tr\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
         val membershipRows = rows.mapNotNull { row ->
-            val cells = Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row)
+            val cells = Regex("(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>").findAll(row)
                 .map { clean(it.groupValues[1]) }.toList()
             if (cells.size < 2 || cells.none {
                     it.contains("premium", true) || it.contains("subscription", true)
@@ -247,7 +247,7 @@ class EinthusanAccountRepository(
         // blocks. In that layout, read the expiry text following the Premium row.
         val visibleText = clean(withoutScripts)
         val relativeExpiry = Regex(
-            """(?i)(?:premium|subscription)[^.;]{0,220}?\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
+            """(?i)(?:premium|subscription)[^.;]{0,220}?\b(in\s+\\d+\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
         ).find(visibleText)?.groupValues?.getOrNull(1)
         if (!relativeExpiry.isNullOrBlank()) return formatMembershipExpiry(relativeExpiry)
 
@@ -255,7 +255,7 @@ class EinthusanAccountRepository(
         // the payment-history heading, without inventing a calendar date.
         val history = visibleText.substringAfter("Payment History", "")
         val expiry = Regex(
-            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|lifetime)\\b"""
+            """(?i)\b(in\s+\\d+\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|lifetime)\b"""
         ).find(history)?.value
         return expiry?.let(::formatMembershipExpiry)
     }
@@ -276,7 +276,7 @@ class EinthusanAccountRepository(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
                 .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
             Html.FROM_HTML_MODE_LEGACY
-        ).toString().replace(Regex("\\s+"), " ").trim()
+        ).toString().replace(Regex("\s+"), " ").trim()
         val datePattern = """([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"""
         val patterns = listOf(
             Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern"""),
