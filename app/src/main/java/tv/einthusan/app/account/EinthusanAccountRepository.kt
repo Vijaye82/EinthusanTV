@@ -229,7 +229,7 @@ class EinthusanAccountRepository(
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
 
         fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
-            .toString().replace(Regex("\s+"), " ").trim()
+            .toString().replace(Regex("\\s+"), " ").trim()
 
         // First try the site's table layout, accepting either td or th cells.
         val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
@@ -278,7 +278,7 @@ class EinthusanAccountRepository(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
                 .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
             Html.FROM_HTML_MODE_LEGACY
-        ).toString().replace(Regex("\s+"), " ").trim()
+        ).toString().replace(Regex("\\s+"), " ").trim()
         val datePattern = """([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"""
         val patterns = listOf(
             Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern"""),
