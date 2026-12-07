@@ -2452,6 +2452,11 @@ private fun SettingsPage(
     val backHomeFocus = remember { FocusRequester() }
     val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
+
+    Row(
+        Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Column(
             Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
@@ -2594,6 +2599,7 @@ private fun SettingsPage(
                 }
             }
         }
+    }
     }
 }
 
