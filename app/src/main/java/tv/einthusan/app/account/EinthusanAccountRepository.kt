@@ -223,6 +223,28 @@ class EinthusanAccountRepository(
         return value.takeIf { it.isNotBlank() && it.length <= 60 }?.let { "Registered $it" }
     }
 
+    private fun extractMembershipSubscriptionLabel(html: String): String? {
+        val withoutScripts = html
+            .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+            .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+        fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
+            .toString().replace(Regex("\\s+"), " ").trim()
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts)
+            .map { row ->
+                Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row.groupValues[1])
+                    .map { clean(it.groupValues[1]) }.toList()
+            }.filter { it.isNotEmpty() }.toList()
+        val header = rows.firstOrNull { cells ->
+            cells.any { it.equals("Subscription", true) } && cells.any { it.equals("Expiry", true) }
+        } ?: return null
+        val subscriptionColumn = header.indexOfFirst { it.equals("Subscription", true) }
+        val expiryColumn = header.indexOfFirst { it.equals("Expiry", true) }
+        return rows.asReversed().firstNotNullOfOrNull { cells ->
+            if (cells == header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
+            cells[subscriptionColumn].takeIf { it.isNotBlank() && it.contains("premium", true) }
+        }
+    }
+
     private fun extractMembershipExpiryLabel(html: String): String? {
         val withoutScripts = html
             .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
