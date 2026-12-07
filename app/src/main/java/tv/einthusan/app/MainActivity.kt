@@ -2656,11 +2656,16 @@ private fun SettingsPage(
                         color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                     )
                     if (accountState is AccountState.SignedIn) {
-                        val expiryLabel = accountState.membershipExpiresAtEpochMs?.let { expiry ->
-                            "Membership expires: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
-                        } ?: accountState.membershipExpiryLabel
                         Text(
-                            expiryLabel ?: "Membership expiry: Not shown by Einthusan",
+                            "Subscription: " + (accountState.membershipSubscriptionLabel ?: "Not shown by Einthusan"),
+                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                        )
+                        val expiryLabel = accountState.membershipExpiresAtEpochMs?.let { expiry ->
+                            "Expiry: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
+                        } ?: accountState.membershipExpiryLabel?.removePrefix("Membership ")
+                            ?: "Expiry: Not shown by Einthusan"
+                        Text(
+                            expiryLabel,
                             color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
                         )
                         accountState.registrationLabel?.let { registration ->
