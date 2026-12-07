@@ -2431,8 +2431,6 @@ private fun MovieDetails(
 }
 
 @Composable
-@Composable
-@Composable
 private fun SettingsPage(
     versionName: String,
     languages: List<String>,
