@@ -6,7 +6,7 @@ package tv.einthusan.app.account
 sealed interface AccountState {
     data object SignedOut : AccountState
     data object SigningIn : AccountState
-    data class SignedIn(val displayName: String? = null, val expiresAtEpochMs: Long? = null, val membershipExpiresAtEpochMs: Long? = null) : AccountState
+    data class SignedIn(val displayName: String? = null, val expiresAtEpochMs: Long? = null, val membershipExpiresAtEpochMs: Long? = null, val membershipExpiryLabel: String? = null) : AccountState
     data class Error(val message: String) : AccountState
 }
 
