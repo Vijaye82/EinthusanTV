@@ -2446,14 +2446,12 @@ private fun SettingsPage(
     onClearTemporaryFiles: () -> Unit
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
+    val menuItems = sections + "Back to Home"
     var selectedSection by remember { mutableStateOf("Account") }
-    val leftSectionFocus = remember { sections.associateWith { section -> if (section == "Account") entryFocus else FocusRequester() } }
+    val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
+    val backHomeFocus = remember { FocusRequester() }
+    val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
-
-    Row(
-        Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
         Column(
             Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
@@ -2464,65 +2462,52 @@ private fun SettingsPage(
             Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
             Text("Manage EinthusanTV", color = TextMuted, fontSize = 10.sp, maxLines = 1)
             Spacer(Modifier.height(1.dp))
-            sections.forEach { section ->
-                var focused by remember(section) { mutableStateOf(false) }
+            menuItems.forEach { item ->
+                val isHome = item == "Back to Home"
+                var focused by remember(item) { mutableStateOf(false) }
                 Box(
                     Modifier.fillMaxWidth().height(32.dp)
-                        .focusRequester(leftSectionFocus.getValue(section))
+                        .focusRequester(menuFocus.getValue(item))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            when {
-                                selectedSection == section && focused -> Color(0xFF8BC5FF)
-                                selectedSection == section -> Color(0xFF397FC4)
-                                focused -> Color(0xFF454545)
-                                else -> SurfaceRaised
-                            }
-                        )
-                        .border(
-                            if (focused) 2.dp else 1.dp,
-                            if (focused) Color.White else Color.White.copy(alpha = 0.08f),
-                            RoundedCornerShape(8.dp)
-                        )
+                        .background(if (!isHome && selectedSection == item && focused) Color(0xFF8BC5FF) else SurfaceRaised)
+                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
                         .onFocusChanged {
                             focused = it.isFocused
-                            if (it.isFocused) selectedSection = section
+                            if (it.isFocused && !isHome) selectedSection = item
                         }
                         .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) false
-                            else {
-                                val index = sections.indexOf(section)
+                            if (event.type != KeyEventType.KeyDown) false else {
+                                val index = menuItems.indexOf(item)
                                 when (event.key) {
                                     Key.DirectionUp -> {
-                                        if (index > 0) leftSectionFocus.getValue(sections[index - 1]).requestFocus()
+                                        if (index > 0) menuFocus.getValue(menuItems[index - 1]).requestFocus()
                                         true
                                     }
                                     Key.DirectionDown -> {
-                                        if (index < sections.lastIndex) leftSectionFocus.getValue(sections[index + 1]).requestFocus()
+                                        if (index < menuItems.lastIndex) menuFocus.getValue(menuItems[index + 1]).requestFocus()
                                         true
                                     }
                                     Key.DirectionRight, Key.Enter, Key.DirectionCenter -> {
-                                        rightSectionFocus.getValue(section).requestFocus()
+                                        if (isHome) onHome() else rightSectionFocus.getValue(item).requestFocus()
                                         true
                                     }
                                     else -> false
                                 }
                             }
                         }
-                        .clickable { selectedSection = section },
+                        .clickable { if (isHome) onHome() else selectedSection = item },
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        (if (selectedSection == section) "›  " else "   ") + section,
+                        if (isHome) "   Back to Home" else (if (selectedSection == item) "›  " else "   ") + item,
                         Modifier.padding(horizontal = 9.dp),
-                        color = if (selectedSection == section && focused) Color(0xFF101820) else Color.White,
+                        color = if (!isHome && selectedSection == item && focused) Color(0xFF101820) else Color.White,
                         fontSize = 11.sp,
-                        fontWeight = if (selectedSection == section) FontWeight.Bold else FontWeight.SemiBold,
+                        fontWeight = if (!isHome && selectedSection == item) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            SecondaryButton("Back to Home", onHome, compact = true, modifier = Modifier.fillMaxWidth().height(32.dp))
         }
 
         Column(
