@@ -656,7 +656,7 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query.takeIf { !alphabetical || it.length > 1 }, language, genre, year, alphabetical) {
+    LaunchedEffect(page, query, language, genre, year, alphabetical) {
         if (page == "SEARCH") {
             delay(450)
             searchLoading = true
@@ -1690,6 +1690,13 @@ private fun SearchPage(
     var selectedOption by remember { mutableStateOf<String?>(null) }
     var composerQuery by remember { mutableStateOf("") }
     var alphabetPage by remember(query) { mutableStateOf(0) }
+    val numericalFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(selectedOption) {
+        if (selectedOption == "Alphabet") {
+            delay(100)
+            runCatching { numericalFocusRequester.requestFocus() }
+        }
+    }
     val displayedMovies = remember(movies, selectedOption, alphabetical, query) {
         when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
@@ -1737,7 +1744,7 @@ private fun SearchPage(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF202326))
                                     .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery(""); onAlphabetical(true) } }.focusable(),
+                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }.focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -1771,26 +1778,27 @@ private fun SearchPage(
                             var numericalFocused by remember { mutableStateOf(false) }
                             Box(
                                 Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                    .background(if (numericalSelected) Color(0xFF55B9FF) else Color(0xFF202326))
-                                    .border(if (numericalFocused) 2.dp else 1.dp, if (numericalFocused) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
+                                    .background(if (numericalFocused) Color(0xFFE50914) else if (numericalSelected) Color(0xFF741A25) else Color(0xFF202326))
+                                    .border(if (numericalFocused) 3.dp else 1.dp, if (numericalFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
+                                    .focusRequester(numericalFocusRequester)
                                     .clickable { alphabetPage = 0; onQuery("#"); onAlphabetical(true) }
                                     .onFocusChanged { numericalFocused = it.isFocused }.focusable(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Numerical", color = if (numericalSelected) Color(0xFF07131D) else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Numerical", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             firstAlphabetRow.forEach { letter ->
                                 val selected = query.equals(letter, true)
                                 var focused by remember(letter) { mutableStateOf(false) }
                                 Box(
                                     Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                        .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                        .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
+                                        .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
                                         .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
                                         .onFocusChanged { focused = it.isFocused }.focusable(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(letter, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1800,13 +1808,13 @@ private fun SearchPage(
                                 var focused by remember(letter) { mutableStateOf(false) }
                                 Box(
                                     Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                        .background(if (selected) Color(0xFF55B9FF) else Color(0xFF202326))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                        .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
+                                        .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
                                         .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
                                         .onFocusChanged { focused = it.isFocused }.focusable(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(letter, color = if (selected) Color(0xFF07131D) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(letter, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             repeat(13 - secondAlphabetRow.size) { Spacer(Modifier.weight(1f)) }
