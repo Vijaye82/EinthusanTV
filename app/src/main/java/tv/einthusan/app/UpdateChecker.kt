@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -197,7 +198,7 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
             Text(if (checking) "Checking…" else "Check for updates")
         }
 
-        Text(status)
+        Text(status, color = Color.White)
         available?.let { latest ->
             Button(
                 onClick = {
