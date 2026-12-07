@@ -1,3 +1,9 @@
+## Settings two-pane remote navigation and manual app updates — 7 December 2026
+- Corrected Settings focus behaviour to use explicit two-pane navigation: Up/Down stays in the left section list and updates the selected blue section/right panel; Right moves focus to the first option in the selected panel; Left returns focus to the currently selected left-menu item.
+- Added a Settings > App update action to manually check the latest published release and, when available, download the APK and launch Android's installer. Reuses the existing release lookup, download, FileProvider and pending-install flow; the automatic startup updater is unchanged.
+- Source commits: `da6332ae41cad6a331edf4d2654c7412a24aca1b`, `333ff518048cf4710cd9203835f530a792e3eab9`, and `cd07022337dc37f81f623c4f522fef74203a0ed4`. Android build and physical TV remote validation pending.
+- Build #560 passed for the preceding website-search changes; it does not include these Settings changes.
+
 ## Website-backed search and A–Z catalogue — 6 December 2026
 - Replaced the limited Stremio search source for title searches and A–Z selections with the public Einthusan website results pages, following the current EinTamil Kodi add-on's approach.
 - Search uses `/movie/results/?lang=<language>&query=<term>`; A–Z uses `find=Alphabets&alpha=<letter>`; Numerical uses `find=Numbers`.
