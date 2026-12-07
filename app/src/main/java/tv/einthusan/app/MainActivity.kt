@@ -2574,8 +2574,11 @@ private fun SettingsPage(
                     if (accountState is AccountState.SignedIn) {
                         val expiryLabel = accountState.membershipExpiresAtEpochMs?.let { expiry ->
                             "Membership expires: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
-                        } ?: "Membership expiry: Not shown by Einthusan"
-                        Text(expiryLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        } ?: accountState.membershipExpiryLabel
+                        Text(
+                            expiryLabel ?: "Membership expiry: Not shown by Einthusan",
+                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                        )
                     }
                     Text(
                         when (accountState) {
