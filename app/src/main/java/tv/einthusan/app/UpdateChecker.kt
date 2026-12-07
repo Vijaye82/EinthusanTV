@@ -4,13 +4,19 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -160,6 +166,45 @@ fun resumePendingApkInstall(activity: android.app.Activity) {
 
 
 @Composable
+private fun UpdateSettingsActionButton(
+    label: String,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester,
+    enabled: Boolean = true
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .focusRequester(focusRequester)
+            .graphicsLayer {
+                val emphasis = if (focused) 1.045f else 1f
+                scaleX = emphasis
+                scaleY = emphasis
+                shadowElevation = if (focused) 18f else 0f
+                clip = false
+            }
+            .border(
+                width = if (focused) 3.dp else 1.dp,
+                color = if (focused) Color.White else Color(0xFF777777),
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused },
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (focused) Color(0xFFFF303B) else Color(0xFFE50914),
+            contentColor = Color.White,
+            disabledContainerColor = Color(0xFF484848),
+            disabledContentColor = Color.White.copy(alpha = 0.7f)
+        )
+    ) {
+        Text(label, color = Color.White)
+    }
+}
+
+@Composable
 fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -180,7 +225,8 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(
+        UpdateSettingsActionButton(
+            label = if (checking) "Checking…" else "Check for updates",
             onClick = {
                 checking = true
                 available = null
@@ -203,14 +249,13 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                 }
             },
             enabled = !checking && !downloading,
-            modifier = Modifier.focusRequester(focusRequester)
-        ) {
-            Text(if (checking) "Checking…" else "Check for updates")
-        }
+            focusRequester = focusRequester
+        )
 
         Text(status, color = Color.White)
         available?.let { latest ->
-            Button(
+            UpdateSettingsActionButton(
+                label = if (downloading) "Downloading…" else "Download and install",
                 onClick = {
                     downloading = true
                     errorMessage = null
@@ -231,10 +276,8 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                     }
                 },
                 enabled = !downloading && !checking,
-                modifier = Modifier.focusRequester(downloadFocusRequester)
-            ) {
-                Text(if (downloading) "Downloading…" else "Download and install")
-            }
+                focusRequester = downloadFocusRequester
+            )
         }
         errorMessage?.let { Text(it) }
     }
