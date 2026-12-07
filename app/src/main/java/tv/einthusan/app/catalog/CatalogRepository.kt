@@ -1,5 +1,7 @@
 package tv.einthusan.app.catalog
 
+import android.util.Log
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -133,6 +135,7 @@ class EinthusanCatalogRepository(
 
         val firstPage = fetchWebsitePage(base, firstQuery, 1, language)
         val pageCount = firstPage.pageCount
+        Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount firstPageMovies=${firstPage.movies.size}")
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
         onPartialResults(found.values.toList())
@@ -151,6 +154,7 @@ class EinthusanCatalogRepository(
                     semaphore.withPermit {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         val page = fetchWebsitePage(base, firstQuery, pageNumber, language)
+                        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber parsedMovies=${page.movies.size}")
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         completedPages.send(page.movies)
                     }
@@ -213,9 +217,10 @@ class EinthusanCatalogRepository(
             (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
         } else 1
 
-        val movies = document.select("a[href]").filter {
+        val watchAnchors = document.select("a[href]").filter {
             it.attr("href").contains("/watch/", ignoreCase = true)
-        }.mapNotNull { anchor ->
+        }
+        val movies = watchAnchors.mapNotNull { anchor ->
             val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: return@mapNotNull null
             val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
                 ?.groupValues?.getOrNull(1) ?: return@mapNotNull null
@@ -266,6 +271,7 @@ class EinthusanCatalogRepository(
                 languageVerified = false
             )
         }.distinctBy { it.id }
+        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} url=$pageUrl")
         return WebsitePage(movies, pageCount)
     }
 
