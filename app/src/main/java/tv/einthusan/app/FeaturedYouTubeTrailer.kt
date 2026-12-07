@@ -1,6 +1,9 @@
 package tv.einthusan.app
 
 import android.os.Build
+import android.os.SystemClock
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -61,6 +64,37 @@ internal fun FeaturedYouTubeTrailer(
                     private var currentSecond = 0f
                     private var isPlaying = false
                     private var hasRevealed = false
+                    private var bufferingStartedAtMs = 0L
+                    private var totalBufferingMs = 0L
+                    private var bufferingEpisodes = 0
+                    private var lastProgressDiagnosticAtMs = 0L
+                    private var lastPlaybackSecond = -1f
+                    private val playerStartedAtMs = SystemClock.elapsedRealtime()
+
+                    private fun networkTransport(): String = runCatching {
+                        val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+                        when {
+                            capabilities == null -> "offline-or-unknown"
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                            else -> "other"
+                        }
+                    }.getOrDefault("unknown")
+
+                    private fun logPlaybackSample(reason: String) {
+                        val now = SystemClock.elapsedRealtime()
+                        val bufferedAhead = if (durationSeconds > 0f) {
+                            (durationSeconds * loadedFraction - currentSecond).coerceAtLeast(0f)
+                        } else 0f
+                        val activeBufferMs = if (bufferingStartedAtMs > 0L) now - bufferingStartedAtMs else 0L
+                        TrailerDiagnostics.record(
+                            context,
+                            "PLAYER_SAMPLE reason=$reason videoId=$videoId statePlaying=$isPlaying second=$currentSecond lastSecond=$lastPlaybackSecond duration=$durationSeconds loadedFraction=$loadedFraction estimatedBufferedAhead=$bufferedAhead bufferEpisodes=$bufferingEpisodes activeBufferMs=$activeBufferMs totalBufferMs=$totalBufferingMs elapsedMs=${now - playerStartedAtMs} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
+                        )
+                        lastPlaybackSecond = currentSecond
+                    }
 
                     private fun checkPlaybackReadiness(player: YouTubePlayer) {
                         if (hasRevealed || !isPlaying || currentSecond < minimumPlaybackSeconds) return
@@ -95,7 +129,10 @@ internal fun FeaturedYouTubeTrailer(
                     }
 
                     override fun onReady(readyPlayer: YouTubePlayer) {
-                        TrailerDiagnostics.record(context, "PLAYER onReady videoId=$videoId")
+                        TrailerDiagnostics.record(
+                            context,
+                            "PLAYER onReady videoId=$videoId manufacturer=${Build.MANUFACTURER} model=$model androidSdk=${Build.VERSION.SDK_INT} androidRelease=${Build.VERSION.RELEASE} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
+                        )
                         // Do not wait in VIDEO_CUED: that state does not mean the media
                         // has buffered. Actually start muted playback behind the cover.
                         runCatching {
@@ -118,9 +155,27 @@ internal fun FeaturedYouTubeTrailer(
                         youTubePlayer: YouTubePlayer,
                         state: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState
                     ) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.BUFFERING) {
+                            if (bufferingStartedAtMs == 0L) {
+                                bufferingStartedAtMs = now
+                                bufferingEpisodes++
+                            }
+                        } else if (bufferingStartedAtMs > 0L) {
+                            val episodeMs = now - bufferingStartedAtMs
+                            totalBufferingMs += episodeMs
+                            TrailerDiagnostics.record(
+                                context,
+                                "PLAYER_BUFFER_END videoId=$videoId episodeMs=$episodeMs totalBufferMs=$totalBufferingMs episodes=$bufferingEpisodes"
+                            )
+                            bufferingStartedAtMs = 0L
+                        }
                         TrailerDiagnostics.record(context, "PLAYER state=$state videoId=$videoId")
                         isPlaying = state ==
                             com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING
+                        if (state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.BUFFERING ||
+                            state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING
+                        ) logPlaybackSample("state-$state")
                         if (isPlaying) checkPlaybackReadiness(youTubePlayer)
                         when (state) {
                             com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.ENDED ->
@@ -131,6 +186,11 @@ internal fun FeaturedYouTubeTrailer(
 
                     override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
                         currentSecond = second
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastProgressDiagnosticAtMs >= 5000L) {
+                            lastProgressDiagnosticAtMs = now
+                            logPlaybackSample("five-second-progress")
+                        }
                         checkPlaybackReadiness(youTubePlayer)
                     }
 
@@ -149,7 +209,7 @@ internal fun FeaturedYouTubeTrailer(
                         error: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerError
                     ) {
                         Log.e("EinthusanTrailer", "YouTube player error=$error videoId=$videoId")
-                        TrailerDiagnostics.record(context, "PLAYER error=$error videoId=$videoId")
+                        TrailerDiagnostics.record(context, "PLAYER error=$error videoId=$videoId second=$currentSecond duration=$durationSeconds loadedFraction=$loadedFraction bufferEpisodes=$bufferingEpisodes totalBufferMs=$totalBufferingMs network=${networkTransport()}")
                         currentOnPlaybackError.value()
                     }
                 },
