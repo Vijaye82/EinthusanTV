@@ -6,6 +6,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -165,7 +168,7 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
     var status by remember { mutableStateOf("Last checked automatically when the app started. You can check again at any time.") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.dp(10))) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = {
                 checking = true
