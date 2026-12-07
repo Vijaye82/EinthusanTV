@@ -2573,7 +2573,7 @@ private fun SettingsPage(
                 }
                 "Playback" -> {
                     Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.focusable().focusRequester(rightPanelEntryFocus))
+                        modifier = Modifier.focusRequester(rightPanelEntryFocus).focusable())
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                 }
