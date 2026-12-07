@@ -216,10 +216,10 @@ class EinthusanAccountRepository(
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
         val text = Html.fromHtml(withoutScripts, Html.FROM_HTML_MODE_LEGACY).toString()
             .replace(Regex("\\s+"), " ").trim()
-        val datePattern = """([A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})"""
+        val datePattern = """([A-Za-z]{3,9}\s+\\d{1,2},?\s+\\d{4}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})"""
         val patterns = listOf(
-            Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\\s+until)[^.;]{0,35}?$datePattern"""),
-            Regex("""(?i)(?:expires?|expiry|expiration|valid\\s+until)[^.;]{0,35}?$datePattern[^.;]{0,80}?(?:membership|premium|subscription)""")
+            Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern"""),
+            Regex("""(?i)(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern[^.;]{0,80}?(?:membership|premium|subscription)""")
         )
         val rawDate = patterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.getOrNull(1)
