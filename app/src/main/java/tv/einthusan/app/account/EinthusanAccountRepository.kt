@@ -55,10 +55,24 @@ class EinthusanAccountRepository(
         }
     }
 
+    private fun cookieKey(name: String, domain: String?, path: String?): String =
+        "${name.lowercase()}@${domain.orEmpty().lowercase()}:${path ?: "/"}"
+
     private fun cookieSummary(): String {
+        val saved = runCatching { org.json.JSONArray(sessionPrefs.getString("cookies", "[]")) }.getOrNull()
+        val expiries = mutableMapOf<String, Long>()
+        if (saved != null) for (index in 0 until saved.length()) {
+            val item = saved.optJSONObject(index) ?: continue
+            expiries[cookieKey(item.optString("name"), item.optString("domain"), item.optString("path", "/"))] =
+                item.optLong("expiresAt", -1L)
+        }
         val now = System.currentTimeMillis()
         return cookies.cookieStore.cookies.joinToString(";") { cookie ->
-            val expiry = if (cookie.maxAge < 0L) "session" else "${cookie.maxAge}s"
+            val expiresAt = expiries[cookieKey(cookie.name, cookie.domain, cookie.path)]
+            val expiry = when {
+                expiresAt == null || expiresAt < 0L -> "session"
+                else -> "${((expiresAt - now) / 1000L).coerceAtLeast(0L)}s"
+            }
             "${cookie.name}@${cookie.domain ?: "?"} path=${cookie.path ?: "/"} expiry=$expiry expired=${cookie.hasExpired()}"
         }.take(1200).ifBlank { "none" }
     }
@@ -80,20 +94,42 @@ class EinthusanAccountRepository(
     }
 
     /**
-     * Persist the site's session cookies in encrypted app-private storage. Store an absolute
-     * expiry because HttpCookie's maxAge is relative to its creation time and would otherwise
-     * be reset when the app is upgraded/restarted.
+     * Persist cookies without extending their lifetime on unrelated requests.
+     * An unchanged cookie keeps its previously calculated absolute expiry; a newly
+     * received/rotated cookie gets a fresh expiry from its Set-Cookie max-age.
+     * Diagnostics are emitted only when cookie state or the saved display name changes.
      */
     private fun persistCookies() {
+        val previous = runCatching { org.json.JSONArray(sessionPrefs.getString("cookies", "[]")) }
+            .getOrDefault(org.json.JSONArray())
+        val previousByKey = mutableMapOf<String, JSONObject>()
+        for (index in 0 until previous.length()) {
+            val item = previous.optJSONObject(index) ?: continue
+            previousByKey[cookieKey(item.optString("name"), item.optString("domain"), item.optString("path", "/"))] = item
+        }
+
         val now = System.currentTimeMillis()
         val array = org.json.JSONArray()
+        val currentKeys = mutableSetOf<String>()
+        val changedNames = linkedSetOf<String>()
         cookies.cookieStore.cookies.forEach { cookie ->
-            val expiresAt = if (cookie.maxAge >= 0L) now + cookie.maxAge * 1000L else -1L
+            val domain = cookie.domain ?: "einthusan.tv"
+            val path = cookie.path ?: "/"
+            val key = cookieKey(cookie.name, domain, path)
+            currentKeys += key
+            val old = previousByKey[key]
+            val sameValue = old != null && old.optString("value") == cookie.value
+            val expiresAt = when {
+                sameValue -> old!!.optLong("expiresAt", -1L)
+                cookie.maxAge >= 0L -> now + cookie.maxAge * 1000L
+                else -> -1L
+            }
+            if (!sameValue) changedNames += cookie.name
             array.put(JSONObject()
                 .put("name", cookie.name)
                 .put("value", cookie.value)
-                .put("domain", cookie.domain ?: "einthusan.tv")
-                .put("path", cookie.path ?: "/")
+                .put("domain", domain)
+                .put("path", path)
                 .put("secure", cookie.secure)
                 .put("httpOnly", cookie.isHttpOnly)
                 .put("expiresAt", expiresAt)
@@ -102,11 +138,26 @@ class EinthusanAccountRepository(
                 .put("discard", cookie.discard)
                 .put("portlist", cookie.portlist ?: JSONObject.NULL))
         }
-        sessionPrefs.edit()
-            .putString("cookies", array.toString())
-            .putString("display_name", signedInName.orEmpty())
-            .apply()
-        recordSessionDiagnostic("cookies persisted count=${cookies.cookieStore.cookies.size} summary=${cookieSummary()}")
+        previousByKey.forEach { (key, item) ->
+            if (key !in currentKeys) changedNames += item.optString("name") + "(removed)"
+        }
+
+        val previousName = sessionPrefs.getString("display_name", "").orEmpty()
+        val newName = signedInName.orEmpty()
+        val cookiesChanged = changedNames.isNotEmpty() || previous.length() != array.length()
+        val nameChanged = previousName != newName
+        if (cookiesChanged || nameChanged) {
+            sessionPrefs.edit()
+                .putString("cookies", array.toString())
+                .putString("display_name", newName)
+                .apply()
+            val changes = changedNames.joinToString(",").ifBlank {
+                if (previous.length() != array.length()) "cookie-count" else "metadata"
+            }
+            recordSessionDiagnostic(
+                "session storage updated cookieChanges=$changes count=${cookies.cookieStore.cookies.size} displayNameChanged=$nameChanged summary=${cookieSummary()}"
+            )
+        }
     }
 
     private fun restoreCookies() {
