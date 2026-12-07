@@ -336,11 +336,21 @@ class EinthusanAccountRepository(
             } else {
                 recordSessionDiagnostic("account check confirmed signed_in=true")
                 persistCookies()
+                val expiryLabel = extractMembershipExpiryLabel(accountPage)
+                val registrationLabel = extractRegistrationLabel(accountPage)
+                val paymentHistoryVisible = accountPage.contains("Payment History", true)
+                val premiumVisible = accountPage.contains("Premium", true)
+                val relativeExpiryVisible = Regex(
+                    """(?i)\\bin\\s+\\d+\\s+(?:years?|months?|weeks?|days?)\\b"""
+                ).containsMatchIn(Html.fromHtml(accountPage, Html.FROM_HTML_MODE_LEGACY).toString())
+                recordSessionDiagnostic(
+                    "account membership parse paymentHistory=$paymentHistoryVisible premium=$premiumVisible relativeExpiry=$relativeExpiryVisible expiryFound=${expiryLabel != null} registrationFound=${registrationLabel != null} htmlLength=${accountPage.length}"
+                )
                 AccountState.SignedIn(
                     displayName = cleanDisplayName(signedInName),
                     membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
-                    membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
-                    registrationLabel = extractRegistrationLabel(accountPage)
+                    membershipExpiryLabel = expiryLabel,
+                    registrationLabel = registrationLabel
                 )
             }
         }.getOrElse {
