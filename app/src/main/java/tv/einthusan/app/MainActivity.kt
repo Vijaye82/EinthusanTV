@@ -2609,7 +2609,6 @@ private fun SettingsPage(
                     Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
                     Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 13.sp)
                     Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 11.sp)
-                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("About").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
             }
         }
