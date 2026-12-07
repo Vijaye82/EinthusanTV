@@ -2447,7 +2447,7 @@ private fun SettingsPage(
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
     var selectedSection by remember { mutableStateOf("Account") }
-    val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
+    val leftSectionFocus = remember { sections.associateWith { section -> if (section == "Account") entryFocus else FocusRequester() } }
     val rightPanelEntryFocus = remember { FocusRequester() }
 
     Row(
@@ -2490,7 +2490,7 @@ private fun SettingsPage(
                         }
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                                runCatching { rightPanelEntryFocus.requestFocus() }.isSuccess
+                                rightPanelEntryFocus.requestFocus()
                             } else false
                         }
                         .focusable(),
@@ -2516,7 +2516,7 @@ private fun SettingsPage(
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                        runCatching { leftSectionFocus.getValue(selectedSection).requestFocus() }.isSuccess
+                        leftSectionFocus.getValue(selectedSection).requestFocus()
                     } else false
                 }
                 .padding(horizontal = 26.dp, vertical = 22.dp),

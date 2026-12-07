@@ -85,6 +85,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("org.jsoup:jsoup:1.18.3")
     // Isolated experiment for the Home-screen YouTube trailer shelf.
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -7,6 +7,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONArray
+import org.jsoup.Jsoup
+import java.net.URI
+import java.net.URLDecoder
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -120,49 +123,37 @@ class EinthusanCatalogRepository(
                 connection.disconnect()
             }
 
+            val document = Jsoup.parse(html, pageUrl)
             if (pageNumber == 1) {
+                val headingText = document.text()
                 val pagination = Regex(
-                    """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
+                    """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
                     RegexOption.IGNORE_CASE
-                ).find(cleanWebsiteText(html))
+                ).find(headingText)
                 pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
             }
 
-            // Keep the card structure aligned with the working EinTamil Kodi parser,
-            // but parse each field from the matched block rather than requiring a
-            // particular order of optional rating/cast markup.
-            val cardBlocks = Regex(
-                """<div class="block1">(.*?)(?=<div class="block1">|</body>)""",
-                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
-            ).findAll(html)
-            for (blockMatch in cardBlocks) {
-                val block = blockMatch.groupValues[1]
-                val link = Regex(
-                    """href=["'][^"']*watch/([^/"']+)/\?lang=([^"'&]+)""",
-                    RegexOption.IGNORE_CASE
-                ).find(block) ?: continue
-                val image = Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                    .find(block)?.groupValues?.get(1)
-                val titleHtml = Regex("""<h3[^>]*>(.*?)</h3>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                    .find(block)?.groupValues?.get(1) ?: continue
-                val synopsisHtml = Regex(
-                    """<p class=["'][^"']*synopsis[^"']*["'][^>]*>(.*?)</p>""",
-                    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
-                ).find(block)?.groupValues?.get(1)
-                val movieId = link.groupValues[1]
-                val movieLanguage = link.groupValues[2].ifBlank { language }
-                val title = cleanWebsiteText(titleHtml)
-                if (movieId.isBlank() || title.isBlank()) continue
+            // Parse the live HTML as a document instead of relying on fragile nested-div
+            // regular expressions. The site inserts adverts and optional cast/rating blocks
+            // between cards, so regex boundaries can silently drop valid results.
+            for (card in document.select("div.block1")) {
+                val anchor = card.selectFirst("a[href*=/watch/]") ?: continue
+                val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: continue
+                val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
+                    ?.groupValues?.getOrNull(1) ?: continue
+                val movieLanguage = watchUrl.rawQuery.orEmpty().split("&")
+                    .firstOrNull { it.startsWith("lang=") }
+                    ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
+                    ?.takeIf { it.isNotBlank() } ?: language
+                val title = card.selectFirst("h3")?.text()?.trim().orEmpty()
+                if (title.isBlank()) continue
 
-                val poster = image?.let { raw ->
-                    when {
-                        raw.startsWith("//") -> "https:$raw"
-                        raw.startsWith("/") -> "https://einthusan.tv$raw"
-                        raw.startsWith("http") -> raw
-                        else -> null
-                    }
+                val imageElement = card.selectFirst("img")
+                val poster = imageElement?.let { image ->
+                    listOf(image.absUrl("src"), image.absUrl("data-src"), image.absUrl("data-original"))
+                        .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
                 }
-                val synopsis = synopsisHtml?.let(::cleanWebsiteText)?.takeIf { it.isNotBlank() }
+                val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
                 val id = "einthusan_${movieLanguage}_$movieId"
                 found.putIfAbsent(id, Movie(
                     id = id,

@@ -327,3 +327,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Make changes directly in the active development branch, commit them and verify the resulting build.
 - Keep feature-branch and main-branch checkpoints distinct until changes are merged.
 - Continue from the latest verified checkpoint; do not duplicate completed work.
+
+
+## Settings and website search correction — 2026-12-07
+- Build #568 passed on `feature/live-artwork-service`, but that is compilation/package verification only; Settings directional focus and website result completeness remain unverified on a TV.
+- Settings focus correction: route the Settings entry focus requester to the Account item in the left menu, so entering Settings lands on the sidebar; preserve explicit Right-to-panel and Left-to-sidebar handoff. Right/Left handlers now return the actual focus-request result rather than treating any non-throwing request as success.
+- Website A–Z/search parser correction in progress: replace fragile nested HTML regular expressions with Jsoup DOM parsing for each `div.block1`, reading the watch link, language, title, synopsis and image attributes; retain explicit page-number iteration and website-reported page count.
+- Validate the next APK build before asking for device testing. On Tamil A, the live Einthusan page currently reports 343 results over 58 pages; do not claim the app returns all results until this is confirmed.
