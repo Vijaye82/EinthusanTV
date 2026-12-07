@@ -227,23 +227,47 @@ class EinthusanAccountRepository(
         val withoutScripts = html
             .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+
+        fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
+            .toString().replace(Regex("\\s+"), " ").trim()
+
+        // First try the site's table layout, accepting either td or th cells.
         val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
         val membershipRows = rows.mapNotNull { row ->
-            val cells = Regex("(?is)<td\\b[^>]*>(.*?)</td>").findAll(row)
-                .map { match ->
-                    Html.fromHtml(match.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
-                        .replace(Regex("\\s+"), " ").trim()
-                }.toList()
-            if (cells.size < 2 || cells.none { it.contains("premium", true) || it.contains("subscription", true) }) {
-                null
-            } else cells.lastOrNull()?.takeIf { it.isNotBlank() }
-        }.toList()
-        return membershipRows.lastOrNull()?.let { expiry ->
-            when {
-                expiry.startsWith("in ", true) -> "Membership expires $expiry"
-                expiry.contains("ago", true) -> "Membership expired $expiry"
-                else -> "Membership expiry: $expiry"
-            }
+            val cells = Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row)
+                .map { clean(it.groupValues[1]) }.toList()
+            if (cells.size < 2 || cells.none {
+                    it.contains("premium", true) || it.contains("subscription", true)
+                }) null else cells.lastOrNull()?.takeIf { it.isNotBlank() }
+        }
+        val tableExpiry = membershipRows.lastOrNull()
+        if (!tableExpiry.isNullOrBlank()) return formatMembershipExpiry(tableExpiry)
+
+        // The mobile account page can render the same payment history as non-table
+        // blocks. In that layout, read the expiry text following the Premium row.
+        val visibleText = clean(withoutScripts)
+        val relativeExpiry = Regex(
+            """(?i)(?:premium|subscription)[^.;]{0,220}?\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
+        ).find(visibleText)?.groupValues?.getOrNull(1)
+        if (!relativeExpiry.isNullOrBlank()) return formatMembershipExpiry(relativeExpiry)
+
+        // Last-resort fallback: locate an expiry value in the visible text after
+        // the payment-history heading, without inventing a calendar date.
+        val history = visibleText.substringAfter("Payment History", "")
+        val expiry = Regex(
+            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|lifetime)\\b"""
+        ).find(history)?.value
+        return expiry?.let(::formatMembershipExpiry)
+    }
+
+    private fun formatMembershipExpiry(raw: String): String {
+        val expiry = raw.trim()
+        return when {
+            expiry.startsWith("in ", true) -> "Membership expires $expiry"
+            expiry.contains("ago", true) || expiry.equals("expired", true) ->
+                "Membership expired $expiry"
+            expiry.equals("lifetime", true) -> "Lifetime membership"
+            else -> "Membership expiry: $expiry"
         }
     }
 
