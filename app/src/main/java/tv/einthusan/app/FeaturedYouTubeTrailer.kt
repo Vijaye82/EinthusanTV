@@ -26,12 +26,14 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 @Composable
 internal fun FeaturedYouTubeTrailer(
     videoId: String,
+    onPlaybackPrepared: () -> Unit,
     onPlaybackReady: () -> Unit,
     onPlaybackError: () -> Unit,
     onPlaybackEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val currentOnPlaybackPrepared = rememberUpdatedState(onPlaybackPrepared)
     val currentOnPlaybackReady = rememberUpdatedState(onPlaybackReady)
     val currentOnPlaybackError = rememberUpdatedState(onPlaybackError)
     val currentOnPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
@@ -39,9 +41,13 @@ internal fun FeaturedYouTubeTrailer(
     val readyState = remember(videoId) { mutableStateOf(false) }
     val startHandler = remember(videoId) { Handler(Looper.getMainLooper()) }
     val pendingStart = remember(videoId) { mutableStateOf<Runnable?>(null) }
-    // First-generation Fire TV Stick 4K (AFTMM) benefits from a slower start.
-    // Cue the stream, allow a short preparation window, then begin playback.
-    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 10_000L else 0L
+    val cueReady = remember(videoId) { mutableStateOf(false) }
+    val delayElapsed = remember(videoId) { mutableStateOf(false) }
+    val startIssued = remember(videoId) { mutableStateOf(false) }
+    // First-generation Fire TV Stick 4K (AFTMM) benefits from a longer warm-up.
+    // Keep the player hidden until both the preparation window and YouTube's CUED
+    // state confirm that the trailer is ready to start.
+    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 15_000L else 0L
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -61,20 +67,26 @@ internal fun FeaturedYouTubeTrailer(
                         playerState.value = readyPlayer
                         readyState.value = true
                         // Prepare the stream before playback on the older AFTMM stick.
-                        // YouTube owns the actual buffer; cueVideo is a best-effort warm-up,
-                        // not a guarantee that 10 seconds of video are stored locally.
+                        // YouTube owns buffering; cueVideo and the delay are best-effort.
                         runCatching {
                             readyPlayer.unMute()
                             if (preparationDelayMs > 0L) {
                                 TrailerDiagnostics.record(context, "PLAYER legacy 4K preparation delay=" + preparationDelayMs + "ms videoId=" + videoId)
                                 readyPlayer.cueVideo(videoId, 0f)
                                 val start = Runnable {
-                                    TrailerDiagnostics.record(context, "PLAYER legacy 4K delayed start videoId=" + videoId)
-                                    readyPlayer.play()
+                                    delayElapsed.value = true
+                                    TrailerDiagnostics.record(context, "PLAYER legacy 4K delay elapsed videoId=" + videoId)
+                                    if (cueReady.value && !startIssued.value) {
+                                        startIssued.value = true
+                                        currentOnPlaybackPrepared.value()
+                                        TrailerDiagnostics.record(context, "PLAYER legacy 4K prepared; starting videoId=" + videoId)
+                                        readyPlayer.play()
+                                    }
                                 }
                                 pendingStart.value = start
                                 startHandler.postDelayed(start, preparationDelayMs)
                             } else {
+                                currentOnPlaybackPrepared.value()
                                 readyPlayer.loadVideo(videoId, 0f)
                             }
                         }.onFailure {
@@ -88,6 +100,16 @@ internal fun FeaturedYouTubeTrailer(
                         state: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState
                     ) {
                         TrailerDiagnostics.record(context, "PLAYER state=$state videoId=$videoId")
+                        if (preparationDelayMs > 0L && state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.VIDEO_CUED) {
+                            cueReady.value = true
+                            TrailerDiagnostics.record(context, "PLAYER legacy 4K video cued videoId=$videoId")
+                            if (delayElapsed.value && !startIssued.value) {
+                                startIssued.value = true
+                                currentOnPlaybackPrepared.value()
+                                TrailerDiagnostics.record(context, "PLAYER legacy 4K prepared; starting videoId=$videoId")
+                                youTubePlayer.play()
+                            }
+                        }
                         when (state) {
                             com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING ->
                                 currentOnPlaybackReady.value()
