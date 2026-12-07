@@ -70,8 +70,14 @@ internal fun FeaturedYouTubeTrailer(
                         } else {
                             0f
                         }
-                        val bufferConfirmed = durationSeconds <= 0f ||
+                        val bufferReported = durationSeconds > 0f && loadedFraction > 0f
+                        // If an older embedded YouTube runtime omits its loaded-fraction
+                        // callback, require extra real playback progress as a safe fallback.
+                        val bufferConfirmed = if (bufferReported) {
                             bufferedAhead >= minimumBufferedAheadSeconds
+                        } else {
+                            currentSecond >= minimumPlaybackSeconds + 3f
+                        }
                         TrailerDiagnostics.record(
                             context,
                             "PLAYER warmup videoId=$videoId second=$currentSecond duration=$durationSeconds loaded=$loadedFraction bufferedAhead=$bufferedAhead bufferConfirmed=$bufferConfirmed"
