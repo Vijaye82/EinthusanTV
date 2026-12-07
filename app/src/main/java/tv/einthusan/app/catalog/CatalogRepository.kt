@@ -95,13 +95,15 @@ class EinthusanCatalogRepository(
                 searchTerm.isNotBlank() -> add("query=${URLEncoder.encode(searchTerm, "UTF-8")}")
             }
         }.joinToString("&")
-        var nextUrl: String? = "$base?$firstQuery"
-        val found = linkedMapOf<String, Movie>()
 
-        // Kodi exposes the next-page link rather than attempting an unbounded catalogue crawl.
-        // Fetch enough adjacent pages to fill the TV results grid while keeping requests bounded.
-        repeat(20) {
-            val pageUrl = nextUrl ?: return found.values.toList()
+        val found = linkedMapOf<String, Movie>()
+        var pageCount = 1
+        // Einthusan exposes the result count in its page heading and uses an explicit
+        // ?page=N parameter. Do not depend on the disabled/active state of numbered
+        // pagination links: that was causing the scraper to stop after roughly two pages.
+        for (pageNumber in 1..60) {
+            val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
+                else "$base?$firstQuery&page=$pageNumber"
             val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 12_000
@@ -118,50 +120,62 @@ class EinthusanCatalogRepository(
                 connection.disconnect()
             }
 
-            val cardPattern = Regex(
-                """<div class="block1">.*?href="[^"]*watch/([^/"]+)/\?lang=([^"]+)".*?<img[^>]+src="([^"]+)".*?<h3>(.*?)</h3>.*?<i class([^>]*)>.*?<p class="[^"]*synopsis">(.*?)</p>""",
-                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
-            )
-            cardPattern.findAll(html).forEach { match ->
-                val movieId = match.groupValues[1]
-                val movieLanguage = match.groupValues[2].ifBlank { language }
-                val title = cleanWebsiteText(match.groupValues[4])
-                if (movieId.isNotBlank() && title.isNotBlank()) {
-                    val rawPoster = cleanWebsiteText(match.groupValues[3])
-                    val poster = when {
-                        rawPoster.startsWith("//") -> "https:$rawPoster"
-                        rawPoster.startsWith("/") -> "https://einthusan.tv$rawPoster"
-                        rawPoster.startsWith("http") -> rawPoster
-                        else -> null
-                    }
-                    val synopsis = cleanWebsiteText(match.groupValues[6]).takeIf { it.isNotBlank() }
-                    val id = "einthusan_${movieLanguage}_$movieId"
-                    found.putIfAbsent(id, Movie(
-                        id = id,
-                        einthusanId = movieId,
-                        title = title,
-                        language = movieLanguage.replaceFirstChar { it.uppercase() },
-                        year = null,
-                        synopsis = synopsis,
-                        posterUrl = poster,
-                        languageVerified = false
-                    ))
-                }
+            if (pageNumber == 1) {
+                val pagination = Regex(
+                    """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
+                    RegexOption.IGNORE_CASE
+                ).find(cleanWebsiteText(html))
+                pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
             }
 
-            val nextMatches = Regex(
-                """data-disabled="([^"]*)"\s+href="([^"]+)"""",
-                RegexOption.IGNORE_CASE
-            ).findAll(html).toList()
-            val next = nextMatches.lastOrNull()?.takeIf { it.groupValues[1] != "true" }?.groupValues?.get(2)
-                ?.replace("&amp;", "&")
-            nextUrl = when {
-                next.isNullOrBlank() -> null
-                next.startsWith("http") -> next
-                next.startsWith("/") -> "https://einthusan.tv$next"
-                else -> "https://einthusan.tv/$next"
+            // Keep the card structure aligned with the working EinTamil Kodi parser,
+            // but parse each field from the matched block rather than requiring a
+            // particular order of optional rating/cast markup.
+            val cardBlocks = Regex(
+                """<div class="block1">(.*?)(?=<div class="block1">|</body>)""",
+                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+            ).findAll(html)
+            for (blockMatch in cardBlocks) {
+                val block = blockMatch.groupValues[1]
+                val link = Regex(
+                    """href=["'][^"']*watch/([^/"']+)/\\?lang=([^"'&]+)""",
+                    RegexOption.IGNORE_CASE
+                ).find(block) ?: continue
+                val image = Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    .find(block)?.groupValues?.get(1)
+                val titleHtml = Regex("""<h3[^>]*>(.*?)</h3>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                    .find(block)?.groupValues?.get(1) ?: continue
+                val synopsisHtml = Regex(
+                    """<p class=["'][^"']*synopsis[^"']*["'][^>]*>(.*?)</p>""",
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+                ).find(block)?.groupValues?.get(1)
+                val movieId = link.groupValues[1]
+                val movieLanguage = link.groupValues[2].ifBlank { language }
+                val title = cleanWebsiteText(titleHtml)
+                if (movieId.isBlank() || title.isBlank()) continue
+
+                val poster = image?.let { raw ->
+                    when {
+                        raw.startsWith("//") -> "https:$raw"
+                        raw.startsWith("/") -> "https://einthusan.tv$raw"
+                        raw.startsWith("http") -> raw
+                        else -> null
+                    }
+                }
+                val synopsis = synopsisHtml?.let(::cleanWebsiteText)?.takeIf { it.isNotBlank() }
+                val id = "einthusan_${movieLanguage}_$movieId"
+                found.putIfAbsent(id, Movie(
+                    id = id,
+                    einthusanId = movieId,
+                    title = title,
+                    language = movieLanguage.replaceFirstChar { it.uppercase() },
+                    year = null,
+                    synopsis = synopsis,
+                    posterUrl = poster,
+                    languageVerified = false
+                ))
             }
-            if (found.size >= 120 || nextUrl == null) return found.values.toList()
+            if (pageNumber >= pageCount || found.size >= 1000) break
         }
         return found.values.toList()
     }
