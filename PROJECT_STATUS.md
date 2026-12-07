@@ -1,3 +1,10 @@
+## Trailer buffering investigation instrumentation — 7 December 2026
+- Added structured player samples at start, on BUFFERING/PLAYING transitions, and every five seconds while playback reports progress.
+- Diagnostics now capture Fire TV manufacturer/model, Android version, network transport type (Wi-Fi/Ethernet/cellular/other only; no SSID, IP address or network identifiers), playback position, duration, YouTube loaded fraction, estimated buffered-ahead seconds, buffering episode count, individual buffering duration, cumulative buffering duration and elapsed playback time.
+- The embedded Android YouTube player wrapper does not expose the selected video quality, so the report explicitly marks quality as unavailable rather than guessing.
+- Added only the Android network-state permission needed to identify the connection transport. No updater code changed.
+- Source change pending Android build and Fire TV testing. This instrumentation gathers evidence; it does not itself claim to fix buffering.
+
 ## Settings menu visual focus and Back to Home navigation — 7 December 2026
 - The Account row now uses the same neutral grey background as the other rows until it actually receives remote focus; the focused row alone turns blue.
 - Moved Back to Home into the left-hand menu as the final navigable item. Up/Down can reach it after About; OK/Enter/Right or click activates it. Up returns to About.
