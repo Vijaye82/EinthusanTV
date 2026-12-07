@@ -246,18 +246,20 @@ class EinthusanAccountRepository(
         // The mobile account page can render the same payment history as non-table
         // blocks. In that layout, read the expiry text following the Premium row.
         val visibleText = clean(withoutScripts)
-        val relativeExpiry = Regex(
-            """(?i)(?:premium|subscription)[^.;]{0,220}?\b(in\s+\\d+\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
-        ).find(visibleText)?.groupValues?.getOrNull(1)
-        if (!relativeExpiry.isNullOrBlank()) return formatMembershipExpiry(relativeExpiry)
-
-        // Last-resort fallback: locate an expiry value in the visible text after
-        // the payment-history heading, without inventing a calendar date.
-        val history = visibleText.substringAfter("Payment History", "")
-        val expiry = Regex(
-            """(?i)\b(in\s+\\d+\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|lifetime)\b"""
-        ).find(history)?.value
-        return expiry?.let(::formatMembershipExpiry)
+        // Payment history may contain several subscriptions. Use the newest
+        // Premium/Subscription row, not an older lifetime or expired purchase.
+        val latestMembershipIndex = maxOf(
+            visibleText.lastIndexOf("premium", ignoreCase = true),
+            visibleText.lastIndexOf("subscription", ignoreCase = true)
+        )
+        val latestMembershipText = if (latestMembershipIndex >= 0) {
+            visibleText.substring(latestMembershipIndex)
+        } else visibleText.substringAfter("Payment History", "")
+        val expiryPattern = Regex(
+            """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
+        )
+        val relativeExpiry = expiryPattern.find(latestMembershipText)?.value
+        return relativeExpiry?.let(::formatMembershipExpiry)
     }
 
     private fun formatMembershipExpiry(raw: String): String {
