@@ -289,13 +289,16 @@ class EinthusanAccountRepository(
         // purchase in the visible account text and inspect the text immediately after it.
         // Choosing the last purchase avoids showing an older lifetime/expired payment.
         val visibleText = clean(withoutScripts)
-        val membershipStarts = Regex("(?i)premium|subscription").findAll(visibleText)
+        val membershipStarts = Regex("(?i)premium").findAll(visibleText)
             .map { it.range.first }.toList()
+        // Walk the latest Premium purchase first and inspect a wider window so
+        // the current plan is paired with its own Expiry value, not an older row.
         for (index in membershipStarts.indices.reversed()) {
             val from = membershipStarts[index]
-            val until = (from + 220).coerceAtMost(visibleText.length)
+            val nextPremium = membershipStarts.getOrNull(index + 1) ?: visibleText.length
+            val until = minOf(from + 500, nextPremium, visibleText.length)
             val nearby = visibleText.substring(from, until)
-            val expiry = expiryPattern.find(nearby)?.value
+            val expiry = expiryPattern.findAll(nearby).lastOrNull()?.value
             if (expiry != null) return formatMembershipExpiry(expiry)
         }
 
