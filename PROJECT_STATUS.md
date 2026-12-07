@@ -1,3 +1,9 @@
+## Sign-in session persistence and diagnostics cleanup — 7 December 2026
+- Stopped writing a diagnostic entry after every HTTP request. Cookie storage is now written/logged only when cookie state or the saved display name changes, and the report lists changed cookie names only (never values).
+- Preserved each unchanged cookie's previously calculated absolute expiry, so unrelated requests no longer restart its Max-Age countdown. A cookie expiry is refreshed only when Einthusan actually sends a Set-Cookie header for that cookie.
+- Diagnostic cookie summaries now show remaining time from the saved absolute expiry instead of the original HttpCookie maxAge value.
+- Source commits: `2b8d466d9c59560e7c084e5e502ee32ac872d32c` and `f3893e3422ab95209e03998d72a1908446ecc0c4`. Android build and real-world sign-in retention validation pending.
+
 ## Settings two-pane remote navigation and manual app updates — 7 December 2026
 - Corrected Settings focus behaviour to use explicit two-pane navigation: Up/Down stays in the left section list and updates the selected blue section/right panel; Right moves focus to the first option in the selected panel; Left returns focus to the currently selected left-menu item.
 - Added a Settings > App update action to manually check the latest published release and, when available, download the APK and launch Android's installer. Reuses the existing release lookup, download, FileProvider and pending-install flow; the automatic startup updater is unchanged.
