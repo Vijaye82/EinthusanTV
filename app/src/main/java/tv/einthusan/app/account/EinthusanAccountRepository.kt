@@ -231,35 +231,57 @@ class EinthusanAccountRepository(
         fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
             .toString().replace(Regex("\\s+"), " ").trim()
 
-        // First try the site's table layout, accepting either td or th cells.
-        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
-        val membershipRows = rows.mapNotNull { row ->
-            val cells = Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row)
-                .map { clean(it.groupValues[1]) }.toList()
-            if (cells.size < 2 || cells.none {
-                    it.contains("premium", true) || it.contains("subscription", true)
-                }) null else cells.lastOrNull()?.takeIf { it.isNotBlank() }
-        }
-        val tableExpiry = membershipRows.lastOrNull()
-        if (!tableExpiry.isNullOrBlank()) return formatMembershipExpiry(tableExpiry)
-
-        // The mobile account page can render the same payment history as non-table
-        // blocks. In that layout, read the expiry text following the Premium row.
-        val visibleText = clean(withoutScripts)
-        // Payment history may contain several subscriptions. Use the newest
-        // Premium/Subscription row, not an older lifetime or expired purchase.
-        val latestMembershipIndex = maxOf(
-            visibleText.lastIndexOf("premium", ignoreCase = true),
-            visibleText.lastIndexOf("subscription", ignoreCase = true)
-        )
-        val latestMembershipText = if (latestMembershipIndex >= 0) {
-            visibleText.substring(latestMembershipIndex)
-        } else visibleText.substringAfter("Payment History", "")
         val expiryPattern = Regex(
-            """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
+            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
         )
-        val relativeExpiry = expiryPattern.find(latestMembershipText)?.value
-        return relativeExpiry?.let(::formatMembershipExpiry)
+
+        // Prefer the actual Subscription/Expiry columns when Einthusan returns a table.
+        // Ignore the header row itself and only accept values that look like an expiry.
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts)
+            .map { row ->
+                Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row.groupValues[1])
+                    .map { clean(it.groupValues[1]) }.toList()
+            }.filter { it.isNotEmpty() }.toList()
+
+        val header = rows.firstOrNull { cells ->
+            cells.any { it.equals("Subscription", true) } && cells.any { it.equals("Expiry", true) }
+        }
+        val subscriptionColumn = header?.indexOfFirst { it.equals("Subscription", true) } ?: -1
+        val expiryColumn = header?.indexOfFirst { it.equals("Expiry", true) } ?: -1
+
+        if (subscriptionColumn >= 0 && expiryColumn >= 0) {
+            val columnValues = rows.mapNotNull { cells ->
+                if (cells === header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@mapNotNull null
+                val subscription = cells[subscriptionColumn]
+                val expiry = cells[expiryColumn]
+                if (!subscription.contains("premium", true) && !subscription.contains("subscription", true)) {
+                    null
+                } else {
+                    expiryPattern.find(expiry)?.value
+                }
+            }
+            columnValues.lastOrNull()?.let { return formatMembershipExpiry(it) }
+        }
+
+        // Some mobile layouts use divs rather than table rows. Find each Premium
+        // purchase in the visible account text and inspect the text immediately after it.
+        // Choosing the last purchase avoids showing an older lifetime/expired payment.
+        val visibleText = clean(withoutScripts)
+        val membershipStarts = Regex("(?i)premium|subscription").findAll(visibleText)
+            .map { it.range.first }.toList()
+        for (index in membershipStarts.indices.reversed()) {
+            val from = membershipStarts[index]
+            val until = (from + 220).coerceAtMost(visibleText.length)
+            val nearby = visibleText.substring(from, until)
+            val expiry = expiryPattern.find(nearby)?.value
+            if (expiry != null) return formatMembershipExpiry(expiry)
+        }
+
+        // Last-resort fallback for markup where the subscription label is not adjacent
+        // to the expiry column but both still appear in Payment History.
+        val paymentHistory = visibleText.substringAfter("Payment History", "")
+        val finalExpiry = expiryPattern.findAll(paymentHistory).lastOrNull()?.value
+        return finalExpiry?.let(::formatMembershipExpiry)
     }
 
     private fun formatMembershipExpiry(raw: String): String {
