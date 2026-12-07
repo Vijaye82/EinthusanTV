@@ -99,7 +99,7 @@ class EinthusanAccountRepository(
      * received/rotated cookie gets a fresh expiry from its Set-Cookie max-age.
      * Diagnostics are emitted only when cookie state or the saved display name changes.
      */
-    private fun persistCookies() {
+    private fun persistCookies(refreshExpiryNames: Set<String> = emptySet()) {
         val previous = runCatching { org.json.JSONArray(sessionPrefs.getString("cookies", "[]")) }
             .getOrDefault(org.json.JSONArray())
         val previousByKey = mutableMapOf<String, JSONObject>()
@@ -120,7 +120,7 @@ class EinthusanAccountRepository(
             val old = previousByKey[key]
             val sameValue = old != null && old.optString("value") == cookie.value
             val expiresAt = when {
-                sameValue -> old!!.optLong("expiresAt", -1L)
+                sameValue && cookie.name !in refreshExpiryNames -> old!!.optLong("expiresAt", -1L)
                 cookie.maxAge >= 0L -> now + cookie.maxAge * 1000L
                 else -> -1L
             }
@@ -599,11 +599,17 @@ class EinthusanAccountRepository(
         try {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
-            cookies.put(url.toURI(), connection.headerFields)
+            val responseHeaders = connection.headerFields
+            cookies.put(url.toURI(), responseHeaders)
+            val refreshedCookieNames = responseHeaders.entries
+                .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+                .flatMap { it.value.orEmpty() }
+                .mapNotNull { header -> header.substringBefore('=')?.trim()?.takeIf { it.isNotBlank() } }
+                .toSet()
             if (path.startsWith("/account/") || path.startsWith("/login/") || path.startsWith("/ajax/login/")) {
                 recordSessionDiagnostic("HTTP $method ${url.path} status=$status finalPath=${connection.url.path} cookiesAfterResponse=${cookieSummary()}")
             }
-            persistCookies()
+            persistCookies(refreshedCookieNames)
             val stream = if (status in 200..299 || status in 300..399) connection.inputStream else connection.errorStream
             return stream?.bufferedReader()?.use { it.readText() }.orEmpty()
         } finally {
