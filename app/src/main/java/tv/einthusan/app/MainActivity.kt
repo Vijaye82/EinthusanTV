@@ -1598,6 +1598,14 @@ private fun FeaturedHero(
                         trailerId = null
                     }
                 )
+                if (!trailerPlaybackStarted) {
+                    Box(
+                        Modifier.fillMaxSize().background(Color(0xFF090909)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
+                    }
+                }
             }
         }
         // Keep the actions visible from the first frame. When a trailer arrives,
