@@ -210,6 +210,19 @@ class EinthusanAccountRepository(
         return cleaned.takeIf { it.isNotBlank() }?.take(80)
     }
 
+    private fun extractRegistrationLabel(html: String): String? {
+        val text = Html.fromHtml(
+            html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
+            Html.FROM_HTML_MODE_LEGACY
+        ).toString().replace(Regex("\\s+"), " ").trim()
+        // Einthusan currently presents registration as a relative age, not an exact date.
+        val value = Regex(
+            """(?i)\bRegistration\b\s*:?\s*(.+?)(?=\s+Payment History\b|$)"""
+        ).find(text)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        return value.takeIf { it.isNotBlank() && it.length <= 60 }?.let { "Registered $it" }
+    }
+
     private fun extractMembershipExpiryLabel(html: String): String? {
         val withoutScripts = html
             .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
@@ -278,7 +291,8 @@ class EinthusanAccountRepository(
                 AccountState.SignedIn(
                     displayName = cleanDisplayName(signedInName),
                     membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
-                    membershipExpiryLabel = extractMembershipExpiryLabel(accountPage)
+                    membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
+                    registrationLabel = extractRegistrationLabel(accountPage)
                 )
             }
         }.getOrElse {
@@ -336,7 +350,8 @@ class EinthusanAccountRepository(
             AccountState.SignedIn(
                 displayName = cleanDisplayName(signedInName),
                 membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
-                membershipExpiryLabel = extractMembershipExpiryLabel(accountPage)
+                membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
+                    registrationLabel = extractRegistrationLabel(accountPage)
             )
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
