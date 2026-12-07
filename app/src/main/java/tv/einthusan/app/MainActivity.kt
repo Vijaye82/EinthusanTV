@@ -22,6 +22,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -444,6 +446,8 @@ private fun EinthusanTvApp() {
     var director by remember { mutableStateOf("") }
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    // Experimental Home shelf: only selections from this shelf use the cinematic reveal.
+    var cinematicPreviewActive by remember { mutableStateOf(false) }
     var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
     // UHD availability is cached per Einthusan ID + language. Unknown entries remain
     // eligible for a background scan or an on-demand check when their details are opened.
@@ -1072,6 +1076,15 @@ private fun EinthusanTvApp() {
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     if (selectedMovie != null) {
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = if (cinematicPreviewActive) {
+                                fadeIn(tween(420)) + scaleIn(initialScale = 0.90f, animationSpec = tween(520, easing = FastOutSlowInEasing))
+                            } else fadeIn(tween(120)),
+                            exit = if (cinematicPreviewActive) {
+                                fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(180))
+                            } else fadeOut(tween(80))
+                        ) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
@@ -1086,7 +1099,7 @@ private fun EinthusanTvApp() {
                             onUhdAvailability = { available ->
                                 saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
                             },
-                            onBack = { selectedMovie = null },
+                            onBack = { selectedMovie = null; cinematicPreviewActive = false },
                             quality = selectedPlaybackQuality,
                             onQualityChange = { selectedPlaybackQuality = it },
                             onPlay = { playerOpen = true },
@@ -1105,6 +1118,7 @@ private fun EinthusanTvApp() {
                                 else -> homeNavFocus
                             }
                         )
+                        }
                     } else when (page) {
                         "SEARCH" -> SearchPage(
                             selectedLanguage = language,
@@ -1302,10 +1316,31 @@ private fun EinthusanTvApp() {
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = false; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
+                                if (filtered.isNotEmpty()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    ShelfHeading("Cinematic transition preview", "Experimental • Select a film to preview the new poster-to-detail reveal")
+                                    MovieShelf(
+                                        movies = filtered.take(12),
+                                        favourites = favourites,
+                                        shelfId = "home-cinematic-preview",
+                                        focusRequesters = movieFocusRequesters,
+                                        shelfStates = movieShelfStates,
+                                        restoreFocusKey = returnFocusKey,
+                                        onSelect = { movie, focusKey ->
+                                            returnFocusKey = focusKey
+                                            cinematicPreviewActive = true
+                                            selectedMovie = movie
+                                        },
+                                        onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                        upEntryFocus = recommendationsEntryFocus,
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState
+                                    )
+                                }
                             }
                         }
                     }
