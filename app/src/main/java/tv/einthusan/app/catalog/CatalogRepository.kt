@@ -122,7 +122,7 @@ class EinthusanCatalogRepository(
 
             if (pageNumber == 1) {
                 val pagination = Regex(
-                    """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
+                    """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
                     RegexOption.IGNORE_CASE
                 ).find(cleanWebsiteText(html))
                 pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
@@ -138,7 +138,7 @@ class EinthusanCatalogRepository(
             for (blockMatch in cardBlocks) {
                 val block = blockMatch.groupValues[1]
                 val link = Regex(
-                    """href=["'][^"']*watch/([^/"']+)/\\?lang=([^"'&]+)""",
+                    """href=["'][^"']*watch/([^/"']+)/\?lang=([^"'&]+)""",
                     RegexOption.IGNORE_CASE
                 ).find(block) ?: continue
                 val image = Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
