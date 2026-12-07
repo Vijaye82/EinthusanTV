@@ -210,27 +210,46 @@ class EinthusanAccountRepository(
         return cleaned.takeIf { it.isNotBlank() }?.take(80)
     }
 
-    private fun extractMembershipExpiryEpochMs(html: String): Long? {
+    private fun extractMembershipExpiryLabel(html: String): String? {
         val withoutScripts = html
             .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
-        val text = Html.fromHtml(withoutScripts, Html.FROM_HTML_MODE_LEGACY).toString()
-            .replace(Regex("\\s+"), " ").trim()
-        val datePattern = """([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"""
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
+        val membershipRows = rows.mapNotNull { row ->
+            val cells = Regex("(?is)<td\\b[^>]*>(.*?)</td>").findAll(row)
+                .map { match ->
+                    Html.fromHtml(match.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
+                        .replace(Regex("\\s+"), " ").trim()
+                }.toList()
+            if (cells.size < 2 || cells.none { it.contains("premium", true) || it.contains("subscription", true) }) {
+                null
+            } else cells.lastOrNull()?.takeIf { it.isNotBlank() }
+        }.toList()
+        return membershipRows.lastOrNull()?.let { expiry ->
+            when {
+                expiry.startsWith("in ", true) -> "Membership expires $expiry"
+                expiry.contains("ago", true) -> "Membership expired $expiry"
+                else -> "Membership expiry: $expiry"
+            }
+        }
+    }
+
+    private fun extractMembershipExpiryEpochMs(html: String): Long? {
+        val text = Html.fromHtml(
+            html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
+            Html.FROM_HTML_MODE_LEGACY
+        ).toString().replace(Regex("\\s+"), " ").trim()
+        val datePattern = """([A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})"""
         val patterns = listOf(
-            Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern"""),
-            Regex("""(?i)(?:expires?|expiry|expiration|valid\s+until)[^.;]{0,35}?$datePattern[^.;]{0,80}?(?:membership|premium|subscription)""")
+            Regex("""(?i)(?:membership|premium|subscription)[^.;]{0,100}?(?:expires?|expiry|expiration|valid\\s+until)[^.;]{0,35}?$datePattern"""),
+            Regex("""(?i)(?:expires?|expiry|expiration|valid\\s+until)[^.;]{0,35}?$datePattern[^.;]{0,80}?(?:membership|premium|subscription)""")
         )
-        val rawDate = patterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(text)?.groupValues?.getOrNull(1)
-        } ?: return null
+        val rawDate = patterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1) } ?: return null
         val formats = listOf("MMMM d, yyyy", "MMM d, yyyy", "MMMM d yyyy", "MMM d yyyy",
             "d MMMM yyyy", "d MMM yyyy", "dd/MM/yyyy", "d/M/yyyy", "MM/dd/yyyy", "M/d/yyyy", "yyyy-MM-dd")
         return formats.firstNotNullOfOrNull { format ->
-            runCatching {
-                SimpleDateFormat(format, Locale.ENGLISH).apply { isLenient = false }
-                    .parse(rawDate)?.time
-            }.getOrNull()
+            runCatching { SimpleDateFormat(format, Locale.ENGLISH).apply { isLenient = false }.parse(rawDate)?.time }.getOrNull()
         }
     }
 
@@ -258,7 +277,8 @@ class EinthusanAccountRepository(
                 persistCookies()
                 AccountState.SignedIn(
                     displayName = cleanDisplayName(signedInName),
-                    membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage)
+                    membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
+                    membershipExpiryLabel = extractMembershipExpiryLabel(accountPage)
                 )
             }
         }.getOrElse {
@@ -315,7 +335,8 @@ class EinthusanAccountRepository(
             persistCookies()
             AccountState.SignedIn(
                 displayName = cleanDisplayName(signedInName),
-                membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage)
+                membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
+                membershipExpiryLabel = extractMembershipExpiryLabel(accountPage)
             )
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
