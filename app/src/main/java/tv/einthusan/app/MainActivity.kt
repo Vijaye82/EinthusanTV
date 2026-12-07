@@ -1691,8 +1691,12 @@ private fun SearchPage(
     var composerQuery by remember { mutableStateOf("") }
     var alphabetPage by remember(query) { mutableStateOf(0) }
     val numericalFocusRequester = remember { FocusRequester() }
+    val alphabetOptionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(selectedOption) {
-        if (selectedOption == "Alphabet") {
+        if (selectedOption == null) {
+            delay(150)
+            runCatching { alphabetOptionFocusRequester.requestFocus() }
+        } else if (selectedOption == "Alphabet") {
             delay(100)
             runCatching { numericalFocusRequester.requestFocus() }
         }
@@ -1740,11 +1744,19 @@ private fun SearchPage(
                                 "Director" -> "DIR"
                                 else -> "MUSIC"
                             }
+                            var optionFocused by remember(option) { mutableStateOf(false) }
                             Column(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF202326))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }.focusable(),
+                                    .then(if (option == "Alphabet") Modifier.focusRequester(alphabetOptionFocusRequester) else Modifier)
+                                    .background(if (optionFocused) Color(0xFFE50914) else Color(0xFF202326))
+                                    .border(
+                                        if (optionFocused) 3.dp else 1.dp,
+                                        if (optionFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.10f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
+                                    .onFocusChanged { optionFocused = it.isFocused }
+                                    .focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
