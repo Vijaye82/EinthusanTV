@@ -2431,6 +2431,7 @@ private fun MovieDetails(
 }
 
 @Composable
+@Composable
 private fun SettingsPage(
     versionName: String,
     languages: List<String>,
@@ -2447,6 +2448,9 @@ private fun SettingsPage(
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
     var selectedSection by remember { mutableStateOf("Account") }
+    val sectionFocusRequesters = remember { sections.associateWith { FocusRequester() } }
+    val rightPanelEntryFocus = remember { FocusRequester() }
+    val selectedMenuFocus = sectionFocusRequesters[selectedSection] ?: sectionFocusRequesters.getValue("Account")
 
     Row(
         Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
@@ -2456,7 +2460,13 @@ private fun SettingsPage(
             Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 9.dp, vertical = 7.dp),
+                .padding(horizontal = 9.dp, vertical = 7.dp)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                        rightPanelEntryFocus.requestFocus()
+                        true
+                    } else false
+                },
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
@@ -2466,6 +2476,7 @@ private fun SettingsPage(
                 var focused by remember(section) { mutableStateOf(false) }
                 Box(
                     Modifier.fillMaxWidth().height(32.dp)
+                        .focusRequester(sectionFocusRequesters.getValue(section))
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             when {
@@ -2506,7 +2517,13 @@ private fun SettingsPage(
             Modifier.weight(0.70f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 26.dp, vertical = 22.dp),
+                .padding(horizontal = 26.dp, vertical = 22.dp)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+                        selectedMenuFocus.requestFocus()
+                        true
+                    } else false
+                },
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
@@ -2529,8 +2546,8 @@ private fun SettingsPage(
                         },
                         color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp
                     )
-                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn)
-                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut)
+                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightPanelEntryFocus)
+                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightPanelEntryFocus)
                     Spacer(Modifier.height(8.dp))
                     Text("If your app signs you out unexpectedly, share this small technical report so we can investigate. It contains cookie names and expiry details, but never passwords or cookie values.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
@@ -2539,10 +2556,11 @@ private fun SettingsPage(
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Choose which language appears across Home and catalogue browsing. Your choice is saved automatically and takes effect immediately.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        languages.chunked(3).forEach { rowLanguages ->
+                        languages.chunked(3).forEachIndexed { rowIndex, rowLanguages ->
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                rowLanguages.forEach { option ->
-                                    ChoiceChip(option, selectedLanguage == option, { onLanguageChange(option) })
+                                rowLanguages.forEachIndexed { optionIndex, option ->
+                                    ChoiceChip(option, selectedLanguage == option, { onLanguageChange(option) },
+                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightPanelEntryFocus else null)
                                 }
                             }
                         }
@@ -2550,26 +2568,28 @@ private fun SettingsPage(
                 }
                 "App update" -> {
                     Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Automatic update checks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("EinthusanTV checks for a newer release when the app starts. Available updates are offered for download and installation through Android.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Check for the latest app release. If an update is available, you can download it and open Android's installer from here.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    AppUpdateSettingsControls(focusRequester = rightPanelEntryFocus)
                 }
                 "Playback" -> {
-                    Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.focusable().focusRequester(rightPanelEntryFocus))
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                 }
                 "Trailer diagnostics" -> {
                     Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("View trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open the report and take a photo of the screen.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
+                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightPanelEntryFocus)
                 }
                 "Storage" -> {
                     Text("Temporary files", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = entryFocus)
+                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = rightPanelEntryFocus)
                 }
                 "About" -> {
-                    Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.focusable().focusRequester(rightPanelEntryFocus))
                     Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
                     Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 13.sp)
