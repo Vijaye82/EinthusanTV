@@ -15,12 +15,12 @@
 - Sign-in diagnostics: corrected report line breaks so events display as separate lines rather than literal `\\n` text. Added explicit account-check begin, result, confirmation, inconclusive, and exception events, including response length and safe cookie metadata only. No passwords, cookie values, page contents, or request bodies are recorded.
 - Current branch HEAD before these fixes: `2d93345bc7929dc06e07c1f4b040afa6a700b205`. Android build verification pending.
 
-## First-generation Fire TV 4K trailer preparation and square movie-detail frame — 6 December 2026
-- For Fire TV Stick 4K first generation (Amazon model `AFTMM`) only, the embedded YouTube player now cues the trailer and waits 15 seconds before requesting playback. The 4K Max and other devices retain their existing immediate start path.
+## First-generation Fire TV 4K trailer preparation and square movie-detail frame — updated 7 December 2026
+- For Fire TV Stick 4K first generation (Amazon model `AFTMM`) only, the embedded YouTube player now cues the trailer and waits 10 seconds before requesting playback. The 4K Max and other devices retain their existing immediate start path.
 - This is a best-effort player warm-up, not a guaranteed 15-second locally stored video buffer; YouTube controls actual streaming and may still rebuffer.
 - Pending delayed start is cancelled when the player view is disposed. Diagnostic events record the device-specific warm-up and delayed start without recording personal data.
 - Movie Details trailer outline now uses square corners, matching the Featured trailer. Only the outline changed; the YouTube WebView is not clipped or masked.
-- Commits: `34b2b54b8b333a0ded6fd284be8323a9badb2d6b` and `e91afd9c7f0982b277216620583a69a8c10e064d`. Android build verification pending.
+- Original commits: `34b2b54b8b333a0ded6fd284be8323a9badb2d6b` and `e91afd9c7f0982b277216620583a69a8c10e064d`. Delay reduced from 15 to 10 seconds in `e24043afed927985b4047dfe0595a1668c17fbb6`; Android build and TV validation pending.
 
 ## Square-corner featured trailer outline — 6 December 2026
 - Changed the featured inline trailer's decorative outline from rounded corners to square/right-angle corners so it follows the rectangular 16:9 video frame.
