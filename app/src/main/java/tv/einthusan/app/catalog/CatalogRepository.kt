@@ -5,6 +5,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 import org.json.JSONArray
 import org.jsoup.Jsoup
@@ -47,45 +50,73 @@ class EinthusanCatalogRepository(
         }
     }
 
-    override suspend fun search(query: CatalogQuery): CatalogResult = withContext(Dispatchers.IO) {
+    override suspend fun search(
+        query: CatalogQuery,
+        onPartialResults: suspend (CatalogSnapshot) -> Unit
+    ): CatalogResult = withContext(Dispatchers.IO) {
         try {
             val selectedLanguages = query.language?.let { listOf(it.lowercase()) } ?: languages
             val searchTerm = query.search?.trim().orEmpty()
             val alphabet = query.alphabet?.trim()?.uppercase()
+            val partialByLanguage = java.util.concurrent.ConcurrentHashMap<String, List<Movie>>()
+
+            suspend fun publishPartial(language: String, movies: List<Movie>) {
+                partialByLanguage[language] = movies
+                val combined = partialByLanguage.values.flatten().distinctBy { it.id }
+                val filtered = filterAndSort(combined, query)
+                kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    onPartialResults(filtered.toSnapshot())
+                }
+            }
+
             val movies = coroutineScope {
                 selectedLanguages.map { language ->
                     async(Dispatchers.IO) {
                         if (searchTerm.isNotBlank() || alphabet != null) {
-                            requestWebsiteResults(language, searchTerm, alphabet)
+                            requestWebsiteResults(language, searchTerm, alphabet) { partial ->
+                                publishPartial(language, partial)
+                            }
                         } else {
                             requestAllMetas("/$language/catalog/movie/$language.json")
                                 .mapNotNull { it.toMovie(language) }
                         }
                     }
                 }.awaitAll().flatten()
-            }.distinctBy { it.id }.filter { movie ->
-                (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
-                    (query.year == null || movie.year == query.year)
-            }.let { list ->
-                when (query.sort) {
-                    CatalogQuery.Sort.TITLE_ASC -> list.sortedBy { it.title.lowercase() }
-                    CatalogQuery.Sort.YEAR_DESC -> list.sortedByDescending { it.year ?: 0 }
-                    CatalogQuery.Sort.RATING_DESC -> list.sortedByDescending { it.rating ?: 0.0 }
-                    CatalogQuery.Sort.RECENT -> list
-                }
-            }
-            CatalogResult.Success(movies.toSnapshot())
+            }.distinctBy { it.id }
+
+            CatalogResult.Success(filterAndSort(movies, query).toSnapshot())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
         }
     }
+
+    private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> =
+        movies.filter { movie ->
+            (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
+                (query.year == null || movie.year == query.year)
+        }.let { list ->
+            when (query.sort) {
+                CatalogQuery.Sort.TITLE_ASC -> list.sortedBy { it.title.lowercase() }
+                CatalogQuery.Sort.YEAR_DESC -> list.sortedByDescending { it.year ?: 0 }
+                CatalogQuery.Sort.RATING_DESC -> list.sortedByDescending { it.rating ?: 0.0 }
+                CatalogQuery.Sort.RECENT -> list
+            }
+        }
 
     /**
      * Search and A–Z browsing follow the same public results pages as the Einthusan Kodi
      * add-on. The Stremio feed is intentionally retained for Home and non-search discovery,
      * because it is a recently-added feed rather than the complete website archive.
      */
-    private fun requestWebsiteResults(language: String, searchTerm: String, alphabet: String?): List<Movie> {
+    private suspend fun requestWebsiteResults(
+        language: String,
+        searchTerm: String,
+        alphabet: String?,
+        onPartialResults: suspend (List<Movie>) -> Unit
+    ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
         val firstQuery = buildList {
             add("lang=${URLEncoder.encode(language, "UTF-8")}")
@@ -99,104 +130,141 @@ class EinthusanCatalogRepository(
             }
         }.joinToString("&")
 
+        val firstPage = fetchWebsitePage(base, firstQuery, 1)
+        val pageCount = firstPage.pageCount
         val found = linkedMapOf<String, Movie>()
-        var pageCount = 1
-        var reportedResultCount = 0
-        var firstPageWatchLinks = 0
+        firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
+        onPartialResults(found.values.toList())
 
-        // Einthusan exposes the result count in its page heading and uses an explicit
-        // ?page=N parameter. Keep the complete pagination walk, but parse watch links
-        // independently of the site's presentational card class names.
-        for (pageNumber in 1..60) {
-            val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
-                else "$base?$firstQuery&page=$pageNumber"
-            val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 12_000
-                readTimeout = 25_000
-                instanceFollowRedirects = true
-                setRequestProperty("Accept", "text/html,application/xhtml+xml")
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-            }
-            val html = try {
-                val status = connection.responseCode
-                if (status !in 200..299) throw IllegalStateException("Einthusan search HTTP $status")
-                connection.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                connection.disconnect()
-            }
-
-            val document = Jsoup.parse(html, pageUrl)
-            if (pageNumber == 1) {
-                val headingText = document.text()
-                val pagination = Regex(
-                    """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
-                    RegexOption.IGNORE_CASE
-                ).find(headingText)
-                pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
-                reportedResultCount = pagination?.groupValues?.get(2)?.toIntOrNull() ?: 0
-            }
-
-            // The website has used more than one wrapper around its movie cards.
-            // Locate every actual /watch/ link first; then use its nearest card-like
-            // ancestor for the title, poster and synopsis. This avoids a silent zero
-            // result when a CSS wrapper class changes but the watch links remain.
-            val watchAnchors = document.select("a[href]").filter {
-                it.attr("href").contains("/watch/", ignoreCase = true)
-            }
-            if (pageNumber == 1) firstPageWatchLinks = watchAnchors.size
-
-            for (anchor in watchAnchors) {
-                val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: continue
-                val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
-                    ?.groupValues?.getOrNull(1) ?: continue
-
-                val card = anchor.parents().firstOrNull { it.hasClass("block1") }
-                    ?: anchor.parents().firstOrNull { it.selectFirst("h3") != null }
-                    ?: anchor.parent()
-                    ?: anchor
-                val title = (card.selectFirst("h3")?.text()
-                    ?: card.selectFirst("h2")?.text()
-                    ?: anchor.text()).trim()
-                if (title.isBlank()) continue
-
-                val movieLanguage = watchUrl.rawQuery.orEmpty().split("&")
-                    .firstOrNull { it.startsWith("lang=") }
-                    ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
-                    ?.takeIf { it.isNotBlank() } ?: language
-
-                val imageElement = card.selectFirst("img")
-                val poster = imageElement?.let { image ->
-                    listOf(image.absUrl("src"), image.absUrl("data-src"), image.absUrl("data-original"))
-                        .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
-                }
-                val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
-                    ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
-                val id = "einthusan_${movieLanguage}_$movieId"
-                found.putIfAbsent(id, Movie(
-                    id = id,
-                    einthusanId = movieId,
-                    title = title,
-                    language = movieLanguage.replaceFirstChar { it.uppercase() },
-                    year = null,
-                    synopsis = synopsis,
-                    posterUrl = poster,
-                    languageVerified = false
-                ))
-            }
-
-            if (pageNumber >= pageCount || found.size >= 1000) break
-        }
-
-        // Never report a successful empty search when the site itself says it has
-        // results. Surface the mismatch so it can be diagnosed instead of hiding it.
-        if (found.isEmpty() && reportedResultCount > 0) {
-            throw IllegalStateException(
-                "Einthusan listed $reportedResultCount results across $pageCount pages, " +
-                    "but the app could not read any movie links (first-page links=$firstPageWatchLinks)."
+        // The old implementation fetched up to 60 pages one after another. Fetch a small,
+        // bounded number concurrently and publish each completed page so the TV can render
+        // useful results immediately while the remaining catalogue pages arrive.
+        val remainingPages = (2..pageCount).toList()
+        if (remainingPages.isNotEmpty()) {
+            val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+            val completedPages = kotlinx.coroutines.channels.Channel<List<Movie>>(
+                capacity = kotlinx.coroutines.channels.Channel.UNLIMITED
             )
+            val jobs = remainingPages.map { pageNumber ->
+                launch(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        val page = fetchWebsitePage(base, firstQuery, pageNumber)
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        completedPages.send(page.movies)
+                    }
+                }
+            }
+            try {
+                repeat(remainingPages.size) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val pageMovies = completedPages.receive()
+                    pageMovies.forEach { found.putIfAbsent(it.id, it) }
+                    onPartialResults(found.values.toList())
+                }
+                jobs.joinAll()
+            } finally {
+                jobs.forEach { it.cancel() }
+                completedPages.close()
+            }
         }
-        return found.values.toList()
+        found.values.toList()
+    }
+
+    private data class WebsitePage(val movies: List<Movie>, val pageCount: Int)
+
+    private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int): WebsitePage {
+        val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
+            else "$base?$firstQuery&page=$pageNumber"
+        val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 25_000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        }
+        val html = try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw IllegalStateException("Einthusan search HTTP $status")
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+
+        val document = Jsoup.parse(html, pageUrl)
+        val pageCount = if (pageNumber == 1) {
+            val pagination = Regex(
+                """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
+                RegexOption.IGNORE_CASE
+            ).find(document.text())
+            (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
+        } else 1
+
+        val movies = document.select("a[href]").filter {
+            it.attr("href").contains("/watch/", ignoreCase = true)
+        }.mapNotNull { anchor ->
+            val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: return@mapNotNull null
+            val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
+                ?.groupValues?.getOrNull(1) ?: return@mapNotNull null
+
+            val ancestors = anchor.parents()
+            val card = ancestors.firstOrNull {
+                it.selectFirst("img") != null && (it.selectFirst("h3") != null || it.selectFirst("h2") != null)
+            } ?: ancestors.firstOrNull { it.selectFirst("img") != null }
+                ?: ancestors.firstOrNull { it.hasClass("block1") }
+                ?: anchor.parent()
+                ?: anchor
+            val image = card.selectFirst("img") ?: anchor.selectFirst("img")
+            val title = (card.selectFirst("h3")?.text()
+                ?: card.selectFirst("h2")?.text()
+                ?: anchor.text()
+                ?: image?.attr("alt").orEmpty()).trim()
+            if (title.isBlank()) return@mapNotNull null
+
+            val movieLanguage = watchUrl.rawQuery.orEmpty().split("&")
+                .firstOrNull { it.startsWith("lang=") }
+                ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
+                ?.takeIf { it.isNotBlank() } ?: "tamil"
+
+            val poster = extractPosterUrl(image, pageUrl)
+            val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
+                ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
+            Movie(
+                id = "einthusan_${movieLanguage}_$movieId",
+                einthusanId = movieId,
+                title = title,
+                language = movieLanguage.replaceFirstChar { it.uppercase() },
+                year = null,
+                synopsis = synopsis,
+                posterUrl = poster,
+                languageVerified = false
+            )
+        }.distinctBy { it.id }
+        WebsitePage(movies, pageCount)
+    }
+
+    private fun extractPosterUrl(image: org.jsoup.nodes.Element?, pageUrl: String): String? {
+        if (image == null) return null
+        val attributes = listOf(
+            "data-src", "data-original", "data-lazy-src", "data-original-src",
+            "data-srcset", "srcset", "src"
+        )
+        val candidates = attributes.flatMap { attribute ->
+            val value = image.attr(attribute).trim()
+            if (value.isBlank()) emptyList()
+            else if (attribute.endsWith("srcset")) value.split(",").map { it.trim().substringBefore(" ") }
+            else listOf(value)
+        } + Regex("""background-image\\s*:\\s*url\\(['"]?([^)'"]+)""")
+            .find(image.attr("style"))?.groupValues?.getOrNull(1)?.let(::listOf).orEmpty()
+
+        return candidates.firstNotNullOfOrNull { raw ->
+            if (raw.startsWith("data:", ignoreCase = true) || raw.contains("placeholder", true) ||
+                raw.contains("spacer", true) || raw.contains("loading", true)
+            ) return@firstNotNullOfOrNull null
+            val resolved = runCatching { URL(URL(pageUrl), raw).toString() }.getOrNull() ?: return@firstNotNullOfOrNull null
+            resolved.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        }
     }
 
     private fun cleanWebsiteText(value: String): String = value
