@@ -2600,7 +2600,6 @@ private fun SettingsPage(
             }
         }
     }
-    }
 }
 
 @Composable
