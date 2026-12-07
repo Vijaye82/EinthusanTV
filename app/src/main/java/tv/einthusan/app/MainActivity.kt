@@ -2646,19 +2646,19 @@ private fun SettingsPage(
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
             when (selectedSection) {
                 "Account" -> {
-                    Text("Your account", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Your account", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
                         when (accountState) {
                             is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
                             is AccountState.Error -> "Session needs attention"
                             else -> "Not signed in"
                         },
-                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
                     )
                     if (accountState is AccountState.SignedIn) {
                         Text(
                             "Subscription: " + (accountState.membershipSubscriptionLabel ?: "Not shown by Einthusan"),
-                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                         )
                         val expiryLabel = accountState.membershipExpiresAtEpochMs?.let { expiry ->
                             "Expiry: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
@@ -2681,12 +2681,12 @@ private fun SettingsPage(
                             is AccountState.Error -> accountState.message
                             else -> "Sign in to access playback features available to your account."
                         },
-                        color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp
+                        color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
                     )
                     if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    Spacer(Modifier.height(8.dp))
-                    Text("If your app signs you out unexpectedly, share this small technical report so we can investigate. It contains cookie names and expiry details, but never passwords or cookie values.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text("Signed-out troubleshooting report (no passwords or cookie values).", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
                     SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
                 }
                 "Language" -> {
