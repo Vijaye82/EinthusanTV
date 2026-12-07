@@ -2448,7 +2448,7 @@ private fun SettingsPage(
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
     var selectedSection by remember { mutableStateOf("Account") }
     val leftSectionFocus = remember { sections.associateWith { section -> if (section == "Account") entryFocus else FocusRequester() } }
-    val rightPanelEntryFocus = remember { FocusRequester() }
+    val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
 
     Row(
         Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
@@ -2483,18 +2483,32 @@ private fun SettingsPage(
                             if (focused) Color.White else Color.White.copy(alpha = 0.08f),
                             RoundedCornerShape(8.dp)
                         )
-                        .clickable { selectedSection = section }
                         .onFocusChanged {
                             focused = it.isFocused
                             if (it.isFocused) selectedSection = section
                         }
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                                rightPanelEntryFocus.requestFocus()
-                                true
-                            } else false
+                            if (event.type != KeyEventType.KeyDown) false
+                            else {
+                                val index = sections.indexOf(section)
+                                when (event.key) {
+                                    Key.DirectionUp -> {
+                                        if (index > 0) leftSectionFocus.getValue(sections[index - 1]).requestFocus()
+                                        true
+                                    }
+                                    Key.DirectionDown -> {
+                                        if (index < sections.lastIndex) leftSectionFocus.getValue(sections[index + 1]).requestFocus()
+                                        true
+                                    }
+                                    Key.DirectionRight, Key.Enter, Key.DirectionCenter -> {
+                                        rightSectionFocus.getValue(section).requestFocus()
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            }
                         }
-                        .focusable(),
+                        .clickable { selectedSection = section },
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
@@ -2544,8 +2558,8 @@ private fun SettingsPage(
                         },
                         color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp
                     )
-                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightPanelEntryFocus)
-                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightPanelEntryFocus)
+                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
                     Spacer(Modifier.height(8.dp))
                     Text("If your app signs you out unexpectedly, share this small technical report so we can investigate. It contains cookie names and expiry details, but never passwords or cookie values.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
@@ -2558,7 +2572,7 @@ private fun SettingsPage(
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 rowLanguages.forEachIndexed { optionIndex, option ->
                                     ChoiceChip(option, selectedLanguage == option, { onLanguageChange(option) },
-                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightPanelEntryFocus else null)
+                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightSectionFocus.getValue(selectedSection) else null)
                                 }
                             }
                         }
@@ -2567,23 +2581,23 @@ private fun SettingsPage(
                 "App update" -> {
                     Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Check for the latest release whenever you want. If a newer version is available, you can download it and open Android's installer from here.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    AppUpdateSettingsControls(focusRequester = rightPanelEntryFocus)
+                    AppUpdateSettingsControls(focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Playback" -> {
                     Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightPanelEntryFocus)
+                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Trailer diagnostics" -> {
                     Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("View trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open the report and take a photo of the screen.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightPanelEntryFocus)
+                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Storage" -> {
                     Text("Temporary files", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = rightPanelEntryFocus)
+                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "About" -> {
                     Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -2591,7 +2605,7 @@ private fun SettingsPage(
                     Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
                     Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 13.sp)
                     Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 11.sp)
-                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("About").requestFocus() }, focusRequester = rightPanelEntryFocus)
+                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("About").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
             }
         }
