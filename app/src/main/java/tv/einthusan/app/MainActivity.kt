@@ -2432,6 +2432,7 @@ private fun MovieDetails(
 
 @Composable
 @Composable
+@Composable
 private fun SettingsPage(
     versionName: String,
     languages: List<String>,
@@ -2448,9 +2449,8 @@ private fun SettingsPage(
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
     var selectedSection by remember { mutableStateOf("Account") }
-    val sectionFocusRequesters = remember { sections.associateWith { FocusRequester() } }
+    val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
     val rightPanelEntryFocus = remember { FocusRequester() }
-    val selectedMenuFocus = sectionFocusRequesters[selectedSection] ?: sectionFocusRequesters.getValue("Account")
 
     Row(
         Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
@@ -2460,13 +2460,7 @@ private fun SettingsPage(
             Modifier.weight(0.30f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 9.dp, vertical = 7.dp)
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                        rightPanelEntryFocus.requestFocus()
-                        true
-                    } else false
-                },
+                .padding(horizontal = 9.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text("SETTINGS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
@@ -2476,7 +2470,7 @@ private fun SettingsPage(
                 var focused by remember(section) { mutableStateOf(false) }
                 Box(
                     Modifier.fillMaxWidth().height(32.dp)
-                        .focusRequester(sectionFocusRequesters.getValue(section))
+                        .focusRequester(leftSectionFocus.getValue(section))
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             when {
@@ -2495,6 +2489,11 @@ private fun SettingsPage(
                         .onFocusChanged {
                             focused = it.isFocused
                             if (it.isFocused) selectedSection = section
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                runCatching { rightPanelEntryFocus.requestFocus() }.isSuccess
+                            } else false
                         }
                         .focusable(),
                     contentAlignment = Alignment.CenterStart
@@ -2517,13 +2516,12 @@ private fun SettingsPage(
             Modifier.weight(0.70f).fillMaxHeight()
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 26.dp, vertical = 22.dp)
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                        selectedMenuFocus.requestFocus()
-                        true
+                        runCatching { leftSectionFocus.getValue(selectedSection).requestFocus() }.isSuccess
                     } else false
-                },
+                }
+                .padding(horizontal = 26.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
@@ -2568,14 +2566,14 @@ private fun SettingsPage(
                 }
                 "App update" -> {
                     Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Check for the latest app release. If an update is available, you can download it and open Android's installer from here.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Check for the latest release whenever you want. If a newer version is available, you can download it and open Android's installer from here.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     AppUpdateSettingsControls(focusRequester = rightPanelEntryFocus)
                 }
                 "Playback" -> {
-                    Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.focusRequester(rightPanelEntryFocus).focusable())
+                    Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightPanelEntryFocus)
                 }
                 "Trailer diagnostics" -> {
                     Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -2588,12 +2586,12 @@ private fun SettingsPage(
                     SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = rightPanelEntryFocus)
                 }
                 "About" -> {
-                    Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.focusable().focusRequester(rightPanelEntryFocus))
+                    Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("EinthusanTV • Android TV / Fire TV", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Version $versionName", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
                     Text("Catalogue and playback require an internet connection.", color = TextMuted, fontSize = 13.sp)
                     Text("HD / UHD badge artwork: Vecteezy.com", color = TextMuted, fontSize = 11.sp)
+                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("About").requestFocus() }, focusRequester = rightPanelEntryFocus)
                 }
             }
         }
