@@ -2246,6 +2246,7 @@ private fun MovieDetails(
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
     var trailerStarted by remember(movie.id) { mutableStateOf(false) }
+    var trailerPrepared by remember(movie.id) { mutableStateOf(false) }
     var trailerEnded by remember(movie.id) { mutableStateOf(false) }
 
     LaunchedEffect(movie.id) {
@@ -2387,11 +2388,20 @@ private fun MovieDetails(
                             if (trailerId != null) {
                                 FeaturedYouTubeTrailer(
                                     videoId = trailerId!!,
+                                    onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
                                     onPlaybackReady = { trailerStarted = true; trailerLoading = false },
                                     onPlaybackError = { trailerFailed = true; trailerLoading = false },
                                     onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
                                     modifier = Modifier.fillMaxSize()
                                 )
+                                if (!trailerPrepared) {
+                                    Box(
+                                        Modifier.fillMaxSize().background(Color(0xFF090909)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
+                                    }
+                                }
                             } else if (trailerLoading) {
                                 Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
                             }
