@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.withPermit
@@ -130,7 +131,7 @@ class EinthusanCatalogRepository(
             }
         }.joinToString("&")
 
-        val firstPage = fetchWebsitePage(base, firstQuery, 1)
+        val firstPage = fetchWebsitePage(base, firstQuery, 1, language)
         val pageCount = firstPage.pageCount
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
@@ -149,7 +150,7 @@ class EinthusanCatalogRepository(
                 launch(Dispatchers.IO) {
                     semaphore.withPermit {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        val page = fetchWebsitePage(base, firstQuery, pageNumber)
+                        val page = fetchWebsitePage(base, firstQuery, pageNumber, language)
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         completedPages.send(page.movies)
                     }
@@ -173,7 +174,7 @@ class EinthusanCatalogRepository(
 
     private data class WebsitePage(val movies: List<Movie>, val pageCount: Int)
 
-    private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int): WebsitePage {
+    private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int, language: String): WebsitePage {
         val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
             else "$base?$firstQuery&page=$pageNumber"
         val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
@@ -195,7 +196,7 @@ class EinthusanCatalogRepository(
         val document = Jsoup.parse(html, pageUrl)
         val pageCount = if (pageNumber == 1) {
             val pagination = Regex(
-                """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
+                """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
                 RegexOption.IGNORE_CASE
             ).find(document.text())
             (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
@@ -216,16 +217,18 @@ class EinthusanCatalogRepository(
                 ?: anchor.parent()
                 ?: anchor
             val image = card.selectFirst("img") ?: anchor.selectFirst("img")
-            val title = (card.selectFirst("h3")?.text()
-                ?: card.selectFirst("h2")?.text()
-                ?: anchor.text()
-                ?: image?.attr("alt").orEmpty()).trim()
+            val title = (
+                card.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
+                    ?: card.selectFirst("h2")?.text()?.takeIf { it.isNotBlank() }
+                    ?: anchor.text().takeIf { it.isNotBlank() }
+                    ?: image?.attr("alt").orEmpty()
+            ).trim()
             if (title.isBlank()) return@mapNotNull null
 
             val movieLanguage = watchUrl.rawQuery.orEmpty().split("&")
                 .firstOrNull { it.startsWith("lang=") }
                 ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
-                ?.takeIf { it.isNotBlank() } ?: "tamil"
+                ?.takeIf { it.isNotBlank() } ?: language
 
             val poster = extractPosterUrl(image, pageUrl)
             val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
