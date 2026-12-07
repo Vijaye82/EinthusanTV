@@ -44,10 +44,15 @@ internal fun FeaturedYouTubeTrailer(
     val cueReady = remember(videoId) { mutableStateOf(false) }
     val delayElapsed = remember(videoId) { mutableStateOf(false) }
     val startIssued = remember(videoId) { mutableStateOf(false) }
-    // First-generation Fire TV Stick 4K (AFTMM) benefits from a longer warm-up.
+    // Older Fire TV Sticks and the 4K generations get a longer warm-up.
+    // Other Android TV devices retain their normal immediate preparation path.
     // Keep the player hidden until both the preparation window and YouTube's CUED
     // state confirm that the trailer is ready to start.
-    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 15_000L else 0L
+    val fireStickModel = Build.MODEL.trim().uppercase()
+    val needsExtendedTrailerWarmup =
+        Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
+            fireStickModel in setOf("AFTMM", "AFTKA", "AFTKM", "AFTKRT", "AFTSSS", "AFTSS", "AFTT", "AFTM")
+    val preparationDelayMs = if (needsExtendedTrailerWarmup) 20_000L else 0L
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -71,15 +76,15 @@ internal fun FeaturedYouTubeTrailer(
                         runCatching {
                             readyPlayer.unMute()
                             if (preparationDelayMs > 0L) {
-                                TrailerDiagnostics.record(context, "PLAYER legacy 4K preparation delay=" + preparationDelayMs + "ms videoId=" + videoId)
+                                TrailerDiagnostics.record(context, "PLAYER Fire TV preparation delay=" + preparationDelayMs + "ms videoId=" + videoId)
                                 readyPlayer.cueVideo(videoId, 0f)
                                 val start = Runnable {
                                     delayElapsed.value = true
-                                    TrailerDiagnostics.record(context, "PLAYER legacy 4K delay elapsed videoId=" + videoId)
+                                    TrailerDiagnostics.record(context, "PLAYER Fire TV delay elapsed videoId=" + videoId)
                                     if (cueReady.value && !startIssued.value) {
                                         startIssued.value = true
                                         currentOnPlaybackPrepared.value()
-                                        TrailerDiagnostics.record(context, "PLAYER legacy 4K prepared; starting videoId=" + videoId)
+                                        TrailerDiagnostics.record(context, "PLAYER Fire TV prepared; starting videoId=" + videoId)
                                         readyPlayer.play()
                                     }
                                 }
@@ -102,7 +107,7 @@ internal fun FeaturedYouTubeTrailer(
                         TrailerDiagnostics.record(context, "PLAYER state=$state videoId=$videoId")
                         if (preparationDelayMs > 0L && state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.VIDEO_CUED) {
                             cueReady.value = true
-                            TrailerDiagnostics.record(context, "PLAYER legacy 4K video cued videoId=$videoId")
+                            TrailerDiagnostics.record(context, "PLAYER Fire TV video cued videoId=$videoId")
                             if (delayElapsed.value && !startIssued.value) {
                                 startIssued.value = true
                                 currentOnPlaybackPrepared.value()
