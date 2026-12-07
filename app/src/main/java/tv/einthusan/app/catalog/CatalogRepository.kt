@@ -7,6 +7,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
@@ -145,7 +146,7 @@ class EinthusanCatalogRepository(
         // useful results immediately while the remaining catalogue pages arrive.
         val remainingPages = (2..pageCount).toList()
         if (remainingPages.isNotEmpty()) {
-            val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+            val semaphore = kotlinx.coroutines.sync.Semaphore(2)
             val completedPages = kotlinx.coroutines.channels.Channel<List<Movie>>(
                 capacity = kotlinx.coroutines.channels.Channel.UNLIMITED
             )
@@ -153,10 +154,29 @@ class EinthusanCatalogRepository(
                 launch(Dispatchers.IO) {
                     semaphore.withPermit {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        val page = fetchWebsitePage(base, firstQuery, pageNumber, language)
-                        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber parsedMovies=${page.movies.size}")
+                        var page: WebsitePage? = null
+                        var lastError: Exception? = null
+                        repeat(3) { attempt ->
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            try {
+                                page = fetchWebsitePage(base, firstQuery, pageNumber, language)
+                                lastError = null
+                                return@repeat
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                lastError = error
+                                Log.w("EinthusanCatalog", "SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
+                                if (attempt < 2) delay(500L * (attempt + 1))
+                            }
+                        }
+                        val loadedPage = page ?: throw IllegalStateException(
+                            "Could not load catalogue page $pageNumber after 3 attempts: ${lastError?.message ?: "unknown error"}",
+                            lastError
+                        )
+                        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber parsedMovies=${loadedPage.movies.size}")
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        completedPages.send(page.movies)
+                        completedPages.send(loadedPage.movies)
                     }
                 }
             }
