@@ -232,7 +232,7 @@ class EinthusanAccountRepository(
             .toString().replace(Regex("\\s+"), " ").trim()
 
         val expiryPattern = Regex(
-            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
+            """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
         )
 
         // Prefer the actual Subscription/Expiry columns when Einthusan returns a table.
@@ -341,7 +341,7 @@ class EinthusanAccountRepository(
                 val paymentHistoryVisible = accountPage.contains("Payment History", true)
                 val premiumVisible = accountPage.contains("Premium", true)
                 val relativeExpiryVisible = Regex(
-                    """(?i)\\bin\\s+\\d+\\s+(?:years?|months?|weeks?|days?)\\b"""
+                    """(?i)\bin\s+\d+\s+(?:years?|months?|weeks?|days?)\b"""
                 ).containsMatchIn(Html.fromHtml(accountPage, Html.FROM_HTML_MODE_LEGACY).toString())
                 recordSessionDiagnostic(
                     "account membership parse paymentHistory=$paymentHistoryVisible premium=$premiumVisible relativeExpiry=$relativeExpiryVisible expiryFound=${expiryLabel != null} registrationFound=${registrationLabel != null} htmlLength=${accountPage.length}"
