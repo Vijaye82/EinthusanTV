@@ -86,7 +86,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     // Older Fire OS runtimes lack ThreadLocal.withInitial; use a compatible Jsoup release.
-    implementation("org.jsoup:jsoup:1.15.4")
+    // Keep the parser compatible with older Fire OS runtimes (no ThreadLocal.withInitial API call).
+    implementation("org.jsoup:jsoup:1.14.3")
     // Isolated experiment for the Home-screen YouTube trailer shelf.
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
