@@ -258,7 +258,7 @@ class EinthusanCatalogRepository(
             if (value.isBlank()) emptyList()
             else if (attribute.endsWith("srcset")) value.split(",").map { it.trim().substringBefore(" ") }
             else listOf(value)
-        } + Regex("""background-image\\s*:\\s*url\\(['"]?([^)'"]+)""")
+        } + Regex("""background-image\s*:\s*url\(['"]?([^)'"]+)""")
             .find(image.attr("style"))?.groupValues?.getOrNull(1)?.let(::listOf).orEmpty()
 
         return candidates.firstNotNullOfOrNull { raw ->
