@@ -59,7 +59,7 @@ sealed interface CatalogResult {
  */
 interface CatalogRepository {
     suspend fun loadHome(): CatalogResult
-    suspend fun search(query: CatalogQuery): CatalogResult
+    suspend fun search(query: CatalogQuery, onPartialResults: suspend (CatalogSnapshot) -> Unit = {}): CatalogResult
 }
 
 /** A real person portrait returned by the live discovery service. */
