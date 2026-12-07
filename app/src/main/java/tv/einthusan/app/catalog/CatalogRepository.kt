@@ -244,12 +244,23 @@ class EinthusanCatalogRepository(
             val poster = extractPosterUrl(image, pageUrl)
             val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
                 ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
+            // The results grid can expose the release year as card text or image/link
+            // metadata rather than a dedicated year element. Extract only a plausible
+            // four-digit film year and leave it unknown when the page provides none.
+            val yearText = buildString {
+                append(card.text()).append(' ')
+                append(image?.attr("alt").orEmpty()).append(' ')
+                append(image?.attr("title").orEmpty()).append(' ')
+                append(anchor.attr("title"))
+            }
+            val year = Regex("""\\b(19\\d{2}|20\\d{2})\\b""")
+                .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
                 einthusanId = movieId,
                 title = title,
                 language = movieLanguage.replaceFirstChar { it.uppercase() },
-                year = null,
+                year = year,
                 synopsis = synopsis,
                 posterUrl = poster,
                 languageVerified = false
