@@ -39,9 +39,13 @@ internal fun FeaturedYouTubeTrailer(
     val model = Build.MODEL.trim().uppercase()
     val isAmazonFireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
         model.startsWith("AFT")
-    // Older Fire TV devices need a larger buffer cushion before the picture is exposed.
-    val minimumPlaybackSeconds = if (isAmazonFireTv) 3f else 1.5f
-    val minimumBufferedAheadSeconds = if (isAmazonFireTv) 4f else 2f
+    // Apply the longer warm-up only to legacy Fire TV Stick hardware.
+    // 4K Max (AFTKA/AFTKRT), newer 4K (AFTKM), and Fire TV boxes/televisions
+    // use the normal warm-up instead of being grouped with older sticks.
+    val isOlderFireTvStick = isAmazonFireTv &&
+        model in setOf("AFTM", "AFTT", "AFTSS", "AFTSSS", "AFTMM")
+    val minimumPlaybackSeconds = if (isOlderFireTvStick) 3f else 1.5f
+    val minimumBufferedAheadSeconds = if (isOlderFireTvStick) 4f else 2f
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -52,7 +56,7 @@ internal fun FeaturedYouTubeTrailer(
         YouTubePlayerView(context).apply {
             TrailerDiagnostics.record(
                 context,
-                "PLAYER_VIEW created videoId=$videoId model=$model fireTv=$isAmazonFireTv"
+                "PLAYER_VIEW created videoId=$videoId model=$model fireTv=$isAmazonFireTv olderStick=$isOlderFireTvStick"
             )
             enableAutomaticInitialization = false
             isFocusable = false
@@ -131,7 +135,7 @@ internal fun FeaturedYouTubeTrailer(
                     override fun onReady(readyPlayer: YouTubePlayer) {
                         TrailerDiagnostics.record(
                             context,
-                            "PLAYER onReady videoId=$videoId manufacturer=${Build.MANUFACTURER} model=$model androidSdk=${Build.VERSION.SDK_INT} androidRelease=${Build.VERSION.RELEASE} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
+                            "PLAYER onReady videoId=$videoId manufacturer=${Build.MANUFACTURER} model=$model olderStick=$isOlderFireTvStick androidSdk=${Build.VERSION.SDK_INT} androidRelease=${Build.VERSION.RELEASE} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
                         )
                         // Do not wait in VIDEO_CUED: that state does not mean the media
                         // has buffered. Actually start muted playback behind the cover.
