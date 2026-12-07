@@ -2587,6 +2587,12 @@ private fun SettingsPage(
                             expiryLabel ?: "Membership expiry: Not shown by Einthusan",
                             color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
                         )
+                        accountState.registrationLabel?.let { registration ->
+                            Text(
+                                registration,
+                                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                     Text(
                         when (accountState) {
