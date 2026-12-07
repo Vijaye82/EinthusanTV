@@ -278,7 +278,7 @@ class EinthusanCatalogRepository(
                 append(image?.attr("title").orEmpty()).append(' ')
                 append(anchor.attr("title"))
             }
-            val year = Regex("""\\b(19\\d{2}|20\\d{2})\\b""")
+            val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
