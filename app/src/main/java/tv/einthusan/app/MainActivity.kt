@@ -11,6 +11,9 @@ import android.os.Bundle
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -2488,7 +2491,7 @@ private fun SettingsPage(
                     Modifier.fillMaxWidth().height(32.dp)
                         .focusRequester(menuFocus.getValue(item))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (!isHome && selectedSection == item && focused) Color(0xFF8BC5FF) else SurfaceRaised)
+                        .background(if (!isHome && selectedSection == item && focused) Color(0xFFE50914) else SurfaceRaised)
                         .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
                         .onFocusChanged {
                             focused = it.isFocused
@@ -2520,7 +2523,7 @@ private fun SettingsPage(
                     Text(
                         if (isHome) "   Back to Home" else (if (selectedSection == item) "›  " else "   ") + item,
                         Modifier.padding(horizontal = 9.dp),
-                        color = if (!isHome && selectedSection == item && focused) Color(0xFF101820) else Color.White,
+                        color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = if (!isHome && selectedSection == item) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1
@@ -2554,6 +2557,12 @@ private fun SettingsPage(
                         },
                         color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                     )
+                    if (accountState is AccountState.SignedIn) {
+                        val expiryLabel = accountState.membershipExpiresAtEpochMs?.let { expiry ->
+                            "Membership expires: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
+                        } ?: "Membership expiry: Not shown by Einthusan"
+                        Text(expiryLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     Text(
                         when (accountState) {
                             is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
