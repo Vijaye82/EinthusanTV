@@ -2720,55 +2720,35 @@ private fun SettingsPage(
 
 @Composable
 private fun SignInDiagnosticsPage(report: String, onBack: () -> Unit) {
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val reportFocus = remember { FocusRequester() }
+    // Keep the useful recent session events visible together on a TV screen.
+    // Older entries remain in the private diagnostic file for deeper investigation.
+    val recentReport = report.lineSequence().filter { it.isNotBlank() }.toList().takeLast(5)
+        .joinToString("\n")
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        PageHeading("Sign-in diagnostics", "Review the app's recent account-session events")
+        PageHeading("Sign-in diagnostics", "Recent account-session events")
         Text(
-            "This report shows technical sign-in events and cookie names/expiry details only. It never contains your password or cookie values.",
-            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
+            "Cookie names and expiry details only — no passwords or cookie values.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("Back to Settings", onBack)
-            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
-            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
-            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
-        }
+        SecondaryButton("Back to Settings", onBack)
         Box(
-            Modifier.fillMaxWidth().height(330.dp)
+            Modifier.fillMaxWidth().height(245.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
-                .focusRequester(reportFocus)
-                .focusable()
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) false
-                    else when (event.key) {
-                        Key.DirectionDown, Key.PageDown -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
-                            true
-                        }
-                        Key.DirectionUp, Key.PageUp -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
-                            true
-                        }
-                        else -> false
-                    }
-                }
         ) {
             Text(
-                report.ifBlank { "No sign-in diagnostic events recorded yet. Use the app and return here to check again." },
-                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
-                color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
+                recentReport.ifBlank { "No sign-in diagnostic events recorded yet. Use the app and return here to check again." },
+                Modifier.fillMaxWidth().padding(10.dp),
+                color = Color(0xFFECEAF4), fontSize = 9.sp, lineHeight = 12.sp
             )
         }
         Text(
-            "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
-            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+            "Showing the 5 most recent events.",
+            color = TextMuted, fontSize = 10.sp
         )
     }
 }
