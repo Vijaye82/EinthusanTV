@@ -3,9 +3,13 @@ package tv.einthusan.app
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
@@ -148,4 +152,75 @@ fun resumePendingApkInstall(activity: android.app.Activity) {
     if (!apk.exists() || prefs.getBoolean("installer_launched", false)) return
     if (android.os.Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) return
     launchApkInstaller(activity, apk)
+}
+
+
+@Composable
+fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var available by remember { mutableStateOf<AppUpdate?>(null) }
+    var status by remember { mutableStateOf("Last checked automatically when the app started. You can check again at any time.") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.dp(10))) {
+        Button(
+            onClick = {
+                checking = true
+                available = null
+                status = "Checking for updates…"
+                errorMessage = null
+                scope.launch {
+                    try {
+                        val installed = PackageInfoCompat.getLongVersionCode(
+                            context.packageManager.getPackageInfo(context.packageName, 0)
+                        )
+                        val latest = withContext(Dispatchers.IO) { findLatestUpdate(installed) }
+                        available = latest
+                        status = if (latest == null) "You're up to date." else "Version ${latest.versionName} is available."
+                    } catch (error: Exception) {
+                        status = "Couldn't check for updates."
+                        errorMessage = error.message ?: "Please try again later."
+                    } finally {
+                        checking = false
+                    }
+                }
+            },
+            enabled = !checking && !downloading,
+            modifier = Modifier.focusRequester(focusRequester)
+        ) {
+            Text(if (checking) "Checking…" else "Check for updates")
+        }
+
+        Text(status)
+        available?.let { latest ->
+            Button(
+                onClick = {
+                    downloading = true
+                    errorMessage = null
+                    scope.launch {
+                        try {
+                            val apk = withContext(Dispatchers.IO) { downloadApk(latest.apkUrl, context.cacheDir) }
+                            context.getSharedPreferences("app_updates", 0).edit()
+                                .putString("pending_apk_path", apk.absolutePath)
+                                .putLong("pending_version_code", latest.versionCode)
+                                .putBoolean("installer_launched", false)
+                                .apply()
+                            launchApkInstaller(context, apk)
+                        } catch (error: Exception) {
+                            errorMessage = "Could not download the update: ${error.message ?: "unknown error"}"
+                        } finally {
+                            downloading = false
+                        }
+                    }
+                },
+                enabled = !downloading && !checking
+            ) {
+                Text(if (downloading) "Downloading…" else "Download and install")
+            }
+        }
+        errorMessage?.let { Text(it) }
+    }
 }
