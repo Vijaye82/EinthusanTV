@@ -1,12 +1,8 @@
 package tv.einthusan.app
 
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -19,9 +15,8 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFram
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 /**
- * Inline YouTube trailer using the same YouTubePlayerView implementation
- * as the experimental Home shelf. This keeps both preview surfaces on one player
- * stack and reports actual player state rather than inferring playback from WebView time.
+ * Inline YouTube trailer. On slower Fire TV hardware, start muted behind the
+ * caller's cover and reveal it only after playback is advancing with buffer ahead.
  */
 @Composable
 internal fun FeaturedYouTubeTrailer(
@@ -37,22 +32,13 @@ internal fun FeaturedYouTubeTrailer(
     val currentOnPlaybackReady = rememberUpdatedState(onPlaybackReady)
     val currentOnPlaybackError = rememberUpdatedState(onPlaybackError)
     val currentOnPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
-    val playerState = remember(videoId) { mutableStateOf<YouTubePlayer?>(null) }
-    val readyState = remember(videoId) { mutableStateOf(false) }
-    val startHandler = remember(videoId) { Handler(Looper.getMainLooper()) }
-    val pendingStart = remember(videoId) { mutableStateOf<Runnable?>(null) }
-    val cueReady = remember(videoId) { mutableStateOf(false) }
-    val delayElapsed = remember(videoId) { mutableStateOf(false) }
-    val startIssued = remember(videoId) { mutableStateOf(false) }
-    // Older Fire TV Sticks and the 4K generations get a longer warm-up.
-    // Other Android TV devices retain their normal immediate preparation path.
-    // Keep the player hidden until both the preparation window and YouTube's CUED
-    // state confirm that the trailer is ready to start.
-    val fireStickModel = Build.MODEL.trim().uppercase()
-    val needsExtendedTrailerWarmup =
-        Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
-            fireStickModel in setOf("AFTMM", "AFTKA", "AFTKM", "AFTKRT", "AFTSSS", "AFTSS", "AFTT", "AFTM")
-    val preparationDelayMs = if (needsExtendedTrailerWarmup) 20_000L else 0L
+
+    val model = Build.MODEL.trim().uppercase()
+    val isAmazonFireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
+        model.startsWith("AFT")
+    // Older Fire TV devices need a larger buffer cushion before the picture is exposed.
+    val minimumPlaybackSeconds = if (isAmazonFireTv) 3f else 1.5f
+    val minimumBufferedAheadSeconds = if (isAmazonFireTv) 4f else 2f
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -61,41 +47,63 @@ internal fun FeaturedYouTubeTrailer(
             .build()
 
         YouTubePlayerView(context).apply {
-            TrailerDiagnostics.record(context, "PLAYER_VIEW created videoId=$videoId")
+            TrailerDiagnostics.record(
+                context,
+                "PLAYER_VIEW created videoId=$videoId model=$model fireTv=$isAmazonFireTv"
+            )
             enableAutomaticInitialization = false
             isFocusable = false
             isFocusableInTouchMode = false
             initialize(
                 object : AbstractYouTubePlayerListener() {
+                    private var durationSeconds = 0f
+                    private var loadedFraction = 0f
+                    private var currentSecond = 0f
+                    private var isPlaying = false
+                    private var hasRevealed = false
+
+                    private fun checkPlaybackReadiness(player: YouTubePlayer) {
+                        if (hasRevealed || !isPlaying || currentSecond < minimumPlaybackSeconds) return
+
+                        val bufferedAhead = if (durationSeconds > 0f) {
+                            (durationSeconds * loadedFraction - currentSecond).coerceAtLeast(0f)
+                        } else {
+                            0f
+                        }
+                        val bufferConfirmed = durationSeconds <= 0f ||
+                            bufferedAhead >= minimumBufferedAheadSeconds
+                        TrailerDiagnostics.record(
+                            context,
+                            "PLAYER warmup videoId=$videoId second=$currentSecond duration=$durationSeconds loaded=$loadedFraction bufferedAhead=$bufferedAhead bufferConfirmed=$bufferConfirmed"
+                        )
+                        if (!bufferConfirmed) return
+
+                        hasRevealed = true
+                        runCatching { player.unMute() }
+                        TrailerDiagnostics.record(
+                            context,
+                            "PLAYER buffered playback confirmed; revealing trailer videoId=$videoId"
+                        )
+                        currentOnPlaybackPrepared.value()
+                        currentOnPlaybackReady.value()
+                    }
+
                     override fun onReady(readyPlayer: YouTubePlayer) {
                         TrailerDiagnostics.record(context, "PLAYER onReady videoId=$videoId")
-                        playerState.value = readyPlayer
-                        readyState.value = true
-                        // Prepare the stream before playback on the older AFTMM stick.
-                        // YouTube owns buffering; cueVideo and the delay are best-effort.
+                        // Do not wait in VIDEO_CUED: that state does not mean the media
+                        // has buffered. Actually start muted playback behind the cover.
                         runCatching {
-                            readyPlayer.unMute()
-                            if (preparationDelayMs > 0L) {
-                                TrailerDiagnostics.record(context, "PLAYER Fire TV preparation delay=" + preparationDelayMs + "ms videoId=" + videoId)
-                                readyPlayer.cueVideo(videoId, 0f)
-                                val start = Runnable {
-                                    delayElapsed.value = true
-                                    TrailerDiagnostics.record(context, "PLAYER Fire TV delay elapsed videoId=" + videoId)
-                                    if (cueReady.value && !startIssued.value) {
-                                        startIssued.value = true
-                                        currentOnPlaybackPrepared.value()
-                                        TrailerDiagnostics.record(context, "PLAYER Fire TV prepared; starting videoId=" + videoId)
-                                        readyPlayer.play()
-                                    }
-                                }
-                                pendingStart.value = start
-                                startHandler.postDelayed(start, preparationDelayMs)
-                            } else {
-                                currentOnPlaybackPrepared.value()
-                                readyPlayer.loadVideo(videoId, 0f)
-                            }
+                            readyPlayer.mute()
+                            TrailerDiagnostics.record(
+                                context,
+                                "PLAYER muted background playback start videoId=$videoId"
+                            )
+                            readyPlayer.loadVideo(videoId, 0f)
                         }.onFailure {
-                            TrailerDiagnostics.record(context, "PLAYER start exception videoId=$videoId message=${it.message}")
+                            TrailerDiagnostics.record(
+                                context,
+                                "PLAYER start exception videoId=$videoId message=${it.message}"
+                            )
                             currentOnPlaybackError.value()
                         }
                     }
@@ -105,23 +113,29 @@ internal fun FeaturedYouTubeTrailer(
                         state: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState
                     ) {
                         TrailerDiagnostics.record(context, "PLAYER state=$state videoId=$videoId")
-                        if (preparationDelayMs > 0L && state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.VIDEO_CUED) {
-                            cueReady.value = true
-                            TrailerDiagnostics.record(context, "PLAYER Fire TV video cued videoId=$videoId")
-                            if (delayElapsed.value && !startIssued.value) {
-                                startIssued.value = true
-                                currentOnPlaybackPrepared.value()
-                                TrailerDiagnostics.record(context, "PLAYER legacy 4K prepared; starting videoId=$videoId")
-                                youTubePlayer.play()
-                            }
-                        }
+                        isPlaying = state ==
+                            com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING
+                        if (isPlaying) checkPlaybackReadiness(youTubePlayer)
                         when (state) {
-                            com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING ->
-                                currentOnPlaybackReady.value()
                             com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.ENDED ->
                                 currentOnPlaybackEnded.value()
                             else -> Unit
                         }
+                    }
+
+                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                        currentSecond = second
+                        checkPlaybackReadiness(youTubePlayer)
+                    }
+
+                    override fun onVideoDuration(youTubePlayer: YouTubePlayer, duration: Float) {
+                        durationSeconds = duration
+                        checkPlaybackReadiness(youTubePlayer)
+                    }
+
+                    override fun onVideoLoadedFraction(youTubePlayer: YouTubePlayer, loaded: Float) {
+                        loadedFraction = loaded
+                        checkPlaybackReadiness(youTubePlayer)
                     }
 
                     override fun onError(
@@ -140,13 +154,9 @@ internal fun FeaturedYouTubeTrailer(
         }
     }
 
-    DisposableEffect(playerView) {
+    androidx.compose.runtime.DisposableEffect(playerView) {
         onDispose {
             TrailerDiagnostics.record(context, "PLAYER_VIEW disposed videoId=$videoId")
-            pendingStart.value?.let(startHandler::removeCallbacks)
-            pendingStart.value = null
-            playerState.value = null
-            readyState.value = false
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
             playerView.release()
         }
@@ -155,8 +165,8 @@ internal fun FeaturedYouTubeTrailer(
     AndroidView(
         factory = { playerView },
         update = {
-            // The player is initialized once per video ID. Callbacks are kept current
-            // through rememberUpdatedState, so recomposition does not restart playback.
+            // The player is initialized once per video ID; callbacks remain current
+            // through rememberUpdatedState and do not restart playback on recomposition.
         },
         modifier = modifier
     )
