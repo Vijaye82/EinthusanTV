@@ -156,12 +156,12 @@ class EinthusanCatalogRepository(
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         var page: WebsitePage? = null
                         var lastError: Exception? = null
-                        repeat(3) { attempt ->
+                        for (attempt in 0..2) {
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             try {
                                 page = fetchWebsitePage(base, firstQuery, pageNumber, language)
                                 lastError = null
-                                return@repeat
+                                break
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
