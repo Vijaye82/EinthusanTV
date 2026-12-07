@@ -195,11 +195,22 @@ class EinthusanCatalogRepository(
 
         val document = Jsoup.parse(html, pageUrl)
         val pageCount = if (pageNumber == 1) {
-            val pagination = Regex(
-                """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
+            // Einthusan currently renders text such as "Page 1 of 11( 61 results )".
+            // Keep page-count detection independent of the optional result-count
+            // formatting, and fall back to the actual numbered pagination links.
+            val textPageCount = Regex(
+                """Page\\s+\\d+\\s+of\\s+(\\d+)""",
                 RegexOption.IGNORE_CASE
-            ).find(document.text())
-            (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
+            ).find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val linkedPageCount = document.select("a[href]").mapNotNull { link ->
+                runCatching { URI(link.attr("abs:href")).rawQuery.orEmpty() }
+                    .getOrNull()
+                    ?.split("&")
+                    ?.firstOrNull { it.startsWith("page=") }
+                    ?.substringAfter("=")
+                    ?.toIntOrNull()
+            }.maxOrNull()
+            (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
         } else 1
 
         val movies = document.select("a[href]").filter {
