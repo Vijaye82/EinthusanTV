@@ -127,7 +127,7 @@ class EinthusanCatalogRepository(
             if (pageNumber == 1) {
                 val headingText = document.text()
                 val pagination = Regex(
-                    """Page\\s+\\d+\\s+of\\s+(\\d+)\\s*\\(\\s*(\\d+)\\s+results""",
+                    """Page\s+\d+\s+of\s+(\d+)\s*\(\s*(\d+)\s+results""",
                     RegexOption.IGNORE_CASE
                 ).find(headingText)
                 pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
