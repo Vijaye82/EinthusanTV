@@ -2491,6 +2491,7 @@ private fun SettingsPage(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
                                 rightPanelEntryFocus.requestFocus()
+                                true
                             } else false
                         }
                         .focusable(),
@@ -2517,6 +2518,7 @@ private fun SettingsPage(
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
                         leftSectionFocus.getValue(selectedSection).requestFocus()
+                        true
                     } else false
                 }
                 .padding(horizontal = 26.dp, vertical = 22.dp),
