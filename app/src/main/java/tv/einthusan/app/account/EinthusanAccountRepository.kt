@@ -215,7 +215,7 @@ class EinthusanAccountRepository(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
                 .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
             Html.FROM_HTML_MODE_LEGACY
-        ).toString().replace(Regex("\s+"), " ").trim()
+        ).toString().replace(Regex("\\s+"), " ").trim()
         // Einthusan currently presents registration as a relative age, not an exact date.
         val value = Regex(
             """(?i)\bRegistration\b\s*:?\s*(.+?)(?=\s+Payment History\b|$)"""
