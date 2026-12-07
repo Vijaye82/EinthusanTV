@@ -1,3 +1,8 @@
+## Settings menu visual focus and Back to Home navigation — 7 December 2026
+- The Account row now uses the same neutral grey background as the other rows until it actually receives remote focus; the focused row alone turns blue.
+- Moved Back to Home into the left-hand menu as the final navigable item. Up/Down can reach it after About; OK/Enter/Right or click activates it. Up returns to About.
+- Source commit: `79591f34c80313b31c899b6b657f479f42a70250`. Android build and physical remote validation pending.
+
 ## Sign-in session persistence and diagnostics cleanup — 7 December 2026
 - Stopped writing a diagnostic entry after every HTTP request. Cookie storage is now written/logged only when cookie state or the saved display name changes, and the report lists changed cookie names only (never values).
 - Preserved each unchanged cookie's previously calculated absolute expiry, so unrelated requests no longer restart its Max-Age countdown. A cookie expiry is refreshed only when Einthusan actually sends a Set-Cookie header for that cookie.
