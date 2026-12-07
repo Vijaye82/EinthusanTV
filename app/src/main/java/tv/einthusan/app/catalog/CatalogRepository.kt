@@ -101,9 +101,12 @@ class EinthusanCatalogRepository(
 
         val found = linkedMapOf<String, Movie>()
         var pageCount = 1
+        var reportedResultCount = 0
+        var firstPageWatchLinks = 0
+
         // Einthusan exposes the result count in its page heading and uses an explicit
-        // ?page=N parameter. Do not depend on the disabled/active state of numbered
-        // pagination links: that was causing the scraper to stop after roughly two pages.
+        // ?page=N parameter. Keep the complete pagination walk, but parse watch links
+        // independently of the site's presentational card class names.
         for (pageNumber in 1..60) {
             val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
                 else "$base?$firstQuery&page=$pageNumber"
@@ -131,22 +134,36 @@ class EinthusanCatalogRepository(
                     RegexOption.IGNORE_CASE
                 ).find(headingText)
                 pageCount = (pagination?.groupValues?.get(1)?.toIntOrNull() ?: 1).coerceIn(1, 60)
+                reportedResultCount = pagination?.groupValues?.get(2)?.toIntOrNull() ?: 0
             }
 
-            // Parse the live HTML as a document instead of relying on fragile nested-div
-            // regular expressions. The site inserts adverts and optional cast/rating blocks
-            // between cards, so regex boundaries can silently drop valid results.
-            for (card in document.select("div.block1")) {
-                val anchor = card.selectFirst("a[href*=/watch/]") ?: continue
+            // The website has used more than one wrapper around its movie cards.
+            // Locate every actual /watch/ link first; then use its nearest card-like
+            // ancestor for the title, poster and synopsis. This avoids a silent zero
+            // result when a CSS wrapper class changes but the watch links remain.
+            val watchAnchors = document.select("a[href]").filter {
+                it.attr("href").contains("/watch/", ignoreCase = true)
+            }
+            if (pageNumber == 1) firstPageWatchLinks = watchAnchors.size
+
+            for (anchor in watchAnchors) {
                 val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: continue
                 val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
                     ?.groupValues?.getOrNull(1) ?: continue
+
+                val card = anchor.parents().firstOrNull { it.hasClass("block1") }
+                    ?: anchor.parents().firstOrNull { it.selectFirst("h3") != null }
+                    ?: anchor.parent()
+                    ?: anchor
+                val title = (card.selectFirst("h3")?.text()
+                    ?: card.selectFirst("h2")?.text()
+                    ?: anchor.text()).trim()
+                if (title.isBlank()) continue
+
                 val movieLanguage = watchUrl.rawQuery.orEmpty().split("&")
                     .firstOrNull { it.startsWith("lang=") }
                     ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
                     ?.takeIf { it.isNotBlank() } ?: language
-                val title = card.selectFirst("h3")?.text()?.trim().orEmpty()
-                if (title.isBlank()) continue
 
                 val imageElement = card.selectFirst("img")
                 val poster = imageElement?.let { image ->
@@ -154,6 +171,7 @@ class EinthusanCatalogRepository(
                         .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
                 }
                 val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
+                    ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
                 val id = "einthusan_${movieLanguage}_$movieId"
                 found.putIfAbsent(id, Movie(
                     id = id,
@@ -166,7 +184,17 @@ class EinthusanCatalogRepository(
                     languageVerified = false
                 ))
             }
+
             if (pageNumber >= pageCount || found.size >= 1000) break
+        }
+
+        // Never report a successful empty search when the site itself says it has
+        // results. Surface the mismatch so it can be diagnosed instead of hiding it.
+        if (found.isEmpty() && reportedResultCount > 0) {
+            throw IllegalStateException(
+                "Einthusan listed $reportedResultCount results across $pageCount pages, " +
+                    "but the app could not read any movie links (first-page links=$firstPageWatchLinks)."
+            )
         }
         return found.values.toList()
     }
