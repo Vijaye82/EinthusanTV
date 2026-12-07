@@ -1575,6 +1575,10 @@ private fun FeaturedHero(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
+                    onPlaybackPrepared = {
+                        TrailerDiagnostics.record(diagnosticContext, "PLAYER prepared videoId=$trailerId")
+                        trailerLoading = false
+                    },
                     onPlaybackReady = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER playback progress confirmed videoId=$trailerId")
                         trailerLoading = false
