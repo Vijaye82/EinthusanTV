@@ -1193,9 +1193,10 @@ private fun EinthusanTvApp() {
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
                             onClearTemporaryFiles = {
-                                context.cacheDir.listFiles()?.filter {
-                                    it.name == "einthusantv-update.apk" || it.name.startsWith("einthusantv-")
-                                }?.forEach { it.delete() }
+                                runCatching {
+                                    context.cacheDir.deleteRecursively()
+                                    context.cacheDir.mkdirs()
+                                }
                             }
                         )
                         "MOVIES" -> {
@@ -2448,6 +2449,16 @@ private fun MovieDetails(
 }
 
 @Composable
+private fun formatStorageBytes(bytes: Long): String {
+    val gigabyte = 1024.0 * 1024.0 * 1024.0
+    val megabyte = 1024.0 * 1024.0
+    return when {
+        bytes >= gigabyte -> String.format(Locale.getDefault(), "%.1f GB", bytes / gigabyte)
+        bytes >= megabyte -> String.format(Locale.getDefault(), "%.0f MB", bytes / megabyte)
+        else -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
+    }
+}
+
 private fun SettingsPage(
     versionName: String,
     languages: List<String>,
@@ -2608,9 +2619,60 @@ private fun SettingsPage(
                     SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Storage" -> {
-                    Text("Temporary files", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Downloaded update APKs and temporary EinthusanTV cache files can be cleared here. Your saved list and account are not removed.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Clear temporary files", onClearTemporaryFiles, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    val context = LocalContext.current
+                    var storageRefresh by remember { mutableIntStateOf(0) }
+                    val storageSnapshot = remember(storageRefresh) {
+                        val dataStats = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                        val total = dataStats.totalBytes.coerceAtLeast(0L)
+                        val available = dataStats.availableBytes.coerceAtLeast(0L)
+                        val cacheBytes = context.cacheDir.walkTopDown()
+                            .filter { it.isFile }
+                            .sumOf { it.length() }
+                        Triple(total, available, cacheBytes)
+                    }
+                    val totalBytes = storageSnapshot.first
+                    val availableBytes = storageSnapshot.second
+                    val cacheBytes = storageSnapshot.third
+                    val usedFraction = if (totalBytes > 0L) {
+                        ((totalBytes - availableBytes).toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    Text("Fire Stick storage", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Check the device's internal storage and safely clear temporary EinthusanTV files without losing your account or settings.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF202020), RoundedCornerShape(12.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("DEVICE STORAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Available", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(formatStorageBytes(availableBytes), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { usedFraction },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
+                            color = Color(0xFFE50914),
+                            trackColor = Color.White.copy(alpha = 0.16f)
+                        )
+                        Text("Used ${formatStorageBytes((totalBytes - availableBytes).coerceAtLeast(0L))} of ${formatStorageBytes(totalBytes)}", color = TextMuted, fontSize = 11.sp)
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF202020), RoundedCornerShape(12.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("EINTHUSANTV TEMPORARY CACHE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(formatStorageBytes(cacheBytes), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("This includes temporary files and cached artwork. Clearing it may mean images need to load again, and an update APK may need downloading again.", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        SecondaryButton(
+                            "Clean EinthusanTV cache",
+                            onClick = {
+                                onClearTemporaryFiles()
+                                storageRefresh++
+                            },
+                            focusRequester = rightSectionFocus.getValue(selectedSection)
+                        )
+                    }
+                    Text("Your Einthusan sign-in, My List and app settings are kept. Fire OS protects other apps' private caches, so EinthusanTV cannot clear those from inside this app.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("Freeing storage may help if the device is nearly full, but it cannot guarantee a fix for video buffering caused by Wi-Fi or streaming servers.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 "About" -> {
                     Text("About EinthusanTV", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
