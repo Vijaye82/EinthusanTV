@@ -199,7 +199,7 @@ class EinthusanCatalogRepository(
             // Keep page-count detection independent of the optional result-count
             // formatting, and fall back to the actual numbered pagination links.
             val textPageCount = Regex(
-                """Page\\s+\\d+\\s+of\\s+(\\d+)""",
+                """Page\s+\d+\s+of\s+(\d+)""",
                 RegexOption.IGNORE_CASE
             ).find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
             val linkedPageCount = document.select("a[href]").mapNotNull { link ->
