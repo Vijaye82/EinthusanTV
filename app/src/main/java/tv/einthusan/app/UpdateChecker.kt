@@ -168,6 +168,16 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
     var available by remember { mutableStateOf<AppUpdate?>(null) }
     var status by remember { mutableStateOf("Last checked automatically when the app started. You can check again at any time.") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val downloadFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(available) {
+        if (available != null) {
+            // The result button is added only after the network check completes.
+            // Move TV focus to it once it exists so the remote can select it.
+            kotlinx.coroutines.delay(120)
+            runCatching { downloadFocusRequester.requestFocus() }
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
@@ -220,7 +230,8 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                         }
                     }
                 },
-                enabled = !downloading && !checking
+                enabled = !downloading && !checking,
+                modifier = Modifier.focusRequester(downloadFocusRequester)
             ) {
                 Text(if (downloading) "Downloading…" else "Download and install")
             }
