@@ -2448,7 +2448,6 @@ private fun MovieDetails(
     }
 }
 
-@Composable
 private fun formatStorageBytes(bytes: Long): String {
     val gigabyte = 1024.0 * 1024.0 * 1024.0
     val megabyte = 1024.0 * 1024.0
@@ -2459,6 +2458,7 @@ private fun formatStorageBytes(bytes: Long): String {
     }
 }
 
+@Composable
 private fun SettingsPage(
     versionName: String,
     languages: List<String>,
