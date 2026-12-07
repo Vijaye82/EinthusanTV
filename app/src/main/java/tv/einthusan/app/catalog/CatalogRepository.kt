@@ -244,7 +244,7 @@ class EinthusanCatalogRepository(
                 languageVerified = false
             )
         }.distinctBy { it.id }
-        WebsitePage(movies, pageCount)
+        return WebsitePage(movies, pageCount)
     }
 
     private fun extractPosterUrl(image: org.jsoup.nodes.Element?, pageUrl: String): String? {
