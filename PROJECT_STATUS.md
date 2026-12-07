@@ -1,3 +1,9 @@
+## Search responsiveness, cancellation and poster parsing — 7 December 2026
+- Search now publishes the first website page as soon as it is parsed, then adds later pages as they complete. Remaining pages are fetched with a bounded four-request concurrency limit instead of a 60-page serial walk.
+- Switching letters cancels the previous Compose search. Cancellation is rethrown rather than being converted into a normal empty/failure result, preventing an older search from overwriting the newer letter or clearing its loading indicator.
+- Poster parsing now prioritises lazy-load attributes (`data-src`, `data-original`, `data-lazy-src`, and srcsets), skips data/placeholder images, and searches card ancestors for the actual poster image.
+- No updater or playback code changed. Physical TV validation and confirmation that Einthusan's current poster markup is fully covered are pending.
+
 ## Trailer buffering investigation instrumentation — 7 December 2026
 - Added structured player samples at start, on BUFFERING/PLAYING transitions, and every five seconds while playback reports progress.
 - Diagnostics now capture Fire TV manufacturer/model, Android version, network transport type (Wi-Fi/Ethernet/cellular/other only; no SSID, IP address or network identifiers), playback position, duration, YouTube loaded fraction, estimated buffered-ahead seconds, buffering episode count, individual buffering duration, cumulative buffering duration and elapsed playback time.
