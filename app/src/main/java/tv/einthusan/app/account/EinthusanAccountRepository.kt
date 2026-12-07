@@ -206,7 +206,7 @@ class EinthusanAccountRepository(
         val decoded = Html.fromHtml(raw.orEmpty(), Html.FROM_HTML_MODE_LEGACY).toString()
         val cleaned = decoded.filter { character ->
             character.isLetterOrDigit() || character.isWhitespace() || character in setOf(' ', '-', '\'', '.', '_')
-        }.replace(Regex("\s+"), " ").trim()
+        }.replace(Regex("\\s+"), " ").trim()
         return cleaned.takeIf { it.isNotBlank() }?.take(80)
     }
 
@@ -232,9 +232,9 @@ class EinthusanAccountRepository(
             .toString().replace(Regex("\s+"), " ").trim()
 
         // First try the site's table layout, accepting either td or th cells.
-        val rows = Regex("(?is)<tr\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(withoutScripts).map { it.groupValues[1] }
         val membershipRows = rows.mapNotNull { row ->
-            val cells = Regex("(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>").findAll(row)
+            val cells = Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row)
                 .map { clean(it.groupValues[1]) }.toList()
             if (cells.size < 2 || cells.none {
                     it.contains("premium", true) || it.contains("subscription", true)
