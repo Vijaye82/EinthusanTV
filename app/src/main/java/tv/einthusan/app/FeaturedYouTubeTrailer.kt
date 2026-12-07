@@ -41,7 +41,7 @@ internal fun FeaturedYouTubeTrailer(
     val pendingStart = remember(videoId) { mutableStateOf<Runnable?>(null) }
     // First-generation Fire TV Stick 4K (AFTMM) benefits from a slower start.
     // Cue the stream, allow a short preparation window, then begin playback.
-    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 15_000L else 0L
+    val preparationDelayMs = if (Build.MODEL.equals("AFTMM", ignoreCase = true)) 10_000L else 0L
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
@@ -62,7 +62,7 @@ internal fun FeaturedYouTubeTrailer(
                         readyState.value = true
                         // Prepare the stream before playback on the older AFTMM stick.
                         // YouTube owns the actual buffer; cueVideo is a best-effort warm-up,
-                        // not a guarantee that 15 seconds of video are stored locally.
+                        // not a guarantee that 10 seconds of video are stored locally.
                         runCatching {
                             readyPlayer.unMute()
                             if (preparationDelayMs > 0L) {
