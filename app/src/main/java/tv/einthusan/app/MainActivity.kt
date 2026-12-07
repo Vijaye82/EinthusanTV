@@ -661,18 +661,19 @@ private fun EinthusanTvApp() {
             delay(450)
             searchLoading = true
             searchStatus = "Searching the Einthusan catalogue…"
-            when (val result = artworkRepository.search(
-                CatalogQuery(
-                    language = language.takeIf { it != "All" },
-                    genre = genre.takeIf { it != "All" },
-                    year = year.takeIf { it != "All" }?.toIntOrNull(),
-                    search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
-                    alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
-                    sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
-                )
-            )) {
-                is CatalogResult.Success -> {
-                    remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+            remoteSearchMovies = emptyList()
+            try {
+                val result = artworkRepository.search(
+                    CatalogQuery(
+                        language = language.takeIf { it != "All" },
+                        genre = genre.takeIf { it != "All" },
+                        year = year.takeIf { it != "All" }?.toIntOrNull(),
+                        search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
+                        alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
+                        sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
+                    )
+                ) { partialSnapshot ->
+                    remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
                         CatalogMovie(
                             title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
@@ -682,11 +683,30 @@ private fun EinthusanTvApp() {
                             languageVerified = movie.languageVerified
                         )
                     }
-                    searchStatus = "Catalogue search complete"
+                    searchStatus = "Loading more catalogue pages…"
                 }
-                is CatalogResult.Failure -> searchStatus = result.message
+                when (result) {
+                    is CatalogResult.Success -> {
+                        remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                            CatalogMovie(
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                                languageVerified = movie.languageVerified
+                            )
+                        }
+                        searchStatus = "Catalogue search complete"
+                    }
+                    is CatalogResult.Failure -> searchStatus = result.message
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } finally {
+                // A cancelled older search must not clear the loading state for the new letter.
+                if (kotlinx.coroutines.currentCoroutineContext().isActive) searchLoading = false
             }
-            searchLoading = false
         }
     }
 
