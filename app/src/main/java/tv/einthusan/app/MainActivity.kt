@@ -1047,7 +1047,7 @@ private fun EinthusanTvApp() {
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
                             .onGloballyPositioned { homeContentLaidOut = true }
-                            .then(if (selectedMovie == null) Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                            .then(if (selectedMovie == null && page != "SETTINGS") Modifier.verticalScroll(homeContentScrollState) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     if (selectedMovie != null) {
@@ -2480,6 +2480,8 @@ private fun SettingsPage(
     val backHomeFocus = remember { FocusRequester() }
     val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
+    val settingsDetailScrollState = rememberScrollState()
+    LaunchedEffect(selectedSection) { settingsDetailScrollState.scrollTo(0) }
 
     Row(
         Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
@@ -2553,7 +2555,8 @@ private fun SettingsPage(
                         true
                     } else false
                 }
-                .padding(horizontal = 26.dp, vertical = 22.dp),
+                .padding(horizontal = 26.dp, vertical = 22.dp)
+                .verticalScroll(settingsDetailScrollState),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
