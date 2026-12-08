@@ -662,7 +662,7 @@ private fun EinthusanTvApp() {
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
     LaunchedEffect(page, query, language, genre, year, alphabetical) {
-        if (page == "SEARCH") {
+        if (page == "SEARCH" || page == "MOVIES") {
             delay(450)
             searchLoading = true
             searchStatus = "Searching the Einthusan catalogue…"
@@ -1111,8 +1111,7 @@ private fun EinthusanTvApp() {
                             playFocus = detailsPlayFocus,
                             saveFocus = detailsSaveFocus,
                             upFocusRequester = when (page) {
-                                "MOVIES" -> moviesNavFocus
-                                "SEARCH" -> searchNavFocus
+                                "MOVIES", "SEARCH" -> moviesNavFocus
                                 "MY LIST" -> myListNavFocus
                                 "SIGN IN", "SETTINGS" -> signInNavFocus
                                 else -> homeNavFocus
@@ -1136,7 +1135,8 @@ private fun EinthusanTvApp() {
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
                             uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
-                            onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" }
+                            onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
+                            onBackToMovies = { page = "MOVIES" }
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -1236,6 +1236,11 @@ private fun EinthusanTvApp() {
                         )
                         "MOVIES" -> {
                             PageHeading("Explore Movies", "Browse the catalogue by language, genre and release year")
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Browse the catalogue or search by title, cast and crew", color = TextMuted, fontSize = 12.sp)
+                                Spacer(Modifier.weight(1f))
+                                PrimaryButton("⌕  Search Movies", onClick = { page = "SEARCH" })
+                            }
                             Text("LANGUAGE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             FilterChips(languages, language, downEntryFocus = exploreGenreEntryFocus, firstChipFocusRequester = exploreLanguageEntryFocus) { language = it }
                             Text("GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -1449,7 +1454,7 @@ private fun TopNavigation(
     val accountDestination = if (signedIn) "SETTINGS" else "SIGN IN"
     val items = listOf(
         Triple("HOME", homeNav, homeEntry), Triple("MOVIES", moviesNav, moviesEntry),
-        Triple("SEARCH", searchNav, searchEntry), Triple("MY LIST", myListNav, myListEntry),
+        Triple("MY LIST", myListNav, myListEntry),
         Triple(accountDestination, signInNav, signInEntry)
     )
     Column(
@@ -1468,7 +1473,7 @@ private fun TopNavigation(
             )
             Spacer(Modifier.weight(1f))
             items.forEachIndexed { index, (item, requester, entry) ->
-                NavButton(item, page == item, { onNavigate(item) }, requester,
+                NavButton(item, page == item || (item == "MOVIES" && page == "SEARCH"), { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
                     onFocused = { if (item == "HOME") onHomeFocused() })
             }
@@ -1768,7 +1773,8 @@ private fun SearchPage(
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
-    onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit
+    onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
+    onBackToMovies: () -> Unit
 ) {
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
     var selectedOption by remember { mutableStateOf<String?>(null) }
@@ -1804,6 +1810,9 @@ private fun SearchPage(
     val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ChoiceChip("‹  Back to Movies", true, onBackToMovies)
+        }
         if (selectedOption == null) {
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(14.dp))
