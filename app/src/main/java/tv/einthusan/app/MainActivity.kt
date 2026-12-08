@@ -1244,6 +1244,9 @@ private fun EinthusanTvApp() {
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
+                            onRefreshAccount = {
+                                scope.launch { accountState = accountRepository.currentState() }
+                            },
                             onClearTemporaryFiles = {
                                 runCatching {
                                     context.cacheDir.deleteRecursively()
@@ -2590,6 +2593,7 @@ private fun SettingsPage(
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
     onShowAccountDiagnostics: () -> Unit,
+    onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
@@ -2600,7 +2604,10 @@ private fun SettingsPage(
     val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
     val settingsDetailScrollState = rememberScrollState()
-    LaunchedEffect(selectedSection) { settingsDetailScrollState.scrollTo(0) }
+    LaunchedEffect(selectedSection) {
+        settingsDetailScrollState.scrollTo(0)
+        if (selectedSection == "Account") onRefreshAccount()
+    }
 
     Row(
         Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 12.dp),
