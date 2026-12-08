@@ -444,3 +444,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Hoisted Search sub-screen selection and alphabet pagination into `EinthusanTvApp`, so Alphabet/Numbers#/other Search modes remain selected while details are displayed. Search selection now records the shared scroll offset before opening details; the existing details entry animation can start at the top, then Back restores the previous search scroll position. Existing per-movie `returnFocusKey` focus restoration remains in place.
 - Commit: `f12a1364948fd5db6bdcc6c94b98fdfd6e6714af` — `Restore search results and position after movie details`.
 - Build and TV validation pending. No updater changes; no merge to `main`.
+
+
+## Account subscription and expiry parsing correction — 8 December 2026
+- User's TV screenshot still showed `Subscription: Premium` and `Expiry: Lifetime membership`, while the previously supplied signed-in Einthusan account screenshot showed the latest Payment History row as `Free Three Years` with expiry `in 1 year`.
+- Root cause in the parser: when it failed to recognise the payment-history table, it fell back to searching broad profile text for the word `Premium` and lifetime/expiry terms. That could report an old plan or account/profile text rather than the latest purchased plan.
+- Replaced those unsafe fallbacks with a single latest-payment-row parser. It scopes parsing to the Payment History section, locates the Subscription and Expiry table columns, selects the latest non-empty transaction (the site displays oldest first), and derives both labels from that same row. If the actual row cannot be read, the app now shows that Einthusan did not provide the value rather than inventing Premium/Lifetime.
+- Commits: `539c407ccb581e830d03a166c9da6a4270373d7e` (parser), `26c1728fb869b459f173ad3322d3791cb66493f5` (HTML expressions), `980e92a88bf97344d199018c260d6df07c7a6f4d` (expiry matching), `94e90a7b2452b30f5e420beb275f21b1b8b46284` (final raw-regex correction).
+- Preview build for final parser commit: #669, currently queued at handover. Build and live-account validation pending. The authenticated account HTML is not available to automated repository checks, so confirm on the TV after installing the preview. No updater changes; no merge to `main`.
