@@ -1904,7 +1904,7 @@ private fun SearchPage(
                                     Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
                                         .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
                                         .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
-                                        .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
+                                        .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
                                         .onFocusChanged { focused = it.isFocused }.focusable(),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1920,7 +1920,7 @@ private fun SearchPage(
                                     Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
                                         .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
                                         .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
-                                        .clickable { alphabetPage = 0; onQuery(letter); onAlphabetical(true) }
+                                        .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
                                         .onFocusChanged { focused = it.isFocused }.focusable(),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1969,11 +1969,11 @@ private fun SearchPage(
                 }
                 if (selectedOption == "Alphabet" && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        SecondaryButton("‹ Previous", onClick = { alphabetPage = (alphabetPage - 1).coerceAtLeast(0) })
+                        SecondaryButton("‹ Previous", onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) })
                         Spacer(Modifier.width(18.dp))
                         Text("Page ${alphabetPage + 1} of $alphabetPageCount", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(18.dp))
-                        PrimaryButton("Next ›", onClick = { alphabetPage = (alphabetPage + 1).coerceAtMost(alphabetPageCount - 1) })
+                        PrimaryButton("Next ›", onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) })
                     }
                 }
             }
