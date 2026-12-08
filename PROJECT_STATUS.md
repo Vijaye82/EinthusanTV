@@ -372,3 +372,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Intended flow: normal manual sign-in once; store credentials encrypted; validate existing session on startup; if invalid, attempt one automatic login; if login is blocked/rejected or requires CAPTCHA/extra verification, fall back to manual sign-in.
 - Requirements: opt-in setting; never log credentials or include them in diagnostics; no repeated login on every launch when the session is still valid; clear stored credentials on explicit sign-out; handle network errors separately from confirmed invalid sessions.
 - This is a proposal only, not implemented. First test the session diagnostics build and determine whether Einthusan is expiring/revoking sessions before deciding whether to implement.
+
+
+## Search result focus styling — 2026-12-08
+- Commit `e6a6a2095146cbdd44bcc78b2e668496cfb1a084` updates Search page movie result tiles to match the Settings sidebar focus treatment: Einthusan red focused background (`#E50914`) with a 2dp white focus border; unfocused tiles retain the dark surface and subtle border.
+- Build/device verification is pending; confirm remote-control focus appearance on TV after installing the resulting APK.
