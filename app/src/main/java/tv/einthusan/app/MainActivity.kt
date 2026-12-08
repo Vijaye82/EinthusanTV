@@ -511,6 +511,11 @@ private fun EinthusanTvApp() {
     val searchResultsFocus = remember { FocusRequester() }
     val myListEntryFocus = remember { FocusRequester() }
     var returnFocusKey by remember { mutableStateOf<String?>(null) }
+    // Keep Search's sub-screen and pagination state above SearchPage so opening a
+    // movie detail screen cannot dispose and reset the viewer's current search.
+    var searchSelectedOption by remember { mutableStateOf<String?>(null) }
+    var searchAlphabetPage by remember { mutableStateOf(0) }
+    var detailReturnScrollPosition by remember { mutableIntStateOf(0) }
     var playerOpen by remember { mutableStateOf(false) }
     val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
     // Play the branded intro on every cold app launch. Do not persist completion across launches.
@@ -844,13 +849,17 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(selectedMovie, playerOpen) {
         if (selectedMovie != null && !playerOpen) {
-            // Details always begin at the top of the content viewport, not at the
-            // previous Home shelf scroll position.
+            // Details begin at the top, but preserve the exact Search/shelf position
+            // so Back returns the viewer to the item and row they left.
             homeContentScrollState.scrollTo(0)
             delay(180)
             runCatching { detailsPlayFocus.requestFocus() }
             delay(120)
             homeContentScrollState.scrollTo(0)
+        } else if (selectedMovie == null && !playerOpen && detailReturnScrollPosition > 0) {
+            delay(100)
+            homeContentScrollState.scrollTo(detailReturnScrollPosition)
+            detailReturnScrollPosition = 0
         }
     }
 
@@ -1121,6 +1130,10 @@ private fun EinthusanTvApp() {
                     } else when (page) {
                         "SEARCH" -> SearchPage(
                             selectedLanguage = language,
+                            selectedOption = searchSelectedOption,
+                            onSelectedOption = { searchSelectedOption = it },
+                            alphabetPage = searchAlphabetPage,
+                            onAlphabetPage = { searchAlphabetPage = it },
                             query = query, onQuery = { query = it },
                             actor = actor, onActor = { actor = it },
                             director = director, onDirector = { director = it },
@@ -1128,7 +1141,11 @@ private fun EinthusanTvApp() {
                             year = year, onYear = { year = it },
                             alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
                             movies = searchFiltered, favourites = favourites,
-                            onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                            onSelect = { movie, focusKey ->
+                                returnFocusKey = focusKey
+                                detailReturnScrollPosition = homeContentScrollState.value
+                                selectedMovie = movie
+                            },
                             onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
                             focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates, restoreFocusKey = returnFocusKey,
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
@@ -1747,6 +1764,8 @@ private fun ShelfHeading(title: String, subtitle: String) {
 @Composable
 private fun SearchPage(
     selectedLanguage: String,
+    selectedOption: String?, onSelectedOption: (String?) -> Unit,
+    alphabetPage: Int, onAlphabetPage: (Int) -> Unit,
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
@@ -1760,9 +1779,7 @@ private fun SearchPage(
     onBackToMovies: () -> Unit
 ) {
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
-    var selectedOption by remember { mutableStateOf<String?>(null) }
     var composerQuery by remember { mutableStateOf("") }
-    var alphabetPage by remember(query) { mutableStateOf(0) }
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(selectedOption) {
@@ -1835,7 +1852,7 @@ private fun SearchPage(
                                         if (optionFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .clickable { selectedOption = option; if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
+                                    .clickable { onSelectedOption(option); if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
                                     .onFocusChanged { optionFocused = it.isFocused }
                                     .focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1852,7 +1869,7 @@ private fun SearchPage(
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ChoiceChip("‹  Back", true, { selectedOption = null })
+                ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(selectedOption!!, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -1874,7 +1891,7 @@ private fun SearchPage(
                                     .background(if (numericalFocused) Color(0xFFE50914) else if (numericalSelected) Color(0xFF741A25) else Color(0xFF202326))
                                     .border(if (numericalFocused) 3.dp else 1.dp, if (numericalFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
                                     .focusRequester(numericalFocusRequester)
-                                    .clickable { alphabetPage = 0; onQuery("#"); onAlphabetical(true) }
+                                    .clickable { onAlphabetPage(0); onQuery("#"); onAlphabetical(true) }
                                     .onFocusChanged { numericalFocused = it.isFocused }.focusable(),
                                 contentAlignment = Alignment.Center
                             ) {
