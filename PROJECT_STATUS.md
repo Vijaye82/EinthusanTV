@@ -460,3 +460,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - User diagnostics showed only cookie-storage events because account verification was performed at app launch, not when the Account section was revisited. Settings > Account now triggers a fresh `currentState()` request each time the section is selected, so the membership parser runs when the user opens Account and its diagnostic result is recent and visible.
 - This is a diagnostic/refresh correction only; it does not yet fix the membership parser itself or claim subscription/expiry values are correct. Next test: open Settings > Account, then View sign-in diagnostics and inspect the new `account membership parse` event. No updater or playback code changed; no merge to `main`.
 - Source commit: `abac892d9f39b4a08aa0029cec88e0a9289f2912`. Android build and TV validation pending.
+
+
+## Payment History parser robustness pass — 8 December 2026
+- User supplied a clear screenshot of the signed-in `/account/?lang=tamil` page. The latest green Payment History transaction visibly shows Subscription `Free Three Years` and Expiry `in 1 year`; older transaction is above it and must not be used.
+- Reworked `latestPaymentHistoryRow` to scan individual HTML tables for a header row containing Subscription and Expiry instead of slicing the page at the first literal “Payment History” occurrence. Header matching tolerates surrounding labels/markup, and the parser takes both fields from the same latest row only when both values are present. No profile-wide Premium/Lifetime fallback is used.
+- Corrected the relative-expiry regex escaping. Source commits: `cf80eb5b2d946e315a9684b0e4b7c53c79fc2b0b`, `bcc80eb572d9620c380a75cf8d07ab41dbeef4d1`. Build and live TV validation pending. The account page is authenticated, so its raw HTML is not available for automated inspection; the screenshot grounds the expected values. No updater changes; no merge to `main`.
