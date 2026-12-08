@@ -414,3 +414,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated the table parser to read the subscription value from the newest non-empty Subscription row regardless of plan wording, and to take the expiry from that same newest plan row. The UI now consistently labels the value as `Expiry:` and strips internal wording prefixes, so the shown value should be `Expiry: in 1 year`.
 - Commits: `e60ea324236a7e4188a112d89c77def68c2ed567` (latest plan/expiry parser), `97ad1eb308a61b9a1f39d726cb0de0764f7750e1` (account expiry UI).
 - Build and on-device validation pending. The live account URL was not directly readable by the web retrieval tool; implementation is grounded in the user's screenshot and the existing account HTML parser. No updater changes; no merge to `main`.
+
+
+## Reveal featured trailer immediately on Fire TV Stick 4K Max — 8 December 2026
+- User clarified that the trailer does eventually appear/play; the problem was that the app kept the black `Preparing trailer…` cover visible too long after the video had started rendering.
+- Updated `FeaturedYouTubeTrailer.checkPlaybackReadiness`: on Fire TV Stick 4K Max models (AFTKA/AFTKRT), the first actual YouTube `PLAYING` state now immediately marks playback ready, unmutes, and calls the reveal callbacks. It no longer waits for the loaded-fraction/buffer-ahead threshold on those models.
+- Older Fire TV sticks and other Android TV devices retain their existing conservative playback/buffer confirmation thresholds.
+- Commit: `187f298fbf017b2e0b197d8ae524a310850e3053` — `Reveal featured trailer immediately on 4K Max playback`.
+- Build and physical 4K Max validation pending. Existing queued account-screen build #662 was still pending at time of this change; new source push should queue a fresh APK build. No updater changes; no merge to `main`.
