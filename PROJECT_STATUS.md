@@ -365,3 +365,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Session restoration now treats the `sid` cookie specifically as the active-session indicator instead of treating any unexpired cookie (including CSRF/tracking cookies) as proof of sign-in.
 - Account/login HTTP diagnostics now record only cookie names sent and cookie names received, HTTP status, redirect destination, and whether an active `sid` remains after the response. Cookie values, passwords and page contents are never logged.
 - The existing Settings > Sign-in Diagnostics screen exposes the diagnostic report. This build is for diagnosis; it does not establish whether Einthusan revokes concurrent sessions. Do not claim a fix until the user tests the APK and supplies the diagnostic report after a sign-out.
+
+
+## Future idea: secure automatic re-login — 2026-12-08
+- User-approved idea to consider after the current account-session diagnostic build has been tested: optionally store Einthusan login credentials securely on-device using Android encrypted storage, then automatically re-authenticate at app startup only when the existing saved session is confirmed invalid.
+- Intended flow: normal manual sign-in once; store credentials encrypted; validate existing session on startup; if invalid, attempt one automatic login; if login is blocked/rejected or requires CAPTCHA/extra verification, fall back to manual sign-in.
+- Requirements: opt-in setting; never log credentials or include them in diagnostics; no repeated login on every launch when the session is still valid; clear stored credentials on explicit sign-out; handle network errors separately from confirmed invalid sessions.
+- This is a proposal only, not implemented. First test the session diagnostics build and determine whether Einthusan is expiring/revoking sessions before deciding whether to implement.
