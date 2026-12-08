@@ -252,10 +252,10 @@ class EinthusanAccountRepository(
             ?: return null
         val paymentHtml = withoutScripts.substring(paymentStart)
         fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
-            .toString().replace(Regex("\\\\s+"), " ").trim()
-        val rows = Regex("(?is)<tr\\\\b[^>]*>(.*?)</tr>").findAll(paymentHtml)
+            .toString().replace(Regex("\\s+"), " ").trim()
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(paymentHtml)
             .map { row ->
-                Regex("(?is)<t[dh]\\\\b[^>]*>(.*?)</t[dh]>").findAll(row.groupValues[1])
+                Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row.groupValues[1])
                     .map { clean(it.groupValues[1]) }.toList()
             }.filter { it.isNotEmpty() }.toList()
         val headerIndex = rows.indexOfFirst { cells ->
