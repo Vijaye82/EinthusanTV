@@ -429,3 +429,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Investigated build #662: it failed before APK packaging because Maven Central returned HTTP 429 Too Many Requests resolving `org.jsoup:jsoup:1.14.3` and `com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0`. This was dependency repository rate limiting, not a Kotlin compile error; no APK was produced by #662.
 - Hardened `EinthusanAccountRepository`: changed encrypted cookie persistence from asynchronous `apply()` to synchronous `commit()` when cookie values, names, or refreshed expiries change; explicit sign-out now also commits the clear. `currentState()` now derives the signed-in flag from the restored active `sid` cookie rather than trusting a potentially stale in-memory flag after Android process recreation.
 - Commit: `33606418a72f7619907c8ec229cf4a0f2ca05a8c`. Build and device validation pending. The updater itself was not changed. No merge to `main`.
+
+
+## Numbers# alphabet collection count and label — 8 December 2026
+- Verified the user's official Tamil Numbers results URL. Einthusan currently reports `Page 1 of 11 (61 results)`, with 6 titles per page across 11 pages. The official heading is `Numbers #`.
+- Root cause of the app's 29 count: after correctly requesting the website's `find=Numbers` collection, the Alphabet UI applied a second local filter requiring the first visible character of each title to be a digit. Einthusan's Numbers# collection is broader (it includes hash-prefixed and other catalogue entries), so that extra filter removed valid website results.
+- Removed the client-side digit-only filter for query `#`; the screen now trusts the server-returned Numbers collection. Renamed the button from `Numerical` to `Numbers#` as requested.
+- Commit: `fe12089f8b78d08f70f5f9c4ae6f6f11c25c4e2c`. Build and TV validation pending. No updater changes; no merge to `main`.
