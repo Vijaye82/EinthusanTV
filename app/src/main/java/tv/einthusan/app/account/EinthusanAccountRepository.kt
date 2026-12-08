@@ -748,6 +748,7 @@ class EinthusanAccountRepository(
         readTimeoutMs: Int = 20_000
     ): String {
         val url = URL(baseUrl.trimEnd('/') + path)
+        val requestCookies = cookies.get(url.toURI(), emptyMap())
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = connectTimeoutMs
@@ -756,7 +757,6 @@ class EinthusanAccountRepository(
             setRequestProperty("Origin", baseUrl)
             setRequestProperty("Referer", referer)
             setRequestProperty("Accept", "text/html,application/json")
-            val requestCookies = cookies.get(url.toURI(), emptyMap())
             requestCookies.forEach { (key, values) ->
                 values.forEach { setRequestProperty(key, it) }
             }
