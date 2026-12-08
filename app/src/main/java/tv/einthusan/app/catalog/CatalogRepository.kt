@@ -147,7 +147,10 @@ class EinthusanCatalogRepository(
         val remainingPages = (2..pageCount).toList()
         if (remainingPages.isNotEmpty()) {
             val semaphore = kotlinx.coroutines.sync.Semaphore(2)
-            val completedPages = kotlinx.coroutines.channels.Channel<List<Movie>>(
+            // A single failed page must not cancel sibling requests and leave a partial
+            // catalogue looking like a complete search. Collect page outcomes individually,
+            // then retry any missing pages on a slower fallback path.
+            val completedPages = kotlinx.coroutines.channels.Channel<Pair<Int, WebsitePage?>>(
                 capacity = kotlinx.coroutines.channels.Channel.UNLIMITED
             )
             val jobs = remainingPages.map { pageNumber ->
@@ -156,7 +159,7 @@ class EinthusanCatalogRepository(
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         var page: WebsitePage? = null
                         var lastError: Exception? = null
-                        for (attempt in 0..2) {
+                        for (attempt in 0..3) {
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             try {
                                 page = fetchWebsitePage(base, firstQuery, pageNumber, language)
@@ -167,30 +170,63 @@ class EinthusanCatalogRepository(
                             } catch (error: Exception) {
                                 lastError = error
                                 Log.w("EinthusanCatalog", "SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
-                                if (attempt < 2) delay(500L * (attempt + 1))
+                                if (attempt < 3) delay(750L * (attempt + 1))
                             }
                         }
-                        val loadedPage = page ?: throw IllegalStateException(
-                            "Could not load catalogue page $pageNumber after 3 attempts: ${lastError?.message ?: "unknown error"}",
-                            lastError
-                        )
-                        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber parsedMovies=${loadedPage.movies.size}")
+                        if (page == null) {
+                            Log.e("EinthusanCatalog", "SEARCH page=$pageNumber deferred to sequential retry: ${lastError?.message}")
+                        } else {
+                            Log.i("EinthusanCatalog", "SEARCH page=$pageNumber parsedMovies=${page.movies.size}")
+                        }
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        completedPages.send(loadedPage.movies)
+                        completedPages.send(pageNumber to page)
                     }
                 }
             }
+            val missingPages = mutableListOf<Int>()
             try {
                 repeat(remainingPages.size) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    val pageMovies = completedPages.receive()
-                    pageMovies.forEach { found.putIfAbsent(it.id, it) }
-                    onPartialResults(found.values.toList())
+                    val (pageNumber, pageResult) = completedPages.receive()
+                    if (pageResult == null) {
+                        missingPages += pageNumber
+                    } else {
+                        pageResult.movies.forEach { found.putIfAbsent(it.id, it) }
+                        onPartialResults(found.values.toList())
+                    }
                 }
                 jobs.joinAll()
             } finally {
                 jobs.forEach { it.cancel() }
                 completedPages.close()
+            }
+
+            // Retry failed pages sequentially to reduce pressure on Einthusan and avoid
+            // abandoning the rest of the alphabet after a transient HTTP/rate-limit error.
+            missingPages.sorted().forEach { pageNumber ->
+                var recovered: WebsitePage? = null
+                var lastError: Exception? = null
+                for (attempt in 0..3) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    try {
+                        recovered = fetchWebsitePage(base, firstQuery, pageNumber, language)
+                        lastError = null
+                        break
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        lastError = error
+                        Log.w("EinthusanCatalog", "SEARCH fallback page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
+                        if (attempt < 3) delay(1_000L * (attempt + 1))
+                    }
+                }
+                val loadedPage = recovered ?: throw IllegalStateException(
+                    "Could not load catalogue page $pageNumber after parallel and sequential retries: ${lastError?.message ?: "unknown error"}",
+                    lastError
+                )
+                Log.i("EinthusanCatalog", "SEARCH fallback page=$pageNumber recoveredMovies=${loadedPage.movies.size}")
+                loadedPage.movies.forEach { found.putIfAbsent(it.id, it) }
+                onPartialResults(found.values.toList())
             }
         }
         found.values.toList()
