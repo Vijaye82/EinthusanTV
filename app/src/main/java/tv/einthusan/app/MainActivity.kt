@@ -1952,8 +1952,9 @@ private fun SearchMovieTile(movie: CatalogMovie, saved: Boolean, onOpen: () -> U
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(10.dp)).background(Color(0xFF17191C))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF55B9FF) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) Color(0xFFE50914) else Color(0xFF17191C))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
             .clickable(onClick = onOpen).focusable().padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
