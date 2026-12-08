@@ -3180,7 +3180,30 @@ private fun NavButton(
         ),
         shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-    ) { Text(label, fontSize = 10.sp, fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp) }
+    ) {
+        if (label == "SETTINGS") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Canvas(Modifier.size(25.dp)) {
+                    val stroke = if (active || focused) Color(0xFFFF424D) else Color.White.copy(alpha = 0.82f)
+                    drawCircle(
+                        color = stroke,
+                        radius = size.minDimension / 2f - 1.5.dp.toPx(),
+                        style = Stroke(width = if (active || focused) 2.2.dp.toPx() else 1.5.dp.toPx())
+                    )
+                    drawCircle(color = Color.White, radius = size.minDimension * 0.13f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.57f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.25f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.18f, size.width * 0.18f)
+                    )
+                }
+                Text(label, fontSize = 10.sp, fontWeight = if (focused || active) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp)
+            }
+        } else {
+            Text(label, fontSize = 10.sp, fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp)
+        }
+    }
 }
 
 @Composable
