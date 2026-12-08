@@ -242,14 +242,21 @@ class EinthusanAccountRepository(
             }.filter { it.isNotEmpty() }.toList()
         val header = rows.firstOrNull { cells ->
             cells.any { it.equals("Subscription", true) } && cells.any { it.equals("Expiry", true) }
-        } ?: return null
-        val subscriptionColumn = header.indexOfFirst { it.equals("Subscription", true) }
-        val expiryColumn = header.indexOfFirst { it.equals("Expiry", true) }
-        val tableValue = rows.asReversed().firstNotNullOfOrNull { cells ->
-            if (cells == header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
-            cells[subscriptionColumn].takeIf { it.isNotBlank() && it.contains("premium", true) }
         }
-        if (tableValue != null) return tableValue
+        val subscriptionColumn = header?.indexOfFirst { it.equals("Subscription", true) } ?: -1
+        val expiryColumn = header?.indexOfFirst { it.equals("Expiry", true) } ?: -1
+        if (subscriptionColumn >= 0 && expiryColumn >= 0) {
+            // Payment History contains multiple purchases. The final row is the
+            // newest transaction, and its plan name may be "Three Years" rather
+            // than containing the word "Premium".
+            val latestPlan = rows.asReversed().firstNotNullOfOrNull { cells ->
+                if (cells === header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
+                cells[subscriptionColumn].takeIf {
+                    it.isNotBlank() && !it.equals("—", true) && !it.equals("-", true)
+                }
+            }
+            if (latestPlan != null) return latestPlan
+        }
 
         // The account page can render Payment History as div-based/mobile markup rather
         // than a table. In that layout the subscription column is absent, but the
@@ -288,17 +295,15 @@ class EinthusanAccountRepository(
         val expiryColumn = header?.indexOfFirst { it.equals("Expiry", true) } ?: -1
 
         if (subscriptionColumn >= 0 && expiryColumn >= 0) {
-            val columnValues = rows.mapNotNull { cells ->
-                if (cells === header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@mapNotNull null
+            // Pair the expiry with the latest purchased plan, not an older
+            // Premium/lifetime transaction elsewhere in Payment History.
+            val latestExpiry = rows.asReversed().firstNotNullOfOrNull { cells ->
+                if (cells === header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
                 val subscription = cells[subscriptionColumn]
-                val expiry = cells[expiryColumn]
-                if (!subscription.contains("premium", true) && !subscription.contains("subscription", true)) {
-                    null
-                } else {
-                    expiryPattern.find(expiry)?.value
-                }
+                if (subscription.isBlank() || subscription == "—" || subscription == "-") return@firstNotNullOfOrNull null
+                expiryPattern.find(cells[expiryColumn])?.value
             }
-            columnValues.lastOrNull()?.let { return formatMembershipExpiry(it) }
+            latestExpiry?.let { return formatMembershipExpiry(it) }
         }
 
         // Some mobile layouts use divs rather than table rows. Find each Premium
