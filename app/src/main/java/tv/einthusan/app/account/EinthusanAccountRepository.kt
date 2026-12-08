@@ -156,16 +156,24 @@ class EinthusanAccountRepository(
         val newName = signedInName.orEmpty()
         val cookiesChanged = changedNames.isNotEmpty() || previous.length() != array.length()
         val nameChanged = previousName != newName
-        if (cookiesChanged || nameChanged) {
-            sessionPrefs.edit()
+        val expiryRefreshed = refreshExpiryNames.isNotEmpty()
+        if (cookiesChanged || nameChanged || expiryRefreshed) {
+            // Session cookies must be on disk before sign-in returns or Android
+            // replaces the process during an app update. apply() is asynchronous;
+            // commit() makes this small encrypted session snapshot durable now.
+            val saved = sessionPrefs.edit()
                 .putString("cookies", array.toString())
                 .putString("display_name", newName)
-                .apply()
+                .commit()
             val changes = changedNames.joinToString(",").ifBlank {
-                if (previous.length() != array.length()) "cookie-count" else "metadata"
+                when {
+                    previous.length() != array.length() -> "cookie-count"
+                    expiryRefreshed -> "expiry-refresh"
+                    else -> "metadata"
+                }
             }
             recordSessionDiagnostic(
-                "session storage updated cookieChanges=$changes count=${cookies.cookieStore.cookies.size} displayNameChanged=$nameChanged summary=${cookieSummary()}"
+                "session storage updated durable=$saved cookieChanges=$changes count=${cookies.cookieStore.cookies.size} displayNameChanged=$nameChanged summary=${cookieSummary()}"
             )
         }
     }
@@ -361,8 +369,11 @@ class EinthusanAccountRepository(
     }
 
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
+        // The encrypted cookie store is authoritative. The in-memory flag can
+        // be reset when Android recreates the app process during an APK update.
+        signedIn = hasActiveSessionCookie()
         if (!signedIn) {
-            recordSessionDiagnostic("account check skipped reason=signed_out_before_request cookies=${cookieSummary()}")
+            recordSessionDiagnostic("account check skipped reason=no_restored_active_sid cookies=${cookieSummary()}")
             return@withContext AccountState.SignedOut
         }
         recordSessionDiagnostic("account check begin path=/account/?lang=tamil activeSid=${hasActiveSessionCookie()} cookieNames=${cookieNames()} cookies=${cookieSummary()}")
@@ -748,7 +759,7 @@ class EinthusanAccountRepository(
         signedIn = false
         signedInName = null
         cookies.cookieStore.removeAll()
-        sessionPrefs.edit().clear().apply()
+        sessionPrefs.edit().clear().commit()
         Unit
     }
 
