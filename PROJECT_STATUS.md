@@ -436,3 +436,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Root cause of the app's 29 count: after correctly requesting the website's `find=Numbers` collection, the Alphabet UI applied a second local filter requiring the first visible character of each title to be a digit. Einthusan's Numbers# collection is broader (it includes hash-prefixed and other catalogue entries), so that extra filter removed valid website results.
 - Removed the client-side digit-only filter for query `#`; the screen now trusts the server-returned Numbers collection. Renamed the button from `Numerical` to `Numbers#` as requested.
 - Commit: `fe12089f8b78d08f70f5f9c4ae6f6f11c25c4e2c`. Build and TV validation pending. No updater changes; no merge to `main`.
+
+
+## Restore Search context after opening a movie — 8 December 2026
+- User reports that selecting a movie from Search and pressing Back returns to the Search start menu instead of the exact results view they left.
+- Root cause: `SearchPage` held `selectedOption` and `alphabetPage` in local `remember` state. Opening details replaces/disposes the SearchPage composable, so these values reset on return. The shared content `ScrollState` was also explicitly reset to zero when details opened.
+- Hoisted Search sub-screen selection and alphabet pagination into `EinthusanTvApp`, so Alphabet/Numbers#/other Search modes remain selected while details are displayed. Search selection now records the shared scroll offset before opening details; the existing details entry animation can start at the top, then Back restores the previous search scroll position. Existing per-movie `returnFocusKey` focus restoration remains in place.
+- Commit: `f12a1364948fd5db6bdcc6c94b98fdfd6e6714af` — `Restore search results and position after movie details`.
+- Build and TV validation pending. No updater changes; no merge to `main`.
