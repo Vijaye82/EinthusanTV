@@ -3184,11 +3184,11 @@ private fun NavButton(
         if (label == "SETTINGS") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Canvas(Modifier.size(25.dp)) {
-                    val stroke = if (active || focused) Color(0xFFFF424D) else Color.White.copy(alpha = 0.82f)
+                    val stroke = Color(0xFFFF424D)
                     drawCircle(
                         color = stroke,
                         radius = size.minDimension / 2f - 1.5.dp.toPx(),
-                        style = Stroke(width = if (active || focused) 2.2.dp.toPx() else 1.5.dp.toPx())
+                        style = Stroke(width = if (focused) 2.8.dp.toPx() else 2.2.dp.toPx())
                     )
                     drawCircle(color = Color.White, radius = size.minDimension * 0.13f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
                     drawRoundRect(
