@@ -281,7 +281,7 @@ class EinthusanAccountRepository(
             if (subscriptionColumn < 0 || expiryColumn < 0) continue
 
             val expiryPattern = Regex(
-                """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
+                """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
             )
             // The site lists older transactions first; select the newest
             // completed row with both requested values from that same row.
