@@ -110,7 +110,25 @@ internal fun FeaturedYouTubeTrailer(
                     }
 
                     private fun checkPlaybackReadiness(player: YouTubePlayer) {
-                        if (hasRevealed || !isPlaying || currentSecond < minimumPlaybackSeconds) return
+                        if (hasRevealed || !isPlaying) return
+
+                        // The Fire TV Stick 4K Max can render the video while its
+                        // loaded-fraction callback still reports little/no buffer.
+                        // Reveal on the first real PLAYING progress event instead of
+                        // leaving the "Preparing trailer" cover over visible video.
+                        if (isFireTv4kMax) {
+                            hasRevealed = true
+                            runCatching { player.unMute() }
+                            TrailerDiagnostics.record(
+                                context,
+                                "PLAYER 4K Max playback started; revealing trailer immediately videoId=$videoId second=$currentSecond duration=$durationSeconds loadedFraction=$loadedFraction"
+                            )
+                            currentOnPlaybackPrepared.value()
+                            currentOnPlaybackReady.value()
+                            return
+                        }
+
+                        if (currentSecond < minimumPlaybackSeconds) return
 
                         val bufferedAhead = if (durationSeconds > 0f) {
                             (durationSeconds * loadedFraction - currentSecond).coerceAtLeast(0f)
