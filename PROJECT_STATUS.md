@@ -400,3 +400,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Identified a failure mode in parallel page loading: one page exhausting its retry attempts threw from a child coroutine, cancelling the overall search while leaving previously published partial results visible as if complete.
 - Updated `CatalogRepository.kt` so page outcomes are collected independently, each page gets four parallel attempts, and failed pages are retried sequentially with backoff before the search can complete. A page that still cannot be loaded now fails explicitly rather than silently returning the partial set.
 - Source commit: `842940c84af5472846d80a25141422de7b65de0e`. Build and TV validation pending; no updater code changed and no merge to `main`.
+
+
+## Alphabet result release-year metadata — 8 December 2026
+- Reviewed the user's TV photos: alphabet result cards and the selected movie detail panel both show the release year as unavailable (for example, `36 Vayadhinile`). The detail screen receives its year from the same `Movie.year` field populated by the catalogue search parser, so the issue originates upstream rather than in the two UI labels.
+- Expanded the Einthusan results-card parser to inspect the selected card's visible text, link/image labels, `data-year` and `data-release-year` attributes, and semantic date metadata (`time[datetime]` / `itemprop=datePublished`). It deliberately avoids broad page ancestors to prevent accidentally assigning a neighbouring movie's year.
+- Source commit: `831ccd29c7b17ceadc692550d5cc94de119afc7a`. Build and on-device validation pending. This improves year extraction when Einthusan exposes the metadata in its card markup; if a title still has no year, next step is to inspect its public movie page / metadata source and add a reliable fallback. No updater changes; no merge to `main`.
