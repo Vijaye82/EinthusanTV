@@ -62,6 +62,12 @@ class EinthusanAccountRepository(
     private fun cookieKey(name: String, domain: String?, path: String?): String =
         "${name.lowercase()}@${domain.orEmpty().lowercase()}:${path ?: "/"}"
 
+    private fun hasActiveSessionCookie(): Boolean =
+        cookies.cookieStore.cookies.any { it.name.equals("sid", ignoreCase = true) && !it.hasExpired() }
+
+    private fun cookieNames(): String =
+        cookies.cookieStore.cookies.filter { !it.hasExpired() }.map { it.name }.distinct().sorted().joinToString(",").ifBlank { "none" }
+
     private fun cookieSummary(): String {
         val saved = runCatching { org.json.JSONArray(sessionPrefs.getString("cookies", "[]")) }.getOrNull()
         val expiries = mutableMapOf<String, Long>()
@@ -193,12 +199,12 @@ class EinthusanAccountRepository(
                     cookies.cookieStore.add(URI("https://$domain/"), cookie)
                 }
             }
-            signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
-            recordSessionDiagnostic("restore complete storedCount=${array.length()} restoredCount=${cookies.cookieStore.cookies.size} signedIn=$signedIn summary=${cookieSummary()}")
+            signedIn = hasActiveSessionCookie()
+            recordSessionDiagnostic("restore complete storedCount=${array.length()} restoredCount=${cookies.cookieStore.cookies.size} activeSid=$signedIn cookieNames=${cookieNames()} summary=${cookieSummary()}")
         }.onFailure {
             // A damaged/stale preference must not crash app startup or silently wipe the session.
-            signedIn = cookies.cookieStore.cookies.any { !it.hasExpired() }
-            recordSessionDiagnostic("restore failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} restoredCount=${cookies.cookieStore.cookies.size} signedIn=$signedIn")
+            signedIn = hasActiveSessionCookie()
+            recordSessionDiagnostic("restore failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} restoredCount=${cookies.cookieStore.cookies.size} activeSid=$signedIn cookieNames=${cookieNames()}")
         }
     }
 
@@ -344,14 +350,14 @@ class EinthusanAccountRepository(
             recordSessionDiagnostic("account check skipped reason=signed_out_before_request cookies=${cookieSummary()}")
             return@withContext AccountState.SignedOut
         }
-        recordSessionDiagnostic("account check begin path=/account/?lang=tamil cookies=${cookieSummary()}")
+        recordSessionDiagnostic("account check begin path=/account/?lang=tamil activeSid=${hasActiveSessionCookie()} cookieNames=${cookieNames()} cookies=${cookieSummary()}")
         runCatching {
             val accountPage = request("GET", "/account/?lang=tamil", "$baseUrl/")
             val hasProfile = accountPage.contains("profile", true)
             val hasLogout = accountPage.contains("logout", true)
             val hasSignOut = accountPage.contains("sign out", true)
             val looksSignedIn = hasProfile || hasLogout || hasSignOut
-            recordSessionDiagnostic("account check result markers profile=$hasProfile logout=$hasLogout signOut=$hasSignOut responseLength=${accountPage.length} cookies=${cookieSummary()}")
+            recordSessionDiagnostic("account check result markers profile=$hasProfile logout=$hasLogout signOut=$hasSignOut responseLength=${accountPage.length} activeSid=${hasActiveSessionCookie()} cookieNames=${cookieNames()} cookies=${cookieSummary()}")
             if (!looksSignedIn) {
                 recordSessionDiagnostic("account check inconclusive action=retain_saved_cookies")
                 // Einthusan may return a challenge, maintenance page or changed account markup.
@@ -750,7 +756,8 @@ class EinthusanAccountRepository(
             setRequestProperty("Origin", baseUrl)
             setRequestProperty("Referer", referer)
             setRequestProperty("Accept", "text/html,application/json")
-            cookies.get(url.toURI(), emptyMap()).forEach { (key, values) ->
+            val requestCookies = cookies.get(url.toURI(), emptyMap())
+            requestCookies.forEach { (key, values) ->
                 values.forEach { setRequestProperty(key, it) }
             }
             if (body != null) {
@@ -770,7 +777,15 @@ class EinthusanAccountRepository(
                 .mapNotNull { header -> header.substringBefore('=')?.trim()?.takeIf { it.isNotBlank() } }
                 .toSet()
             if (path.startsWith("/account/") || path.startsWith("/login/") || path.startsWith("/ajax/login/")) {
-                recordSessionDiagnostic("HTTP $method ${url.path} status=$status finalPath=${connection.url.path} cookiesAfterResponse=${cookieSummary()}")
+                val sentNames = requestCookies.values.flatten().flatMap { header ->
+                    header.split(";").mapNotNull { it.trim().substringBefore('=').takeIf(String::isNotBlank) }
+                }.distinct().sorted().joinToString(",").ifBlank { "none" }
+                val receivedNames = responseHeaders.entries
+                    .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+                    .flatMap { it.value.orEmpty() }
+                    .mapNotNull { it.substringBefore('=').trim().takeIf(String::isNotBlank) }
+                    .distinct().sorted().joinToString(",").ifBlank { "none" }
+                recordSessionDiagnostic("HTTP $method ${url.path} status=$status finalPath=${connection.url.path} sentCookieNames=$sentNames receivedCookieNames=$receivedNames activeSidAfter=${hasActiveSessionCookie()} cookieNamesAfter=${cookieNames()}")
             }
             persistCookies(refreshedCookieNames)
             val stream = if (status in 200..299 || status in 300..399) connection.inputStream else connection.errorStream
