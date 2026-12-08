@@ -1779,7 +1779,12 @@ private fun SearchPage(
             "Alphabet" -> movies.filter { movie ->
                 val first = movie.title.trimStart().firstOrNull()
                 when {
-                    query == "#" -> first?.isDigit() == true
+                    // The website's Numbers# collection is not limited to titles
+                    // whose first visible character is a digit. Einthusan includes
+                    // hash-prefixed and other catalogued entries in this collection,
+                    // so trust the server-side Numbers results instead of filtering
+                    // the returned titles a second time here.
+                    query == "#" -> true
                     query.isBlank() -> true
                     else -> movie.title.trimStart().startsWith(query, ignoreCase = true)
                 }
@@ -1873,7 +1878,7 @@ private fun SearchPage(
                                     .onFocusChanged { numericalFocused = it.isFocused }.focusable(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Numerical", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Numbers#", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             firstAlphabetRow.forEach { letter ->
                                 val selected = query.equals(letter, true)
