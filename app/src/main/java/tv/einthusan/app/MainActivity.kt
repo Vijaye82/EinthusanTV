@@ -988,7 +988,7 @@ private fun EinthusanTvApp() {
                                     },
                                     // The selected feature already carries its verified still; avoid a duplicate artwork request here.
                                     onLookupArtwork = { null },
-                                    onPlay = { returnFocusKey = null; selectedMovie = featuredMovie; playerOpen = true },
+                                    onPlay = { returnFocusKey = null; selectedPlaybackQuality = PlaybackRequest.Quality.AUTO; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
                                         if (!movie.trailerId.isNullOrBlank()) {
@@ -1691,21 +1691,19 @@ private fun FeaturedHero(
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
             if (movie.description.isNotBlank()) {
-                // Keep the synopsis stationary and fully opaque. Only its available width
-                // changes with the details column, so text reflows naturally instead of
-                // sliding/fading underneath the trailer or being clipped mid-line.
-                Box(
-                    Modifier.fillMaxWidth()
-                        .animateContentSize(
-                            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
-                        )
+                // Compact synopsis fades in after the trailer layout has settled.
+                // Its width stays fixed while visible, avoiding moving/reflowing text.
+                AnimatedVisibility(
+                    visible = trailerVisible,
+                    enter = fadeIn(animationSpec = tween(420, delayMillis = 160)),
+                    exit = fadeOut(animationSpec = tween(260))
                 ) {
                     Text(
                         movie.description,
                         modifier = Modifier.fillMaxWidth(),
                         color = Color.White,
                         fontSize = 11.sp,
-                        maxLines = 7,
+                        maxLines = 5,
                         softWrap = true,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 15.sp
@@ -1723,6 +1721,28 @@ private fun FeaturedHero(
                 if (trailerFailed && !trailerId.isNullOrBlank()) {
                     SecondaryButton("▶  Watch trailer on YouTube", { onWatchTrailer(trailerId!!) })
                 }
+            }
+        }
+        // Full-width synopsis fades back in across the banner when no trailer is shown.
+        if (movie.description.isNotBlank()) {
+            AnimatedVisibility(
+                visible = !trailerVisible,
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 28.dp, end = 28.dp, bottom = 82.dp),
+                enter = fadeIn(animationSpec = tween(460, delayMillis = 180)),
+                exit = fadeOut(animationSpec = tween(260))
+            ) {
+                Text(
+                    movie.description,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 15.sp
+                )
             }
         }
     }
