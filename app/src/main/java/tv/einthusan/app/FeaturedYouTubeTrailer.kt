@@ -40,12 +40,21 @@ internal fun FeaturedYouTubeTrailer(
     val isAmazonFireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
         model.startsWith("AFT")
     // Apply the longer warm-up only to legacy Fire TV Stick hardware.
-    // 4K Max (AFTKA/AFTKRT), newer 4K (AFTKM), and Fire TV boxes/televisions
-    // use the normal warm-up instead of being grouped with older sticks.
+    // 4K Max (AFTKA/AFTKRT) can reveal the trailer sooner once playback is advancing;
+    // older sticks retain the more conservative startup buffer.
     val isOlderFireTvStick = isAmazonFireTv &&
         model in setOf("AFTM", "AFTT", "AFTSS", "AFTSSS", "AFTMM")
-    val minimumPlaybackSeconds = if (isOlderFireTvStick) 3f else 1.5f
-    val minimumBufferedAheadSeconds = if (isOlderFireTvStick) 4f else 2f
+    val isFireTv4kMax = isAmazonFireTv && model in setOf("AFTKA", "AFTKRT")
+    val minimumPlaybackSeconds = when {
+        isOlderFireTvStick -> 3f
+        isFireTv4kMax -> 0.75f
+        else -> 1.5f
+    }
+    val minimumBufferedAheadSeconds = when {
+        isOlderFireTvStick -> 4f
+        isFireTv4kMax -> 1f
+        else -> 2f
+    }
 
     val playerView = remember(videoId) {
         val options = IFramePlayerOptions.Builder(context)
