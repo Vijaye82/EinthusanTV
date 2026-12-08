@@ -385,3 +385,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Commit `26d2cf4b7d0f4d77a6a1bbca5d27afccb0f33853` updates `FeaturedYouTubeTrailer.kt`: Fire TV 4K Max models AFTKA/AFTKRT use a shorter playback-confirmed reveal threshold (0.75s progress and 1s estimated buffered-ahead); older Fire TV sticks retain the conservative threshold.
 - APK builds #656 and #657 are queued/running for the two sequential commits. Build #657 includes both changes and is the final validation target: https://github.com/Vijaye82/EinthusanTV/actions/runs/48177392368
 - No updater code was changed. No merge to `main` was made. Actual focus exit, trailer teardown/re-entry, 4K Max reveal timing and synopsis layout still require device testing after installing the successful APK.
+
+
+## Account subscription label parsing — 8 December 2026
+- Fixed the sign-in success path so it extracts and populates the subscription label immediately, matching the later account-refresh path.
+- Improved subscription extraction for Einthusan's div-based/mobile account layout: when the Subscription/Expiry table is absent, the parser now checks the visible Payment History section and reports Premium only when that section explicitly contains a Premium entry.
+- This addresses the observed mismatch where the app displayed “Lifetime membership” from the expiry text but showed “Not shown by Einthusan” for the subscription label.
+- Source commit: `06c84a50a9d60834273a3005eaf66d5a181b2f13`. Android build and physical account-screen validation pending. No updater code changed; no merge to `main`.
