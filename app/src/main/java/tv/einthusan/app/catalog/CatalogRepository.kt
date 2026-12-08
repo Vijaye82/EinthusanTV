@@ -308,11 +308,32 @@ class EinthusanCatalogRepository(
             // The results grid can expose the release year as card text or image/link
             // metadata rather than a dedicated year element. Extract only a plausible
             // four-digit film year and leave it unknown when the page provides none.
+            // Einthusan's result cards vary by layout: some expose the release year
+            // as visible card text, while others keep it in data attributes or a
+            // semantic time element. Read the selected card's own metadata before
+            // leaving the year unknown; do not inspect broad page ancestors, which
+            // could accidentally borrow a neighbouring movie's year.
             val yearText = buildString {
                 append(card.text()).append(' ')
+                append(anchor.text()).append(' ')
                 append(image?.attr("alt").orEmpty()).append(' ')
                 append(image?.attr("title").orEmpty()).append(' ')
-                append(anchor.attr("title"))
+                append(anchor.attr("title")).append(' ')
+                append(anchor.attr("aria-label")).append(' ')
+                append(image?.attr("data-year").orEmpty()).append(' ')
+                append(image?.attr("data-release-year").orEmpty()).append(' ')
+                append(anchor.attr("data-year")).append(' ')
+                append(anchor.attr("data-release-year")).append(' ')
+                append(card.attr("data-year")).append(' ')
+                append(card.attr("data-release-year")).append(' ')
+                card.select("[data-year], [data-release-year], time[datetime], [itemprop=datePublished]")
+                    .forEach { metadata ->
+                        append(metadata.text()).append(' ')
+                        append(metadata.attr("datetime")).append(' ')
+                        append(metadata.attr("content")).append(' ')
+                        append(metadata.attr("data-year")).append(' ')
+                        append(metadata.attr("data-release-year")).append(' ')
+                    }
             }
             val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
