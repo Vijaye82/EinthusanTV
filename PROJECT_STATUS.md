@@ -392,3 +392,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Improved subscription extraction for Einthusan's div-based/mobile account layout: when the Subscription/Expiry table is absent, the parser now checks the visible Payment History section and reports Premium only when that section explicitly contains a Premium entry.
 - This addresses the observed mismatch where the app displayed “Lifetime membership” from the expiry text but showed “Not shown by Einthusan” for the subscription label.
 - Source commit: `06c84a50a9d60834273a3005eaf66d5a181b2f13`. Android build and physical account-screen validation pending. No updater code changed; no merge to `main`.
+
+
+## Alphabet search pagination recovery — 8 December 2026
+- Investigated the TV report that an alphabetical search showed 30 movies when the Einthusan results page indicated 61 results.
+- Confirmed Einthusan's public results pages use a numbered `page=` query parameter and expose a total page count in text such as `Page 1 of 11 (61 results)`. The app already detects that page count and parses all result pages.
+- Identified a failure mode in parallel page loading: one page exhausting its retry attempts threw from a child coroutine, cancelling the overall search while leaving previously published partial results visible as if complete.
+- Updated `CatalogRepository.kt` so page outcomes are collected independently, each page gets four parallel attempts, and failed pages are retried sequentially with backoff before the search can complete. A page that still cannot be loaded now fails explicitly rather than silently returning the partial set.
+- Source commit: `842940c84af5472846d80a25141422de7b65de0e`. Build and TV validation pending; no updater code changed and no merge to `main`.
