@@ -267,7 +267,7 @@ class EinthusanAccountRepository(
         val subscriptionColumn = header.indexOfFirst { it.equals("Subscription", true) }
         val expiryColumn = header.indexOfFirst { it.equals("Expiry", true) }
         val expiryPattern = Regex(
-            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime)\\b"""
+            """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
         )
         // Einthusan lists older payments first; use the last non-empty transaction.
         return rows.drop(headerIndex + 1).asReversed().firstNotNullOfOrNull { cells ->
