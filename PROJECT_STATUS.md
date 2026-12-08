@@ -454,3 +454,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Preview build for final parser commit: #669, currently queued at handover. Build and live-account validation pending. The authenticated account HTML is not available to automated repository checks, so confirm on the TV after installing the preview. No updater changes; no merge to `main`.
 
 - Follow-up build check: Preview #666 exposed four Kotlin compile errors in the Search state-hoisting change because two letter-selection handlers and the pagination controls still assigned to the now-hoisted read-only `alphabetPage` parameter. Updated all remaining mutations to call `onAlphabetPage(...)` instead. Fix commit: `456f8a1c34696b07687fbe7755e2dd45a8f4570e`. The next preview run will validate both the Search restoration and account parser changes together.
+
+
+## Account page refresh on entry — 8 December 2026
+- User diagnostics showed only cookie-storage events because account verification was performed at app launch, not when the Account section was revisited. Settings > Account now triggers a fresh `currentState()` request each time the section is selected, so the membership parser runs when the user opens Account and its diagnostic result is recent and visible.
+- This is a diagnostic/refresh correction only; it does not yet fix the membership parser itself or claim subscription/expiry values are correct. Next test: open Settings > Account, then View sign-in diagnostics and inspect the new `account membership parse` event. No updater or playback code changed; no merge to `main`.
+- Source commit: `abac892d9f39b4a08aa0029cec88e0a9289f2912`. Android build and TV validation pending.
