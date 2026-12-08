@@ -358,3 +358,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Settings focus correction: route the Settings entry focus requester to the Account item in the left menu, so entering Settings lands on the sidebar; preserve explicit Right-to-panel and Left-to-sidebar handoff. Right/Left handlers now return the actual focus-request result rather than treating any non-throwing request as success.
 - Website A–Z/search parser correction in progress: replace fragile nested HTML regular expressions with Jsoup DOM parsing for each `div.block1`, reading the watch link, language, title, synopsis and image attributes; retain explicit page-number iteration and website-reported page count.
 - Validate the next APK build before asking for device testing. On Tamil A, the live Einthusan page currently reports 343 results over 58 pages; do not claim the app returns all results until this is confirmed.
+
+
+## Account session investigation build — 2026-12-08
+- Commit `66c24b7f65ba96afafc8f28a5c88b889b1f8c2f6` improves sign-in diagnostics on `feature/live-artwork-service`; no updater files were changed.
+- Session restoration now treats the `sid` cookie specifically as the active-session indicator instead of treating any unexpired cookie (including CSRF/tracking cookies) as proof of sign-in.
+- Account/login HTTP diagnostics now record only cookie names sent and cookie names received, HTTP status, redirect destination, and whether an active `sid` remains after the response. Cookie values, passwords and page contents are never logged.
+- The existing Settings > Sign-in Diagnostics screen exposes the diagnostic report. This build is for diagnosis; it does not establish whether Einthusan revokes concurrent sessions. Do not claim a fix until the user tests the APK and supplies the diagnostic report after a sign-out.
