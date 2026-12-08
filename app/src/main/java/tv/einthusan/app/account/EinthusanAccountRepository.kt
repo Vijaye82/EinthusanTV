@@ -245,10 +245,20 @@ class EinthusanAccountRepository(
         } ?: return null
         val subscriptionColumn = header.indexOfFirst { it.equals("Subscription", true) }
         val expiryColumn = header.indexOfFirst { it.equals("Expiry", true) }
-        return rows.asReversed().firstNotNullOfOrNull { cells ->
+        val tableValue = rows.asReversed().firstNotNullOfOrNull { cells ->
             if (cells == header || cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
             cells[subscriptionColumn].takeIf { it.isNotBlank() && it.contains("premium", true) }
         }
+        if (tableValue != null) return tableValue
+
+        // The account page can render Payment History as div-based/mobile markup rather
+        // than a table. In that layout the subscription column is absent, but the
+        // purchased plan is still explicitly listed in the Payment History section.
+        val visibleText = clean(withoutScripts)
+        val paymentHistory = visibleText.substringAfter("Payment History", "")
+        if (paymentHistory.contains("premium", true)) return "Premium"
+
+        return null
     }
 
     private fun extractMembershipExpiryLabel(html: String): String? {
@@ -441,8 +451,9 @@ class EinthusanAccountRepository(
             AccountState.SignedIn(
                 displayName = cleanDisplayName(signedInName),
                 membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
+                membershipSubscriptionLabel = extractMembershipSubscriptionLabel(accountPage),
                 membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
-                    registrationLabel = extractRegistrationLabel(accountPage)
+                registrationLabel = extractRegistrationLabel(accountPage)
             )
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
