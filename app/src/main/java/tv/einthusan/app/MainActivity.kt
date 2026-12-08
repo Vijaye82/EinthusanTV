@@ -1504,29 +1504,36 @@ private fun FeaturedHero(
         }
     }
 
-    // Start the preview after the hero first receives focus, but do not tie the
-    // player's lifetime to focus. Moving the remote to another control must not
-    // clear trailerId: doing so disposes the WebView and makes playback restart.
+    // Start the preview after the hero receives focus, and keep its lifetime
+    // inside the featured shelf. Leaving the hero disposes the player immediately.
     LaunchedEffect(movie.id, enableInlineTrailer) {
-        if (enableInlineTrailer) {
+        if (!enableInlineTrailer) return@LaunchedEffect
+        while (isActive) {
             snapshotFlow { heroHasFocus }.first { it }
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero entered title=${movie.title} movieId=${movie.id}")
             delay(5_000L)
-            // If focus moved during the initial delay, wait for it to return before
-            // starting the preview; once started, playback remains alive without focus.
-            snapshotFlow { heroHasFocus }.first { it }
-            TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
-            val result = runCatching { onLookupTrailer(movie) }
-            val candidate = result.getOrNull()
-            if (result.isFailure) TrailerDiagnostics.record(diagnosticContext, "LOOKUP exception=${result.exceptionOrNull()?.javaClass?.simpleName}: ${result.exceptionOrNull()?.message}")
-            if (!candidate.isNullOrBlank() && !trailerFailed) {
-                TrailerDiagnostics.record(diagnosticContext, "LOOKUP success trailerId=$candidate")
-                trailerLoading = true
-                trailerPlaybackStarted = false
-                trailerId = candidate
-            } else {
-                TrailerDiagnostics.record(diagnosticContext, "LOOKUP no trailer ID title=${movie.title}")
+            if (!heroHasFocus) continue
+
+            if (trailerId == null && !trailerFailed) {
+                TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
+                val result = runCatching { onLookupTrailer(movie) }
+                val candidate = result.getOrNull()
+                if (result.isFailure) TrailerDiagnostics.record(diagnosticContext, "LOOKUP exception=${result.exceptionOrNull()?.javaClass?.simpleName}: ${result.exceptionOrNull()?.message}")
+                if (!candidate.isNullOrBlank() && !trailerFailed && heroHasFocus) {
+                    TrailerDiagnostics.record(diagnosticContext, "LOOKUP success trailerId=$candidate")
+                    trailerLoading = true
+                    trailerPlaybackStarted = false
+                    trailerId = candidate
+                } else {
+                    TrailerDiagnostics.record(diagnosticContext, "LOOKUP no trailer ID title=${movie.title}")
+                }
             }
+
+            snapshotFlow { heroHasFocus }.first { !it }
+            TrailerDiagnostics.record(diagnosticContext, "FOCUS hero left; stopping inline trailer title=${movie.title}")
+            trailerId = null
+            trailerLoading = false
+            trailerPlaybackStarted = false
         }
     }
 
@@ -1651,12 +1658,9 @@ private fun FeaturedHero(
         // Keep the actions visible from the first frame. When a trailer arrives,
         // animate the whole copy/action column narrower while keeping it bottom-aligned.
         val trailerVisible = enableInlineTrailer && trailerId != null && !trailerFailed
-        val detailsWidthTarget = if (trailerVisible) 0.46f else 0.76f
-        val detailsWidth by animateFloatAsState(
-            targetValue = detailsWidthTarget,
-            animationSpec = tween(durationMillis = 700),
-            label = "featuredDetailsWidth"
-        )
+        // Switch the copy column to its compact width immediately; the synopsis
+        // itself fades between compact and banner layouts instead of reflowing line by line.
+        val detailsWidth = if (trailerVisible) 0.46f else 0.76f
         Column(
             Modifier.align(Alignment.TopStart)
                 .fillMaxWidth(detailsWidth)
@@ -1679,15 +1683,15 @@ private fun FeaturedHero(
                 // Its width stays fixed while visible, avoiding moving/reflowing text.
                 AnimatedVisibility(
                     visible = trailerVisible,
-                    enter = fadeIn(animationSpec = tween(420, delayMillis = 160)),
-                    exit = fadeOut(animationSpec = tween(260))
+                    enter = fadeIn(animationSpec = tween(320)),
+                    exit = fadeOut(animationSpec = tween(220))
                 ) {
                     Text(
                         movie.description,
                         modifier = Modifier.fillMaxWidth(),
                         color = Color.White,
                         fontSize = 11.sp,
-                        maxLines = 5,
+                        maxLines = 8,
                         softWrap = true,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 15.sp
@@ -1697,7 +1701,7 @@ private fun FeaturedHero(
             Spacer(Modifier.weight(1f))
             Row(Modifier.focusGroup().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier) {
-                    PrimaryButton("▶  Play", onPlay, focusRequester = playFocusRequester)
+                    PrimaryButton("▶  Watch Now", onPlay, focusRequester = playFocusRequester)
                 }
                 Box(Modifier) {
                     SecondaryButton("ⓘ  More Info", onDetails)
@@ -1714,8 +1718,8 @@ private fun FeaturedHero(
                 modifier = Modifier.align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .padding(start = 28.dp, end = 28.dp, bottom = 82.dp),
-                enter = fadeIn(animationSpec = tween(460, delayMillis = 180)),
-                exit = fadeOut(animationSpec = tween(260))
+                enter = fadeIn(animationSpec = tween(320)),
+                exit = fadeOut(animationSpec = tween(220))
             ) {
                 Text(
                     movie.description,
