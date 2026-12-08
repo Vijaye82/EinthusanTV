@@ -3161,23 +3161,20 @@ private fun NavButton(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
         if (label == "SETTINGS") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Canvas(Modifier.size(25.dp)) {
-                    val stroke = Color(0xFFFF424D)
-                    drawCircle(
-                        color = stroke,
-                        radius = size.minDimension / 2f - 1.5.dp.toPx(),
-                        style = Stroke(width = if (focused) 2.8.dp.toPx() else 2.2.dp.toPx())
-                    )
-                    drawCircle(color = Color.White, radius = size.minDimension * 0.13f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
-                    drawRoundRect(
-                        color = Color.White,
-                        topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.57f),
-                        size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.25f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.18f, size.width * 0.18f)
-                    )
-                }
-                Text(label, fontSize = 10.sp, fontWeight = if (focused || active) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp)
+            Canvas(Modifier.size(29.dp)) {
+                val stroke = Color(0xFFFF424D)
+                drawCircle(
+                    color = stroke,
+                    radius = size.minDimension / 2f - 1.5.dp.toPx(),
+                    style = Stroke(width = if (focused) 2.8.dp.toPx() else 2.2.dp.toPx())
+                )
+                drawCircle(color = Color.White, radius = size.minDimension * 0.13f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.57f),
+                    size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.25f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.18f, size.width * 0.18f)
+                )
             }
         } else {
             Text(label, fontSize = 10.sp, fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp)
