@@ -422,3 +422,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Older Fire TV sticks and other Android TV devices retain their existing conservative playback/buffer confirmation thresholds.
 - Commit: `187f298fbf017b2e0b197d8ae524a310850e3053` — `Reveal featured trailer immediately on 4K Max playback`.
 - Build and physical 4K Max validation pending. Existing queued account-screen build #662 was still pending at time of this change; new source push should queue a fresh APK build. No updater changes; no merge to `main`.
+
+
+## Session persistence hardening after user-reported sign-out following app update — 8 December 2026
+- User's sign-in diagnostics photo confirms successful login and account requests (HTTP 200), with `sid` and `tid` cookies received and an active SID. At the time shown, the SID expiry was approximately 11.5 hours and TID approximately 30 minutes. The screenshot does not establish whether a later app update cleared preferences or Einthusan invalidated the server-side session.
+- Investigated build #662: it failed before APK packaging because Maven Central returned HTTP 429 Too Many Requests resolving `org.jsoup:jsoup:1.14.3` and `com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0`. This was dependency repository rate limiting, not a Kotlin compile error; no APK was produced by #662.
+- Hardened `EinthusanAccountRepository`: changed encrypted cookie persistence from asynchronous `apply()` to synchronous `commit()` when cookie values, names, or refreshed expiries change; explicit sign-out now also commits the clear. `currentState()` now derives the signed-in flag from the restored active `sid` cookie rather than trusting a potentially stale in-memory flag after Android process recreation.
+- Commit: `33606418a72f7619907c8ec229cf4a0f2ca05a8c`. Build and device validation pending. The updater itself was not changed. No merge to `main`.
