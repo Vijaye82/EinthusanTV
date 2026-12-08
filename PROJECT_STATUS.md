@@ -377,3 +377,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 ## Search result focus styling — 2026-12-08
 - Commit `e6a6a2095146cbdd44bcc78b2e668496cfb1a084` updates Search page movie result tiles to match the Settings sidebar focus treatment: Einthusan red focused background (`#E50914`) with a 2dp white focus border; unfocused tiles retain the dark surface and subtle border.
 - Build/device verification is pending; confirm remote-control focus appearance on TV after installing the resulting APK.
+
+
+## Featured hero trailer and synopsis polish — 2026-12-08
+- User-reported issues: newer Fire TV Stick 4K Max shows the trailer preparation overlay longer than expected; compact synopsis is truncated despite apparent banner space; featured action label should be Watch Now; inline trailer should stop when focus leaves the featured hero; synopsis transition should be a simple fade rather than a line-by-line reflow.
+- Commit `cede3eea8f1aedeb4abf69cfd68301f5d213858b` updates `MainActivity.kt`: inline trailer now starts after hero focus and is cleared/disposed when focus leaves; synopsis compact width changes without an animated width reflow; compact synopsis limit increased from five to eight lines; compact/full-width synopsis use short fade transitions; primary action renamed Watch Now.
+- Commit `26d2cf4b7d0f4d77a6a1bbca5d27afccb0f33853` updates `FeaturedYouTubeTrailer.kt`: Fire TV 4K Max models AFTKA/AFTKRT use a shorter playback-confirmed reveal threshold (0.75s progress and 1s estimated buffered-ahead); older Fire TV sticks retain the conservative threshold.
+- APK builds #656 and #657 are queued/running for the two sequential commits. Build #657 includes both changes and is the final validation target: https://github.com/Vijaye82/EinthusanTV/actions/runs/48177392368
+- No updater code was changed. No merge to `main` was made. Actual focus exit, trailer teardown/re-entry, 4K Max reveal timing and synopsis layout still require device testing after installing the successful APK.
