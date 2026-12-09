@@ -2113,7 +2113,11 @@ private fun SearchPage(
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(
                                         if (focused) 3.dp else 1.dp,
-                                        if (focused) Color(0xFFB8C2CC) else Color(0xFF8995A5),
+                                        when {
+                                            focused -> Color(0xFFB8C2CC)
+                                            selected -> Color(0xFFE50914)
+                                            else -> Color(0xFF3B82F6)
+                                        },
                                         RoundedCornerShape(5.dp)
                                     )
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
