@@ -488,3 +488,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Independently opened the live official listing: page 1 explicitly says `Page 1 of 58 (343 results)`; page 2 explicitly says `Page 2 of 58` and has six movie cards. This confirms the advertised count/page total are genuine and the request format `?alpha=A&find=Alphabets&lang=tamil&page=2` works in the browser.
 - Likely failure mode to test: one or more HTTP 200 responses for later pages may be stale/challenge/empty responses and are being treated as successfully fetched pages. Added page-marker validation (requested page must match returned page) and rejection of empty movie pages so the existing retry/fallback logic retries them rather than silently accepting them. Added returned page number to diagnostics.
 - Source commit: `b56489facdec93d7f1589b29e87058c3e0e106e9`. Build and Fire TV test pending. Do not claim fixed until the 343-title A collection completes and is confirmed on device. No updater changes; no merge to `main`.
+
+
+## Settings Account Up navigation — 9 December 2026
+- User reports pressing Up from Account does not return to Home in the top navigation. Inspection found the Settings right/detail panel only handled Left (back to the selected left-menu section); it had no explicit Up destination. The top navigation's Home FocusRequester is now passed into SettingsPage and the right panel routes Up to it. Left/right section navigation and left-menu Up/Down ordering remain unchanged.
+- Source commit: `874f546a0c6446c04eb1f1d295b0fa455a750cba`. Build and Fire TV remote validation pending. No updater changes; no merge to `main`.
