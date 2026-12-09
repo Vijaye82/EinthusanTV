@@ -641,3 +641,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Existing parser's assumption that each `ul.table > li` has a `th` heading followed by value paragraphs is not supported by the diagnostic output. Do not swap fields based on the current partial report.
 - Updated the safe diagnostic to report row count and ordered descendant cell tag/text values (shortened), so the next report can identify the actual bottom data row and column positions. It still excludes account names, cookie values, credentials and transaction identifiers.
 - Commit: `8d8d5ea` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
+
+
+## Einthusan 4K marker source confirmed — 9 December 2026
+- User supplied the exact Tamil browse URL. Live page extraction shows Scene and Jailer 2 each have a metadata row reading `2026 Tamil 4K` (with the site's 4K glyph), while other cards show the alternate quality glyph / no 4K text. This is the per-title source marker; the separate "UltraHD Quality" control is only a filter and must not be used to classify titles.
+- Root cause in parser: the 4K detector searched the narrow one-watch-link container, while the year/language/quality row can live in the wider one-movie metadata container. It therefore missed the exact `2026 Tamil 4K` marker and fell back to UHD.
+- Updated parsing to detect the exact year + language + 4K sequence in the same movie's metadata card, and widened existing badge inspection to that same one-movie card. UHD alone is not promoted.
+- Commit: `04d0d143` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
