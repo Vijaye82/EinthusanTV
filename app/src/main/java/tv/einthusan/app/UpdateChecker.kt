@@ -244,7 +244,7 @@ fun AppUpdateSettingsControls(
         UpdateSettingsActionButton(
             label = if (checking) "Checking…" else "Check for updates",
             onClick = {
-                if (checking) return@UpdateSettingsActionButton
+                if (checking || downloading) return@UpdateSettingsActionButton
                 checking = true
                 available = null
                 status = "Checking for updates…"
@@ -265,9 +265,9 @@ fun AppUpdateSettingsControls(
                     }
                 }
             },
-            // Keep the focused button enabled while the request runs. Disabling
-            // a focused Compose TV button drops remote focus to the parent/Home.
-            enabled = !downloading,
+            // Keep this focus target enabled during downloads. Disabling a focused
+            // Compose TV button can drop focus out of the update controls.
+            enabled = true,
             focusRequester = focusRequester,
             upFocusRequester = homeFocusRequester
         )
@@ -277,6 +277,7 @@ fun AppUpdateSettingsControls(
             UpdateSettingsActionButton(
                 label = if (downloading) "Downloading…" else "Download and install",
                 onClick = {
+                    if (downloading || checking) return@UpdateSettingsActionButton
                     downloading = true
                     errorMessage = null
                     scope.launch {
@@ -295,7 +296,9 @@ fun AppUpdateSettingsControls(
                         }
                     }
                 },
-                enabled = !downloading && !checking,
+                // Do not disable the focused download control while work is in
+                // progress; its label communicates the state without losing focus.
+                enabled = true,
                 focusRequester = downloadFocusRequester,
                 upFocusRequester = focusRequester,
                 blockDownFocus = true
