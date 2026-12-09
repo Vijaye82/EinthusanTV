@@ -682,7 +682,8 @@ private fun EinthusanTvApp() {
                         year = year.takeIf { it != "All" }?.toIntOrNull(),
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
-                        sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT
+                        sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
+                        resultPage = if (alphabetical) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
