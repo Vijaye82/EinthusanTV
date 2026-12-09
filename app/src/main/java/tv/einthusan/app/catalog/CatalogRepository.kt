@@ -1,6 +1,5 @@
 package tv.einthusan.app.catalog
 
-import android.content.Context
 import android.util.Log
 
 import kotlinx.coroutines.Dispatchers
