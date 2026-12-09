@@ -65,7 +65,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v3|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v4|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -431,6 +431,7 @@ class EinthusanCatalogRepository(
         if (image == null) return null
         val attributes = listOf(
             "data-src", "data-original", "data-lazy-src", "data-original-src",
+            "data-lazy", "data-image", "data-poster", "data-thumb", "data-url",
             "data-srcset", "srcset", "src"
         )
         val candidates = attributes.flatMap { attribute ->
