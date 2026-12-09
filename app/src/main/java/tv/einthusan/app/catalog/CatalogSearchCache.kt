@@ -15,13 +15,10 @@ import java.security.MessageDigest
 class CatalogSearchCache(context: Context) {
     private val directory = File(context.noBackupFilesDir, "catalogue-search-cache").apply { mkdirs() }
 
-    fun read(key: String): List<Movie>? = runCatching {
+    fun read(key: String, maxAgeMs: Long = CACHE_TTL_MS): List<Movie>? = runCatching {
         val file = fileFor(key)
         if (!file.isFile) return null
-        if (System.currentTimeMillis() - file.lastModified() > CACHE_TTL_MS) {
-            file.delete()
-            return null
-        }
+        if (System.currentTimeMillis() - file.lastModified() > maxAgeMs) return null
         val root = JSONObject(file.readText(Charsets.UTF_8))
         val movies = root.optJSONArray("movies") ?: return null
         val restored = (0 until movies.length()).mapNotNull { index ->
