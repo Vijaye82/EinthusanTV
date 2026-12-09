@@ -16,10 +16,19 @@ test("accepts exact title, year and Tamil original-language match", () => {
   }), true);
 });
 
-test("rejects same-title film with a different original language", () => {
+test("accepts an exact-title, exact-year dubbed edition from another original language", () => {
   assert.equal(isConfidentMovieMatch({
-    ...haikuTamil2026, original_language: "en",
-  }, { similarity: 1, year: 2026, language: "Tamil" }), false);
+    ...haikuTamil2026, original_language: "te",
+  }, { similarity: 1, year: 2026, language: "Tamil" }), true);
+});
+
+test("rejects cross-language matches unless title is exact and year is confirmed", () => {
+  assert.equal(isConfidentMovieMatch({
+    ...haikuTamil2026, original_language: "te",
+  }, { similarity: 0.98, year: 2026, language: "Tamil" }), false);
+  assert.equal(isConfidentMovieMatch({
+    ...haikuTamil2026, original_language: "te",
+  }, { similarity: 1, year: null, language: "Tamil" }), false);
 });
 
 test("rejects same-title film from a different year", () => {
