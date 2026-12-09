@@ -1006,7 +1006,10 @@ private fun EinthusanTvApp() {
                                             TrailerDiagnostics.record(context, "LOOKUP cached trailer ID present title=${movie.title} id=${movie.trailerId}")
                                             movie.trailerId
                                         } else {
-                                            artworkRepository.lookupTrailer(
+                                            val websiteTrailer = movie.einthusanId?.let { id ->
+                                                artworkRepository.lookupWebsiteTrailer(id, movie.language)
+                                            }
+                                            websiteTrailer ?: artworkRepository.lookupTrailer(
                                                 movie.id, movie.title, movie.year, movie.language
                                             ) { message -> TrailerDiagnostics.record(context, message) }
                                         }
@@ -1102,8 +1105,13 @@ private fun EinthusanTvApp() {
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                             onLookupTrailer = { movie ->
                                 if (!movie.trailerId.isNullOrBlank()) movie.trailerId
-                                else artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
-                                    TrailerDiagnostics.record(context, message)
+                                else {
+                                    val websiteTrailer = movie.einthusanId?.let { id ->
+                                        artworkRepository.lookupWebsiteTrailer(id, movie.language)
+                                    }
+                                    websiteTrailer ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
+                                        TrailerDiagnostics.record(context, message)
+                                    }
                                 }
                             },
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
