@@ -2250,11 +2250,14 @@ private fun SearchMovieTile(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            "${movie.year}  ·  ${movie.language}",
-            modifier = Modifier.fillMaxWidth().height(12.dp),
+            "${movie.year.takeIf { it.isNotBlank() && it != "0" } ?: "Year unavailable"}  ·  ${movie.language}",
+            modifier = Modifier.fillMaxWidth().heightIn(min = 19.dp),
             color = TextMuted,
-            fontSize = 9.sp,
-            maxLines = 1
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
         // Reserve the same metadata slot for every tile so absent DUBBED/CC
         // labels never change card height or make poster frames appear uneven.
