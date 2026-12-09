@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -166,6 +167,7 @@ fun resumePendingApkInstall(activity: android.app.Activity) {
 }
 
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun UpdateSettingsActionButton(
     label: String,
