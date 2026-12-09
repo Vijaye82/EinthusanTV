@@ -1815,6 +1815,12 @@ private fun FeaturedHero(
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
+            if (movie.isDubbed || movie.hasSubtitles) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (movie.isDubbed) Text("DUBBED", color = Color(0xFF9CCBFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (movie.hasSubtitles) Text("CC · Subtitles", color = Color(0xFFFFC58A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             if (movie.description.isNotBlank()) {
                 // Compact synopsis fades in after the trailer layout has settled.
                 // Its width stays fixed while visible, avoiding moving/reflowing text.
@@ -2161,6 +2167,12 @@ private fun SearchMovieTile(
         }
         Text(movie.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp)
         Text("${movie.year}  ·  ${movie.language}", color = TextMuted, fontSize = 9.sp, maxLines = 1)
+        if (movie.isDubbed || movie.hasSubtitles) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (movie.isDubbed) Text("DUBBED", color = Color(0xFF9CCBFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                if (movie.hasSubtitles) Text("CC", color = Color(0xFFFFC58A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         if (movie.rating != null) Text("★ ${"%.1f".format(movie.rating)}", color = Color(0xFFFFC65C), fontSize = 10.sp)
     }
 }
