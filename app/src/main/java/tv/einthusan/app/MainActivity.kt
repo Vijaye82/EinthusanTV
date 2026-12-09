@@ -2136,14 +2136,17 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
-            val resolvedQuality = movie.qualityLabel
-            if (resolvedQuality != null) {
+            val resolvedQualities = movie.qualityLabel.orEmpty().split(",")
+                .map { it.trim() }.filter { it.isNotBlank() }
+            if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                     horizontalAlignment = Alignment.End
                 ) {
-                    QualityIndicator(label = resolvedQuality, modifier = Modifier.height(19.dp))
+                    resolvedQualities.forEach { quality ->
+                        QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
+                    }
                 }
             }
         }
@@ -2732,9 +2735,10 @@ private fun MovieDetails(
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(movie.title, color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            when (movie.qualityLabel?.uppercase()) {
-                                "4K_ICON", "4K" -> QualityIndicator(label = "4K_ICON", modifier = Modifier.height(22.dp))
-                                "UHD", "HD", "SD" -> QualityIndicator(label = movie.qualityLabel.uppercase(), modifier = Modifier.height(22.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                movie.qualityLabel.orEmpty().split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach { quality ->
+                                    QualityIndicator(label = quality, modifier = Modifier.height(22.dp))
+                                }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
