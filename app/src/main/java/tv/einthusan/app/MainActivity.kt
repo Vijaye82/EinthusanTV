@@ -2170,11 +2170,13 @@ private fun SearchMovieTile(
             }
         }
         Text(movie.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp)
-        Text("${movie.year}  ·  ${movie.language}", color = TextMuted, fontSize = 9.sp, maxLines = 1)
-        if (movie.isDubbed || movie.hasSubtitles) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (movie.isDubbed) Text("DUBBED", color = Color(0xFF9CCBFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                if (movie.hasSubtitles) Text("CC", color = Color(0xFFFFC58A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("${movie.year}  ·  ${movie.language}", color = TextMuted, fontSize = 9.sp, maxLines = 1)
+            if (movie.isDubbed || movie.hasSubtitles) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (movie.isDubbed) Text("DUBBED", color = Color(0xFF9CCBFF), fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                    if (movie.hasSubtitles) Text("CC", color = Color(0xFFFFC58A), fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         if (movie.rating != null) Text("★ ${"%.1f".format(movie.rating)}", color = Color(0xFFFFC65C), fontSize = 10.sp)
