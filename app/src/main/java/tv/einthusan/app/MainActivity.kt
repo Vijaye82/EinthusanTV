@@ -2044,10 +2044,14 @@ private fun SearchMovieTile(
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
             val resolvedQuality = movie.qualityLabel ?: uhdAvailable?.let { if (it) "UHD" else "HD" }
             if (resolvedQuality != null) {
-                QualityBadge(
-                    label = resolvedQuality,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).height(19.dp)
-                )
+                Column(
+                    Modifier.align(Alignment.BottomEnd).padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    QualityBadge(label = resolvedQuality, modifier = Modifier.height(19.dp))
+                    if (resolvedQuality == "UHD") QualityBadge(label = "HD", modifier = Modifier.height(19.dp))
+                }
             }
         }
         Text(movie.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp)
