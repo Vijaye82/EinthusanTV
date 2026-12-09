@@ -19,7 +19,8 @@ data class Movie(
     val rating: Double? = null,
     val runtimeMinutes: Int? = null,
     val trailerId: String? = null,
-    val languageVerified: Boolean = false
+    val languageVerified: Boolean = false,
+    val qualityLabel: String? = null
 )
 
 data class CatalogSection(
