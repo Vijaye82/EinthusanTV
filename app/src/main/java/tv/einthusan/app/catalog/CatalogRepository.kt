@@ -415,7 +415,15 @@ class EinthusanCatalogRepository(
                     }
                 }
             }.awaitAll().toMap()
-            val withWebsiteMetadata = movies.map { movie -> recovered[movie.id] ?: movie }
+            // Watch-page recovery is retained for poster/year only. Browse-index
+            // metadata is the single source of truth for quality, dubbed and CC.
+            val withWebsiteMetadata = movies.map { movie ->
+                recovered[movie.id]?.copy(
+                    qualityLabel = movie.qualityLabel,
+                    isDubbed = movie.isDubbed,
+                    hasSubtitles = movie.hasSubtitles
+                ) ?: movie
+            }
             // Some results pages provide only a lazy/blocked thumbnail. For the visible
             // page, ask the artwork service for a verified poster before leaving a blank tile.
             // Do not assume a non-empty result-card image is a film poster: the
