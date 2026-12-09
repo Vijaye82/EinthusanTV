@@ -1968,6 +1968,7 @@ private fun SearchPage(
                                         if (optionFocused) Color.White else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
+                                    .onFocusChanged { optionFocused = it.isFocused }
                                     .clickable {
                                         onSelectedOption(option)
                                         // Each discovery mode starts with its own clean criteria.
@@ -1985,10 +1986,7 @@ private fun SearchPage(
                                             onAlphabetical(false)
                                         }
                                     }
-                                    // clickable() already creates the focus target. Observe that target
-                                    // directly; an extra focusable() here created a second target and
-                                    // could leave the visible tile outline permanently unfocused.
-                                    .onFocusChanged { optionFocused = it.isFocused },
+                                    ,
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -2007,9 +2005,8 @@ private fun SearchPage(
                                         if (exploreSearchFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .clickable(onClick = onOpenExploreMovies)
                                     .onFocusChanged { exploreSearchFocused = it.isFocused }
-                                    .focusable(),
+                                    .clickable(onClick = onOpenExploreMovies),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
