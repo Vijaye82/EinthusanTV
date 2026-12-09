@@ -32,7 +32,8 @@ data class CatalogueAuditProgress(
     val pagesCompleted: Int,
     val pagesTotal: Int,
     val moviesDiscovered: Int,
-    val pagesFailed: Int
+    val pagesFailed: Int,
+    val totalPagesChecked: Int = 0
 )
 
 data class CatalogueAuditResult(
