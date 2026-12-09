@@ -63,7 +63,7 @@ class EinthusanCatalogRepository(
                                 fetchWebsitePage("https://einthusan.tv/movie/results/", query, 1, language)
                                     .movies.mapNotNull { movie ->
                                         movie.einthusanId?.takeIf { !movie.qualityLabel.isNullOrBlank() }
-                                            ?.let { it to movie.qualityLabel!! }
+                                            ?.let { "${movie.language.lowercase()}|$it" to movie.qualityLabel!! }
                                     }
                             }
                         }.getOrDefault(emptyList())
@@ -71,7 +71,7 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten().toMap()
             }
             val homeMoviesWithWebsiteQuality = movies.map { movie ->
-                val websiteQuality = movie.einthusanId?.let(websiteQualityById::get)
+                val websiteQuality = movie.einthusanId?.let { websiteQualityById["${movie.language.lowercase()}|$it"] }
                 if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
             }
 
