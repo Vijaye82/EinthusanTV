@@ -180,7 +180,8 @@ private fun restoreHomeCatalogueCache(context: android.content.Context): List<Ca
                 rating = item.optDouble("rating").takeIf { it > 0.0 },
                 cast = castArray?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList(),
                 trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
-                languageVerified = item.optBoolean("languageVerified")
+                languageVerified = item.optBoolean("languageVerified"),
+                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() }
             )
         }
     }.getOrDefault(emptyList())
@@ -205,7 +206,8 @@ private fun persistHomeCatalogueCache(context: android.content.Context, movies: 
                 .put("rating", movie.rating ?: 0.0)
                 .put("cast", JSONArray(movie.cast.take(12)))
                 .put("trailerId", movie.trailerId ?: "")
-                .put("languageVerified", movie.languageVerified))
+                .put("languageVerified", movie.languageVerified)
+                .put("qualityLabel", movie.qualityLabel ?: ""))
         }
         val root = JSONObject().put("schema", 1).put("savedAt", System.currentTimeMillis()).put("movies", items)
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -708,7 +710,7 @@ private fun EinthusanTvApp() {
                                 director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                                 einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
                                 rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                                languageVerified = movie.languageVerified
+                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
                             )
                         }
                         searchStatus = "Catalogue search complete"
@@ -2049,8 +2051,8 @@ private fun SearchMovieTile(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                     horizontalAlignment = Alignment.End
                 ) {
-                    QualityBadge(label = resolvedQuality, modifier = Modifier.height(19.dp))
-                    if (resolvedQuality == "UHD") QualityBadge(label = "HD", modifier = Modifier.height(19.dp))
+                    QualityIndicator(label = resolvedQuality, modifier = Modifier.height(19.dp))
+                    if (resolvedQuality == "UHD") QualityIndicator(label = "HD", modifier = Modifier.height(19.dp))
                 }
             }
         }
@@ -2306,8 +2308,8 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             horizontalAlignment = Alignment.End
         ) {
             val resolvedQuality = qualityLabel ?: if (uhdAvailable) "UHD" else "HD"
-            QualityBadge(label = resolvedQuality, modifier = Modifier.height(20.dp))
-            if (resolvedQuality == "UHD") QualityBadge(label = "HD", modifier = Modifier.height(20.dp))
+            QualityIndicator(label = resolvedQuality, modifier = Modifier.height(20.dp))
+            if (resolvedQuality == "UHD") QualityIndicator(label = "HD", modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -2349,6 +2351,28 @@ private fun FallbackPosterArtwork(movie: CatalogMovie, modifier: Modifier = Modi
     }
 }
 
+
+@Composable
+private fun QualityIndicator(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    if (label.equals("4K_ICON", ignoreCase = true)) {
+        Box(
+            modifier = modifier
+                .width(38.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF5544EA), Color(0xFFBD49D8))),
+                    RoundedCornerShape(5.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("4K", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black,
+                letterSpacing = (-0.5).sp, maxLines = 1)
+        }
+    } else {
+        QualityBadge(label = label, modifier = modifier)
+    }
+}
 
 @Composable
 private fun QualityBadge(
