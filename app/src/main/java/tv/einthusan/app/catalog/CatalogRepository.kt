@@ -347,12 +347,15 @@ class EinthusanCatalogRepository(
             val withWebsiteMetadata = movies.map { movie -> recovered[movie.id] ?: movie }
             // Some results pages provide only a lazy/blocked thumbnail. For the visible
             // page, ask the artwork service for a verified poster before leaving a blank tile.
-            val stillMissing = filterAndSort(withWebsiteMetadata, query)
+            // Do not assume a non-empty result-card image is a film poster: the
+            // screenshot showed cast portraits being used as thumbnails. Ask the strict
+            // title/year/language matcher for verified artwork for every visible title,
+            // and let a confident TMDB poster replace the ambiguous card image.
+            val artworkCandidates = filterAndSort(withWebsiteMetadata, query)
                 .drop(query.resultPage.coerceAtLeast(0) * 20).take(20)
-                .filter { it.posterUrl.isNullOrBlank() }
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
-            if (serviceUrl.isBlank() || stillMissing.isEmpty()) return@coroutineScope withWebsiteMetadata
-            val artwork = stillMissing.map { movie ->
+            if (serviceUrl.isBlank() || artworkCandidates.isEmpty()) return@coroutineScope withWebsiteMetadata
+            val artwork = artworkCandidates.map { movie ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
                         val result = runCatching {
@@ -367,8 +370,8 @@ class EinthusanCatalogRepository(
             }.awaitAll().toMap()
             withWebsiteMetadata.map { movie ->
                 val poster = artwork[movie.id]
-                if (movie.posterUrl.isNullOrBlank() && !poster.isNullOrBlank()) {
-                    Log.i("EinthusanCatalog", "SEARCH artwork poster recovered title=${movie.title}")
+                if (!poster.isNullOrBlank()) {
+                    Log.i("EinthusanCatalog", "SEARCH verified artwork poster applied title=${movie.title}")
                     movie.copy(posterUrl = poster)
                 } else movie
             }
