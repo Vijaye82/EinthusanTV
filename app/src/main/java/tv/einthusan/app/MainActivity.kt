@@ -2642,27 +2642,35 @@ private fun MovieDetails(
     // Use the background cache immediately. If this title has not been scanned yet,
     // retain the existing on-demand check and save its result for future visits.
     LaunchedEffect(movie.id, cachedUhdAvailability) {
-        if (cachedUhdAvailability != null) {
-            uhdAvailable = cachedUhdAvailability
-            // Prefer UHD automatically when the saved catalogue confirms it.
-            onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
-        } else {
-            uhdAvailable = null
-            onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.HD)
-            val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                EinthusanPlaybackRepository(accountRepository).resolve(
-                    PlaybackRequest(
-                        movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                        movie.language.lowercase(),
-                        if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.UHD
-                    )
-                )
+        when {
+            movie.qualityLabel == "SD" -> {
+                // The watch-page metadata explicitly identifies this title as SD-only.
+                // Do not probe UHD or silently promote it to HD.
+                uhdAvailable = false
+                onQualityChange(PlaybackRequest.Quality.SD)
             }
-            val available = classifyUhdAvailability(result)
-            uhdAvailable = available
-            if (available != null) {
-                onUhdAvailability(available)
-                onQualityChange(if (available) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+            cachedUhdAvailability != null -> {
+                uhdAvailable = cachedUhdAvailability
+                onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+            }
+            else -> {
+                uhdAvailable = null
+                onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.HD)
+                val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                    EinthusanPlaybackRepository(accountRepository).resolve(
+                        PlaybackRequest(
+                            movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                            movie.language.lowercase(),
+                            if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.UHD
+                        )
+                    )
+                }
+                val available = classifyUhdAvailability(result)
+                uhdAvailable = available
+                if (available != null) {
+                    onUhdAvailability(available)
+                    onQualityChange(if (available) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+                }
             }
         }
     }
