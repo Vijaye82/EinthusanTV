@@ -65,7 +65,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v5|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v6|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -372,8 +372,18 @@ class EinthusanCatalogRepository(
                 ?: ancestors.firstOrNull { it.selectFirst("img") != null }
                 ?: anchor.parent()
                 ?: anchor
-            val images = (card.select("img").toList() + anchor.select("img").toList()).distinct()
-            val image = images.firstOrNull()
+            val oneMovieContainer = ancestors.firstOrNull { candidate ->
+                candidate.select("a[href]").count {
+                    it.attr("href").contains("/watch/", ignoreCase = true)
+                } == 1
+            } ?: card
+            val images = (oneMovieContainer.select("img").toList() +
+                card.select("img").toList() + anchor.select("img").toList()).distinct()
+            val image = images.firstOrNull { candidate ->
+                val marker = (candidate.attr("class") + " " + candidate.attr("alt") + " " +
+                    candidate.attr("title") + " " + candidate.attr("src")).lowercase()
+                marker.contains("poster") || marker.contains("cover") || candidate.attr("alt").isNotBlank()
+            } ?: images.firstOrNull()
             val title = (
                 card.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
                     ?: card.selectFirst("h2")?.text()?.takeIf { it.isNotBlank() }
@@ -387,7 +397,13 @@ class EinthusanCatalogRepository(
                 ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
                 ?.takeIf { it.isNotBlank() } ?: language
 
-            val poster = images.firstNotNullOfOrNull { extractPosterUrl(it, pageUrl) }
+            val posterCandidates = images.sortedBy { candidate ->
+                val marker = (candidate.attr("class") + " " + candidate.attr("alt") + " " +
+                    candidate.attr("title") + " " + candidate.attr("src")).lowercase()
+                if (marker.contains("poster") || marker.contains("cover")) 0 else 1
+            }
+            val poster = posterCandidates.firstNotNullOfOrNull { extractPosterUrl(it, pageUrl) }
+                ?: extractPosterFromStyles(oneMovieContainer, pageUrl)
                 ?: extractPosterFromStyles(card, pageUrl)
             val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
                 ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
@@ -410,6 +426,7 @@ class EinthusanCatalogRepository(
             } ?: card
             val yearText = buildString {
                 append(metadataCard.text()).append(' ')
+                append(oneMovieContainer.text()).append(' ')
                 append(card.text()).append(' ')
                 append(anchor.text()).append(' ')
                 append(image?.attr("alt").orEmpty()).append(' ')
@@ -441,7 +458,13 @@ class EinthusanCatalogRepository(
                 year = year,
                 synopsis = synopsis,
                 posterUrl = poster,
-                languageVerified = false
+                languageVerified = false,
+                qualityLabel = Regex(
+                    """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+(UHD|4K|HD|SD)\b"""
+                ).find(oneMovieContainer.text())?.groupValues?.getOrNull(1)?.uppercase()
+                    ?: Regex("""(?i)\b(UHD|4K|HD|SD)\b""")
+                        .find(card.select(".quality, .resolution, .badge, .label").joinToString(" ") { it.text() })
+                        ?.groupValues?.getOrNull(1)?.uppercase()
             )
         }.distinctBy { it.id }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
