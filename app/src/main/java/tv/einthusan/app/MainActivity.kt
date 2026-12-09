@@ -3330,7 +3330,12 @@ private fun SettingsPage(
                     }
                     if (scanning) {
                         Text("Scanning $currentLanguage ($languageIndex of $languageCount languages)", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Pages checked: $pagesCompleted • Unique movies found: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 11.sp)
+                        LinearProgressIndicator(
+                            progress = { if (pagesTotal > 0) pagesCompleted.toFloat() / pagesTotal.toFloat() else 0f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFE50914)
+                        )
+                        Text("Current language pages: $pagesCompleted / $pagesTotal • Unique movies found: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 11.sp)
                     } else if (lastScan.isNotBlank()) {
                         Text("Last scan: $lastScan • " + if (scanComplete) "All language pages completed" else "Incomplete — some pages failed", color = TextMuted, fontSize = 11.sp)
                     } else {
@@ -3405,13 +3410,13 @@ private fun SettingsPage(
                     }
                     if (!scanning && lastScan.isNotBlank()) {
                         Text("MISSING POSTERS ($missingPosters)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(posterTitles.take(10).joinToString(" • ").ifBlank { "No missing poster URLs found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text(posterTitles.take(10).joinToString(" • ").ifBlank { if (missingPosters == 0) "No missing poster URLs found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                         Text("MISSING RELEASE YEARS ($missingYears)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(yearTitles.take(10).joinToString(" • ").ifBlank { "No missing release years found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text(yearTitles.take(10).joinToString(" • ").ifBlank { if (missingYears == 0) "No missing release years found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                         Text("MISSING TRAILERS ($missingTrailers)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(trailerTitles.take(10).joinToString(" • ").ifBlank { "No missing trailer links found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text(trailerTitles.take(10).joinToString(" • ").ifBlank { if (missingTrailers == 0) "No missing trailer links found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                         Text("MISSING QUALITY MARKERS ($missingQuality)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(qualityTitles.take(10).joinToString(" • ").ifBlank { "No missing quality markers found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text(qualityTitles.take(10).joinToString(" • ").ifBlank { if (missingQuality == 0) "No missing quality markers found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 "Storage" -> {
