@@ -2031,16 +2031,17 @@ private fun SearchPage(
                             val selected = query.equals(letter, true)
                             var focused by remember(letter) { mutableStateOf(false) }
                             Box(
-                                Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(if (selected) Color(0xFF741A25) else Color(0xFF202326))
-                                    .border(if (focused) 2.dp else if (selected) 1.5.dp else 1.dp,
-                                        if (focused) Color(0xFFB8C2CC) else if (selected) Color(0xFFFF6972) else Color.White.copy(alpha = 0.16f),
+                                Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF202326))
+                                    // Match the movie-card outline; selected letters use the solid red tile.
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        if (focused) Color.White else Color.White.copy(alpha = 0.18f),
                                         RoundedCornerShape(5.dp))
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
                                     .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
                                     .onFocusChanged { focused = it.isFocused }.focusable(),
                                 contentAlignment = Alignment.Center
-                            ) { Text(letter, color = if (selected) Color(0xFFFF6972) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                            ) { Text(letter, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
