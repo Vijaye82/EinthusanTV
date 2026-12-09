@@ -270,62 +270,91 @@ class EinthusanAccountRepository(
      * those labels can describe older purchases or account badges.
      */
     private fun latestPaymentHistoryRow(html: String): PaymentHistoryRow? {
-        val source = html
-            .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
-            .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
-            .replace(Regex("(?is)<!--.*?-->"), " ")
+        val document = Jsoup.parse(
+            html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+                .replace(Regex("(?is)<!--.*?-->"), " ")
+        )
 
         fun clean(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
             .toString().replace(Regex("\\s+"), " ").trim()
         fun normalized(value: String): String =
             clean(value).replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
-        // Prefer the table that actually contains the Payment History column
-        // headings. The heading can be rendered outside the table, so don't
-        // depend on a substring offset into the page.
-        val tables = Regex("(?is)<table\\b[^>]*>(.*?)</table>").findAll(source)
-            .map { it.groupValues[1] }.toList()
-        val candidates = if (tables.isNotEmpty()) tables else listOf(source)
-
-        for (table in candidates) {
-            val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(table)
-                .map { row ->
-                    Regex("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>").findAll(row.groupValues[1])
-                        .map { clean(it.groupValues[1]) }.toList()
-                }.filter { it.isNotEmpty() }.toList()
-
+        val tables = document.select("table")
+        for (table in tables) {
+            val rows = table.select("tr").map { row ->
+                row.select("th,td").map { clean(it.text()) }
+            }.filter { it.isNotEmpty() }
             val headerIndex = rows.indexOfFirst { cells ->
                 cells.any { normalized(it).contains("subscription") } &&
                     cells.any { normalized(it).contains("expiry") }
             }
             if (headerIndex < 0) continue
-
             val header = rows[headerIndex]
             val subscriptionColumn = header.indexOfFirst { normalized(it).contains("subscription") }
             val expiryColumn = header.indexOfFirst { normalized(it).contains("expiry") }
-            if (subscriptionColumn < 0 || expiryColumn < 0) continue
-
             val expiryPattern = Regex(
-                """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime)\b"""
+                """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
             )
-            // The site lists older transactions first; select the newest
-            // completed row with both requested values from that same row.
             val latest = rows.drop(headerIndex + 1).asReversed().firstNotNullOfOrNull { cells ->
                 if (cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
                 val subscription = cells[subscriptionColumn].trim()
                 val expiry = expiryPattern.find(cells[expiryColumn])?.value
-                if (subscription.isBlank() || subscription == "—" || subscription == "-" || expiry.isNullOrBlank()) {
-                    null
-                } else {
-                    PaymentHistoryRow(subscription, expiry)
-                }
+                if (subscription.isBlank() || expiry.isNullOrBlank()) null
+                else PaymentHistoryRow(subscription, expiry)
             }
             if (latest != null) return latest
         }
 
-        // A few site layouts use row/cell markup outside a table element.
-        // Apply the same column-based extraction to those rows as a fallback.
-        return null
+        // Current Einthusan account pages can render Payment History as nested divs
+        // rather than a table. Find the smallest section containing the heading and
+        // both field labels, then read values from adjacent elements in DOM order.
+        val heading = document.getAllElements().firstOrNull {
+            normalized(it.ownText()).contains("paymenthistory")
+        } ?: document.getAllElements().firstOrNull {
+            normalized(it.text()).equals("paymenthistory")
+        } ?: return null
+
+        val section = heading.parents().firstOrNull { candidate ->
+            val text = normalized(candidate.text())
+            text.contains("paymenthistory") &&
+                text.contains("subscription") &&
+                (text.contains("expiry") || text.contains("expires") || text.contains("validuntil"))
+        } ?: heading.parent() ?: heading
+
+        fun valueAfterLabel(root: org.jsoup.nodes.Element, labels: Set<String>): String? {
+            val elements = root.getAllElements()
+            for (element in elements) {
+                val own = normalized(element.ownText()).removeSuffix("label")
+                if (labels.none { own == it || own.startsWith(it) }) continue
+                val next = element.nextElementSibling()?.let { clean(it.text()) }
+                    ?.takeIf { it.isNotBlank() }
+                if (next != null) return next
+                val siblings = element.parent()?.children()
+                val index = siblings?.indexOf(element) ?: -1
+                if (siblings != null && index >= 0 && index + 1 < siblings.size()) {
+                    clean(siblings[index + 1].text()).takeIf { it.isNotBlank() }?.let { return it }
+                }
+                val combined = clean(element.parent()?.text().orEmpty())
+                val labelText = element.ownText().trim()
+                val remainder = combined.removePrefix(labelText).trim().trimStart(':', '-', '—')
+                if (remainder.isNotBlank() && !labels.any { normalized(remainder).startsWith(it) }) return remainder
+            }
+            return null
+        }
+
+        val subscription = valueAfterLabel(section, setOf("subscription", "membership", "plan"))
+        val expiryRaw = valueAfterLabel(section, setOf("expiry", "expires", "validuntil", "expiration"))
+        val expiryPattern = Regex(
+            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
+        )
+        val expiry = expiryRaw?.let { expiryPattern.find(it)?.value ?: it.takeIf { value ->
+            value.matches(Regex("""(?i)(?:lifetime|expired|in\\s+\\d+\\s+\\w+|\\d{1,2}\\s+\\w+\\s+ago)"""))
+        } }
+        return if (!subscription.isNullOrBlank() && !expiry.isNullOrBlank()) {
+            PaymentHistoryRow(subscription, expiry)
+        } else null
     }
 
     private fun extractMembershipSubscriptionLabel(html: String): String? =
