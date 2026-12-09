@@ -499,11 +499,11 @@ class EinthusanCatalogRepository(
                     document.select("iframe[src], a[href], video[src], source[src]").forEach { element ->
                         add(element.attr("abs:src").ifBlank { element.attr("abs:href") })
                     }
-                    Regex("""(?i)(?:youtube(?:-nocookie)?\${suffix}/(?:embed/|watch\?v=)|youtu\${suffix}/)([A-Za-z0-9_-]{11})""")
+                    Regex("""(?i)(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.com/)([A-Za-z0-9_-]{11})""")
                         .findAll(html).forEach { add("https://www.youtube.com/watch?v=${it.groupValues[1]}") }
                 }
                 candidates.firstNotNullOfOrNull { raw ->
-                    Regex("""(?i)(?:youtube(?:-nocookie)?\${suffix}/(?:embed/|watch\?v=)|youtu\${suffix}/)([A-Za-z0-9_-]{11})""")
+                    Regex("""(?i)(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.com/)([A-Za-z0-9_-]{11})""")
                         .find(raw)?.groupValues?.getOrNull(1)
                 }
             } catch (_: Exception) {
@@ -738,7 +738,7 @@ class EinthusanCatalogRepository(
     private fun extractYouTubeId(source: String?): String? {
         val value = source?.trim().orEmpty()
         if (value.isBlank()) return null
-        return Regex("(?:youtu\${suffix}/|youtube\${suffix}/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
+        return Regex("(?:youtu\.com/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
             .find(value)?.groupValues?.getOrNull(1)
             ?: Regex("^([A-Za-z0-9_-]{11})").find(value)?.groupValues?.getOrNull(1)
     }
