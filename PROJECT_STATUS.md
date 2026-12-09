@@ -816,3 +816,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added a scoped Compose focus rule to that button: Up still moves to Check for updates, while Down is cancelled and focus remains on Download and install. Other controls and navigation remain unchanged.
 - Code commit: `4c6e4f6f33ef9669049d2203a91b1188835f9f82` on `feature/live-artwork-service`.
 - Build verification pending. No changes to the update download/install implementation; no merge to `main`.
+
+
+## 2026-12-09 — Correct Home 4K metadata source endpoint
+
+- User's latest TV photo confirms UHD and HD badges are present but the website's separate 4K marker is still absent.
+- Re-inspection of the live Einthusan Tamil browse page shows the 4K marker as a separate item immediately after each movie's year/language row (e.g. Scene and Jailer 2). The Home enrichment code was scraping `/movie/results/`, whereas the page that visibly exposes the marker is `/movie/browse/?lang=...`.
+- Changed Home quality enrichment to parse the public `/movie/browse/` page per language. Existing per-movie 4K detection remains scoped to the individual movie card; UHD is not treated as 4K.
+- Code commit: `e9fce4ff09d020ac0053f0c2232e20284cbc7788` on `feature/live-artwork-service`.
+- Build verification pending. This change affects only the source page used for Home quality metadata; no updater changes and no merge to `main`.
