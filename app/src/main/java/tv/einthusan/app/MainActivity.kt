@@ -3321,15 +3321,28 @@ private fun NavButton(
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
-            },
+            }
+            .then(
+                if (label == "SETTINGS" && focused) Modifier.border(
+                    width = 2.dp,
+                    color = Color(0xFF43536A),
+                    shape = CircleShape
+                ) else Modifier
+            ),
         colors = ButtonDefaults.buttonColors(
-            // The page indicator below the navigation shows the active destination.
-            // Keep the button itself neutral unless it currently has remote focus.
-            containerColor = if (focused) Color(0xFF43536A) else Color(0xFF242A33),
+            // Settings is a floating circular icon: no rectangular button fill.
+            // Focus is shown by a subtle circular outline in the same grey-blue
+            // used by the surrounding navigation treatment.
+            containerColor = if (label == "SETTINGS") Color.Transparent
+                else if (focused) Color(0xFF43536A) else Color(0xFF242A33),
             contentColor = Color.White
         ),
-        shape = RoundedCornerShape(10.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        shape = if (label == "SETTINGS") CircleShape else RoundedCornerShape(10.dp),
+        contentPadding = if (label == "SETTINGS") PaddingValues(0.dp)
+            else PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        modifier = if (label == "SETTINGS") Modifier.size(48.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        else Modifier
     ) {
         if (label == "SETTINGS") {
             Canvas(Modifier.size(29.dp)) {
