@@ -620,3 +620,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Root cause: `QualityIndicator` rendered both `UHD` and `4K_ICON` using the 4K icon. The catalogue parser already distinguishes dedicated 4K artwork badges (`4K_ICON`) from text-based UHD/HD/SD labels.
 - Corrected: only explicit `4K_ICON` metadata renders the purple 4K icon; `UHD` remains the blue UHD badge; HD remains orange.
 - Commit: `9f6914a` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
+
+
+## Account column diagnosis and SD badge confirmation — 9 December 2026
+- User confirms account fields remain mispaired: displayed Subscription is "Expiry" and Expiry is "Lifetime membership". Previous parser assumption (last paragraph in each list item) was not sufficient.
+- Added a privacy-scoped diagnostic that reports the ordered direct-child labels/values from the Payment History `ul.table` list (short text only; no account name, cookies, credentials, transaction IDs or full page text). Use this to identify actual heading/column order and the bottom data row before changing extraction again.
+- SD is already parsed separately as `SD` and rendered by the grey SD badge; it is not promoted to UHD or 4K. Dedicated 4K remains `4K_ICON`, UHD remains blue UHD.
+- Diagnostic change commit: `73d68aa`; build verification pending. No updater changes; no merge to main.
