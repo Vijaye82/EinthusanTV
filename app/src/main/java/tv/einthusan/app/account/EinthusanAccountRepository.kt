@@ -343,7 +343,7 @@ class EinthusanAccountRepository(
                 if (next != null) return next
                 val siblings = element.parent()?.children()
                 val index = siblings?.indexOf(element) ?: -1
-                if (siblings != null && index >= 0 && index + 1 < siblings.size()) {
+                if (siblings != null && index >= 0 && index + 1 < siblings.size) {
                     clean(siblings[index + 1].text()).takeIf { it.isNotBlank() }?.let { return it }
                 }
                 val combined = clean(element.parent()?.text().orEmpty())
