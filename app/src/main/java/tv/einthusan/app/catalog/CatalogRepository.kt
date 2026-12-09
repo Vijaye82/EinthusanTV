@@ -610,14 +610,15 @@ class EinthusanCatalogRepository(
             val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
             // Read only the quality markers inside this movie's own .info row.
-            // Confirmed Einthusan markup: <i class="hd">HD</i> and
-            // <span class="badge-4k">4K</span>. Subtitle marker .cc is ignored.
+            // Confirmed across browse and Decade result pages:
+            // i.hd, i.ultrahd, i.sd and span.badge-4k are separate quality markers.
+            // Subtitle marker .cc is tracked separately.
             val info = oneMovieContainer.selectFirst(".block2 .info")
                 ?: card.selectFirst(".block2 .info")
             val qualityLabels = buildList {
                 if (info?.selectFirst("i.hd") != null) add("HD")
                 if (info?.selectFirst("span.badge-4k") != null) add("4K_ICON")
-                if (info?.selectFirst("i.uhd, span.badge-uhd") != null) add("UHD")
+                if (info?.selectFirst("i.ultrahd, i.uhd, span.badge-uhd") != null) add("UHD")
                 if (info?.selectFirst("i.sd, span.badge-sd") != null) add("SD")
             }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
