@@ -627,3 +627,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added a privacy-scoped diagnostic that reports the ordered direct-child labels/values from the Payment History `ul.table` list (short text only; no account name, cookies, credentials, transaction IDs or full page text). Use this to identify actual heading/column order and the bottom data row before changing extraction again.
 - SD is already parsed separately as `SD` and rendered by the grey SD badge; it is not promoted to UHD or 4K. Dedicated 4K remains `4K_ICON`, UHD remains blue UHD.
 - Diagnostic change commit: `73d68aa`; build verification pending. No updater changes; no merge to main.
+
+
+## 4K badge detection refinement — 9 December 2026
+- User reports the shelf reverted to UHD for Scene and Jailer 2, despite those titles showing the dedicated 4K badge on the website.
+- The existing parser detected 4K only from class names, image asset filenames, or accessible labels. It did not inspect visible text inside the website's own quality/badge element, so it could miss a text-rendered 4K badge and fall back to UHD.
+- Added a strict exact-text detector for `4K` / `4K UHD` inside quality/resolution/badge/label elements scoped to the individual movie card. Plain `UHD` is not promoted. This aims to preserve per-title distinction.
+- Commit: `84daa91` on `feature/live-artwork-service`; build verification pending. Build #738 passed for diagnostic change. No updater changes; no merge to main.
