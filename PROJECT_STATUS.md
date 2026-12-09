@@ -574,3 +574,13 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated shared `NavButton`: Settings icon now has a transparent background, a 48dp circular target, and a 2dp `#43536A` circular focus ring. Other navigation buttons retain their existing filled treatment and focus behavior.
 - Source commits: `dad33a8f21598668b417297439cde43baaa750d0` and `f39ddf81e291eb4085b4049f774be6c585f9d281`.
 - Build and TV verification pending. No updater changes; no merge to main.
+
+
+## Movies discovery / A–Z browsing fixes — 9 December 2026
+- Reviewed user video (53.8 seconds). The category tiles needed a clearer focus state; the Alphabet screen used a separate Back chip and two rows of letters; paging triggered another catalogue search and cleared the grid; visible-page poster metadata was not consistently recovered.
+- Updated discovery category focus with a white 3dp focus outline, red fill, subtle scale and shadow.
+- Alphabet now has no in-screen Back chip; its subtitle reads “Browse [language] movies by letter”. The #/A–Z controls share one compact horizontal row to the right of the Alphabet heading.
+- Pagination retains the complete result set while refreshing metadata for the newly visible page. A genuine search-criteria change still clears stale results, so switching letters does not show the previous letter's films.
+- Search poster recovery now checks the Einthusan movie page, then the artwork service for any still-missing poster on the visible page; recovered URLs are written back to the correct per-language search cache.
+- Commits: `9ac504e` (layout/pagination), `3c44cc2` and `af37902` (poster recovery/cache), `92f94db` (focus styling), `3a78b14` (alphabet branch correction), `704eb2c` (criteria-aware result retention).
+- Build and TV verification pending. No updater changes; no merge to main.
