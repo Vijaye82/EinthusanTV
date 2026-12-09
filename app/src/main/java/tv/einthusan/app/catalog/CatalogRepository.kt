@@ -637,16 +637,18 @@ class EinthusanCatalogRepository(
             // Previously we stopped at .block1, which excluded .block2 and allowed
             // professional/cast thumbnails to be mistaken for the movie poster.
             val movieRoot = ancestors.firstOrNull { candidate ->
+                val links = candidate.select("a[href]").filter {
+                    it.attr("href").contains("/watch/", ignoreCase = true)
+                }
                 candidate.tagName().equals("li", ignoreCase = true) &&
-                    candidate.select("a[href]").count {
-                        it.attr("href").contains("/watch/", ignoreCase = true)
-                    } == 1 &&
+                    links.isNotEmpty() &&
+                    links.mapNotNull { Regex("/watch/([^/?]+)").find(it.attr("href"))?.groupValues?.getOrNull(1) }
+                        .distinct().size == 1 &&
                     candidate.selectFirst(".block1") != null &&
                     candidate.selectFirst(".block2") != null
             } ?: ancestors.firstOrNull { candidate ->
-                candidate.select("a[href]").count {
-                    it.attr("href").contains("/watch/", ignoreCase = true)
-                } == 1 && candidate.selectFirst(".block2") != null
+                candidate.selectFirst(".block1") != null && candidate.selectFirst(".block2") != null &&
+                    candidate.select("a[href]").any { it.attr("href").contains("/watch/", ignoreCase = true) }
             } ?: ancestors.firstOrNull { it.hasClass("block1") }
                 ?: anchor.parent()
                 ?: anchor
