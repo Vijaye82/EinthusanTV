@@ -1892,7 +1892,7 @@ private fun SearchPage(
                                         scaleY = focusScale
                                         shadowElevation = if (optionFocused) 14f else 0f
                                     }
-                                    .background(Color(0xFF202326))
+                                    .background(if (optionFocused) Color(0xFF741A25) else Color(0xFF202326))
                                     .border(
                                         if (optionFocused) 3.dp else 1.dp,
                                         if (optionFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
@@ -2338,11 +2338,12 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.End
         ) {
-            // Show only the source website's per-title quality marker. Stream
-            // availability is a playback capability, not proof of the website badge.
-            if (!qualityLabel.isNullOrBlank()) {
-                QualityIndicator(label = qualityLabel, modifier = Modifier.height(20.dp))
-            }
+            // Prefer Einthusan's exact per-title marker (including its distinct 4K icon).
+            // If the website feed has no marker, retain the app's playback-quality badge:
+            // UHD only when positively confirmed for this title; otherwise standard HD.
+            val displayedQuality = qualityLabel?.takeIf { it.isNotBlank() }
+                ?: if (uhdAvailable) "UHD" else "HD"
+            QualityIndicator(label = displayedQuality, modifier = Modifier.height(20.dp))
         }
     }
 }
