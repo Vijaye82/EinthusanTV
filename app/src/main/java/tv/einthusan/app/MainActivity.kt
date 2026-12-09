@@ -2614,6 +2614,12 @@ private fun SettingsPage(
     val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
     val settingsDetailScrollState = rememberScrollState()
+    LaunchedEffect(entryFocus) {
+        // When Settings opens from the top-right account/settings icon, land on
+        // the first left-menu item instead of leaving focus on the Home tab.
+        kotlinx.coroutines.delay(120)
+        runCatching { leftSectionFocus.getValue("Account").requestFocus() }
+    }
     LaunchedEffect(selectedSection) {
         settingsDetailScrollState.scrollTo(0)
         if (selectedSection == "Account") onRefreshAccount()
