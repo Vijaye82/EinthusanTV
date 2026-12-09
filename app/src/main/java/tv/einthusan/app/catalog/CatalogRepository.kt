@@ -74,7 +74,8 @@ class EinthusanCatalogRepository(
                 if (cachedMovies.isNotEmpty()) {
                     // Display only a previously completed collection while refreshing.
                     // Never stream page-by-page counts that can look like a final result.
-                    val cachedSnapshot = filterAndSort(cachedMovies, query).toSnapshot()
+                    val recoveredCachedMovies = recoverVisibleWebsiteMetadata(cachedMovies, query)
+                    val cachedSnapshot = filterAndSort(recoveredCachedMovies, query).toSnapshot()
                     kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         onPartialResults(cachedSnapshot)
@@ -100,7 +101,8 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            val finalSnapshot = filterAndSort(movies, query).toSnapshot()
+            val recoveredMovies = recoverVisibleWebsiteMetadata(movies, query)
+            val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -262,9 +264,26 @@ class EinthusanCatalogRepository(
                 loadedPage.movies.forEach { found.putIfAbsent(it.id, it) }
             }
         }
-        // Recover missing lazy posters and years from each title's own public watch page.
-        val incomplete = found.values.filter { it.year == null || it.posterUrl.isNullOrBlank() }
-        if (incomplete.isNotEmpty()) {
+        if (expectedCount != null && found.size != expectedCount) {
+            throw IllegalStateException(
+                "Incomplete Einthusan catalogue for $language: website reports $expectedCount titles but the app extracted ${found.size}. The incomplete result was not cached."
+            )
+        }
+        Log.i("EinthusanCatalog", "SEARCH complete language=$language alphabet=$alphabet uniqueMovies=${found.size} expectedCount=$expectedCount")
+        publishPartialResults()
+        found.values.toList()
+    }
+
+    private suspend fun recoverVisibleWebsiteMetadata(movies: List<Movie>, query: CatalogQuery): List<Movie> =
+        coroutineScope {
+            if (query.alphabet == null) return@coroutineScope movies
+            // Only resolve the 20 titles currently visible in the TV grid. Fetching
+            // watch pages for every entry in a long alphabet would be wasteful.
+            val visible = filterAndSort(movies, query)
+                .drop(query.resultPage.coerceAtLeast(0) * 20)
+                .take(20)
+            val incomplete = visible.filter { it.year == null || it.posterUrl.isNullOrBlank() }
+            if (incomplete.isEmpty()) return@coroutineScope movies
             val semaphore = kotlinx.coroutines.sync.Semaphore(4)
             val recovered = incomplete.map { movie ->
                 async(Dispatchers.IO) {
@@ -275,17 +294,8 @@ class EinthusanCatalogRepository(
                     }
                 }
             }.awaitAll().toMap()
-            recovered.forEach { (id, metadata) -> if (metadata != null) found[id] = metadata }
+            movies.map { movie -> recovered[movie.id] ?: movie }
         }
-        if (expectedCount != null && found.size != expectedCount) {
-            throw IllegalStateException(
-                "Incomplete Einthusan catalogue for $language: website reports $expectedCount titles but the app extracted ${found.size}. The incomplete result was not cached."
-            )
-        }
-        Log.i("EinthusanCatalog", "SEARCH complete language=$language alphabet=$alphabet uniqueMovies=${found.size} expectedCount=$expectedCount")
-        publishPartialResults()
-        found.values.toList()
-    }
 
     private data class WebsitePage(val movies: List<Movie>, val pageCount: Int, val expectedCount: Int?)
 
