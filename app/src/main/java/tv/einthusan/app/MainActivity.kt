@@ -148,7 +148,7 @@ private data class CatalogMovie(
     val qualityLabel: String? = null
 )
 
-private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache"
+private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v2"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
 private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
