@@ -654,3 +654,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Latest user photo confirms `ul.table` contains exactly three `li` rows and the first row begins with column labels Status, Date, Amount, Purchaser ID, Subscription. The screen cuts off before row 1/2 and before the end of the header.
 - Updated diagnostic to compactly show up to four rows and their ordered cell text, while omitting the Purchaser ID column and limiting each value. This should expose the actual data rows without leaking purchaser identifiers.
 - Commit: `3f9a0c7` on `feature/live-artwork-service`; build verification pending. No account value extraction changes yet; no updater changes; no merge to main.
+
+
+## Build #741 failure and correction — 9 December 2026
+- Build #741 failed at `:app:compileReleaseKotlin` with one error in `CatalogRepository.kt:497`: unsupported Kotlin string escape `\s`.
+- Cause: a regex whitespace pattern was inserted as a normal Kotlin string instead of a raw string. Replaced it with `Regex("""\s+""")`.
+- Fix commit: `f78ef1f` on `feature/live-artwork-service`; build verification pending. Build #740 passed the expanded Payment History diagnostic.
+- The latest user diagnostics show Payment History has three direct list children and begins with Status / Date / Amount / Purchaser ID / Subscription headings, but the value rows are truncated in the photo. Account extraction remains unresolved; do not change displayed values until the actual value-row/cell structure is visible.
+- No updater changes; no merge to main.
