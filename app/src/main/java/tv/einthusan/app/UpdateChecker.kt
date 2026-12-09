@@ -19,8 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.nativeKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -173,7 +172,7 @@ private fun UpdateSettingsActionButton(
     onClick: () -> Unit,
     focusRequester: FocusRequester,
     enabled: Boolean = true,
-    onUpPress: (() -> Unit)? = null
+    upFocusRequester: FocusRequester? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
@@ -195,15 +194,10 @@ private fun UpdateSettingsActionButton(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { event ->
-                if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
-                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP &&
-                    onUpPress != null
-                ) {
-                    onUpPress()
-                    true
-                } else false
-            },
+            .then(
+                if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester }
+                else Modifier
+            ),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (focused) Color(0xFFFF303B) else Color(0xFFE50914),
@@ -292,7 +286,7 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                 },
                 enabled = !downloading && !checking,
                 focusRequester = downloadFocusRequester,
-                onUpPress = { focusRequester.requestFocus() }
+                upFocusRequester = focusRequester
             )
         }
         errorMessage?.let { Text(it) }
