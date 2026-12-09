@@ -787,7 +787,9 @@ class EinthusanAccountRepository(
                         val sourceLabel = when (quality) {
                             PlaybackRequest.Quality.FOUR_K -> "4K"
                             PlaybackRequest.Quality.UHD -> "UHD"
-                            else -> if (isUhd) "UHD" else "HD"
+                            PlaybackRequest.Quality.SD -> "SD"
+                            PlaybackRequest.Quality.AUTO -> if (isUhd) "UHD" else "HD"
+                            PlaybackRequest.Quality.HD -> if (isUhd) "UHD" else "HD"
                         }
                         return@withContext PlaybackResult.Ready(listOf(PlaybackSource(
                             url = cdnUrl,
@@ -875,7 +877,7 @@ class EinthusanAccountRepository(
                     // A generic HLS response does not prove that the selected
                     // rendition is UHD. Only the direct UHD MP4 path above is
                     // positively identifiable, so keep this source unclassified.
-                    label = "Einthusan HLS",
+                    label = if (quality == PlaybackRequest.Quality.SD) "SD" else "Einthusan HLS",
                     mimeType = "application/x-mpegURL",
                     headers = mapOf("Referer" to "$baseUrl$watchPath", "User-Agent" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
                 )))
