@@ -59,42 +59,13 @@ class EinthusanCatalogRepository(
                 )
             }
 
-            // The Stremio Home feed does not include Einthusan's original quality
-            // badge. Read the first page of the public browse catalogue per language
-            // and join its per-title quality marker onto Home cards by Einthusan ID.
-            // This is separate from UHD stream availability: an available UHD stream
-            // must never be used to claim that the website badge itself says UHD.
-            val websiteQualityById = coroutineScope {
-                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-                languages.map { language ->
-                    async(Dispatchers.IO) {
-                        runCatching {
-                            semaphore.withPermit {
-                                val query = "lang=" + URLEncoder.encode(language, Charsets.UTF_8)
-                                fetchWebsitePage("https://einthusan.tv/movie/browse/", query, 1, language)
-                                    .movies.mapNotNull { movie ->
-                                        movie.einthusanId?.takeIf { !movie.qualityLabel.isNullOrBlank() }
-                                            ?.let { "${movie.language.lowercase()}|$it" to movie.qualityLabel!! }
-                                    }
-                            }
-                        }.getOrDefault(emptyList())
-                    }
-                }.awaitAll().flatten().toMap()
-            }
-            // Join website quality only by the exact Einthusan ID and language.
-            // Title/year fallback can attach a neighbouring or similarly named film's badge.
-            val homeMoviesWithWebsiteQuality = movies.map { movie ->
-                val languageKey = movie.language.lowercase()
-                val websiteQuality = movie.einthusanId?.let { websiteQualityById["$languageKey|$it"] }
-                if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
-            }
-
-            // Home quality is sourced only from the browse-card metadata joined by
-            // Einthusan ID above. Do not supplement it with watch-page guesses: the
-            // browse card is the same source users compare on the Einthusan website.
-            if (homeMoviesWithWebsiteQuality.isEmpty()) CatalogResult.Failure(
+            // Reuse the persistent, complete Einthusan browse index for all Home titles.
+            // The index is keyed by language + exact Einthusan ID and stores quality,
+            // dubbed and subtitle markers from each movie's own result card.
+            val homeMoviesWithWebsiteMetadata = enrichWithBrowseIndex(movies)
+            if (homeMoviesWithWebsiteMetadata.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(homeMoviesWithWebsiteQuality.toSnapshot())
+            ) else CatalogResult.Success(homeMoviesWithWebsiteMetadata.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
@@ -119,7 +90,8 @@ class EinthusanCatalogRepository(
                 if (cachedMovies.isNotEmpty()) {
                     // Display only a previously completed collection while refreshing.
                     // Never stream page-by-page counts that can look like a final result.
-                    val recoveredCachedMovies = recoverVisibleWebsiteMetadata(cachedMovies, query)
+                    val indexedCachedMovies = enrichWithBrowseIndex(cachedMovies)
+                    val recoveredCachedMovies = recoverVisibleWebsiteMetadata(indexedCachedMovies, query)
                     // Persist repaired entries back into their own language cache.
                     val recoveredById = recoveredCachedMovies.associateBy { it.id }
                     selectedLanguages.forEach { cachedLanguage ->
@@ -154,7 +126,8 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            val recoveredMovies = recoverVisibleWebsiteMetadata(movies, query)
+            val indexedMovies = enrichWithBrowseIndex(movies)
+            val recoveredMovies = recoverVisibleWebsiteMetadata(indexedMovies, query)
             val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
@@ -167,6 +140,62 @@ class EinthusanCatalogRepository(
             throw cancelled
         } catch (error: Exception) {
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
+        }
+    }
+
+    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v1|" + language.lowercase()
+
+    /** Load every browse page for a language and persist only a complete ID index. */
+    private suspend fun loadBrowseIndex(language: String): Map<String, Movie> {
+        val key = browseIndexCacheKey(language)
+        val cached = searchCache?.read(key).orEmpty()
+        if (cached.isNotEmpty()) {
+            Log.i("EinthusanCatalog", "BROWSE_INDEX cache hit language=$language movies=${cached.size}")
+            return cached.mapNotNull { movie -> movie.einthusanId?.let { it to movie } }.toMap()
+        }
+        val base = "https://einthusan.tv/movie/browse/"
+        val query = "lang=" + URLEncoder.encode(language, Charsets.UTF_8)
+        val first = fetchWebsitePage(base, query, 1, language)
+        val found = linkedMapOf<String, Movie>()
+        first.movies.forEach { movie -> movie.einthusanId?.let { found[it] = movie } }
+        val remainingPages = (2..first.pageCount).toList()
+        if (remainingPages.isNotEmpty()) {
+            val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+            val pages = coroutineScope {
+                remainingPages.map { page ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit { fetchWebsitePage(base, query, page, language) }
+                    }
+                }.awaitAll()
+            }
+            pages.forEach { page -> page.movies.forEach { movie -> movie.einthusanId?.let { found.putIfAbsent(it, movie) } } }
+        }
+        if (first.expectedCount != null && found.size != first.expectedCount) {
+            throw IllegalStateException("Incomplete Einthusan browse index for $language: expected ${first.expectedCount}, extracted ${found.size}; not caching partial data.")
+        }
+        val complete = found.values.toList()
+        if (complete.isNotEmpty()) searchCache?.write(key, complete)
+        Log.i("EinthusanCatalog", "BROWSE_INDEX refreshed language=$language pages=${first.pageCount} movies=${complete.size}")
+        return found
+    }
+
+    /** Join Home, Search and Alphabet records using exact language + Einthusan ID. */
+    private suspend fun enrichWithBrowseIndex(movies: List<Movie>): List<Movie> = coroutineScope {
+        val requestedLanguages = movies.map { it.language.lowercase() }.distinct()
+        val indexes = requestedLanguages.map { language ->
+            async(Dispatchers.IO) {
+                language to runCatching { loadBrowseIndex(language) }.onFailure {
+                    Log.w("EinthusanCatalog", "BROWSE_INDEX unavailable language=$language: ${it.message}")
+                }.getOrDefault(emptyMap())
+            }
+        }.awaitAll().toMap()
+        movies.map { movie ->
+            val indexed = movie.einthusanId?.let { indexes[movie.language.lowercase()]?.get(it) }
+            if (indexed == null) movie else movie.copy(
+                qualityLabel = indexed.qualityLabel,
+                isDubbed = indexed.isDubbed,
+                hasSubtitles = indexed.hasSubtitles
+            )
         }
     }
 
@@ -544,8 +573,13 @@ class EinthusanCatalogRepository(
             val qualityLabels = buildList {
                 if (info?.selectFirst("i.hd") != null) add("HD")
                 if (info?.selectFirst("span.badge-4k") != null) add("4K_ICON")
-            }.distinct().sortedBy { if (it == "4K_ICON") 0 else 1 }
+                if (info?.selectFirst("i.uhd, span.badge-uhd") != null) add("UHD")
+                if (info?.selectFirst("i.sd, span.badge-sd") != null) add("SD")
+            }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
+            val isDubbed = oneMovieContainer.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null ||
+                card.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null
+            val hasSubtitles = info?.selectFirst("p.cc") != null
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
                 einthusanId = movieId,
@@ -555,7 +589,9 @@ class EinthusanCatalogRepository(
                 synopsis = synopsis,
                 posterUrl = poster,
                 languageVerified = false,
-                qualityLabel = qualityLabel
+                qualityLabel = qualityLabel,
+                isDubbed = isDubbed,
+                hasSubtitles = hasSubtitles
             )
         }.distinctBy { it.id }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
