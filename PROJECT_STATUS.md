@@ -742,3 +742,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Watch-progress records now also persist a compact snapshot of the movie metadata (title, language, year, poster/background, Einthusan ID and related display fields). Home resolves each Continue Watching item from the current Home catalogue first, then uses the saved snapshot as a fallback. Existing watch-progress entries remain backward-compatible; new playback updates populate the snapshot.
 - Code commit: `7ab890df25a103611f1096d0cb72c87076289aad` on `feature/live-artwork-service`.
 - Build verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Confirm account sign-out
+
+- Both Sign out entry points (Settings > Account and the signed-in state on the Sign In page) now open a confirmation dialog rather than immediately ending the Einthusan session.
+- Dialog offers Cancel (dismisses without changing account state/session) and Sign out (performs the existing sign-out operation and returns Home).
+- Code commit: `6f9399e869676ab7b1333667ecdac8c10167802c` on `feature/live-artwork-service`.
+- Build verification pending. No changes to updater; no merge to `main`.
