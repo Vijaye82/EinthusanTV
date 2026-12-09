@@ -195,11 +195,14 @@ class EinthusanCatalogRepository(
     /** Join Home, Search and Alphabet records using exact language + Einthusan ID. */
     private suspend fun enrichWithBrowseIndex(movies: List<Movie>): List<Movie> = coroutineScope {
         val requestedLanguages = movies.map { it.language.lowercase() }.distinct()
+        val languageSemaphore = kotlinx.coroutines.sync.Semaphore(2)
         val indexes = requestedLanguages.map { language ->
             async(Dispatchers.IO) {
-                language to runCatching { loadBrowseIndex(language) }.onFailure {
-                    Log.w("EinthusanCatalog", "BROWSE_INDEX unavailable language=$language: ${it.message}")
-                }.getOrDefault(emptyMap())
+                language to languageSemaphore.withPermit {
+                    runCatching { loadBrowseIndex(language) }.onFailure {
+                        Log.w("EinthusanCatalog", "BROWSE_INDEX unavailable language=$language: ${it.message}")
+                    }.getOrDefault(emptyMap())
+                }
             }
         }.awaitAll().toMap()
         movies.map { movie ->
