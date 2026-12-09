@@ -536,27 +536,15 @@ class EinthusanCatalogRepository(
             }
             val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            // Quality belongs to this exact Einthusan result card. Do not scan
-            // broad metadata ancestors for 4K assets/classes: they can include
-            // unrelated decoration or neighbouring card metadata.
-            val qualityBadgeNodes = oneMovieContainer.select(
-                ".quality, .resolution, .badge, .label, [class*=quality], [class*=badge]"
-            )
-            val visibleQualityLabels = qualityBadgeNodes.mapNotNull { node ->
-                node.text().replace(Regex("\\s+"), " ").trim().uppercase()
-                    .takeIf { it in setOf("4K", "4K UHD", "UHD", "HD", "SD") }
-                    ?.let { if (it.startsWith("4K")) "4K_ICON" else it }
-            }
-            // Some browse layouts put the quality text directly in the same
-            // movie's year/language metadata row rather than a badge element.
-            val inlineQualityLabels = Regex(
-                """(?i)\\b(?:19|20)\\d{2}\\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\\s+(4K|UHD|HD|SD)\\b"""
-            ).findAll(oneMovieContainer.text()).map { match ->
-                if (match.groupValues[1].equals("4K", true)) "4K_ICON"
-                else match.groupValues[1].uppercase()
-            }.toList()
-            val qualityLabels = (visibleQualityLabels + inlineQualityLabels).distinct()
-                .sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
+            // Read only the quality markers inside this movie's own .info row.
+            // Confirmed Einthusan markup: <i class="hd">HD</i> and
+            // <span class="badge-4k">4K</span>. Subtitle marker .cc is ignored.
+            val info = oneMovieContainer.selectFirst(".block2 .info")
+                ?: card.selectFirst(".block2 .info")
+            val qualityLabels = buildList {
+                if (info?.selectFirst("i.hd") != null) add("HD")
+                if (info?.selectFirst("span.badge-4k") != null) add("4K_ICON")
+            }.distinct().sortedBy { if (it == "4K_ICON") 0 else 1 }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
