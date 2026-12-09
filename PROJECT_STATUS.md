@@ -791,3 +791,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Replaced the faulty comparison with the Android native key event's action and keyCode checks for DPAD_UP. This keeps the narrow focus-navigation behaviour: Download and install -> Check for updates.
 - Code commit: `f3beb476a7bcaced9dbd59510efa626a7a0ac8a8` on `feature/live-artwork-service`.
 - Build verification pending. Download/install logic remains unchanged; no updater backend changes and no merge to `main`.
+
+
+## 2026-12-09 — Stronger discovery tile focus visibility
+
+- User tested the prior 3 dp grey border and reported it was still difficult to see on the TV from normal viewing distance.
+- Increased the focused discovery tile outline to 5 dp in a much brighter grey-white (`#E5E9EE`), increased focus scale to 1.055x and shadow elevation to 28f. Unfocused tiles retain the subtle 1 dp border and existing blue/charcoal styling and pink icons.
+- Code commit: `f84f7c9c51435de4a0329093bd6bf805be6ac391` on `feature/live-artwork-service`.
+- Build verification pending. No updater changes; no merge to `main`.
