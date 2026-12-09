@@ -104,7 +104,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v6|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v7|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -329,10 +329,13 @@ class EinthusanCatalogRepository(
             val visible = filterAndSort(movies, query)
                 .drop(query.resultPage.coerceAtLeast(0) * 20)
                 .take(20)
-            val incomplete = visible.filter { it.year == null || it.posterUrl.isNullOrBlank() }
-            if (incomplete.isEmpty()) return@coroutineScope movies
+            // A result-card thumbnail is not always the film poster: some Einthusan
+            // layouts expose a cast/profile image in the card while the watch page
+            // publishes the actual title artwork via og:image. Re-check every visible
+            // A–Z title against its own watch page and prefer that page's artwork.
+            if (visible.isEmpty()) return@coroutineScope movies
             val semaphore = kotlinx.coroutines.sync.Semaphore(4)
-            val recovered = incomplete.map { movie ->
+            val recovered = visible.map { movie ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
                         val metadata = runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull()
@@ -648,7 +651,7 @@ class EinthusanCatalogRepository(
             Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
         if (poster == null && year == null) return null
-        return movie.copy(year = movie.year ?: year, posterUrl = movie.posterUrl ?: poster)
+        return movie.copy(year = movie.year ?: year, posterUrl = poster ?: movie.posterUrl)
     }
 
     private fun extractPosterFromStyles(element: org.jsoup.nodes.Element, pageUrl: String): String? {
