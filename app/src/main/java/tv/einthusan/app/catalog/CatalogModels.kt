@@ -25,6 +25,26 @@ data class Movie(
     val hasSubtitles: Boolean = false
 )
 
+data class CatalogueAuditProgress(
+    val language: String,
+    val languageIndex: Int,
+    val languageCount: Int,
+    val pagesCompleted: Int,
+    val pagesTotal: Int,
+    val moviesDiscovered: Int,
+    val pagesFailed: Int
+)
+
+data class CatalogueAuditResult(
+    val moviesDiscovered: Int,
+    val pagesChecked: Int,
+    val pagesFailed: Int,
+    val missingPosters: List<String>,
+    val missingYears: List<String>,
+    val missingTrailers: List<String>,
+    val missingQuality: List<String>
+)
+
 data class CatalogSection(
     val id: String,
     val title: String,
