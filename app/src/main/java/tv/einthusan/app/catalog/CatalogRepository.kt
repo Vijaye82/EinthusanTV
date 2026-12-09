@@ -65,7 +65,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v2|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v3|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -372,7 +372,17 @@ class EinthusanCatalogRepository(
             // semantic time element. Read the selected card's own metadata before
             // leaving the year unknown; do not inspect broad page ancestors, which
             // could accidentally borrow a neighbouring movie's year.
+            // On Einthusan the year/language line can sit beside the poster
+            // wrapper rather than inside .block1. Walk upward only to the nearest
+            // container that owns this one watch link, so we can read that line
+            // without accidentally borrowing a neighbouring movie's year.
+            val metadataCard = ancestors.firstOrNull { candidate ->
+                candidate.select("a[href]").count {
+                    it.attr("href").contains("/watch/", ignoreCase = true)
+                } == 1 && Regex("""\\b(19\\d{2}|20\\d{2})\\b""").containsMatchIn(candidate.text())
+            } ?: card
             val yearText = buildString {
+                append(metadataCard.text()).append(' ')
                 append(card.text()).append(' ')
                 append(anchor.text()).append(' ')
                 append(image?.attr("alt").orEmpty()).append(' ')
