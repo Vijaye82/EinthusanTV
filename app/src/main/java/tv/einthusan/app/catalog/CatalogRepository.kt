@@ -65,7 +65,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v4|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v5|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -262,6 +262,21 @@ class EinthusanCatalogRepository(
                 loadedPage.movies.forEach { found.putIfAbsent(it.id, it) }
             }
         }
+        // Recover missing lazy posters and years from each title's own public watch page.
+        val incomplete = found.values.filter { it.year == null || it.posterUrl.isNullOrBlank() }
+        if (incomplete.isNotEmpty()) {
+            val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+            val recovered = incomplete.map { movie ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val metadata = runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull()
+                        if (metadata != null) Log.i("EinthusanCatalog", "SEARCH metadata recovered title=${movie.title} year=${metadata.year} poster=${metadata.posterUrl != null}")
+                        movie.id to metadata
+                    }
+                }
+            }.awaitAll().toMap()
+            recovered.forEach { (id, metadata) -> if (metadata != null) found[id] = metadata }
+        }
         if (expectedCount != null && found.size != expectedCount) {
             throw IllegalStateException(
                 "Incomplete Einthusan catalogue for $language: website reports $expectedCount titles but the app extracted ${found.size}. The incomplete result was not cached."
@@ -347,7 +362,8 @@ class EinthusanCatalogRepository(
                 ?: ancestors.firstOrNull { it.selectFirst("img") != null }
                 ?: anchor.parent()
                 ?: anchor
-            val image = card.selectFirst("img") ?: anchor.selectFirst("img")
+            val images = (card.select("img").toList() + anchor.select("img").toList()).distinct()
+            val image = images.firstOrNull()
             val title = (
                 card.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
                     ?: card.selectFirst("h2")?.text()?.takeIf { it.isNotBlank() }
@@ -361,7 +377,8 @@ class EinthusanCatalogRepository(
                 ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
                 ?.takeIf { it.isNotBlank() } ?: language
 
-            val poster = extractPosterUrl(image, pageUrl)
+            val poster = images.firstNotNullOfOrNull { extractPosterUrl(it, pageUrl) }
+                ?: extractPosterFromStyles(card, pageUrl)
             val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
                 ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
             // The results grid can expose the release year as card text or image/link
@@ -425,6 +442,82 @@ class EinthusanCatalogRepository(
         }
         Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount returnedPage=$returnedPage watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
         return WebsitePage(movies, pageCount, expectedCount)
+    }
+
+    private fun fetchWebsiteMovieMetadata(movie: Movie): Movie? {
+        val movieId = movie.einthusanId ?: return null
+        val language = movie.language.lowercase()
+        val pageUrl = "https://einthusan.tv/movie/watch/$movieId/?lang=${URLEncoder.encode(language, "UTF-8")}"
+        val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 18_000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        }
+        val html = try {
+            val status = connection.responseCode
+            if (status !in 200..299) return null
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+        val document = Jsoup.parse(html, pageUrl)
+        val imageCandidates = buildList {
+            add(document.selectFirst("meta[property=og:image]")?.attr("content").orEmpty())
+            add(document.selectFirst("meta[name=twitter:image]")?.attr("content").orEmpty())
+            document.select("img").forEach { image ->
+                if (image.attr("alt").contains(movie.title, true) ||
+                    image.attr("title").contains(movie.title, true) ||
+                    image.className().contains("poster", true)
+                ) addAll(listOf("data-src", "data-original", "data-lazy-src", "src").map(image::attr))
+            }
+        }
+        val poster = imageCandidates.firstNotNullOfOrNull { raw ->
+            if (raw.isBlank() || raw.startsWith("data:", true) ||
+                raw.contains("placeholder", true) || raw.contains("loading", true)
+            ) null else runCatching { URL(URL(pageUrl), raw).toString() }.getOrNull()
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        } ?: extractPosterFromStyles(document.body(), pageUrl)
+        val yearSources = buildList {
+            listOf(
+                "meta[property=article:published_time]", "meta[itemprop=datePublished]",
+                "meta[name=release_date]", "[itemprop=datePublished]", "time[datetime]",
+                ".movie-info", ".movie-details", ".movie-meta", ".release-info", ".movie-year", ".year"
+            ).forEach { selector ->
+                document.select(selector).forEach { element ->
+                    add(element.text())
+                    add(element.attr("content"))
+                    add(element.attr("datetime"))
+                    add(element.attr("data-year"))
+                }
+            }
+            add(document.selectFirst("meta[property=og:title]")?.attr("content").orEmpty())
+            add(document.title())
+        }
+        val year = yearSources.firstNotNullOfOrNull { source ->
+            Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }
+        if (poster == null && year == null) return null
+        return movie.copy(year = movie.year ?: year, posterUrl = movie.posterUrl ?: poster)
+    }
+
+    private fun extractPosterFromStyles(element: org.jsoup.nodes.Element, pageUrl: String): String? {
+        val candidates = (listOf(element) + element.select("[style], [data-bg], [data-background]"))
+            .flatMap { node ->
+                listOf(
+                    node.attr("data-bg"), node.attr("data-background"),
+                    Regex("""background-image\s*:\s*url\(['"]?([^)'"]+)""")
+                        .find(node.attr("style"))?.groupValues?.getOrNull(1).orEmpty()
+                )
+            }
+        return candidates.firstNotNullOfOrNull { raw ->
+            if (raw.isBlank() || raw.startsWith("data:", true) ||
+                raw.contains("placeholder", true) || raw.contains("loading", true)
+            ) null else runCatching { URL(URL(pageUrl), raw).toString() }.getOrNull()
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        }
     }
 
     private fun extractPosterUrl(image: org.jsoup.nodes.Element?, pageUrl: String): String? {
