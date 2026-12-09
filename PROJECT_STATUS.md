@@ -783,3 +783,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated detection to normalize and inspect text from the selected movie's metadata container, watch-link container, and card, while still requiring the explicit year + language + 4K sequence and staying within that individual movie card. This does not treat UHD as 4K.
 - Code commit: `ecceb6bec48c720687e732ad7563f142a8c0f5ee` on `feature/live-artwork-service`.
 - Build verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Correct App Update DPAD Up key compilation
+
+- Build #767 failed in `UpdateChecker.kt`: the Compose key event type/key properties were referenced without the required compatible API shape.
+- Replaced the faulty comparison with the Android native key event's action and keyCode checks for DPAD_UP. This keeps the narrow focus-navigation behaviour: Download and install -> Check for updates.
+- Code commit: `f3beb476a7bcaced9dbd59510efa626a7a0ac8a8` on `feature/live-artwork-service`.
+- Build verification pending. Download/install logic remains unchanged; no updater backend changes and no merge to `main`.
