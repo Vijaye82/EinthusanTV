@@ -605,3 +605,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - `QualityIndicator` already supported `4K_ICON`, but shelf cards passed the availability label `UHD` directly. Updated the indicator so `UHD` also renders the purple 4K icon; the separate HD badge remains unchanged.
 - Commit: `727398a` on `feature/live-artwork-service`; build verification pending. The preceding account parser change is commit `2fdbc52`, with build #734 still running at last check.
 - No updater changes; no merge to main.
+
+
+## Movies navigation return fix — 9 December 2026
+- User reports selecting Movies from the Alphabet sub-screen leaves them on Alphabet rather than returning to the Movies landing menu.
+- Root cause: `searchSelectedOption` is held above `SearchPage` and was never reset by top navigation. Selecting MOVIES while already on the MOVIES page does not change `page`, so the Alphabet sub-screen stayed selected.
+- Top navigation handler now clears `searchSelectedOption` and resets alphabet pagination whenever MOVIES is selected, including when already on MOVIES.
+- Commit: `ace5ecc` on `feature/live-artwork-service`; build verification pending. User reports build #735 passed for the preceding 4K badge change.
+- No updater changes; no merge to main.
