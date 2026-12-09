@@ -412,8 +412,10 @@ class EinthusanAccountRepository(
             val candidates = section.select("ul.table").mapNotNull { list ->
                 val rows = list.children()
                 if (rows.size < 2) return@mapNotNull null
-                val headers = rowCells(rows.first())
-                val values = rowCells(rows.last())
+                val headerRow = rows.firstOrNull() ?: return@mapNotNull null
+                val valueRow = rows.lastOrNull() ?: return@mapNotNull null
+                val headers = rowCells(headerRow)
+                val values = rowCells(valueRow)
                 if (headers.isEmpty() || values.isEmpty()) return@mapNotNull null
                 val column = headers.indexOfFirst { header ->
                     val text = normalized(header).removeSuffix("label")
