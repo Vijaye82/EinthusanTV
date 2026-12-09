@@ -467,6 +467,7 @@ class EinthusanCatalogRepository(
      * the complete archive. Each letter's own pagination is followed independently.
      */
     suspend fun auditWebsiteCatalogue(
+        localMovieIds: Set<String>,
         onProgress: suspend (CatalogueAuditProgress) -> Unit
     ): CatalogueAuditResult = withContext(Dispatchers.IO) {
         val allMovies = linkedMapOf<String, Movie>()
@@ -558,7 +559,9 @@ class EinthusanCatalogRepository(
             missingPosters = movies.filter { it.posterUrl.isNullOrBlank() }.map { "${it.title} (${it.language})" },
             missingYears = movies.filter { it.year == null }.map { "${it.title} (${it.language})" },
             missingTrailers = movies.filter { it.trailerId.isNullOrBlank() }.map { "${it.title} (${it.language})" },
-            missingQuality = movies.filter { it.qualityLabel.isNullOrBlank() }.map { "${it.title} (${it.language})" }
+            missingQuality = movies.filter { it.qualityLabel.isNullOrBlank() }.map { "${it.title} (${it.language})" },
+            missingFromLocal = movies.filter { movie -> movie.einthusanId.orEmpty().ifBlank { movie.id } !in localMovieIds }
+                .map { "${it.title} (${it.language})" }
         )
         Log.i("EinthusanCatalog", "CATALOGUE_AUDIT complete movies=${result.moviesDiscovered} pages=${pagesChecked} failed=${pagesFailed}")
         result
