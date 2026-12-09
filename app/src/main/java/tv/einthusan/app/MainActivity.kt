@@ -1943,7 +1943,7 @@ private fun SearchPage(
                 }
             }
             when (selectedOption) {
-                "Alphabet" -> {
+                "Alphabet" -> { }
                 "Year" -> FilterChips(listOf("All") + (2026 downTo 1950).map(Int::toString), year, onSelect = onYear)
                 "Cast" -> {
                     SearchField("Find an actor", actor, onActor, Modifier.fillMaxWidth(), actorFocus)
