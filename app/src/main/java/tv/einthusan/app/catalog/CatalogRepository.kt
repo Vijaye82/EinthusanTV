@@ -503,7 +503,7 @@ class EinthusanCatalogRepository(
                 }
                 if (first == null) {
                     pagesFailed++
-                    onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 0, 0, allMovies.size, pagesFailed, pagesChecked))
+                    onProgress(CatalogueAuditProgress("$language · $alphabet", boardIndex, totalBoards, 0, 0, allMovies.size, pagesFailed, pagesChecked))
                     Log.w("EinthusanCatalog", "CATALOGUE_AUDIT first page failed language=$language alpha=$alphabet: $firstError")
                     return@forEach
                 }
