@@ -707,3 +707,13 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Replaced the encoding argument with `Charsets.UTF_8` in commit `a3e08ebb` to avoid the string-literal issue.
 - Build #758 (`48325836445`) is queued for this exact latest commit. Builds #756 and #757 are older commits and remain in progress/pending; do not treat them as verification of latest source. No successful APK yet.
 - Home cache semantics remain: cached titles show immediately; only a complete response from all configured language boards can replace the cache; a failed/incomplete refresh preserves old cache and retries. No updater changes; no merge to main.
+
+
+## 2026-12-09 — Independent movie discovery filters
+
+- Fixed the shared-filter leak between the Movies discovery modes.
+- Selecting any discovery mode now clears unrelated year, genre, cast, director, query, and alphabet-page state before showing that mode. Alphabet starts on the Numbers collection; non-Alphabet modes clear the alphabet query and sorting flag.
+- This specifically prevents a previously selected Year from silently filtering Alphabet results after leaving the Year screen.
+- Code commit: `d82d12bdb34e82fc2da592c289d38d2989157847` on `feature/live-artwork-service`.
+- A GitHub Actions run was not yet returned for this commit at the time of this update; build verification is still pending.
+- No changes were made to the app updater, and nothing was merged into `main`.
