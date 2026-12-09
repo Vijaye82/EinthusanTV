@@ -39,21 +39,23 @@ class EinthusanCatalogRepository(
             // Fetch language boards concurrently. Serial requests made cold-start wait
             // for every language in turn; the Einthusan posters are sufficient for the
             // first Home render, while TMDB artwork is resolved lazily for the featured film.
-            val movies = coroutineScope {
+            val languageBoards = coroutineScope {
                 languages.map { language ->
                     async(Dispatchers.IO) {
-                        requestMetas("/\$language/catalog/movie/\${language}_board.json")
+                        language to requestMetas("/\$language/catalog/movie/\${language}_board.json")
                             .mapNotNull { it.toMovie(language) }
                     }
-                }.awaitAll().flatten()
-            }.distinctBy { it.id }.take(500)
-
-            // A very small response is usually a transient/incomplete upstream feed,
-            // not a genuine catalogue replacement. Do not let Home persist a one-title
-            // response over a previously complete cache.
-            if (movies.size < 20) {
+                }.awaitAll()
+            }
+            // Only a complete refresh is authoritative. An empty language board
+            // may be a transient upstream response, not a real catalogue deletion.
+            val emptyBoards = languageBoards.filter { it.second.isEmpty() }.map { it.first }
+            val movies = languageBoards.flatMap { it.second }.distinctBy { it.id }.take(500)
+            if (emptyBoards.isNotEmpty() || movies.size < 20) {
+                val reason = if (emptyBoards.isNotEmpty()) "empty language boards: " + emptyBoards.joinToString()
+                    else "only " + movies.size + " titles returned"
                 return@withContext CatalogResult.Failure(
-                    "The catalogue response was incomplete (${movies.size} titles). Keeping the saved Home catalogue and retrying later."
+                    "The catalogue refresh was incomplete (" + reason + "). Keeping the saved Home catalogue and retrying later."
                 )
             }
 
