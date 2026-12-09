@@ -632,33 +632,34 @@ class EinthusanCatalogRepository(
                 ?.groupValues?.getOrNull(1) ?: return@mapNotNull null
 
             val ancestors = anchor.parents()
-            // Einthusan's result grid uses block1 as its movie-card wrapper.
-            // Prefer the nearest explicit card boundary before generic image/heading
-            // ancestors, which can otherwise climb into a neighbouring grid container.
-            val card = ancestors.firstOrNull { it.hasClass("block1") }
-                ?: ancestors.firstOrNull {
-                    it.selectFirst("img") != null && (it.selectFirst("h3") != null || it.selectFirst("h2") != null)
-                }
-                ?: ancestors.firstOrNull { it.selectFirst("img") != null }
-                ?: anchor.parent()
-                ?: anchor
-            val oneMovieContainer = ancestors.firstOrNull { candidate ->
+            // A website result is a single <li> containing sibling .block1 (poster)
+            // and .block2 (title + metadata) sections. Treat that <li> as the record.
+            // Previously we stopped at .block1, which excluded .block2 and allowed
+            // professional/cast thumbnails to be mistaken for the movie poster.
+            val movieRoot = ancestors.firstOrNull { candidate ->
+                candidate.tagName().equals("li", ignoreCase = true) &&
+                    candidate.select("a[href]").count {
+                        it.attr("href").contains("/watch/", ignoreCase = true)
+                    } == 1 &&
+                    candidate.selectFirst(".block1") != null &&
+                    candidate.selectFirst(".block2") != null
+            } ?: ancestors.firstOrNull { candidate ->
                 candidate.select("a[href]").count {
                     it.attr("href").contains("/watch/", ignoreCase = true)
-                } == 1
-            } ?: card
-            val images = (oneMovieContainer.select("img").toList() +
-                card.select("img").toList() + anchor.select("img").toList()).distinct()
-            val image = images.firstOrNull { candidate ->
-                val marker = (candidate.attr("class") + " " + candidate.attr("alt") + " " +
-                    candidate.attr("title") + " " + candidate.attr("src")).lowercase()
-                marker.contains("poster") || marker.contains("cover") || candidate.attr("alt").isNotBlank()
-            } ?: images.firstOrNull()
+                } == 1 && candidate.selectFirst(".block2") != null
+            } ?: ancestors.firstOrNull { it.hasClass("block1") }
+                ?: anchor.parent()
+                ?: anchor
+
+            val posterBlock = movieRoot.selectFirst(".block1") ?: movieRoot
+            val detailsBlock = movieRoot.selectFirst(".block2") ?: movieRoot
+            val posterImage = posterBlock.selectFirst("img")
             val title = (
-                card.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
-                    ?: card.selectFirst("h2")?.text()?.takeIf { it.isNotBlank() }
+                detailsBlock.selectFirst(".title h3")?.text()?.takeIf { it.isNotBlank() }
+                    ?: detailsBlock.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
+                    ?: detailsBlock.selectFirst(".title")?.text()?.takeIf { it.isNotBlank() }
                     ?: anchor.text().takeIf { it.isNotBlank() }
-                    ?: image?.attr("alt").orEmpty()
+                    ?: posterImage?.attr("alt").orEmpty()
             ).trim()
             if (title.isBlank()) return@mapNotNull null
 
@@ -667,65 +668,26 @@ class EinthusanCatalogRepository(
                 ?.substringAfter("=")?.let { URLDecoder.decode(it, "UTF-8") }
                 ?.takeIf { it.isNotBlank() } ?: language
 
-            val posterCandidates = images.sortedBy { candidate ->
-                val marker = (candidate.attr("class") + " " + candidate.attr("alt") + " " +
-                    candidate.attr("title") + " " + candidate.attr("src")).lowercase()
-                if (marker.contains("poster") || marker.contains("cover")) 0 else 1
+            // The .block1 image is the actual movie-cover URL. Never search .block2
+            // professionals/.imgwrap images for artwork: those are actor portraits.
+            val poster = extractPosterUrl(posterImage, pageUrl)
+                ?: extractPosterFromStyles(posterBlock, pageUrl)
+            val synopsis = detailsBlock.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
+
+            // The first metadata paragraph in .block2 .info contains release year and
+            // language (for example "2024 Tamil"). Scope extraction to this movie only.
+            val info = detailsBlock.selectFirst(".info")
+            val yearSources = buildList {
+                add(info?.selectFirst("p")?.text().orEmpty())
+                add(detailsBlock.selectFirst("[data-year]")?.attr("data-year").orEmpty())
+                add(detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
+                add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
             }
-            val poster = posterCandidates.firstNotNullOfOrNull { extractPosterUrl(it, pageUrl) }
-                ?: extractPosterFromStyles(oneMovieContainer, pageUrl)
-                ?: extractPosterFromStyles(card, pageUrl)
-            val synopsis = card.selectFirst("p.synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
-                ?: card.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
-            // The results grid can expose the release year as card text or image/link
-            // metadata rather than a dedicated year element. Extract only a plausible
-            // four-digit film year and leave it unknown when the page provides none.
-            // Einthusan's result cards vary by layout: some expose the release year
-            // as visible card text, while others keep it in data attributes or a
-            // semantic time element. Read the selected card's own metadata before
-            // leaving the year unknown; do not inspect broad page ancestors, which
-            // could accidentally borrow a neighbouring movie's year.
-            // On Einthusan the year/language line can sit beside the poster
-            // wrapper rather than inside .block1. Walk upward only to the nearest
-            // container that owns this one watch link, so we can read that line
-            // without accidentally borrowing a neighbouring movie's year.
-            val metadataCard = ancestors.firstOrNull { candidate ->
-                candidate.select("a[href]").count {
-                    it.attr("href").contains("/watch/", ignoreCase = true)
-                } == 1 && Regex("""\b(19\d{2}|20\d{2})\b""").containsMatchIn(candidate.text())
-            } ?: card
-            val yearText = buildString {
-                append(metadataCard.text()).append(' ')
-                append(oneMovieContainer.text()).append(' ')
-                append(card.text()).append(' ')
-                append(anchor.text()).append(' ')
-                append(image?.attr("alt").orEmpty()).append(' ')
-                append(image?.attr("title").orEmpty()).append(' ')
-                append(anchor.attr("title")).append(' ')
-                append(anchor.attr("aria-label")).append(' ')
-                append(image?.attr("data-year").orEmpty()).append(' ')
-                append(image?.attr("data-release-year").orEmpty()).append(' ')
-                append(anchor.attr("data-year")).append(' ')
-                append(anchor.attr("data-release-year")).append(' ')
-                append(card.attr("data-year")).append(' ')
-                append(card.attr("data-release-year")).append(' ')
-                card.select("[data-year], [data-release-year], time[datetime], [itemprop=datePublished]")
-                    .forEach { metadata ->
-                        append(metadata.text()).append(' ')
-                        append(metadata.attr("datetime")).append(' ')
-                        append(metadata.attr("content")).append(' ')
-                        append(metadata.attr("data-year")).append(' ')
-                        append(metadata.attr("data-release-year")).append(' ')
-                    }
+            val year = yearSources.firstNotNullOfOrNull { source ->
+                Regex("""\\b(19\\d{2}|20\\d{2})\\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
-            val year = Regex("""\b(19\d{2}|20\d{2})\b""")
-                .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            // Read only the quality markers inside this movie's own .info row.
-            // Confirmed across browse and Decade result pages:
-            // i.hd, i.ultrahd, i.sd and span.badge-4k are separate quality markers.
-            // Subtitle marker .cc is tracked separately.
-            val info = oneMovieContainer.selectFirst(".block2 .info")
-                ?: card.selectFirst(".block2 .info")
+
+            // Read quality and accessibility markers from the same .info row.
             val qualityLabels = buildList {
                 if (info?.selectFirst("i.hd") != null) add("HD")
                 if (info?.selectFirst("span.badge-4k") != null) add("4K_ICON")
@@ -733,15 +695,13 @@ class EinthusanCatalogRepository(
                 if (info?.selectFirst("i.sd, span.badge-sd") != null) add("SD")
             }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
-            val isDubbed = oneMovieContainer.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null ||
-                card.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null
+            val isDubbed = detailsBlock.selectFirst(".title .dubbed, .dubbed") != null
             val hasSubtitles = info?.selectFirst("p.cc") != null
             // Search result cards sometimes publish a direct Trailer link in .extras.
             // Ignore disabled placeholders and unrelated extras (for example Wiki).
             // Store only a validated YouTube ID so the UI can use it without another
             // watch-page request; missing links still use the existing watch-page fallback.
-            val trailerLink = (oneMovieContainer.select(".extras a[href]").toList() +
-                card.select(".extras a[href]").toList()).distinct().firstOrNull { link ->
+            val trailerLink = movieRoot.select(".extras a[href]").firstOrNull { link ->
                 !link.attr("data-disabled").equals("true", ignoreCase = true) &&
                     link.text().trim().equals("Trailer", ignoreCase = true) &&
                     extractYouTubeId(link.attr("abs:href")) != null
