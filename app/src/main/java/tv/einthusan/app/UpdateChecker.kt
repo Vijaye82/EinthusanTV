@@ -172,7 +172,8 @@ private fun UpdateSettingsActionButton(
     onClick: () -> Unit,
     focusRequester: FocusRequester,
     enabled: Boolean = true,
-    upFocusRequester: FocusRequester? = null
+    upFocusRequester: FocusRequester? = null,
+    blockDownFocus: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
@@ -195,8 +196,12 @@ private fun UpdateSettingsActionButton(
             )
             .onFocusChanged { focused = it.isFocused }
             .then(
-                if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester }
-                else Modifier
+                if (upFocusRequester != null || blockDownFocus) {
+                    Modifier.focusProperties {
+                        if (upFocusRequester != null) up = upFocusRequester
+                        if (blockDownFocus) down = FocusRequester.Cancel
+                    }
+                } else Modifier
             ),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
@@ -286,7 +291,8 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                 },
                 enabled = !downloading && !checking,
                 focusRequester = downloadFocusRequester,
-                upFocusRequester = focusRequester
+                upFocusRequester = focusRequester,
+                blockDownFocus = true
             )
         }
         errorMessage?.let { Text(it) }
