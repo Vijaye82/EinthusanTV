@@ -469,11 +469,7 @@ class EinthusanCatalogRepository(
         var pagesFailed = 0
         val languageCount = languages.size
         languages.forEachIndexed { languageIndex, language ->
-            val base = "https://einthusan.tv/movie/results/"
-            val firstQuery = "lang=" + URLEncoder.encode(language, "UTF-8") + "&find=Alphabets&alpha=A"
-            // Page one is used to discover the authoritative pagination count. Its
-            // results are not part of the audit: fetch the all-titles browse listing
-            // instead, then use every advertised page from that listing.
+            // Use the website's all-titles browse listing, not the limited Home feed.
             val browseBase = "https://einthusan.tv/movie/browse/"
             val browseQuery = "lang=" + URLEncoder.encode(language, "UTF-8")
             var first: WebsitePage? = null
@@ -598,7 +594,7 @@ class EinthusanCatalogRepository(
                     ?.substringAfter("=")
                     ?.toIntOrNull()
             }.maxOrNull()
-            (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
+            (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 500)
         } else (returnedPageCount ?: 1)
         val expectedCount = if (pageNumber == 1) {
             Regex("""(?i)\b(\d+)\s+results?\b""")
