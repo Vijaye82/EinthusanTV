@@ -44,7 +44,7 @@ class EinthusanCatalogRepository(
             val languageBoards = coroutineScope {
                 languages.map { language ->
                     async(Dispatchers.IO) {
-                        language to requestMetas("/\$language/catalog/movie/\${language}_board.json")
+                        language to requestMetas("/$language/catalog/movie/${language}_board.json")
                             .mapNotNull { it.toMovie(language) }
                     }
                 }.awaitAll()
