@@ -79,7 +79,8 @@ class EinthusanCatalogRepository(
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         onPartialResults(cachedSnapshot)
                     }
-                    Log.i("EinthusanCatalog", "SEARCH cache hit movies=${cachedMovies.size}")
+                    Log.i("EinthusanCatalog", "SEARCH cache hit movies=${cachedMovies.size}; skipping website refresh")
+                    return@withContext CatalogResult.Success(cachedSnapshot)
                 }
             }
 
@@ -87,7 +88,7 @@ class EinthusanCatalogRepository(
                 selectedLanguages.map { language ->
                     async(Dispatchers.IO) {
                         if (isWebsiteQuery) {
-                            requestWebsiteResults(language, searchTerm, alphabet).also { complete ->
+                            requestWebsiteResults(language, searchTerm, alphabet, query, onPartialResults).also { complete ->
                                 // Only complete, count-verified collections are persisted.
                                 searchCache?.write(cacheKey(language), complete)
                             }
@@ -135,7 +136,9 @@ class EinthusanCatalogRepository(
     private suspend fun requestWebsiteResults(
         language: String,
         searchTerm: String,
-        alphabet: String?
+        alphabet: String?,
+        query: CatalogQuery,
+        onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
         val firstQuery = buildList {
@@ -156,13 +159,22 @@ class EinthusanCatalogRepository(
         Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount expectedCount=$expectedCount firstPageMovies=${firstPage.movies.size}")
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
+        suspend fun publishPartialResults() {
+            val snapshot = filterAndSort(found.values.toList(), query).toSnapshot()
+            withContext(Dispatchers.Main.immediate) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                onPartialResults(snapshot)
+            }
+        }
+        // Show the first page immediately; the UI labels the total as Loading until
+        // the complete advertised collection has been verified.
+        publishPartialResults()
 
-        // The old implementation fetched up to 60 pages one after another. Fetch a small,
-        // bounded number concurrently and publish each completed page so the TV can render
-        // useful results immediately while the remaining catalogue pages arrive.
+        // Fetch a bounded batch concurrently. Four workers reduce the wall-clock wait
+        // across long alphabet listings without flooding Einthusan with a large burst.
         val remainingPages = (2..pageCount).toList()
         if (remainingPages.isNotEmpty()) {
-            val semaphore = kotlinx.coroutines.sync.Semaphore(2)
+            val semaphore = kotlinx.coroutines.sync.Semaphore(4)
             // A single failed page must not cancel sibling requests and leave a partial
             // catalogue looking like a complete search. Collect page outcomes individually,
             // then retry any missing pages on a slower fallback path.
@@ -200,6 +212,7 @@ class EinthusanCatalogRepository(
                 }
             }
             val missingPages = mutableListOf<Int>()
+            var pagesSincePublish = 0
             try {
                 repeat(remainingPages.size) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -208,8 +221,14 @@ class EinthusanCatalogRepository(
                         missingPages += pageNumber
                     } else {
                         pageResult.movies.forEach { found.putIfAbsent(it.id, it) }
+                        pagesSincePublish++
+                        if (pagesSincePublish >= 4) {
+                            publishPartialResults()
+                            pagesSincePublish = 0
+                        }
                     }
                 }
+                if (pagesSincePublish > 0) publishPartialResults()
                 jobs.joinAll()
             } finally {
                 jobs.forEach { it.cancel() }
@@ -249,6 +268,7 @@ class EinthusanCatalogRepository(
             )
         }
         Log.i("EinthusanCatalog", "SEARCH complete language=$language alphabet=$alphabet uniqueMovies=${found.size} expectedCount=$expectedCount")
+        publishPartialResults()
         found.values.toList()
     }
 
