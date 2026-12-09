@@ -450,6 +450,17 @@ class EinthusanCatalogRepository(
             }
             val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val hasNew4kIcon = oneMovieContainer.select("img, svg, [class], [title], [aria-label]").any { marker ->
+                val iconText = listOf(
+                    marker.attr("class"), marker.attr("src"), marker.attr("data-src"),
+                    marker.attr("data-original"), marker.attr("alt"), marker.attr("title"),
+                    marker.attr("aria-label")
+                ).joinToString(" ").lowercase()
+                iconText.contains("4k") && (
+                    iconText.contains("icon") || iconText.contains("badge") ||
+                    iconText.contains("quality") || iconText.contains("4k")
+                )
+            }
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
                 einthusanId = movieId,
@@ -459,7 +470,7 @@ class EinthusanCatalogRepository(
                 synopsis = synopsis,
                 posterUrl = poster,
                 languageVerified = false,
-                qualityLabel = Regex(
+                qualityLabel = if (hasNew4kIcon) "4K_ICON" else Regex(
                     """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+(UHD|4K|HD|SD)\b"""
                 ).find(oneMovieContainer.text())?.groupValues?.getOrNull(1)?.uppercase()
                     ?: Regex("""(?i)\b(UHD|4K|HD|SD)\b""")
