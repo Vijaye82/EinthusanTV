@@ -143,7 +143,8 @@ private data class CatalogMovie(
     val title: String, val language: String, val year: String, val genre: String,
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
-    val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false
+    val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
+    val qualityLabel: String? = null
 )
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache"
@@ -644,7 +645,7 @@ private fun EinthusanTvApp() {
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId,
-                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified
+                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
                         )
                     }
                     catalogueMovies = freshMovies
@@ -693,7 +694,7 @@ private fun EinthusanTvApp() {
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
                             rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                            languageVerified = movie.languageVerified
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
                         )
                     }
                     searchStatus = "Loading more catalogue pages…"
@@ -2041,10 +2042,11 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
-            if (uhdAvailable != null) {
+            val resolvedQuality = movie.qualityLabel ?: uhdAvailable?.let { if (it) "UHD" else "HD" }
+            if (resolvedQuality != null) {
                 QualityBadge(
-                    isUhd = uhdAvailable,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).height(19.dp)
+                    label = resolvedQuality,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).height(19.dp)
                 )
             }
         }
@@ -2239,14 +2241,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true)
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel)
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, qualityLabel: String? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -2299,10 +2301,9 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.End
         ) {
-            if (uhdAvailable) {
-                QualityBadge(isUhd = true, modifier = Modifier.height(20.dp))
-            }
-            QualityBadge(isUhd = false, modifier = Modifier.height(20.dp))
+            val resolvedQuality = qualityLabel ?: if (uhdAvailable) "UHD" else "HD"
+            QualityBadge(label = resolvedQuality, modifier = Modifier.height(20.dp))
+            if (resolvedQuality == "UHD") QualityBadge(label = "HD", modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -2344,6 +2345,36 @@ private fun FallbackPosterArtwork(movie: CatalogMovie, modifier: Modifier = Modi
     }
 }
 
+
+@Composable
+private fun QualityBadge(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    val normalized = label.uppercase().let { if (it == "4K") "UHD" else it }
+    val badgeColor = when (normalized) {
+        "UHD" -> Color(0xFF168FE8)
+        "SD" -> Color(0xFF9E9E9E)
+        else -> Color(0xFFFF702E)
+    }
+    Box(
+        modifier = modifier
+            .width(if (normalized == "UHD") 42.dp else 30.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(badgeColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = normalized,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Black,
+            fontStyle = if (normalized == "HD") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+            letterSpacing = (-0.2).sp,
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 private fun QualityBadge(
