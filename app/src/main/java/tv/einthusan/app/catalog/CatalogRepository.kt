@@ -110,7 +110,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v9|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v10|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
