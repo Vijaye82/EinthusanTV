@@ -3316,7 +3316,7 @@ private fun SettingsPage(
                     val scanComplete = preferences.getBoolean("catalogue_health_complete", false)
 
                     Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Website-wide audit across all supported languages and published catalogue pages. Failed pages are reported separately.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("Website-wide audit across all supported languages and published catalogue pages. Trailer counts mean no direct trailer link was found on the listing page; failed pages are reported separately.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HealthMetric("MOVIES FOUND", moviesDiscovered.toString(), Modifier.weight(1f))
                         HealthMetric("NO POSTER", missingPosters.toString(), Modifier.weight(1f))
@@ -3413,7 +3413,7 @@ private fun SettingsPage(
                         Text(posterTitles.take(10).joinToString(" • ").ifBlank { if (missingPosters == 0) "No missing poster URLs found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                         Text("MISSING RELEASE YEARS ($missingYears)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
                         Text(yearTitles.take(10).joinToString(" • ").ifBlank { if (missingYears == 0) "No missing release years found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
-                        Text("MISSING TRAILERS ($missingTrailers)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text("NO TRAILER LINK IN RESULTS ($missingTrailers)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
                         Text(trailerTitles.take(10).joinToString(" • ").ifBlank { if (missingTrailers == 0) "No missing trailer links found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
                         Text("MISSING QUALITY MARKERS ($missingQuality)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
                         Text(qualityTitles.take(10).joinToString(" • ").ifBlank { if (missingQuality == 0) "No missing quality markers found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
