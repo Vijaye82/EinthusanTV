@@ -676,3 +676,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Home loading now enriches board-feed movies with the source website's per-title quality marker from the public browse results, matched by language + Einthusan ID. UHD stream availability is no longer used as a fallback badge on Home shelves or Search tiles. A missing website marker now means no quality badge rather than an invented UHD label.
 - Updated browse-option and Search focus styling: focus retains the blue card fill and gains a stronger grey outline like the Settings selection. Alphabet letters use the same grey focus outline; the selected letter uses the existing reddish accent for its text and selected background.
 - Commits: `bd396be`, `1406454`, `680e2be`, `a33baaa` on `feature/live-artwork-service`. Build verification pending; latest UI commit's Actions run: [#48321522466](https://github.com/Vijaye82/EinthusanTV/actions/runs/48321522466). No updater changes; no merge to main.
+
+
+## GitHub Actions failure review and compile fixes — 9 December 2026
+- Reviewed failed Android TV APK builds #741, #742, #744, #745 and #746 using their job logs.
+- #741 and #742 shared one Kotlin source error in `CatalogRepository.kt:497`: unsupported `\\s` escape in a normal Kotlin string. Corrected to a raw regex string; build #743 then passed.
+- #744 failed because the Payment History row parser referenced Jsoup `Element` without importing it. #745 added the import, exposing the next compiler issue: Jsoup `Elements.first()/last()` are nullable but were passed to a non-null `Element` function.
+- #746 also exposed a separate malformed UTF-8 query-encoding expression in the new Home quality lookup, in addition to the same nullable-row errors.
+- Fixed nullable row access with explicit `firstOrNull()/lastOrNull()` guards (commit `b65351c`) and changed URL encoding to `URLEncoder.encode(language, Charsets.UTF_8.name())` (commit `f540f10`).
+- These fixes are on `feature/live-artwork-service`; verification is pending in the queued Actions builds. No updater changes; no merge to main.
