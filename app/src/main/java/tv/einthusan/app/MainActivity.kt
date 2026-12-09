@@ -948,6 +948,12 @@ private fun EinthusanTvApp() {
         when {
             playerOpen -> playerOpen = false
             selectedMovie != null -> selectedMovie = null
+            // Alphabet/Year/Cast/etc. are sub-pages of the Movies discovery menu.
+            // Back must return to that menu, not eject the viewer to Home.
+            page == "MOVIES" && searchSelectedOption != null -> {
+                searchSelectedOption = null
+                searchAlphabetPage = 0
+            }
             page != "HOME" -> page = "HOME"
         }
     }
@@ -1201,15 +1207,17 @@ private fun EinthusanTvApp() {
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                             onLookupTrailer = { movie ->
-                                if (!movie.trailerId.isNullOrBlank()) movie.trailerId
-                                else {
-                                    val websiteTrailer = movie.einthusanId?.let { id ->
-                                        artworkRepository.lookupWebsiteTrailer(id, movie.language)
-                                    }
-                                    websiteTrailer ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
+                                // Prefer the trailer explicitly published on this exact
+                                // Einthusan movie page. A stale feed ID must not prevent
+                                // checking the source page for a working trailer.
+                                val websiteTrailer = movie.einthusanId?.let { id ->
+                                    artworkRepository.lookupWebsiteTrailer(id, movie.language)
+                                }
+                                websiteTrailer
+                                    ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                    ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
                                         TrailerDiagnostics.record(context, message)
                                     }
-                                }
                             },
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             onUhdAvailability = { available ->
