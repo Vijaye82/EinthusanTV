@@ -114,6 +114,24 @@ import tv.einthusan.app.playback.EinthusanPlaybackRepository
 import tv.einthusan.app.playback.PlaybackRequest
 import tv.einthusan.app.playback.PlaybackResult
 
+private fun classifyFourKAvailability(result: PlaybackResult?): Boolean? = when (result) {
+    is PlaybackResult.Ready -> result.sources.any { it.label.equals("4K", true) }
+    is PlaybackResult.Unavailable -> {
+        val message = result.message.lowercase()
+        when {
+            listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
+            listOf("4k", "true 4k", "quality unavailable").any(message::contains) -> false
+            else -> null
+        }
+    }
+    is PlaybackResult.Failure, null -> null
+}
+
+private fun hasQuality(movie: CatalogMovie, vararg labels: String): Boolean {
+    val available = movie.qualityLabel.orEmpty().split(",").map { it.trim().uppercase() }.toSet()
+    return labels.any { it.uppercase() in available }
+}
+
 private fun classifyUhdAvailability(result: PlaybackResult?): Boolean? = when (result) {
     is PlaybackResult.Ready -> when {
         result.sources.any { it.label.equals("UHD", true) } -> true
@@ -485,6 +503,25 @@ private fun EinthusanTvApp() {
     }
     val uhdAvailabilityState = remember {
         androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { putAll(uhdAvailability) }
+    }
+    val fourKAvailabilityState = remember {
+        val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+        val stored = runCatching { JSONObject(prefs.getString("fourk_availability", "{}") ?: "{}") }.getOrNull()
+        androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply {
+            stored?.keys()?.forEach { key ->
+                val item = stored.optJSONObject(key) ?: return@forEach
+                if (item.optInt("schema", 1) == 1) put(key, item.optBoolean("available"))
+            }
+        }
+    }
+    fun saveFourKAvailability(key: String, available: Boolean) {
+        fourKAvailabilityState[key] = available
+        val json = JSONObject()
+        fourKAvailabilityState.forEach { (entryKey, value) ->
+            json.put(entryKey, JSONObject().put("schema", 1).put("available", value))
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString("fourk_availability", json.toString()).apply()
     }
     fun persistUhdAvailability() {
         val json = JSONObject()
@@ -1233,6 +1270,10 @@ private fun EinthusanTvApp() {
                                     }
                             },
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
+                            cachedFourKAvailability = fourKAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
+                            onFourKAvailability = { available ->
+                                saveFourKAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
+                            },
                             onUhdAvailability = { available ->
                                 saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
                             },
@@ -2566,16 +2607,16 @@ private fun QualityBadge(
     contentDescription: String = if (isUhd) "UHD" else "HD",
     qualityLabel: String? = null
 ) {
-    val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD") }
+    val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD", "4K") }
         ?: if (isUhd) "UHD" else "HD"
     val badgeColor = when (badgeText) {
-        "UHD" -> Color(0xFF168FE8)
+        "UHD", "4K" -> Color(0xFF168FE8)
         "SD" -> Color(0xFF68758A)
         else -> Color(0xFFFF702E)
     }
     Box(
         modifier = modifier
-            .width(if (large) 55.dp else if (badgeText == "UHD") 42.dp else 30.dp)
+            .width(if (large) 55.dp else if (badgeText == "UHD" || badgeText == "4K") 42.dp else 30.dp)
             .clip(RoundedCornerShape(if (large) 9.dp else 5.dp))
             .background(badgeColor),
         contentAlignment = Alignment.Center
@@ -2632,6 +2673,7 @@ private fun MovieDetails(
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
+    cachedFourKAvailability: Boolean?, onFourKAvailability: (Boolean) -> Unit,
     quality: PlaybackRequest.Quality, onQualityChange: (PlaybackRequest.Quality) -> Unit,
     onBack: () -> Unit, onPlay: () -> Unit,
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester,
@@ -2640,6 +2682,17 @@ private fun MovieDetails(
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
+    var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
+    var alternativeQuality by remember(movie.id) {
+        mutableStateOf(
+            when {
+                cachedUhdAvailability == true -> PlaybackRequest.Quality.UHD
+                hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                else -> PlaybackRequest.Quality.AUTO
+            }
+        )
+    }
     var trailerId by remember(movie.id) { mutableStateOf<String?>(null) }
     var trailerFailed by remember(movie.id) { mutableStateOf(false) }
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
@@ -2679,36 +2732,65 @@ private fun MovieDetails(
 
     // Use the background cache immediately. If this title has not been scanned yet,
     // retain the existing on-demand check and save its result for future visits.
-    LaunchedEffect(movie.id, cachedUhdAvailability) {
+    LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
+        val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+        val language = movie.language.lowercase()
+        val fourKListed = hasQuality(movie, "4K", "4K_ICON")
+        if (fourKListed) {
+            if (cachedFourKAvailability != null) {
+                fourKAvailable = cachedFourKAvailability
+            } else {
+                val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                    EinthusanPlaybackRepository(accountRepository).resolve(
+                        PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
+                    )
+                }
+                val confirmed = classifyFourKAvailability(fourKResult)
+                fourKAvailable = confirmed
+                if (confirmed != null) onFourKAvailability(confirmed)
+            }
+        } else {
+            fourKAvailable = false
+        }
+
         when {
-            movie.qualityLabel == "SD" -> {
-                // The watch-page metadata explicitly identifies this title as SD-only.
-                // Do not probe UHD or silently promote it to HD.
+            hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> {
                 uhdAvailable = false
+                alternativeQuality = PlaybackRequest.Quality.SD
                 onQualityChange(PlaybackRequest.Quality.SD)
             }
             cachedUhdAvailability != null -> {
                 uhdAvailable = cachedUhdAvailability
-                onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+                alternativeQuality = when {
+                    cachedUhdAvailability -> PlaybackRequest.Quality.UHD
+                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                    else -> PlaybackRequest.Quality.AUTO
+                }
+                onQualityChange(alternativeQuality)
+            }
+            hasQuality(movie, "UHD") -> {
+                uhdAvailable = true
+                alternativeQuality = PlaybackRequest.Quality.UHD
+                onQualityChange(PlaybackRequest.Quality.UHD)
             }
             else -> {
                 uhdAvailable = null
-                onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.HD)
                 val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
                     EinthusanPlaybackRepository(accountRepository).resolve(
-                        PlaybackRequest(
-                            movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                            movie.language.lowercase(),
-                            if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.UHD
-                        )
+                        PlaybackRequest(movieId, language, PlaybackRequest.Quality.UHD)
                     )
                 }
                 val available = classifyUhdAvailability(result)
                 uhdAvailable = available
-                if (available != null) {
-                    onUhdAvailability(available)
-                    onQualityChange(if (available) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+                if (available != null) onUhdAvailability(available)
+                alternativeQuality = when {
+                    available == true -> PlaybackRequest.Quality.UHD
+                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                    else -> PlaybackRequest.Quality.AUTO
                 }
+                onQualityChange(alternativeQuality)
             }
         }
     }
@@ -2841,16 +2923,31 @@ private fun MovieDetails(
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     when {
-                        movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K" ->
-                            QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, focusRequester = playFocus)
-                        movie.qualityLabel == "SD" ->
-                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "SD", onClick = { onQualityChange(PlaybackRequest.Quality.SD); onPlay() }, qualityLabel = "SD", focusRequester = playFocus)
-                        movie.qualityLabel == "UHD" || uhdAvailable == true ->
-                            QualityPlayButton(label = "Play", isUhd = true, contentDescription = "UHD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
-                        movie.qualityLabel == "HD" ->
-                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
-                        else ->
-                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "Play movie", onClick = { onQualityChange(PlaybackRequest.Quality.AUTO); onPlay() }, focusRequester = playFocus)
+                        if (fourKAvailable == true) {
+                            QualityPlayButton(label = "Play 4K", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
+                            val altLabel = when (alternativeQuality) {
+                                PlaybackRequest.Quality.UHD -> "UHD"
+                                PlaybackRequest.Quality.HD -> "HD"
+                                PlaybackRequest.Quality.SD -> "SD"
+                                else -> "AUTO"
+                            }
+                            QualityPlayButton(label = "Play $altLabel", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
+                        } else {
+                            val fallbackQuality = when {
+                                hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> PlaybackRequest.Quality.SD
+                                uhdAvailable == true -> PlaybackRequest.Quality.UHD
+                                hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                                hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                                else -> PlaybackRequest.Quality.AUTO
+                            }
+                            val fallbackLabel = when (fallbackQuality) {
+                                PlaybackRequest.Quality.UHD -> "UHD"
+                                PlaybackRequest.Quality.HD -> "HD"
+                                PlaybackRequest.Quality.SD -> "SD"
+                                else -> "AUTO"
+                            }
+                            QualityPlayButton(label = "Play", isUhd = fallbackQuality == PlaybackRequest.Quality.UHD, contentDescription = "$fallbackLabel stream", onClick = { onQualityChange(fallbackQuality); onPlay() }, qualityLabel = fallbackLabel.takeIf { it != "AUTO" }, focusRequester = playFocus)
+                        }
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
