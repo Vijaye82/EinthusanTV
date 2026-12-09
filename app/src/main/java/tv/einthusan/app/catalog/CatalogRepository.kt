@@ -320,7 +320,7 @@ class EinthusanCatalogRepository(
             (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
         } else 1
         val expectedCount = if (pageNumber == 1) {
-            Regex("""(?i)\\b(\\d+)\\s+results?\\b""")
+            Regex("""(?i)\b(\d+)\s+results?\b""")
                 .find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
         } else null
 
