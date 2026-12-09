@@ -463,7 +463,7 @@ class EinthusanCatalogRepository(
                     listOf("icon", "badge", "quality", "resolution").any(classes::contains)
                 val dedicatedAsset = Regex("""(?:^|[/_.-])(?:icon[-_]?4k|4k[-_]?(?:icon|badge)|badge[-_]?4k)(?:[._-]|$)""")
                     .containsMatchIn(source)
-                val explicitLabel = Regex("""^4k(?:\\s+(?:ultra\\s+)?hd)?(?:\\s+(?:icon|badge|quality))?$""")
+                val explicitLabel = Regex("""^4k(?:\s+(?:ultra\s+)?hd)?(?:\s+(?:icon|badge|quality))?$""")
                     .matches(accessible)
                 dedicatedClass || dedicatedAsset || explicitLabel
             }
@@ -479,9 +479,9 @@ class EinthusanCatalogRepository(
                 // A 4K label is set only by the dedicated badge detector above.
                 // Text fallback may identify HD/UHD/SD, but cannot promote incidental "4K" text.
                 qualityLabel = if (hasNew4kIcon) "4K_ICON" else Regex(
-                    """(?i)\\b(?:19|20)\\d{2}\\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\\s+(UHD|HD|SD)\\b"""
+                    """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+(UHD|HD|SD)\b"""
                 ).find(oneMovieContainer.text())?.groupValues?.getOrNull(1)?.uppercase()
-                    ?: Regex("""(?i)\\b(UHD|HD|SD)\\b""")
+                    ?: Regex("""(?i)\b(UHD|HD|SD)\b""")
                         .find(card.select(".quality, .resolution, .badge, .label").joinToString(" ") { it.text() })
                         ?.groupValues?.getOrNull(1)?.uppercase()
             )
