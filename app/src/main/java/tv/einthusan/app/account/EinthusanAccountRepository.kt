@@ -394,31 +394,39 @@ class EinthusanAccountRepository(
             return null
         }
 
-        // Einthusan's current Payment History markup is a list styled as a table:
-        // ul.table > li > th + multiple paragraphs. The label identifies the column;
-        // the actual account value is the LAST paragraph in that same list item.
-        // Do not use the next list item or the first paragraph: those can be the
-        // neighbouring column heading or an intermediate row.
-        fun valueFromListTable(labels: Set<String>): String? {
-            val candidates = section.select("ul.table").flatMap { list ->
-                list.select("> li").mapNotNull { item ->
-                    val label = item.select("th").firstOrNull { header ->
-                        val text = normalized(header.text()).removeSuffix("label")
-                        labels.any { text == it || text.startsWith(it) }
-                    } ?: return@mapNotNull null
-                    val paragraphs = item.select("p").map { clean(it.text()) }
-                        .filter { it.isNotBlank() }
-                    val value = paragraphs.lastOrNull()
-                        ?.takeIf { text -> labels.none { normalized(text).startsWith(it) } }
-                    value
+        // Einthusan renders Payment History as three horizontal list rows:
+        // the first row contains column labels and the bottom row contains the
+        // latest values. The old parser treated each list item as a column and
+        // paired a heading with a paragraph from that same item, which swapped
+        // Subscription and Expiry. Read by column index from header -> bottom row.
+        fun rowCells(item: Element): List<String> {
+            val paragraphs = item.select("p").map { clean(it.text()) }
+                .filter { it.isNotBlank() }
+            if (paragraphs.isNotEmpty()) return paragraphs
+            return item.select("th, td").map { clean(it.text()) }
+                .filter { it.isNotBlank() }
+        }
+
+        fun valueFromBottomRow(labels: Set<String>): String? {
+            val candidates = section.select("ul.table").mapNotNull { list ->
+                val rows = list.children()
+                if (rows.size < 2) return@mapNotNull null
+                val headers = rowCells(rows.first())
+                val values = rowCells(rows.last())
+                if (headers.isEmpty() || values.isEmpty()) return@mapNotNull null
+                val column = headers.indexOfFirst { header ->
+                    val text = normalized(header).removeSuffix("label")
+                    labels.any { text == it || text.startsWith(it) }
                 }
+                if (column < 0 || column >= values.size) return@mapNotNull null
+                values[column].takeIf { it.isNotBlank() }
             }
             return candidates.lastOrNull()
         }
 
-        val subscription = valueFromListTable(setOf("subscription", "membership", "plan"))
+        val subscription = valueFromBottomRow(setOf("subscription", "membership", "plan"))
             ?: valueAfterLabel(section, setOf("subscription", "membership", "plan"))
-        val expiryRaw = valueFromListTable(setOf("expiry", "expires", "validuntil", "expiration"))
+        val expiryRaw = valueFromBottomRow(setOf("expiry", "expires", "validuntil", "expiration"))
             ?: valueAfterLabel(section, setOf("expiry", "expires", "validuntil", "expiration"))
         val expiryPattern = Regex(
             """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
