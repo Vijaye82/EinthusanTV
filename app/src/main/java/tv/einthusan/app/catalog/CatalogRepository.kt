@@ -71,7 +71,7 @@ class EinthusanCatalogRepository(
                         runCatching {
                             semaphore.withPermit {
                                 val query = "lang=" + URLEncoder.encode(language, Charsets.UTF_8)
-                                fetchWebsitePage("https://einthusan.tv/movie/results/", query, 1, language)
+                                fetchWebsitePage("https://einthusan.tv/movie/browse/", query, 1, language)
                                     .movies.mapNotNull { movie ->
                                         movie.einthusanId?.takeIf { !movie.qualityLabel.isNullOrBlank() }
                                             ?.let { "${movie.language.lowercase()}|$it" to movie.qualityLabel!! }
