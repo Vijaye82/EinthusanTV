@@ -560,3 +560,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Commit: `e682425af154229a8956bf9c33440f399ec2d206` (`Handle Einthusan div-based payment history values`).
 - Physical TV validation is pending. Do not claim subscription/expiry extraction is fixed until the user verifies the displayed values. No updater changes; no merge to main.
 - Build #721 completed successfully for the parser change and published preview release `preview-721`. APK: https://github.com/Vijaye82/EinthusanTV/releases/download/preview-721/EinthusanTV.apk. This confirms compilation/package creation only; actual subscription/expiry extraction still requires TV verification.
+
+
+## Consistent movie-card title layout — 9 December 2026
+- User approved a shared two-line title layout to prevent longer movie names from pushing metadata lower than neighbouring cards.
+- Updated the shared `MovieCard` used by the catalogue grid to reserve a fixed 26dp title area (two 13sp lines), retain the existing 11sp bold font, and truncate overflow with an ellipsis. Card dimensions, poster rendering, focus animation, remote navigation, progress indicator and quality badges are unchanged.
+- Commit: `ff46f3571df4b002c79fecc73580c21e14d0c0d4` (`Reserve consistent two-line movie card titles`).
+- Build and TV visual verification pending. No updater changes; no merge to main.
