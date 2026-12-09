@@ -101,6 +101,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import tv.einthusan.app.catalog.CatalogSearchCache
 import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
