@@ -1114,10 +1114,12 @@ private fun EinthusanTvApp() {
                                     onPlay = { returnFocusKey = null; selectedPlaybackQuality = PlaybackRequest.Quality.AUTO; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
-                                        // Check the movie's own Einthusan page first; a cached
-                                        // feed trailer may be absent or stale even when the
-                                        // publisher has since added a trailer.
-                                        val websiteTrailer = movie.einthusanId?.let { id ->
+                                        // Result-page cards already carry a validated trailer ID.
+                                        // Use it directly for website search results; Home/feed
+                                        // entries still verify the movie page before trusting a feed ID.
+                                        val directWebsiteTrailer = movie.trailerId
+                                            ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                        val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
                                             artworkRepository.lookupWebsiteTrailer(id, movie.language)
                                         }
                                         websiteTrailer
@@ -1216,10 +1218,12 @@ private fun EinthusanTvApp() {
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
                             onLookupTrailer = { movie ->
-                                // Prefer the trailer explicitly published on this exact
-                                // Einthusan movie page. A stale feed ID must not prevent
-                                // checking the source page for a working trailer.
-                                val websiteTrailer = movie.einthusanId?.let { id ->
+                                // Result-page cards already carry a validated trailer ID.
+                                // Use it directly for website search results; Home/feed
+                                // entries still verify the movie page before trusting a feed ID.
+                                val directWebsiteTrailer = movie.trailerId
+                                    ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
                                     artworkRepository.lookupWebsiteTrailer(id, movie.language)
                                 }
                                 websiteTrailer
