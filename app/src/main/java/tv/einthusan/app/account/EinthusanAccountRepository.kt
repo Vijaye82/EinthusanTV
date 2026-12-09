@@ -273,15 +273,19 @@ class EinthusanAccountRepository(
         }
         // Show only ordered direct-child text in the Payment History list.
         // These are membership labels/values, not credentials or cookie data.
-        val paymentLists = section.select("ul.table").take(3).mapIndexed { index, list ->
-            val rows = list.children().take(8).mapIndexed { rowIndex, item ->
-                val cells = item.getAllElements().drop(1).take(14).joinToString("|") { cell ->
-                    val safeText = normalized(cell.ownText()).take(28)
-                    "${cell.tagName()}=$safeText"
-                }
-                "r$rowIndex{$cells}"
+        val paymentLists = section.select("ul.table").take(2).mapIndexed { index, list ->
+            val rows = list.children().take(4).mapIndexed { rowIndex, item ->
+                val cells = item.getAllElements().drop(1).map { cell ->
+                    normalized(cell.ownText())
+                }.filter { it.isNotBlank() }
+                // The Purchaser ID column is deliberately omitted from diagnostics.
+                val safeCells = cells.mapIndexedNotNull { cellIndex, value ->
+                    if (cellIndex == 3 || normalized(value).contains("purchaserid")) null
+                    else "c$cellIndex=${value.take(20)}"
+                }.take(7)
+                "r$rowIndex[${safeCells.joinToString(",")}]"
             }
-            "list$index(rows=${list.childrenSize()},${rows.joinToString(";")})"
+            "list$index/${list.childrenSize()}rows:${rows.joinToString(";")}"
         }
         "heading=found ancestors=${ancestors.take(4).joinToString("/") { "${it.tagName()}#${it.id().take(30)}.${it.classNames().take(2).joinToString(".")}" }} tables=${document.select("table").size} divNodes=${elements.size} subscriptionLabels=$subscriptionLabels expiryLabels=$expiryLabels shape=$shape paymentLists=${paymentLists.joinToString("/")}"
     }.getOrDefault("parse=failed")
