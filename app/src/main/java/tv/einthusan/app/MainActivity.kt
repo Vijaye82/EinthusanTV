@@ -2170,24 +2170,60 @@ private fun SearchPage(
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(8.dp)
-                ) {
-                    items(visibleMovies, key = { it.id }) { movie ->
-                        val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-                        SearchMovieTile(
-                            movie,
-                            favourites.contains(movie.id),
-                            uhdAvailable = uhdAvailability[qualityKey],
-                            fourKAvailable = fourKAvailability[qualityKey] == true,
-                            onFocused = { onMovieFocused(movie) },
-                            onOpen = { onSelect(movie, "search|${movie.id}") },
-                            onSave = { onToggleSaved(movie.id) }
-                        )
+                if (selectedOption == "Alphabet") {
+                    // Alphabet results are capped at 20 per page. Keep them in the
+                    // page's single verticalScroll container rather than nesting a
+                    // LazyVerticalGrid with its own vertical scroll viewport. On TV,
+                    // nested scroll/focus bring-into-view can make rows jump and clip
+                    // the first poster as focus moves between cards.
+                    Column(
+                        Modifier.fillMaxWidth().focusGroup().padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        visibleMovies.chunked(5).forEach { rowMovies ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                rowMovies.forEach { movie ->
+                                    val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                                    Box(Modifier.weight(1f)) {
+                                        SearchMovieTile(
+                                            movie,
+                                            favourites.contains(movie.id),
+                                            uhdAvailable = uhdAvailability[qualityKey],
+                                            fourKAvailable = fourKAvailability[qualityKey] == true,
+                                            onFocused = { onMovieFocused(movie) },
+                                            onOpen = { onSelect(movie, "search|${movie.id}") },
+                                            onSave = { onToggleSaved(movie.id) }
+                                        )
+                                    }
+                                }
+                                repeat(5 - rowMovies.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(8.dp)
+                    ) {
+                        items(visibleMovies, key = { it.id }) { movie ->
+                            val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                            SearchMovieTile(
+                                movie,
+                                favourites.contains(movie.id),
+                                uhdAvailable = uhdAvailability[qualityKey],
+                                fourKAvailable = fourKAvailability[qualityKey] == true,
+                                onFocused = { onMovieFocused(movie) },
+                                onOpen = { onSelect(movie, "search|${movie.id}") },
+                                onSave = { onToggleSaved(movie.id) }
+                            )
+                        }
                     }
                 }
                 if (selectedOption == "Alphabet" && alphabetPageCount > 1) {
