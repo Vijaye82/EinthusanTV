@@ -750,3 +750,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Dialog offers Cancel (dismisses without changing account state/session) and Sign out (performs the existing sign-out operation and returns Home).
 - Code commit: `6f9399e869676ab7b1333667ecdac8c10167802c` on `feature/live-artwork-service`.
 - Build verification pending. No changes to updater; no merge to `main`.
+
+
+## 2026-12-09 — Stack all known quality badges on Home movie cards
+
+- Replaced the single quality badge with a vertical stack, highest quality first: 4K, UHD, HD, SD.
+- The exact Einthusan 4K marker is kept distinct from the app's UHD playback-availability check. When a title has the 4K marker, the boolean UHD probe is not used to incorrectly relabel that title as UHD; the card shows 4K and HD. Confirmed UHD titles without the 4K marker show UHD and HD. SD is shown when the source metadata explicitly identifies SD.
+- Code commits: `57c51bea4de57807a936b3bc28b175e20f301065`, follow-up `1a6e589fd1b450c604dbde14364f2fcd2a23f433` on `feature/live-artwork-service`.
+- Build verification pending. No updater changes; no merge to `main`.
