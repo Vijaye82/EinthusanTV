@@ -400,6 +400,7 @@ private fun EinthusanTvApp() {
             searchCache = CatalogSearchCache(context.applicationContext)
         )
     }
+    var showSignOutConfirmation by remember { mutableStateOf(false) }
     var accountState by remember { mutableStateOf<AccountState>(AccountState.SignedOut) }
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
@@ -968,6 +969,29 @@ private fun EinthusanTvApp() {
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             AppUpdateChecker()
+            if (showSignOutConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showSignOutConfirmation = false },
+                    title = { Text("Sign out of Einthusan?") },
+                    text = { Text("Are you sure you want to sign out? You will need to sign in again to use account-connected playback.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showSignOutConfirmation = false
+                            scope.launch {
+                                accountRepository.signOut()
+                                accountState = AccountState.SignedOut
+                                page = "HOME"
+                            }
+                        }) { Text("Sign out") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSignOutConfirmation = false }) { Text("Cancel") }
+                    },
+                    containerColor = SurfaceRaised,
+                    titleContentColor = Color.White,
+                    textContentColor = TextMuted
+                )
+            }
             if (introVisible) {
                 CinematicIntro(onFinished = { introVisible = false })
             } else {
@@ -1293,7 +1317,7 @@ private fun EinthusanTvApp() {
                                 accountState = AccountState.SigningIn
                                 scope.launch { accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray())); if (accountState is AccountState.SignedIn) page = "SETTINGS" }
                             },
-                            onSignOut = { scope.launch { accountRepository.signOut(); accountState = AccountState.SignedOut; page = "HOME" } },
+                            onSignOut = { showSignOutConfirmation = true },
                             emailFocus = signInEmailFocus,
                             passwordFocus = signInPasswordFocus,
                             submitFocus = signInSubmitFocus
@@ -1317,13 +1341,7 @@ private fun EinthusanTvApp() {
                             },
                             accountState = accountState,
                             onSignIn = { page = "SIGN IN" },
-                            onSignOut = {
-                                scope.launch {
-                                    accountRepository.signOut()
-                                    accountState = AccountState.SignedOut
-                                    page = "HOME"
-                                }
-                            },
+                            onSignOut = { showSignOutConfirmation = true },
                             onHome = { page = "HOME" },
                             homeNavigationFocus = homeNavFocus,
                             entryFocus = settingsEntryFocus,
