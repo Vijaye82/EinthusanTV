@@ -15,6 +15,7 @@ import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.net.HttpCookie
 import java.net.URI
 import java.net.CookieManager
@@ -240,6 +241,30 @@ class EinthusanAccountRepository(
     private data class PaymentHistoryRow(val subscription: String, val expiry: String)
 
     /**
+     * Record only structural details around Payment History. This lets us identify
+     * a changed site layout without writing names, transaction values or account data
+     * into the troubleshooting report.
+     */
+    private fun paymentHistoryStructureDiagnostic(html: String): String = runCatching {
+        val document = Jsoup.parse(html)
+        val heading = document.getAllElements().firstOrNull {
+            it.ownText().replace(Regex("\\s+"), " ").trim().equals("Payment History", true)
+        } ?: document.getAllElements().firstOrNull {
+            it.ownText().contains("Payment History", true)
+        }
+        if (heading == null) return@runCatching "heading=missing tables=${document.select("table").size}"
+        val ancestors = heading.parents().take(5).map { element ->
+            "${element.tagName()}#${element.id().take(40)}.${element.classNames().take(3).joinToString(".")}"
+        }
+        val nearby = heading.parents().take(4).firstOrNull { it.select("tr").isNotEmpty() }
+        val rows = nearby?.select("tr").orEmpty()
+        val rowShapes = rows.takeLast(5).joinToString(",") { row ->
+            row.select("th,td").size.toString()
+        }
+        "heading=found ancestors=${ancestors.joinToString("/") } tables=${document.select("table").size} rows=${rows.size} cellCounts=${rowShapes}"
+    }.getOrDefault("parse=failed")
+
+    /**
      * Read the latest actual Payment History row. Do not infer the current plan
      * from generic "Premium" or "Lifetime" text elsewhere on the profile page:
      * those labels can describe older purchases or account badges.
@@ -375,7 +400,7 @@ class EinthusanAccountRepository(
                     """(?i)\bin\s+\d+\s+(?:years?|months?|weeks?|days?)\b"""
                 ).containsMatchIn(Html.fromHtml(accountPage, Html.FROM_HTML_MODE_LEGACY).toString())
                 recordSessionDiagnostic(
-                    "account membership parse paymentHistory=$paymentHistoryVisible premium=$premiumVisible subscriptionFound=${subscriptionLabel != null} subscription=${subscriptionLabel?.take(60)} relativeExpiry=$relativeExpiryVisible expiryFound=${expiryLabel != null} expiry=${expiryLabel?.take(60)} registrationFound=${registrationLabel != null} htmlLength=${accountPage.length}"
+                    "account membership parse paymentHistory=$paymentHistoryVisible premium=$premiumVisible subscriptionFound=${subscriptionLabel != null} subscription=${subscriptionLabel?.take(60)} relativeExpiry=$relativeExpiryVisible expiryFound=${expiryLabel != null} expiry=${expiryLabel?.take(60)} registrationFound=${registrationLabel != null} htmlLength=${accountPage.length} structure=${paymentHistoryStructureDiagnostic(accountPage)}"
                 )
                 AccountState.SignedIn(
                     displayName = cleanDisplayName(signedInName),
