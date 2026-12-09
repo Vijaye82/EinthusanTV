@@ -81,21 +81,11 @@ class EinthusanCatalogRepository(
                     }
                 }.awaitAll().flatten().toMap()
             }
-            // Join on Einthusan ID first. Some Stremio board entries carry a
-            // different external ID, so fall back to an exact normalized title +
-            // year within the same language; never infer the website badge from UHD.
-            fun qualityTitleKey(movie: Movie): String =
-                movie.title.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "") +
-                    "|" + (movie.year?.toString() ?: "")
-            val websiteQualityByTitle = languageBoards.flatMap { it.second }
-                .filter { !it.qualityLabel.isNullOrBlank() }
-                .associate { movie ->
-                    "${movie.language.lowercase()}|${qualityTitleKey(movie)}" to movie.qualityLabel!!
-                }
+            // Join website quality only by the exact Einthusan ID and language.
+            // Title/year fallback can attach a neighbouring or similarly named film's badge.
             val homeMoviesWithWebsiteQuality = movies.map { movie ->
                 val languageKey = movie.language.lowercase()
                 val websiteQuality = movie.einthusanId?.let { websiteQualityById["$languageKey|$it"] }
-                    ?: websiteQualityByTitle["$languageKey|${qualityTitleKey(movie)}"]
                 if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
             }
 
@@ -131,7 +121,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v8|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v9|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
