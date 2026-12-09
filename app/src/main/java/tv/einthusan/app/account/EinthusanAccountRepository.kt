@@ -378,8 +378,32 @@ class EinthusanAccountRepository(
             return null
         }
 
-        val subscription = valueAfterLabel(section, setOf("subscription", "membership", "plan"))
-        val expiryRaw = valueAfterLabel(section, setOf("expiry", "expires", "validuntil", "expiration"))
+        // Einthusan's current Payment History markup is a list styled as a table:
+        // ul.table > li > th + multiple paragraphs. The label identifies the column;
+        // the actual account value is the LAST paragraph in that same list item.
+        // Do not use the next list item or the first paragraph: those can be the
+        // neighbouring column heading or an intermediate row.
+        fun valueFromListTable(labels: Set<String>): String? {
+            val candidates = section.select("ul.table").flatMap { list ->
+                list.select("> li").mapNotNull { item ->
+                    val label = item.select("th").firstOrNull { header ->
+                        val text = normalized(header.text()).removeSuffix("label")
+                        labels.any { text == it || text.startsWith(it) }
+                    } ?: return@mapNotNull null
+                    val paragraphs = item.select("p").map { clean(it.text()) }
+                        .filter { it.isNotBlank() }
+                    val value = paragraphs.lastOrNull()
+                        ?.takeIf { text -> labels.none { normalized(text).startsWith(it) } }
+                    value
+                }
+            }
+            return candidates.lastOrNull()
+        }
+
+        val subscription = valueFromListTable(setOf("subscription", "membership", "plan"))
+            ?: valueAfterLabel(section, setOf("subscription", "membership", "plan"))
+        val expiryRaw = valueFromListTable(setOf("expiry", "expires", "validuntil", "expiration"))
+            ?: valueAfterLabel(section, setOf("expiry", "expires", "validuntil", "expiration"))
         val expiryPattern = Regex(
             """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
         )
