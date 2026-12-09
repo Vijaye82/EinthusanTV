@@ -557,45 +557,28 @@ class EinthusanCatalogRepository(
             }
             val year = Regex("""\b(19\d{2}|20\d{2})\b""")
                 .find(yearText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            // A generic "4k" substring is not proof of a 4K badge: it can
-            // occur in artwork URLs, alt text, or unrelated card metadata. Only
-            // accept a dedicated icon asset/class or an explicit accessible label.
-            // Current Einthusan browse cards render the dedicated 4K marker
-            // in the metadata row after the year and language (e.g. "2026 Tamil 4K").
-            // That row can sit outside the narrow watch-link container, so inspect
-            // the metadata container for this one movie. UHD is never matched here.
-            val normalizedQualityText = listOf(metadataCard, oneMovieContainer, card)
-                .distinct()
-                .joinToString(" ") { it.text() }
-                .replace(Regex("""\s+"""), " ")
-            // The browse page may place the 4K icon beside the poster wrapper,
-            // outside the narrower watch-link container. Search the selected
-            // movie's own card/metadata text, not a page-level or neighbouring card.
-            val hasInline4kMark = Regex(
-                """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+4K\b"""
-            ).containsMatchIn(normalizedQualityText)
-            val hasNew4kIcon = hasInline4kMark || metadataCard.select("img, svg, [class], [title], [aria-label]").any { marker ->
-                val classes = marker.classNames().joinToString(" ").lowercase()
-                val source = listOf(marker.attr("src"), marker.attr("data-src"),
-                    marker.attr("data-original")).joinToString(" ").lowercase()
-                val accessible = listOf(marker.attr("alt"), marker.attr("title"),
-                    marker.attr("aria-label")).joinToString(" ").trim().lowercase()
-                val dedicatedClass = classes.contains("4k") &&
-                    listOf("icon", "badge", "quality", "resolution").any(classes::contains)
-                val dedicatedAsset = Regex("""(?:^|[/_.-])(?:icon[-_]?4k|4k[-_]?(?:icon|badge)|badge[-_]?4k)(?:[._-]|$)""")
-                    .containsMatchIn(source)
-                val explicitLabel = Regex("""^4k(?:\s+(?:ultra\s+)?hd)?(?:\s+(?:icon|badge|quality))?$""")
-                    .matches(accessible)
-                // Some Einthusan layouts render the 4K mark as visible text inside
-                // a badge element (rather than an image, title, or aria-label).
-                // Inspect only quality/badge nodes belonging to this one movie card;
-                // never promote a general "UHD" label or incidental title text.
-                val visibleBadgeText = marker in oneMovieContainer.select(
-                    ".quality, .resolution, .badge, .label, [class*=quality], [class*=badge]"
-                ) && Regex("""^4k(?:\s+(?:ultra\s+)?hd)?$""")
-                    .matches(marker.text().replace(Regex("\\s+"), " ").trim().lowercase())
-                dedicatedClass || dedicatedAsset || explicitLabel || visibleBadgeText
+            // Quality belongs to this exact Einthusan result card. Do not scan
+            // broad metadata ancestors for 4K assets/classes: they can include
+            // unrelated decoration or neighbouring card metadata.
+            val qualityBadgeNodes = oneMovieContainer.select(
+                ".quality, .resolution, .badge, .label, [class*=quality], [class*=badge]"
+            )
+            val visibleQualityLabels = qualityBadgeNodes.mapNotNull { node ->
+                node.text().replace(Regex("\\s+"), " ").trim().uppercase()
+                    .takeIf { it in setOf("4K", "4K UHD", "UHD", "HD", "SD") }
+                    ?.let { if (it.startsWith("4K")) "4K_ICON" else it }
             }
+            // Some browse layouts put the quality text directly in the same
+            // movie's year/language metadata row rather than a badge element.
+            val inlineQualityLabels = Regex(
+                """(?i)\\b(?:19|20)\\d{2}\\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\\s+(4K|UHD|HD|SD)\\b"""
+            ).findAll(oneMovieContainer.text()).map { match ->
+                if (match.groupValues[1].equals("4K", true)) "4K_ICON"
+                else match.groupValues[1].uppercase()
+            }.toList()
+            val qualityLabels = (visibleQualityLabels + inlineQualityLabels).distinct()
+                .sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
+            val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
                 einthusanId = movieId,
@@ -605,14 +588,7 @@ class EinthusanCatalogRepository(
                 synopsis = synopsis,
                 posterUrl = poster,
                 languageVerified = false,
-                // A 4K label is set only by the dedicated badge detector above.
-                // Text fallback may identify HD/UHD/SD, but cannot promote incidental "4K" text.
-                qualityLabel = if (hasNew4kIcon) "4K_ICON" else Regex(
-                    """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+(UHD|HD|SD)\b"""
-                ).find(oneMovieContainer.text())?.groupValues?.getOrNull(1)?.uppercase()
-                    ?: Regex("""(?i)\b(UHD|HD|SD)\b""")
-                        .find(card.select(".quality, .resolution, .badge, .label").joinToString(" ") { it.text() })
-                        ?.groupValues?.getOrNull(1)?.uppercase()
+                qualityLabel = qualityLabel
             )
         }.distinctBy { it.id }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
