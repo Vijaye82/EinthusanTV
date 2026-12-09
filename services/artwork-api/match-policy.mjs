@@ -13,10 +13,14 @@ export function isConfidentMovieMatch(movie, { similarity, year, language }) {
     if (releaseYear !== String(year)) return false;
   }
 
-  // Regional catalogue boards represent the requested original-language
-  // edition. Unknown or conflicting TMDB language must fall back to Einthusan art.
+  // Einthusan language boards can contain dubbed editions of a film whose
+  // original language differs from the board language. Permit a cross-language
+  // match only when both the release year is explicitly confirmed and the title
+  // is an exact normalized match; otherwise retain the strict language guard.
   const expectedLanguage = EXPECTED_ORIGINAL_LANGUAGES[String(language ?? "").toLowerCase()];
-  if (expectedLanguage && movie.original_language !== expectedLanguage) return false;
+  if (expectedLanguage && movie.original_language !== expectedLanguage) {
+    if (!year || similarity < 0.999) return false;
+  }
 
   return true;
 }
