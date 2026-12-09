@@ -418,11 +418,18 @@ class EinthusanCatalogRepository(
             // Watch-page recovery is retained for poster/year only. Browse-index
             // metadata is the single source of truth for quality, dubbed and CC.
             val withWebsiteMetadata = movies.map { movie ->
-                recovered[movie.id]?.copy(
+                val watchPageMetadata = recovered[movie.id]
+                if (watchPageMetadata == null) movie else movie.copy(
+                    // The results card is the authoritative source for its own poster
+                    // and year. Watch-page Open Graph images can be cast/profile photos,
+                    // so use watch-page metadata only to fill genuinely missing fields.
+                    posterUrl = movie.posterUrl ?: watchPageMetadata.posterUrl,
+                    year = movie.year ?: watchPageMetadata.year,
+                    // Keep browse-result quality/accessibility markers authoritative.
                     qualityLabel = movie.qualityLabel,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
-                ) ?: movie
+                )
             }
             // Some results pages provide only a lazy/blocked thumbnail. For the visible
             // page, ask the artwork service for a verified poster before leaving a blank tile.
