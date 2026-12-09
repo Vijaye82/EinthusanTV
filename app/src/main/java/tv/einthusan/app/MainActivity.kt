@@ -1319,7 +1319,7 @@ private fun EinthusanTvApp() {
                             focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates, restoreFocusKey = returnFocusKey,
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
-                            uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
+                            uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             onMovieFocused = { startUhdCheck(it, debounceMs = 250L) },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
@@ -1369,7 +1369,7 @@ private fun EinthusanTvApp() {
                                     { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                                     { title -> favourites = favourites - title },
                                     firstItemFocusRequester = myListEntryFocus,
-                                    uhdAvailability = uhdAvailabilityState
+                                    uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState
                                 )
                             }
                         }
@@ -1437,7 +1437,7 @@ private fun EinthusanTvApp() {
                             MovieShelf(filtered, favourites, "movies", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                 favourites = if (title in favourites) favourites - title else favourites + title
                             }, upEntryFocus = exploreYearEntryFocus, firstItemFocusRequester = exploreMoviesEntryFocus,
-                                onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
+                                onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                         }
                         else -> {
                             if (catalogueMovies.isEmpty()) {
@@ -1501,12 +1501,12 @@ private fun EinthusanTvApp() {
                                             }
                                         }
                                     } else null,
-                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
+                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState)
+                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                             }
                         }
                     }
@@ -1944,7 +1944,7 @@ private fun SearchPage(
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
-    uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
+    uhdAvailability: Map<String, Boolean>, fourKAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     onMovieFocused: (CatalogMovie) -> Unit,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
@@ -2153,6 +2153,7 @@ private fun SearchPage(
                             movie,
                             favourites.contains(movie.id),
                             uhdAvailable = uhdAvailability[qualityKey],
+                            fourKAvailable = fourKAvailability[qualityKey] == true,
                             onFocused = { onMovieFocused(movie) },
                             onOpen = { onSelect(movie, "search|${movie.id}") },
                             onSave = { onToggleSaved(movie.id) }
@@ -2178,6 +2179,7 @@ private fun SearchMovieTile(
     movie: CatalogMovie,
     saved: Boolean,
     uhdAvailable: Boolean?,
+    fourKAvailable: Boolean,
     onFocused: () -> Unit,
     onOpen: () -> Unit,
     onSave: () -> Unit
@@ -2196,8 +2198,7 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
-            val resolvedQualities = movie.qualityLabel.orEmpty().split(",")
-                .map { it.trim() }.filter { it.isNotBlank() }
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable)
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -2349,7 +2350,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap(), fourKAvailability: Map<String, Boolean> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -2409,14 +2410,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, fourKAvailable: Boolean = false, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -2492,14 +2493,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
         ) {
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
-            val websiteQuality = qualityLabel?.uppercase().orEmpty()
-            val availableQualities = when {
-                websiteQuality == "4K_ICON" || websiteQuality == "4K" -> listOf("4K_ICON")
-                websiteQuality == "UHD" || uhdAvailable -> listOf("UHD")
-                websiteQuality == "HD" -> listOf("HD")
-                websiteQuality == "SD" -> listOf("SD")
-                else -> emptyList()
-            }
+            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
@@ -2507,6 +2501,17 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             }
         }
     }
+}
+
+private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean): List<String> {
+    val catalogue = qualityLabel.orEmpty().uppercase().split(",", " ", "|")
+        .map { it.trim() }.filter { it.isNotBlank() }
+    val qualities = linkedSetOf<String>()
+    if ("4K_ICON" in catalogue || "4K" in catalogue || fourKAvailable) qualities += "4K_ICON"
+    if ("UHD" in catalogue || uhdAvailable) qualities += "UHD"
+    if ("HD" in catalogue) qualities += "HD"
+    if ("SD" in catalogue) qualities += "SD"
+    return qualities.toList()
 }
 
 @Composable
