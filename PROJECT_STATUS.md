@@ -567,3 +567,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated the shared `MovieCard` used by the catalogue grid to reserve a fixed 26dp title area (two 13sp lines), retain the existing 11sp bold font, and truncate overflow with an ellipsis. Card dimensions, poster rendering, focus animation, remote navigation, progress indicator and quality badges are unchanged.
 - Commit: `ff46f3571df4b002c79fecc73580c21e14d0c0d4` (`Reserve consistent two-line movie card titles`).
 - Build and TV visual verification pending. No updater changes; no merge to main.
+
+
+## Settings navigation icon treatment — 9 December 2026
+- User requested removal of the rectangular grey tile behind the top-right account/settings icon, with a matching grey-blue circular outline only while focused.
+- Updated shared `NavButton`: Settings icon now has a transparent background, a 48dp circular target, and a 2dp `#43536A` circular focus ring. Other navigation buttons retain their existing filled treatment and focus behavior.
+- Source commits: `dad33a8f21598668b417297439cde43baaa750d0` and `f39ddf81e291eb4085b4049f774be6c585f9d281`.
+- Build and TV verification pending. No updater changes; no merge to main.
