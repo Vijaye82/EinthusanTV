@@ -408,6 +408,7 @@ private fun EinthusanTvApp() {
     var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryLoading by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
+    var lastSearchCriteria by remember { mutableStateOf<String?>(null) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
     var catalogStatus by remember { mutableStateOf(if (catalogueMovies.isNotEmpty()) "Showing saved catalogue while refreshing…" else "Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
@@ -673,10 +674,16 @@ private fun EinthusanTvApp() {
     // is deliberately not used here. Debounce typing to avoid a request per key.
     LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage) {
         if (page == "SEARCH" || page == "MOVIES") {
+            val criteria = listOf(page, query, language, genre, year, alphabetical).joinToString("|")
+            if (lastSearchCriteria != criteria) {
+                remoteSearchMovies = emptyList()
+                lastSearchCriteria = criteria
+            }
             delay(450)
             searchLoading = true
             searchStatus = "Searching the Einthusan catalogue…"
-            // Keep the previous complete results visible during a cached page refresh.
+            // On page-only changes, retain the complete results while cached metadata
+            // for the newly visible posters is refreshed.
             try {
                 val result = artworkRepository.search(
                     CatalogQuery(
