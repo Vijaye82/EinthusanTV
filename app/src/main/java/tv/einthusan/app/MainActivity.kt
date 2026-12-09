@@ -1879,10 +1879,10 @@ private fun SearchPage(
                                         scaleY = focusScale
                                         shadowElevation = if (optionFocused) 14f else 0f
                                     }
-                                    .background(if (optionFocused) Color(0xFFE50914) else Color(0xFF202326))
+                                    .background(Color(0xFF202326))
                                     .border(
                                         if (optionFocused) 3.dp else 1.dp,
-                                        if (optionFocused) Color.White else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable { onSelectedOption(option); if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
@@ -1900,10 +1900,10 @@ private fun SearchPage(
                             var exploreSearchFocused by remember { mutableStateOf(false) }
                             Column(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(if (exploreSearchFocused) Color(0xFFE50914) else Color(0xFF202326))
+                                    .background(Color(0xFF202326))
                                     .border(
                                         if (exploreSearchFocused) 3.dp else 1.dp,
-                                        if (exploreSearchFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.10f),
+                                        if (exploreSearchFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable(onClick = onOpenExploreMovies)
@@ -1935,15 +1935,15 @@ private fun SearchPage(
                             var focused by remember(letter) { mutableStateOf(false) }
                             Box(
                                 Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
+                                    .background(if (selected) Color(0xFF741A25) else Color(0xFF202326))
                                     .border(if (focused) 2.dp else if (selected) 1.5.dp else 1.dp,
-                                        if (focused) Color.White else if (selected) Color(0xFFFF6972) else Color.White.copy(alpha = 0.16f),
+                                        if (focused) Color(0xFFB8C2CC) else if (selected) Color(0xFFFF6972) else Color.White.copy(alpha = 0.16f),
                                         RoundedCornerShape(5.dp))
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
                                     .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
                                     .onFocusChanged { focused = it.isFocused }.focusable(),
                                 contentAlignment = Alignment.Center
-                            ) { Text(letter, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                            ) { Text(letter, color = if (selected) Color(0xFFFF6972) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
