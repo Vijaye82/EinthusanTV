@@ -2887,7 +2887,7 @@ private fun MovieDetails(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(0.68f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(
                             movie.title,
@@ -2930,7 +2930,7 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.6f).fillMaxHeight()
+                            Modifier.weight(1.35f).fillMaxHeight()
                                 .widthIn(max = 420.dp)
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .border(1.dp, Color.White.copy(alpha = 0.35f)),
