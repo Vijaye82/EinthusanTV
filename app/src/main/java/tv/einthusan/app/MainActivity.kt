@@ -2463,9 +2463,9 @@ private fun MovieDetails(
                 Modifier.fillMaxWidth().height(455.dp)
                     .background(
                         Brush.horizontalGradient(
-                            0f to Color(0xFF101010).copy(alpha = 0.97f),
-                            0.48f to Color(0xFF101010).copy(alpha = 0.91f),
-                            1f to Color(0xFF101010).copy(alpha = 0.66f)
+                            0f to Color(0xFF101010).copy(alpha = 0.93f),
+                            0.48f to Color(0xFF101010).copy(alpha = 0.78f),
+                            1f to Color(0xFF101010).copy(alpha = 0.38f)
                         )
                     )
             )
@@ -2495,7 +2495,7 @@ private fun MovieDetails(
                 ) {
                     Column(Modifier.weight(0.68f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(movie.title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text(movie.title, color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
@@ -2510,7 +2510,9 @@ private fun MovieDetails(
                             }
                         }
                     }
-                    if (!trailerEnded && !trailerFailed) {
+                    // Only create the trailer surface once a real video ID has
+                    // been resolved. No trailer means no empty outlined placeholder.
+                    if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
                             Modifier.weight(1.6f).fillMaxHeight()
                                 .widthIn(max = 420.dp)
@@ -2518,25 +2520,21 @@ private fun MovieDetails(
                                 .border(1.dp, Color.White.copy(alpha = 0.35f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (trailerId != null) {
-                                FeaturedYouTubeTrailer(
-                                    videoId = trailerId!!,
-                                    onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
-                                    onPlaybackReady = { trailerStarted = true; trailerLoading = false },
-                                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
-                                    onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                if (!trailerPrepared) {
-                                    Box(
-                                        Modifier.fillMaxSize().background(Color(0xFF090909)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
-                                    }
+                            FeaturedYouTubeTrailer(
+                                videoId = trailerId!!,
+                                onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
+                                onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                                onPlaybackError = { trailerFailed = true; trailerLoading = false },
+                                onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (!trailerPrepared) {
+                                Box(
+                                    Modifier.fillMaxSize().background(Color(0xFF090909)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
                                 }
-                            } else if (trailerLoading) {
-                                Text("Loading trailer…", color = TextMuted, fontSize = 12.sp)
                             }
                         }
                     }
