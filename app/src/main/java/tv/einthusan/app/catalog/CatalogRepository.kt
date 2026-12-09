@@ -83,7 +83,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v10|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v11|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
                 val cachedMovies = selectedLanguages.flatMap { language ->
@@ -625,6 +625,17 @@ class EinthusanCatalogRepository(
             val isDubbed = oneMovieContainer.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null ||
                 card.selectFirst(".block2 .title .dubbed, .block2 .dubbed") != null
             val hasSubtitles = info?.selectFirst("p.cc") != null
+            // Search result cards sometimes publish a direct Trailer link in .extras.
+            // Ignore disabled placeholders and unrelated extras (for example Wiki).
+            // Store only a validated YouTube ID so the UI can use it without another
+            // watch-page request; missing links still use the existing watch-page fallback.
+            val trailerLink = (oneMovieContainer.select(".extras a[href]").toList() +
+                card.select(".extras a[href]").toList()).distinct().firstOrNull { link ->
+                !link.attr("data-disabled").equals("true", ignoreCase = true) &&
+                    link.text().trim().equals("Trailer", ignoreCase = true) &&
+                    extractYouTubeId(link.attr("abs:href")) != null
+            }
+            val trailerId = trailerLink?.let { extractYouTubeId(it.attr("abs:href")) }
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
                 einthusanId = movieId,
@@ -636,7 +647,8 @@ class EinthusanCatalogRepository(
                 languageVerified = false,
                 qualityLabel = qualityLabel,
                 isDubbed = isDubbed,
-                hasSubtitles = hasSubtitles
+                hasSubtitles = hasSubtitles,
+                trailerId = trailerId
             )
         }.distinctBy { it.id }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
