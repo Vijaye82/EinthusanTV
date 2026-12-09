@@ -662,3 +662,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Fix commit: `f78ef1f` on `feature/live-artwork-service`; build verification pending. Build #740 passed the expanded Payment History diagnostic.
 - The latest user diagnostics show Payment History has three direct list children and begins with Status / Date / Amount / Purchaser ID / Subscription headings, but the value rows are truncated in the photo. Account extraction remains unresolved; do not change displayed values until the actual value-row/cell structure is visible.
 - No updater changes; no merge to main.
+
+
+## Payment History bottom-row extraction correction — 9 December 2026
+- Latest TV diagnostic confirms the Payment History list has three horizontal rows; row 0 contains column labels (Status, Date, Amount, Purchaser ID, Subscription, etc.). This supports the user's instruction to use the bottom row for the actual current values.
+- Replaced the incorrect per-list-item heading/last-paragraph parser with row-based extraction: read headers from the first row, values from the bottom row, and map Subscription and Expiry by their header column indexes. Purchaser ID is never read for diagnostics or display.
+- Commit: `91d70bc` on `feature/live-artwork-service`; build verification pending. The exact value cells remain to be confirmed by the next successful build/TV test.
+- No updater changes; no merge to main.
