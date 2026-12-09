@@ -2425,7 +2425,9 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             val availableQualities = when {
                 websiteQuality == "4K_ICON" || websiteQuality == "4K" -> listOf("4K_ICON")
                 websiteQuality == "UHD" || uhdAvailable -> listOf("UHD")
-                else -> listOf("HD")
+                websiteQuality == "HD" -> listOf("HD")
+                websiteQuality == "SD" -> listOf("SD")
+                else -> emptyList()
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                 availableQualities.forEach { quality ->
@@ -2722,8 +2724,9 @@ private fun MovieDetails(
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(movie.title, color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (movie.qualityLabel.equals("4K_ICON", ignoreCase = true) || movie.qualityLabel.equals("4K", ignoreCase = true)) {
-                                QualityIndicator(label = "4K_ICON", modifier = Modifier.height(22.dp))
+                            when (movie.qualityLabel?.uppercase()) {
+                                "4K_ICON", "4K" -> QualityIndicator(label = "4K_ICON", modifier = Modifier.height(22.dp))
+                                "UHD", "HD", "SD" -> QualityIndicator(label = movie.qualityLabel.uppercase(), modifier = Modifier.height(22.dp))
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2793,10 +2796,14 @@ private fun MovieDetails(
                     when {
                         movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K" ->
                             QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, focusRequester = playFocus)
-                        uhdAvailable == true ->
+                        movie.qualityLabel == "UHD" || uhdAvailable == true ->
                             QualityPlayButton(label = "Play", isUhd = true, contentDescription = "UHD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
+                        movie.qualityLabel == "SD" ->
+                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "SD", onClick = { onQualityChange(PlaybackRequest.Quality.SD); onPlay() }, focusRequester = playFocus)
+                        movie.qualityLabel == "HD" ->
+                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
                         else ->
-                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
+                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "Play movie", onClick = { onQualityChange(PlaybackRequest.Quality.AUTO); onPlay() }, focusRequester = playFocus)
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
@@ -3384,7 +3391,8 @@ private fun PlayerScreen(
                 Spacer(Modifier.weight(1f))
                 SecondaryButton("Quality: " + quality.name, {
                     quality = when (quality) {
-                        PlaybackRequest.Quality.AUTO -> PlaybackRequest.Quality.HD
+                        PlaybackRequest.Quality.AUTO -> PlaybackRequest.Quality.SD
+                        PlaybackRequest.Quality.SD -> PlaybackRequest.Quality.HD
                         PlaybackRequest.Quality.HD -> PlaybackRequest.Quality.UHD
                         PlaybackRequest.Quality.UHD -> PlaybackRequest.Quality.FOUR_K
                         PlaybackRequest.Quality.FOUR_K -> PlaybackRequest.Quality.AUTO
