@@ -723,7 +723,7 @@ private fun EinthusanTvApp() {
     }
 
     LaunchedEffect(page, language) {
-        if (page == "SEARCH") {
+        if (page == "MOVIES") {
             discoveryLoading = true
             val results = kotlinx.coroutines.coroutineScope {
                 val actors = async { artworkRepository.loadDiscoveryPeople("actors", language) }
@@ -1870,11 +1870,17 @@ private fun SearchPage(
                             }
                         }
                         if (rowIndex == rows.lastIndex) {
+                            var exploreSearchFocused by remember { mutableStateOf(false) }
                             Column(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF202326))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                                    .background(if (exploreSearchFocused) Color(0xFFE50914) else Color(0xFF202326))
+                                    .border(
+                                        if (exploreSearchFocused) 3.dp else 1.dp,
+                                        if (exploreSearchFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.10f),
+                                        RoundedCornerShape(12.dp)
+                                    )
                                     .clickable(onClick = onOpenExploreMovies)
+                                    .onFocusChanged { exploreSearchFocused = it.isFocused }
                                     .focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
