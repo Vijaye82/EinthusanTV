@@ -2411,12 +2411,20 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.End
         ) {
-            // Prefer Einthusan's exact per-title marker (including its distinct 4K icon).
-            // If the website feed has no marker, retain the app's playback-quality badge:
-            // UHD only when positively confirmed for this title; otherwise standard HD.
-            val displayedQuality = qualityLabel?.takeIf { it.isNotBlank() }
-                ?: if (uhdAvailable) "UHD" else "HD"
-            QualityIndicator(label = displayedQuality, modifier = Modifier.height(20.dp))
+            // Show every quality tier known for this title, highest first.
+            // Einthusan's 4K artwork marker is distinct from the UHD playback stream.
+            val websiteQuality = qualityLabel?.uppercase().orEmpty()
+            val availableQualities = buildList {
+                if (websiteQuality == "4K_ICON" || websiteQuality == "4K") add("4K_ICON")
+                if (uhdAvailable || websiteQuality == "UHD") add("UHD")
+                if (websiteQuality == "HD" || websiteQuality == "4K_ICON" || websiteQuality == "4K" || websiteQuality == "UHD" || websiteQuality.isBlank()) add("HD")
+                if (websiteQuality == "SD") add("SD")
+            }.distinct()
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
+                availableQualities.forEach { quality ->
+                    QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
+                }
+            }
         }
     }
 }
