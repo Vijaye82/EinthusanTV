@@ -1343,6 +1343,7 @@ private fun EinthusanTvApp() {
                                             playerOpen = true
                                         },
                                         onToggleSaved = { },
+                                        onRemoveFromContinue = { movieId -> watchProgress = watchProgress.filterNot { it.movieId == movieId } },
                                         upEntryFocus = homePlayFocusRequester,
                                         downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
@@ -1892,10 +1893,10 @@ private fun SearchPage(
                                         scaleY = focusScale
                                         shadowElevation = if (optionFocused) 14f else 0f
                                     }
-                                    .background(if (optionFocused) Color(0xFF741A25) else Color(0xFF202326))
+                                    .background(Color(0xFF202326))
                                     .border(
-                                        if (optionFocused) 3.dp else 1.dp,
-                                        if (optionFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) 2.dp else 1.dp,
+                                        if (optionFocused) Color(0xFF9AA3AD) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
@@ -2209,7 +2210,7 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -2269,14 +2270,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel)
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, qualityLabel: String? = null) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -2305,6 +2306,18 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize())
+        if (onRemoveFromContinue != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp)
+                    .clip(CircleShape).background(Color(0xFF30343A))
+                    .border(1.dp, Color(0xFF9AA3AD), CircleShape)
+                    .clickable(onClick = onRemoveFromContinue)
+                    .focusable(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("×", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().height(82.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
