@@ -350,7 +350,7 @@ class EinthusanAccountRepository(
             """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
         )
         val expiry = expiryRaw?.let { expiryPattern.find(it)?.value ?: it.takeIf { value ->
-            value.matches(Regex("""(?i)(?:lifetime|expired|in\\s+\\d+\\s+\\w+|\\d{1,2}\\s+\\w+\\s+ago)"""))
+            value.matches(Regex("""(?i)(?:lifetime|expired|in\s+\d+\s+\w+|\d{1,2}\s+\w+\s+ago)"""))
         } }
         return if (!subscription.isNullOrBlank() && !expiry.isNullOrBlank()) {
             PaymentHistoryRow(subscription, expiry)
