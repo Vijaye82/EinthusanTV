@@ -558,4 +558,5 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - The diagnostic identifies the actual non-table layout: `div.payments` containing `ul.table` / `li` / `th` / `p` elements. The parser detects exactly one subscription label and one expiry label, but still returns no complete payment-history record.
 - Updated `EinthusanAccountRepository.kt` to look for a value later in the same list item and in the next list item, in addition to the existing adjacent-sibling logic. This specifically covers the observed list-based layout.
 - Commit: `e682425af154229a8956bf9c33440f399ec2d206` (`Handle Einthusan div-based payment history values`).
-- Build and physical TV validation are pending. Do not claim subscription/expiry extraction is fixed until a new APK is built and the user verifies the displayed values. No updater changes; no merge to main.
+- Physical TV validation is pending. Do not claim subscription/expiry extraction is fixed until the user verifies the displayed values. No updater changes; no merge to main.
+- Build #721 completed successfully for the parser change and published preview release `preview-721`. APK: https://github.com/Vijaye82/EinthusanTV/releases/download/preview-721/EinthusanTV.apk. This confirms compilation/package creation only; actual subscription/expiry extraction still requires TV verification.
