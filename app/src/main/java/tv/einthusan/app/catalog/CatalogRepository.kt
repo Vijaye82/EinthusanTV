@@ -531,9 +531,16 @@ class EinthusanCatalogRepository(
             // in the metadata row after the year and language (e.g. "2026 Tamil 4K").
             // That row can sit outside the narrow watch-link container, so inspect
             // the metadata container for this one movie. UHD is never matched here.
+            val normalizedQualityText = listOf(metadataCard, oneMovieContainer, card)
+                .distinct()
+                .joinToString(" ") { it.text() }
+                .replace(Regex("""\s+"""), " ")
+            // The browse page may place the 4K icon beside the poster wrapper,
+            // outside the narrower watch-link container. Search the selected
+            // movie's own card/metadata text, not a page-level or neighbouring card.
             val hasInline4kMark = Regex(
                 """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+4K\b"""
-            ).containsMatchIn(metadataCard.text().replace(Regex("""\s+"""), " "))
+            ).containsMatchIn(normalizedQualityText)
             val hasNew4kIcon = hasInline4kMark || metadataCard.select("img, svg, [class], [title], [aria-label]").any { marker ->
                 val classes = marker.classNames().joinToString(" ").lowercase()
                 val source = listOf(marker.attr("src"), marker.attr("data-src"),
