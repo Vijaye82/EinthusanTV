@@ -1138,7 +1138,7 @@ private fun EinthusanTvApp() {
                         )
                         }
                     } else when (page) {
-                        "SEARCH" -> SearchPage(
+                        "MOVIES" -> SearchPage(
                             selectedLanguage = language,
                             selectedOption = searchSelectedOption,
                             onSelectedOption = { searchSelectedOption = it },
@@ -1163,7 +1163,7 @@ private fun EinthusanTvApp() {
                             uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
-                            onBackToMovies = { page = "MOVIES" }
+                            onOpenExploreMovies = { page = "SEARCH" }
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
@@ -1265,13 +1265,8 @@ private fun EinthusanTvApp() {
                                 }
                             }
                         )
-                        "MOVIES" -> {
+                        "SEARCH" -> {
                             PageHeading("Explore Movies", "Browse the catalogue by language, genre and release year")
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Browse the catalogue or search by title, cast and crew", color = TextMuted, fontSize = 12.sp)
-                                Spacer(Modifier.weight(1f))
-                                PrimaryButton("⌕  Search Movies", onClick = { page = "SEARCH" })
-                            }
                             Text("LANGUAGE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             FilterChips(languages, language, downEntryFocus = exploreGenreEntryFocus, firstChipFocusRequester = exploreLanguageEntryFocus) { language = it }
                             Text("GENRE", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -1483,7 +1478,7 @@ private fun TopNavigation(
             )
             Spacer(Modifier.weight(1f))
             items.forEachIndexed { index, (item, requester, entry) ->
-                NavButton(item, page == item || (item == "MOVIES" && page == "SEARCH"), { onNavigate(item) }, requester,
+                NavButton(item, page == item, { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
                     onFocused = { if (item == "HOME") onHomeFocused() })
             }
@@ -1790,7 +1785,7 @@ private fun SearchPage(
     uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
-    onBackToMovies: () -> Unit
+    onOpenExploreMovies: () -> Unit
 ) {
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
     var composerQuery by remember { mutableStateOf("") }
@@ -1829,9 +1824,6 @@ private fun SearchPage(
     val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ChoiceChip("‹  Back to Movies", true, onBackToMovies)
-        }
         if (selectedOption == null) {
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(14.dp))
@@ -1844,7 +1836,7 @@ private fun SearchPage(
             }
             val rows = options.chunked(4)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                rows.forEach { rowOptions ->
+                rows.forEachIndexed { rowIndex, rowOptions ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         rowOptions.forEach { option ->
                             val icon = when(option) {
@@ -1877,7 +1869,23 @@ private fun SearchPage(
                                 Text(option, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        repeat(4 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
+                        if (rowIndex == rows.lastIndex) {
+                            Column(
+                                Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF202326))
+                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                                    .clickable(onClick = onOpenExploreMovies)
+                                    .focusable(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("⌕", color = Color(0xFFFF6972), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.height(5.dp))
+                                Text("Search", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            repeat(4 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 }
             }
