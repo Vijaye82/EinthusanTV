@@ -75,6 +75,8 @@ class EinthusanCatalogRepository(
                     // Display only a previously completed collection while refreshing.
                     // Never stream page-by-page counts that can look like a final result.
                     val recoveredCachedMovies = recoverVisibleWebsiteMetadata(cachedMovies, query)
+                    // Persist recovered poster URLs so later page visits render immediately.
+                    searchCache?.write(cacheKey(language = selectedLanguages.first()), recoveredCachedMovies)
                     val cachedSnapshot = filterAndSort(recoveredCachedMovies, query).toSnapshot()
                     kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -294,7 +296,34 @@ class EinthusanCatalogRepository(
                     }
                 }
             }.awaitAll().toMap()
-            movies.map { movie -> recovered[movie.id] ?: movie }
+            val withWebsiteMetadata = movies.map { movie -> recovered[movie.id] ?: movie }
+            // Some results pages provide only a lazy/blocked thumbnail. For the visible
+            // page, ask the artwork service for a verified poster before leaving a blank tile.
+            val stillMissing = filterAndSort(withWebsiteMetadata, query)
+                .drop(query.resultPage.coerceAtLeast(0) * 20).take(20)
+                .filter { it.posterUrl.isNullOrBlank() }
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank() || stillMissing.isEmpty()) return@coroutineScope withWebsiteMetadata
+            val artwork = stillMissing.map { movie ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val result = runCatching {
+                            requestArtwork(
+                                movie.id, movie.title, movie.year?.toString() ?: "",
+                                movie.language, serviceUrl, includeTrailer = false
+                            )
+                        }.getOrNull()
+                        movie.id to result?.posterUrl
+                    }
+                }
+            }.awaitAll().toMap()
+            withWebsiteMetadata.map { movie ->
+                val poster = artwork[movie.id]
+                if (movie.posterUrl.isNullOrBlank() && !poster.isNullOrBlank()) {
+                    Log.i("EinthusanCatalog", "SEARCH artwork poster recovered title=${movie.title}")
+                    movie.copy(posterUrl = poster)
+                } else movie
+            }
         }
 
     private data class WebsitePage(val movies: List<Movie>, val pageCount: Int, val expectedCount: Int?)
