@@ -656,12 +656,11 @@ private fun EinthusanTvApp() {
                             )
                         }
                         if (freshMovies.size >= 20) {
-                            // Prefer fresh metadata, but retain cached titles omitted by a
-                            // temporarily incomplete upstream response.
-                            val combinedMovies = (freshMovies + catalogueMovies).distinctBy { it.id }.take(500)
-                            catalogueMovies = combinedMovies
-                            persistHomeCatalogueCache(context, combinedMovies)
-                            catalogStatus = "${freshMovies.size} movies loaded"
+                            // This is an authoritative snapshot: add new titles, update
+                            // existing metadata, and remove titles no longer listed.
+                            catalogueMovies = freshMovies
+                            persistHomeCatalogueCache(context, freshMovies)
+                            catalogStatus = "\${freshMovies.size} movies loaded"
                             return
                         }
                         if (catalogueMovies.isEmpty()) {
