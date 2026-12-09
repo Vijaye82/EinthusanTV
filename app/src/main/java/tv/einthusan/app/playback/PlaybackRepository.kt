@@ -19,7 +19,7 @@ data class PlaybackRequest(
     val language: String = "tamil",
     val preferredQuality: Quality = Quality.AUTO
 ) {
-    enum class Quality { AUTO, HD, UHD }
+    enum class Quality { AUTO, SD, HD, UHD, FOUR_K }
 }
 
 sealed interface PlaybackResult {
