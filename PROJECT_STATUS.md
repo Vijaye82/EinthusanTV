@@ -648,3 +648,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Root cause in parser: the 4K detector searched the narrow one-watch-link container, while the year/language/quality row can live in the wider one-movie metadata container. It therefore missed the exact `2026 Tamil 4K` marker and fell back to UHD.
 - Updated parsing to detect the exact year + language + 4K sequence in the same movie's metadata card, and widened existing badge inspection to that same one-movie card. UHD alone is not promoted.
 - Commit: `04d0d143` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
+
+
+## Payment History rows now reported compactly — 9 December 2026
+- Latest user photo confirms `ul.table` contains exactly three `li` rows and the first row begins with column labels Status, Date, Amount, Purchaser ID, Subscription. The screen cuts off before row 1/2 and before the end of the header.
+- Updated diagnostic to compactly show up to four rows and their ordered cell text, while omitting the Purchaser ID column and limiting each value. This should expose the actual data rows without leaking purchaser identifiers.
+- Commit: `3f9a0c7` on `feature/live-artwork-service`; build verification pending. No account value extraction changes yet; no updater changes; no merge to main.
