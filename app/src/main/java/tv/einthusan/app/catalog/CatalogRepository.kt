@@ -680,17 +680,26 @@ class EinthusanCatalogRepository(
         val year = yearSources.firstNotNullOfOrNull { source ->
             Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
-        // Einthusan exposes true 4K as a separate watch-page selector, distinct from UHD.
+        // The watch-page title can explicitly advertise SD (e.g. "Tamil in SD").
+        // Prefer available selectors, then the page's own title/meta quality label.
+        // Never retain a stale browse-card HD label when the watch page says SD.
         val true4kSelector = document.selectFirst("#quality_true4k")
         val hasTrue4k = true4kSelector != null &&
             !true4kSelector.hasAttr("disabled") &&
             !true4kSelector.classNames().any { it.contains("disabled", ignoreCase = true) } &&
             !true4kSelector.attr("aria-disabled").equals("true", ignoreCase = true)
+        val qualitySources = yearSources + document.title() + document.selectFirst("meta[property=og:title]")?.attr("content").orEmpty()
+        val explicitPageQuality = qualitySources.firstNotNullOfOrNull { source ->
+            Regex("""(?i)\b(?:in\s+)?(4K|UHD|HD|SD)\b""").find(source)?.groupValues?.getOrNull(1)?.uppercase()
+        }
         val qualityLabel = when {
             hasTrue4k -> "4K_ICON"
             document.selectFirst("#quality_uhd") != null -> "UHD"
             document.selectFirst("#quality_hd") != null -> "HD"
-            else -> movie.qualityLabel
+            document.selectFirst("#quality_sd") != null -> "SD"
+            explicitPageQuality == "4K" -> "4K_ICON"
+            explicitPageQuality != null -> explicitPageQuality
+            else -> null
         }
         if (poster == null && year == null && qualityLabel == movie.qualityLabel) return null
         return movie.copy(
