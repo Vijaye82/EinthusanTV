@@ -26,6 +26,8 @@ import java.net.URLEncoder
  * It consumes only the addon's published JSON catalog API; credentials and streams are not
  * requested by this catalogue client.
  */
+private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
+
 class EinthusanCatalogRepository(
     private val baseUrl: String,
     private val artworkServiceBaseUrl: String = "",
