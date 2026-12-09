@@ -390,7 +390,8 @@ private fun EinthusanTvApp() {
     val artworkRepository = remember {
         EinthusanCatalogRepository(
             baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
-            artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL
+            artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL,
+            searchCache = CatalogSearchCache(context.applicationContext)
         )
     }
     var accountState by remember { mutableStateOf<AccountState>(AccountState.SignedOut) }
