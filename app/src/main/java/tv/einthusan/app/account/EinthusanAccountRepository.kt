@@ -599,7 +599,7 @@ class EinthusanAccountRepository(
      * Mirrors the published Einthusan Stremio resolver: let Einthusan's own page JavaScript
      * populate #download-content, then read the resulting short-lived media URL.
      */
-    private suspend fun extractDownloadUrlInWebView(pageUrl: String): BrowserExtraction =
+    private suspend fun extractDownloadUrlInWebView(pageUrl: String, quality: PlaybackRequest.Quality): BrowserExtraction =
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { continuation ->
                 val handler = Handler(Looper.getMainLooper())
@@ -629,6 +629,15 @@ class EinthusanAccountRepository(
                               var body = (document.body && document.body.innerText) || '';
                               if (/Go Premium/i.test(body)) return JSON.stringify({error:'PREMIUM'});
                               if (/SERVERS ARE ALMOST AT CAPACITY/i.test(body)) return JSON.stringify({error:'BUSY'});
+                              if ('${quality.name}' === 'FOUR_K') {
+                                if (!window.__etvTrue4kRequested) {
+                                  var qualityButton = document.querySelector('#quality_true4k');
+                                  if (!qualityButton) return JSON.stringify({error:'QUALITY_UNAVAILABLE'});
+                                  qualityButton.click();
+                                  window.__etvTrue4kRequested = true;
+                                  return JSON.stringify({waiting:true});
+                                }
+                              }
                               var button = document.querySelector('#download-content');
                               var href = button ? (button.href || button.getAttribute('href') || '') : '';
                               return JSON.stringify({href: href});
@@ -764,19 +773,25 @@ class EinthusanAccountRepository(
 
                 // Primary resolver: execute Einthusan's page scripts in Android WebView and
                 // read the same #download-content URL used by the published Stremio addon.
-                val browserResult = extractDownloadUrlInWebView(browserPageUrl)
+                val browserResult = extractDownloadUrlInWebView(browserPageUrl, quality)
                 when (browserResult.error) {
                     "PREMIUM" -> return@withContext PlaybackResult.Unavailable("This title or quality requires an eligible Einthusan Premium account.")
                     "BUSY" -> return@withContext PlaybackResult.Unavailable("Einthusan servers are busy. Please try again shortly.")
+                    "QUALITY_UNAVAILABLE" -> return@withContext PlaybackResult.Unavailable("Einthusan does not offer the selected true 4K stream for this title.")
                 }
                 browserResult.url?.let { rawUrl ->
                     val mediaUrl = if (rawUrl.startsWith("/")) "$baseUrl$rawUrl" else rawUrl
                     if (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://")) {
                         val cdnUrl = toEinthusanCdnUrl(mediaUrl)
                         val isUhd = Regex("/B[^/]+\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(cdnUrl)
+                        val sourceLabel = when (quality) {
+                            PlaybackRequest.Quality.FOUR_K -> "4K"
+                            PlaybackRequest.Quality.UHD -> "UHD"
+                            else -> if (isUhd) "UHD" else "HD"
+                        }
                         return@withContext PlaybackResult.Ready(listOf(PlaybackSource(
                             url = cdnUrl,
-                            label = if (isUhd) "UHD" else "HD",
+                            label = sourceLabel,
                             mimeType = "video/mp4",
                             headers = mapOf(
                                 "Referer" to browserPageUrl,
@@ -797,6 +812,7 @@ class EinthusanAccountRepository(
                     return@withContext PlaybackResult.Unavailable("Einthusan servers are busy. Please try again shortly.")
                 }
                 if (quality == PlaybackRequest.Quality.UHD) watchPath += "&uhd=true"
+                if (quality == PlaybackRequest.Quality.FOUR_K) return@withContext PlaybackResult.Unavailable("Einthusan true 4K selection did not return a direct stream link.")
                 val page = if (quality == PlaybackRequest.Quality.UHD) request("GET", watchPath, referer) else watchHtml
                 if (page.contains("Go Premium", true)) {
                     return@withContext PlaybackResult.Unavailable("UHD playback requires an eligible Einthusan Premium account.")
