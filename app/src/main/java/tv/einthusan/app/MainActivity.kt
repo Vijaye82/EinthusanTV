@@ -1956,8 +1956,8 @@ private fun SearchPage(
                                     .background(Color(0xFF202326))
                                     // A clear grey focus ring, matching the Settings navigation cue.
                                     .border(
-                                        if (optionFocused) 5.dp else 1.dp,
-                                        if (optionFocused) Color(0xFFE5E9EE) else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) 7.dp else 1.dp,
+                                        if (optionFocused) Color.White else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
@@ -1977,8 +1977,10 @@ private fun SearchPage(
                                             onAlphabetical(false)
                                         }
                                     }
-                                    .onFocusChanged { optionFocused = it.isFocused }
-                                    .focusable(),
+                                    // clickable() already creates the focus target. Observe that target
+                                    // directly; an extra focusable() here created a second target and
+                                    // could leave the visible tile outline permanently unfocused.
+                                    .onFocusChanged { optionFocused = it.isFocused },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
