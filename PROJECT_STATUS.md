@@ -766,3 +766,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Increased the focused tile border to a clearly visible 3 dp light grey (`#B8C0CA`), retaining the normal blue/charcoal tile fill and existing red option icon/text accents. No red tile fill.
 - Code commit: `2dbda164d6c73e0d39b52ffe86e5c5fb77c6858e` on `feature/live-artwork-service`.
 - Build verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Update screen remote Up navigation
+
+- Fixed the Settings > App update focus path when an update is available: pressing Up while Download and install is focused now moves focus to Check for updates. Pressing Up again from Check for updates is left to the existing Settings navigation, which returns to the primary Home navigation as intended.
+- Added a narrowly scoped Up-key handler to the update action button; other directions and button actions remain unchanged.
+- Code commit: `734b59e20f9ab6d6b78accb7e94043c52bfca5a3` on `feature/live-artwork-service`.
+- Build verification pending. App updater download/install implementation itself was not changed; only remote focus navigation was adjusted. No merge to `main`.
