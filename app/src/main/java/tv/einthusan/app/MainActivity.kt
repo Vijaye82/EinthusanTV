@@ -3343,13 +3343,13 @@ private fun SettingsPage(
                         HealthMetric("FAILED PAGES", pagesFailed.toString(), Modifier.weight(1f))
                     }
                     if (scanning) {
-                        Text("Scanning $currentLanguage ($languageIndex of $languageCount languages)", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Scanning $currentLanguage • Board $languageIndex of $languageCount", color = Color(0xFFFFD54F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         LinearProgressIndicator(
-                            progress = { if (pagesTotal > 0) pagesCompleted.toFloat() / pagesTotal.toFloat() else 0f },
+                            progress = { if (languageCount > 0) languageIndex.toFloat() / languageCount.toFloat() else 0f },
                             modifier = Modifier.fillMaxWidth(),
                             color = Color(0xFFE50914)
                         )
-                        Text("Pages checked: $pagesCompleted • Unique movies: $moviesDiscovered • Failed: $pagesFailed", color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                        Text("Pages checked: $pagesCompleted • Unique movies: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 10.sp, maxLines = 1)
                     } else if (lastScan.isNotBlank()) {
                         Text("Last scan: $lastScan • " + if (scanComplete) "All language pages completed" else "Incomplete — some pages failed", color = TextMuted, fontSize = 11.sp)
                     } else {
