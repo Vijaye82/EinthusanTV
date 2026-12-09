@@ -107,6 +107,8 @@ import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
 import tv.einthusan.app.catalog.DiscoveryPerson
+import tv.einthusan.app.catalog.CatalogueAuditProgress
+import tv.einthusan.app.catalog.CatalogueAuditResult
 import tv.einthusan.app.account.AccountState
 import tv.einthusan.app.account.SignInRequest
 import tv.einthusan.app.account.EinthusanAccountRepository
@@ -1406,6 +1408,7 @@ private fun EinthusanTvApp() {
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
                             catalogueMovies = catalogueMovies,
+                            onRunCatalogueAudit = { progress -> artworkRepository.auditWebsiteCatalogue(progress) },
                             languages = languages,
                             selectedLanguage = language,
                             onLanguageChange = {
@@ -3080,6 +3083,7 @@ private fun HealthMetric(label: String, value: String, modifier: Modifier = Modi
 private fun SettingsPage(
     versionName: String,
     catalogueMovies: List<CatalogMovie>,
+    onRunCatalogueAudit: suspend (suspend (CatalogueAuditProgress) -> Unit) -> CatalogueAuditResult,
     languages: List<String>,
     selectedLanguage: String,
     onLanguageChange: (String) -> Unit,
@@ -3293,87 +3297,121 @@ private fun SettingsPage(
                     val healthScope = rememberCoroutineScope()
                     val preferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
                     var scanning by remember { mutableStateOf(false) }
-                    var total by remember { mutableIntStateOf(preferences.getInt("catalogue_health_last_total", 0)) }
-                    var scanned by remember { mutableIntStateOf(total) }
+                    var currentLanguage by remember { mutableStateOf(preferences.getString("catalogue_health_language", "") ?: "") }
+                    var languageIndex by remember { mutableIntStateOf(preferences.getInt("catalogue_health_language_index", 0)) }
+                    var languageCount by remember { mutableIntStateOf(8) }
+                    var pagesCompleted by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_completed", 0)) }
+                    var pagesTotal by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_total", 0)) }
+                    var pagesFailed by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_failed", 0)) }
+                    var moviesDiscovered by remember { mutableIntStateOf(preferences.getInt("catalogue_health_movies", 0)) }
                     var missingPosters by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_posters", 0)) }
                     var missingYears by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_years", 0)) }
                     var missingTrailers by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_trailers", 0)) }
-                    var lastScan by remember { mutableStateOf(preferences.getString("catalogue_health_last_scan", "") ?: "") }
+                    var missingQuality by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_quality", 0)) }
                     var posterTitles by remember { mutableStateOf(emptyList<String>()) }
                     var yearTitles by remember { mutableStateOf(emptyList<String>()) }
                     var trailerTitles by remember { mutableStateOf(emptyList<String>()) }
-                    val scanProgress = if (total > 0) scanned.toFloat() / total.toFloat() else 0f
+                    var qualityTitles by remember { mutableStateOf(emptyList<String>()) }
+                    var lastScan by remember { mutableStateOf(preferences.getString("catalogue_health_last_scan", "") ?: "") }
+                    val scanComplete = preferences.getBoolean("catalogue_health_complete", false)
 
                     Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Audit the catalogue snapshot currently loaded on this device. This is read-only: it does not download artwork or change movie records.",
-                        color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
-                    )
+                    Text("Website-wide audit across all supported languages and published catalogue pages. Failed pages are reported separately.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HealthMetric("CATALOGUE", catalogueMovies.size.toString(), Modifier.weight(1f))
+                        HealthMetric("MOVIES FOUND", moviesDiscovered.toString(), Modifier.weight(1f))
                         HealthMetric("NO POSTER", missingPosters.toString(), Modifier.weight(1f))
                         HealthMetric("NO YEAR", missingYears.toString(), Modifier.weight(1f))
                         HealthMetric("NO TRAILER", missingTrailers.toString(), Modifier.weight(1f))
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HealthMetric("NO QUALITY", missingQuality.toString(), Modifier.weight(1f))
+                        HealthMetric("PAGES CHECKED", pagesCompleted.toString(), Modifier.weight(1f))
+                        HealthMetric("PAGES FAILED", pagesFailed.toString(), Modifier.weight(1f))
+                    }
                     if (scanning) {
-                        LinearProgressIndicator(progress = { scanProgress }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE50914))
-                        Text("Auditing $scanned of $total entries…", color = TextMuted, fontSize = 11.sp)
+                        Text("Scanning $currentLanguage ($languageIndex of $languageCount languages)", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Pages checked: $pagesCompleted • Unique movies found: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 11.sp)
                     } else if (lastScan.isNotBlank()) {
-                        Text("Last completed scan: $lastScan • $scanned / $total checked", color = TextMuted, fontSize = 11.sp)
+                        Text("Last scan: $lastScan • " + if (scanComplete) "All language pages completed" else "Incomplete — some pages failed", color = TextMuted, fontSize = 11.sp)
                     } else {
-                        Text("No scan completed on this device yet.", color = TextMuted, fontSize = 11.sp)
+                        Text("No website-wide scan has been completed yet.", color = TextMuted, fontSize = 11.sp)
                     }
                     if (!scanning) {
                         PrimaryButton(
-                            "Scan catalogue",
+                            "Scan full website catalogue",
                             onClick = {
                                 scanning = true
-                                scanned = 0
-                                total = catalogueMovies.size
-                                posterTitles = emptyList()
-                                yearTitles = emptyList()
-                                trailerTitles = emptyList()
+                                currentLanguage = "Starting…"
+                                languageIndex = 0
+                                pagesCompleted = 0
+                                pagesTotal = 0
+                                pagesFailed = 0
+                                moviesDiscovered = 0
+                                preferences.edit().putBoolean("catalogue_health_complete", false).apply()
                                 healthScope.launch {
-                                    val noPoster = mutableListOf<String>()
-                                    val noYear = mutableListOf<String>()
-                                    val noTrailer = mutableListOf<String>()
-                                    catalogueMovies.forEach { movie ->
-                                        if (movie.posterUrl.isNullOrBlank()) noPoster += movie.title
-                                        if (movie.year.isBlank() || movie.year == "—" || movie.year == "0") noYear += movie.title
-                                        if (movie.trailerId.isNullOrBlank()) noTrailer += movie.title
-                                        scanned++
-                                        kotlinx.coroutines.yield()
+                                    try {
+                                        val result = onRunCatalogueAudit { update ->
+                                            currentLanguage = update.language.replaceFirstChar { it.uppercase() }
+                                            languageIndex = update.languageIndex
+                                            languageCount = update.languageCount
+                                            pagesCompleted = update.pagesCompleted
+                                            pagesTotal = update.pagesTotal
+                                            pagesFailed = update.pagesFailed
+                                            moviesDiscovered = update.moviesDiscovered
+                                            preferences.edit()
+                                                .putString("catalogue_health_language", currentLanguage)
+                                                .putInt("catalogue_health_language_index", languageIndex)
+                                                .putInt("catalogue_health_pages_completed", pagesCompleted)
+                                                .putInt("catalogue_health_pages_total", pagesTotal)
+                                                .putInt("catalogue_health_pages_failed", pagesFailed)
+                                                .putInt("catalogue_health_movies", moviesDiscovered)
+                                                .apply()
+                                        }
+                                        moviesDiscovered = result.moviesDiscovered
+                                        pagesCompleted = result.pagesChecked
+                                        pagesFailed = result.pagesFailed
+                                        missingPosters = result.missingPosters.size
+                                        missingYears = result.missingYears.size
+                                        missingTrailers = result.missingTrailers.size
+                                        missingQuality = result.missingQuality.size
+                                        posterTitles = result.missingPosters
+                                        yearTitles = result.missingYears
+                                        trailerTitles = result.missingTrailers
+                                        qualityTitles = result.missingQuality
+                                        lastScan = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+                                        preferences.edit()
+                                            .putString("catalogue_health_last_scan", lastScan)
+                                            .putInt("catalogue_health_pages_completed", pagesCompleted)
+                                            .putInt("catalogue_health_pages_failed", pagesFailed)
+                                            .putInt("catalogue_health_movies", moviesDiscovered)
+                                            .putInt("catalogue_health_missing_posters", missingPosters)
+                                            .putInt("catalogue_health_missing_years", missingYears)
+                                            .putInt("catalogue_health_missing_trailers", missingTrailers)
+                                            .putInt("catalogue_health_missing_quality", missingQuality)
+                                            .putBoolean("catalogue_health_complete", pagesFailed == 0)
+                                            .apply()
+                                    } catch (error: Exception) {
+                                        currentLanguage = "Scan stopped: " + (error.message ?: "network error")
+                                        preferences.edit().putBoolean("catalogue_health_complete", false).apply()
+                                    } finally {
+                                        scanning = false
                                     }
-                                    missingPosters = noPoster.size
-                                    missingYears = noYear.size
-                                    missingTrailers = noTrailer.size
-                                    posterTitles = noPoster
-                                    yearTitles = noYear
-                                    trailerTitles = noTrailer
-                                    lastScan = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
-                                    preferences.edit()
-                                        .putString("catalogue_health_last_scan", lastScan)
-                                        .putInt("catalogue_health_last_total", total)
-                                        .putInt("catalogue_health_missing_posters", missingPosters)
-                                        .putInt("catalogue_health_missing_years", missingYears)
-                                        .putInt("catalogue_health_missing_trailers", missingTrailers)
-                                        .apply()
-                                    scanning = false
                                 }
                             },
                             focusRequester = rightSectionFocus.getValue(selectedSection)
                         )
                     } else {
-                        Text("Scan in progress…", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Please keep the app open while the website audit runs.", color = TextMuted, fontSize = 11.sp)
                     }
-                    if (!scanning && scanned > 0) {
-                        Text("MISSING POSTERS (" + posterTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(posterTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have poster URLs." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
-                        Text("MISSING RELEASE YEARS (" + yearTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(yearTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have release years." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
-                        Text("MISSING TRAILERS (" + trailerTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(trailerTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have trailer links." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
-                        Text("Up to 12 titles are shown in each category. A missing trailer means no trailer URL is currently stored; it does not prove one is unavailable.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    if (!scanning && lastScan.isNotBlank()) {
+                        Text("MISSING POSTERS ($missingPosters)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(posterTitles.take(10).joinToString(" • ").ifBlank { "No missing poster URLs found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text("MISSING RELEASE YEARS ($missingYears)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(yearTitles.take(10).joinToString(" • ").ifBlank { "No missing release years found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text("MISSING TRAILERS ($missingTrailers)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(trailerTitles.take(10).joinToString(" • ").ifBlank { "No missing trailer links found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
+                        Text("MISSING QUALITY MARKERS ($missingQuality)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(qualityTitles.take(10).joinToString(" • ").ifBlank { "No missing quality markers found in the last completed scan." }, color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 "Storage" -> {
