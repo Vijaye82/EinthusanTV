@@ -2563,22 +2563,29 @@ private fun QualityBadge(
     isUhd: Boolean,
     modifier: Modifier = Modifier,
     large: Boolean = false,
-    contentDescription: String = if (isUhd) "UHD" else "HD"
+    contentDescription: String = if (isUhd) "UHD" else "HD",
+    qualityLabel: String? = null
 ) {
-    val badgeColor = if (isUhd) Color(0xFF168FE8) else Color(0xFFFF702E)
+    val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD") }
+        ?: if (isUhd) "UHD" else "HD"
+    val badgeColor = when (badgeText) {
+        "UHD" -> Color(0xFF168FE8)
+        "SD" -> Color(0xFF68758A)
+        else -> Color(0xFFFF702E)
+    }
     Box(
         modifier = modifier
-            .width(if (large) 55.dp else if (isUhd) 42.dp else 30.dp)
+            .width(if (large) 55.dp else if (badgeText == "UHD") 42.dp else 30.dp)
             .clip(RoundedCornerShape(if (large) 9.dp else 5.dp))
             .background(badgeColor),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = if (isUhd) "UHD" else "HD",
+            text = badgeText,
             color = Color.White,
             fontSize = if (large) 25.sp else 11.sp,
             fontWeight = FontWeight.Black,
-            fontStyle = if (isUhd) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic,
+            fontStyle = if (badgeText == "HD") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
             letterSpacing = if (large) (-0.7).sp else (-0.2).sp,
             maxLines = 1
         )
@@ -2591,6 +2598,7 @@ private fun QualityPlayButton(
     isUhd: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
+    qualityLabel: String? = null,
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
@@ -2612,7 +2620,7 @@ private fun QualityPlayButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QualityBadge(isUhd = isUhd, modifier = Modifier.height(30.dp), large = false,
-                contentDescription = contentDescription)
+                contentDescription = contentDescription, qualityLabel = qualityLabel)
             Text("▶  $label", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -2835,10 +2843,10 @@ private fun MovieDetails(
                     when {
                         movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K" ->
                             QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, focusRequester = playFocus)
+                        movie.qualityLabel == "SD" ->
+                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "SD", onClick = { onQualityChange(PlaybackRequest.Quality.SD); onPlay() }, qualityLabel = "SD", focusRequester = playFocus)
                         movie.qualityLabel == "UHD" || uhdAvailable == true ->
                             QualityPlayButton(label = "Play", isUhd = true, contentDescription = "UHD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
-                        movie.qualityLabel == "SD" ->
-                            QualityPlayButton(label = "Play", isUhd = false, contentDescription = "SD", onClick = { onQualityChange(PlaybackRequest.Quality.SD); onPlay() }, focusRequester = playFocus)
                         movie.qualityLabel == "HD" ->
                             QualityPlayButton(label = "Play", isUhd = false, contentDescription = "HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = playFocus)
                         else ->
