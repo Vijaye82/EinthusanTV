@@ -661,6 +661,10 @@ class EinthusanCatalogRepository(
         return WebsitePage(movies, pageCount, expectedCount)
     }
 
+    /** Recover missing release year and poster metadata from the title's own Einthusan watch page. */
+    suspend fun lookupWebsiteMovieMetadata(movie: Movie): Movie? =
+        withContext(Dispatchers.IO) { fetchWebsiteMovieMetadata(movie) }
+
     private fun fetchWebsiteMovieMetadata(movie: Movie): Movie? {
         val movieId = movie.einthusanId ?: return null
         val language = movie.language.lowercase()
