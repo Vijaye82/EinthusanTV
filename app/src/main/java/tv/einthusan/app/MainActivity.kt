@@ -2107,18 +2107,13 @@ private fun SearchPage(
                             var focused by remember(letter) { mutableStateOf(false) }
                             Box(
                                 Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(5.dp))
-                                    // A bright fill makes the currently focused letter obvious from sofa distance.
-                                    // The active filter stays red; focus on another letter turns amber.
-                                    .background(
-                                        when {
-                                            selected -> Color(0xFFE50914)
-                                            focused -> Color(0xFFFFD54F)
-                                            else -> Color(0xFF171B22)
-                                        }
-                                    )
+                                    // Keep the original dark fill and thin outline for idle letters.
+                                    // Focus adds the same neutral grey ring used elsewhere in the TV UI;
+                                    // selection alone uses the red fill, even when focus moves away.
+                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(
                                         if (focused) 3.dp else 1.dp,
-                                        if (focused) Color.White else Color(0xFF8995A5),
+                                        if (focused) Color(0xFFB8C2CC) else Color(0xFF8995A5),
                                         RoundedCornerShape(5.dp)
                                     )
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
@@ -2128,7 +2123,7 @@ private fun SearchPage(
                             ) {
                                 Text(
                                     letter,
-                                    color = if (focused && !selected) Color(0xFF17130A) else Color.White,
+                                    color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
