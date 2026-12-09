@@ -64,51 +64,30 @@ class EinthusanCatalogRepository(
             val searchTerm = query.search?.trim().orEmpty()
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
-            val partialByLanguage = java.util.concurrent.ConcurrentHashMap<String, List<Movie>>()
-            val cachedLanguages = mutableSetOf<String>()
-
             fun cacheKey(language: String) =
                 "website-v2|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             if (isWebsiteQuery) {
-                selectedLanguages.forEach { language ->
-                    val cached = searchCache?.read(cacheKey(language))
-                    if (!cached.isNullOrEmpty()) {
-                        partialByLanguage[language] = cached
-                        cachedLanguages += language
-                    }
-                }
-                if (partialByLanguage.isNotEmpty()) {
-                    val cachedMovies = filterAndSort(partialByLanguage.values.flatten().distinctBy { it.id }, query)
+                val cachedMovies = selectedLanguages.flatMap { language ->
+                    searchCache?.read(cacheKey(language)).orEmpty()
+                }.distinctBy { it.id }
+                if (cachedMovies.isNotEmpty()) {
+                    // Display only a previously completed collection while refreshing.
+                    // Never stream page-by-page counts that can look like a final result.
+                    val cachedSnapshot = filterAndSort(cachedMovies, query).toSnapshot()
                     kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        onPartialResults(cachedMovies.toSnapshot())
+                        onPartialResults(cachedSnapshot)
                     }
-                    Log.i("EinthusanCatalog", "SEARCH cache hit languages=${cachedLanguages.size} movies=${cachedMovies.size}")
-                }
-            }
-
-            suspend fun publishPartial(language: String, movies: List<Movie>) {
-                partialByLanguage[language] = movies
-                // Keep a previously completed local collection on screen while its
-                // background refresh runs. Never replace 61 verified items with a
-                // six-item first-page snapshot during navigation.
-                if (language in cachedLanguages) return
-                val combined = partialByLanguage.values.flatten().distinctBy { it.id }
-                val filtered = filterAndSort(combined, query)
-                kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    onPartialResults(filtered.toSnapshot())
+                    Log.i("EinthusanCatalog", "SEARCH cache hit movies=${cachedMovies.size}")
                 }
             }
 
             val movies = coroutineScope {
                 selectedLanguages.map { language ->
                     async(Dispatchers.IO) {
-                        val fetched = if (isWebsiteQuery) {
-                            requestWebsiteResults(language, searchTerm, alphabet) { partial ->
-                                publishPartial(language, partial)
-                            }.also { complete ->
+                        if (isWebsiteQuery) {
+                            requestWebsiteResults(language, searchTerm, alphabet).also { complete ->
                                 // Only complete, count-verified collections are persisted.
                                 searchCache?.write(cacheKey(language), complete)
                             }
@@ -116,8 +95,6 @@ class EinthusanCatalogRepository(
                             requestAllMetas("/$language/catalog/movie/$language.json")
                                 .mapNotNull { it.toMovie(language) }
                         }
-                        if (isWebsiteQuery) partialByLanguage[language] = fetched
-                        fetched
                     }
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
@@ -158,8 +135,7 @@ class EinthusanCatalogRepository(
     private suspend fun requestWebsiteResults(
         language: String,
         searchTerm: String,
-        alphabet: String?,
-        onPartialResults: suspend (List<Movie>) -> Unit
+        alphabet: String?
     ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
         val firstQuery = buildList {
@@ -180,7 +156,6 @@ class EinthusanCatalogRepository(
         Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount expectedCount=$expectedCount firstPageMovies=${firstPage.movies.size}")
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
-        onPartialResults(found.values.toList())
 
         // The old implementation fetched up to 60 pages one after another. Fetch a small,
         // bounded number concurrently and publish each completed page so the TV can render
@@ -233,7 +208,6 @@ class EinthusanCatalogRepository(
                         missingPages += pageNumber
                     } else {
                         pageResult.movies.forEach { found.putIfAbsent(it.id, it) }
-                        onPartialResults(found.values.toList())
                     }
                 }
                 jobs.joinAll()
@@ -267,7 +241,6 @@ class EinthusanCatalogRepository(
                 )
                 Log.i("EinthusanCatalog", "SEARCH fallback page=$pageNumber recoveredMovies=${loadedPage.movies.size}")
                 loadedPage.movies.forEach { found.putIfAbsent(it.id, it) }
-                onPartialResults(found.values.toList())
             }
         }
         if (expectedCount != null && found.size != expectedCount) {
