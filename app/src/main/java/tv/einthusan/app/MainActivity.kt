@@ -1985,8 +1985,7 @@ private fun SearchPage(
                                             onQuery("")
                                             onAlphabetical(false)
                                         }
-                                    }
-                                    ,
+                                    },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
