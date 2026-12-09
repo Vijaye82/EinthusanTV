@@ -1105,17 +1105,17 @@ private fun EinthusanTvApp() {
                                     onPlay = { returnFocusKey = null; selectedPlaybackQuality = PlaybackRequest.Quality.AUTO; selectedMovie = featuredMovie; playerOpen = true },
                                     onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
-                                        if (!movie.trailerId.isNullOrBlank()) {
-                                            TrailerDiagnostics.record(context, "LOOKUP cached trailer ID present title=${movie.title} id=${movie.trailerId}")
-                                            movie.trailerId
-                                        } else {
-                                            val websiteTrailer = movie.einthusanId?.let { id ->
-                                                artworkRepository.lookupWebsiteTrailer(id, movie.language)
-                                            }
-                                            websiteTrailer ?: artworkRepository.lookupTrailer(
+                                        // Check the movie's own Einthusan page first; a cached
+                                        // feed trailer may be absent or stale even when the
+                                        // publisher has since added a trailer.
+                                        val websiteTrailer = movie.einthusanId?.let { id ->
+                                            artworkRepository.lookupWebsiteTrailer(id, movie.language)
+                                        }
+                                        websiteTrailer
+                                            ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                            ?: artworkRepository.lookupTrailer(
                                                 movie.id, movie.title, movie.year, movie.language
                                             ) { message -> TrailerDiagnostics.record(context, message) }
-                                        }
                                     },
                                     onWatchTrailer = { trailerId ->
                                         runCatching {
