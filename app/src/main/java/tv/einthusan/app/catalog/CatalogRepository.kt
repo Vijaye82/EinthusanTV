@@ -173,7 +173,20 @@ class EinthusanCatalogRepository(
         if (first.expectedCount != null && found.size != first.expectedCount) {
             throw IllegalStateException("Incomplete Einthusan browse index for $language: expected ${first.expectedCount}, extracted ${found.size}; not caching partial data.")
         }
-        val complete = found.values.toList()
+        // The index is a compact lookup, not a second copy of the full search catalogue.
+        // Keep only identity and the three website metadata fields needed by every screen.
+        val complete = found.values.map { movie ->
+            Movie(
+                id = movie.id,
+                title = movie.title,
+                einthusanId = movie.einthusanId,
+                language = movie.language,
+                year = movie.year,
+                qualityLabel = movie.qualityLabel,
+                isDubbed = movie.isDubbed,
+                hasSubtitles = movie.hasSubtitles
+            )
+        }
         if (complete.isNotEmpty()) searchCache?.write(key, complete)
         Log.i("EinthusanCatalog", "BROWSE_INDEX refreshed language=$language pages=${first.pageCount} movies=${complete.size}")
         return found
