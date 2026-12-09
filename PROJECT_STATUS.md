@@ -799,3 +799,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Increased the focused discovery tile outline to 5 dp in a much brighter grey-white (`#E5E9EE`), increased focus scale to 1.055x and shadow elevation to 28f. Unfocused tiles retain the subtle 1 dp border and existing blue/charcoal styling and pink icons.
 - Code commit: `f84f7c9c51435de4a0329093bd6bf805be6ac391` on `feature/live-artwork-service`.
 - Build verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Replace broken update-screen key event handler
+
+- Build #768 was built from the earlier 4K-parser commit before the remote-navigation correction was in its source, and failed on the old invalid Compose `event.type/key` references.
+- Build #769 tested the attempted native-key-event correction and failed because this Compose version does not expose the imported `nativeKeyEvent` extension.
+- Removed the key-event listener entirely. The Download and install button now declares an explicit Compose focus-property Up target pointing to the Check for updates button. This uses Compose's focus system directly rather than manually interpreting remote key events.
+- Code commit: `48c1e07b65e33fd7c2dda29fe25ca0dc4a59d9b6` on `feature/live-artwork-service`.
+- Build verification pending. Update download/install logic unchanged; no updater backend changes and no merge to `main`.
