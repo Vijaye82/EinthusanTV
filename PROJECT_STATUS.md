@@ -598,3 +598,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated the non-table parser to match the label within its own `ul.table > li` item and read the last paragraph in that same item (the bottom value), before using the generic sibling fallback.
 - Change committed on `feature/live-artwork-service` as `2fdbc523`; build verification pending. Build #733 passed after the earlier CircleShape import fix.
 - No updater changes; no merge to main.
+
+
+## UHD / 4K shelf badge follow-up — 9 December 2026
+- User reports Continue Watching cards still show a blue `UHD` text badge rather than the intended `4K` icon.
+- `QualityIndicator` already supported `4K_ICON`, but shelf cards passed the availability label `UHD` directly. Updated the indicator so `UHD` also renders the purple 4K icon; the separate HD badge remains unchanged.
+- Commit: `727398a` on `feature/live-artwork-service`; build verification pending. The preceding account parser change is commit `2fdbc52`, with build #734 still running at last check.
+- No updater changes; no merge to main.
