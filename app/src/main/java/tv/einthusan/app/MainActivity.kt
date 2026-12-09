@@ -1858,10 +1858,16 @@ private fun SearchPage(
                             Column(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
                                     .then(if (option == "Alphabet") Modifier.focusRequester(alphabetOptionFocusRequester) else Modifier)
+                                    .graphicsLayer {
+                                        val focusScale = if (optionFocused) 1.035f else 1f
+                                        scaleX = focusScale
+                                        scaleY = focusScale
+                                        shadowElevation = if (optionFocused) 14f else 0f
+                                    }
                                     .background(if (optionFocused) Color(0xFFE50914) else Color(0xFF202326))
                                     .border(
                                         if (optionFocused) 3.dp else 1.dp,
-                                        if (optionFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) Color.White else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable { onSelectedOption(option); if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
