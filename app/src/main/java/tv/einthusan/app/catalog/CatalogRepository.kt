@@ -89,23 +89,12 @@ class EinthusanCatalogRepository(
                 if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
             }
 
-            // Read the first Home tranche from each film's watch page too: this is
-            // where Einthusan exposes #quality_true4k, even when the browse board omits it.
-            val enrichedHomeMovies = coroutineScope {
-                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-                val candidates = homeMoviesWithWebsiteQuality.take(40)
-                val enriched = candidates.map { movie ->
-                    async(Dispatchers.IO) {
-                        semaphore.withPermit {
-                            runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull() ?: movie
-                        }
-                    }
-                }.awaitAll()
-                enriched + homeMoviesWithWebsiteQuality.drop(candidates.size)
-            }
-            if (enrichedHomeMovies.isEmpty()) CatalogResult.Failure(
+            // Home quality is sourced only from the browse-card metadata joined by
+            // Einthusan ID above. Do not supplement it with watch-page guesses: the
+            // browse card is the same source users compare on the Einthusan website.
+            if (homeMoviesWithWebsiteQuality.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(enrichedHomeMovies.toSnapshot())
+            ) else CatalogResult.Success(homeMoviesWithWebsiteQuality.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
