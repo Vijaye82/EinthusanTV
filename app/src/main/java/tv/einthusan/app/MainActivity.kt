@@ -3134,7 +3134,9 @@ private fun SettingsPage(
                     Modifier.fillMaxWidth().weight(1f).heightIn(min = 32.dp)
                         .focusRequester(menuFocus.getValue(item))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (!isHome && selectedSection == item && focused) Color(0xFFE50914) else SurfaceRaised)
+                        // Keep the settings menu calm: focus is shown by the outline,
+                        // not a solid red fill. The active section uses the same surface.
+                        .background(SurfaceRaised)
                         .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
                         .onFocusChanged {
                             focused = it.isFocused
