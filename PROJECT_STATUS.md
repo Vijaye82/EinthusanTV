@@ -1,3 +1,15 @@
+## Movies discovery layout and TV remote focus — 9 December 2026
+- Top-navigation Movies now opens the Search Einthusan discovery tile screen shown in the user's TV photo.
+- The previous Explore Movies catalogue/filter screen is now opened by the bottom-right Search tile, with a magnifying-glass glyph and focus highlight.
+- Removed the Back to Movies button from the discovery screen. The existing A–Z, Year, Cast, Popularity, Rating, Director and Composer destinations remain in place.
+- Updated discovery-person loading to follow the new Movies landing page. Website-backed catalogue search and the app updater were not changed.
+- Source commits: `73de3c952017d1dca649f502344bd40135ccde5c` and `5a554bd88938b69bad412eb13f8c62ddeb270bf1`. Android build and Fire TV remote validation pending.
+
+## Settings and manual-update remote focus corrections — 9 December 2026
+- Settings now requests focus on the Account row when opened from the top navigation.
+- The manual Check for updates button remains enabled during its request so Compose does not drop focus when its label changes to Checking; duplicate activation is ignored.
+- Source commits: `7d782c5415df687d7b969af61aa1d4b37f82829e` and `c047553d850697102d783b6303e4071aa03bc83e`. Build #699 passed; build #700 pending at last check. Physical TV validation pending.
+
 ## Search responsiveness, cancellation and poster parsing — 7 December 2026
 - Search now publishes the first website page as soon as it is parsed, then adds later pages as they complete. Remaining pages are fetched with a bounded four-request concurrency limit instead of a 60-page serial walk.
 - Switching letters cancels the previous Compose search. Cancellation is rethrown rather than being converted into a normal empty/failure result, preventing an older search from overwriting the newer letter or clearing its loading indicator.
