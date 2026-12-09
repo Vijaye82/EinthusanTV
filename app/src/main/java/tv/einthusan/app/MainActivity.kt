@@ -660,7 +660,7 @@ private fun EinthusanTvApp() {
                             // existing metadata, and remove titles no longer listed.
                             catalogueMovies = freshMovies
                             persistHomeCatalogueCache(context, freshMovies)
-                            catalogStatus = "\${freshMovies.size} movies loaded"
+                            catalogStatus = "${freshMovies.size} movies loaded"
                             return
                         }
                         if (catalogueMovies.isEmpty()) {
