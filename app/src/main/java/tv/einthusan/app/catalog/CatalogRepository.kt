@@ -42,14 +42,42 @@ class EinthusanCatalogRepository(
             val movies = coroutineScope {
                 languages.map { language ->
                     async(Dispatchers.IO) {
-                        requestMetas("/$language/catalog/movie/${language}_board.json")
+                        requestMetas("/\$language/catalog/movie/\${language}_board.json")
                             .mapNotNull { it.toMovie(language) }
                     }
                 }.awaitAll().flatten()
             }.distinctBy { it.id }.take(500)
-            if (movies.isEmpty()) CatalogResult.Failure(
+
+            // The Stremio Home feed does not include Einthusan's original quality
+            // badge. Read the first page of the public browse catalogue per language
+            // and join its per-title quality marker onto Home cards by Einthusan ID.
+            // This is separate from UHD stream availability: an available UHD stream
+            // must never be used to claim that the website badge itself says UHD.
+            val websiteQualityById = coroutineScope {
+                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+                languages.map { language ->
+                    async(Dispatchers.IO) {
+                        runCatching {
+                            semaphore.withPermit {
+                                val query = "lang=\${URLEncoder.encode(language, "UTF-8")}"
+                                fetchWebsitePage("https://einthusan.tv/movie/results/", query, 1, language)
+                                    .movies.mapNotNull { movie ->
+                                        movie.einthusanId?.takeIf { !movie.qualityLabel.isNullOrBlank() }
+                                            ?.let { it to movie.qualityLabel!! }
+                                    }
+                            }
+                        }.getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten().toMap()
+            }
+            val homeMoviesWithWebsiteQuality = movies.map { movie ->
+                val websiteQuality = movie.einthusanId?.let(websiteQualityById::get)
+                if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
+            }
+
+            if (homeMoviesWithWebsiteQuality.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(movies.toSnapshot())
+            ) else CatalogResult.Success(homeMoviesWithWebsiteQuality.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
