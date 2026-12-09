@@ -613,3 +613,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Top navigation handler now clears `searchSelectedOption` and resets alphabet pagination whenever MOVIES is selected, including when already on MOVIES.
 - Commit: `ace5ecc` on `feature/live-artwork-service`; build verification pending. User reports build #735 passed for the preceding 4K badge change.
 - No updater changes; no merge to main.
+
+
+## Distinguish UHD text badge from 4K icon — 9 December 2026
+- User tested build #735 and confirmed the purple 4K artwork appears, but noticed every movie previously marked UHD was also converted to 4K.
+- Root cause: `QualityIndicator` rendered both `UHD` and `4K_ICON` using the 4K icon. The catalogue parser already distinguishes dedicated 4K artwork badges (`4K_ICON`) from text-based UHD/HD/SD labels.
+- Corrected: only explicit `4K_ICON` metadata renders the purple 4K icon; `UHD` remains the blue UHD badge; HD remains orange.
+- Commit: `9f6914a` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
