@@ -758,3 +758,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - The exact Einthusan 4K marker is kept distinct from the app's UHD playback-availability check. When a title has the 4K marker, the boolean UHD probe is not used to incorrectly relabel that title as UHD; the card shows 4K and HD. Confirmed UHD titles without the 4K marker show UHD and HD. SD is shown when the source metadata explicitly identifies SD.
 - Code commits: `57c51bea4de57807a936b3bc28b175e20f301065`, follow-up `1a6e589fd1b450c604dbde14364f2fcd2a23f433` on `feature/live-artwork-service`.
 - Build verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Make discovery-option focus ring more visible
+
+- User supplied a TV photo showing the Movies discovery tiles; the grey focus outline was not sufficiently visible in normal viewing.
+- Increased the focused tile border to a clearly visible 3 dp light grey (`#B8C0CA`), retaining the normal blue/charcoal tile fill and existing red option icon/text accents. No red tile fill.
+- Code commit: `2dbda164d6c73e0d39b52ffe86e5c5fb77c6858e` on `feature/live-artwork-service`.
+- Build verification pending. No updater changes; no merge to `main`.
