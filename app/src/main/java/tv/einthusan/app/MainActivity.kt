@@ -641,24 +641,38 @@ private fun EinthusanTvApp() {
         accountState = accountRepository.currentState()
 
         suspend fun refreshCatalogue() {
-            when (val result = artworkRepository.loadHome()) {
-                is CatalogResult.Success -> {
-                    val freshMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                        CatalogMovie(
-                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
-                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                            einthusanId = movie.einthusanId,
-                            posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
-                        )
+            // Retry short-lived upstream failures instead of leaving a sparse Home
+            // shelf on screen until the next scheduled refresh.
+            repeat(3) { attempt ->
+                when (val result = artworkRepository.loadHome()) {
+                    is CatalogResult.Success -> {
+                        val freshMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                            CatalogMovie(
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                                einthusanId = movie.einthusanId,
+                                posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
+                            )
+                        }
+                        if (freshMovies.size >= 20) {
+                            // Prefer fresh metadata, but retain cached titles omitted by a
+                            // temporarily incomplete upstream response.
+                            val combinedMovies = (freshMovies + catalogueMovies).distinctBy { it.id }.take(500)
+                            catalogueMovies = combinedMovies
+                            persistHomeCatalogueCache(context, combinedMovies)
+                            catalogStatus = "${freshMovies.size} movies loaded"
+                            return
+                        }
+                        if (catalogueMovies.isEmpty()) {
+                            catalogStatus = "The catalogue is still loading. Retrying…"
+                        }
                     }
-                    catalogueMovies = freshMovies
-                    persistHomeCatalogueCache(context, freshMovies)
-                    catalogStatus = "${freshMovies.size} movies loaded"
+                    is CatalogResult.Failure -> {
+                        if (catalogueMovies.isEmpty()) catalogStatus = result.message
+                    }
                 }
-                is CatalogResult.Failure -> {
-                    if (catalogueMovies.isEmpty()) catalogStatus = result.message
-                }
+                if (attempt < 2) delay(2500L * (attempt + 1))
             }
         }
 
