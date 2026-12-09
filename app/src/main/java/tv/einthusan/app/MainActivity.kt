@@ -1954,9 +1954,10 @@ private fun SearchPage(
                                         shadowElevation = if (optionFocused) 14f else 0f
                                     }
                                     .background(Color(0xFF202326))
+                                    // A clear grey focus ring, matching the Settings navigation cue.
                                     .border(
-                                        if (optionFocused) 2.dp else 1.dp,
-                                        if (optionFocused) Color(0xFF9AA3AD) else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) 3.dp else 1.dp,
+                                        if (optionFocused) Color(0xFFB8C0CA) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
