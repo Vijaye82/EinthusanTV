@@ -676,7 +676,7 @@ private fun EinthusanTvApp() {
             delay(450)
             searchLoading = true
             searchStatus = "Searching the Einthusan catalogue…"
-            remoteSearchMovies = emptyList()
+            // Keep the previous complete results visible during a cached page refresh.
             try {
                 val result = artworkRepository.search(
                     CatalogQuery(
@@ -1902,69 +1902,42 @@ private fun SearchPage(
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ChoiceChip("‹  Back", true, { onSelectedOption(null) })
-                Spacer(Modifier.width(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(selectedOption!!, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 11.sp)
+            if (selectedOption == "Alphabet") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Alphabet", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse $selectedLanguage movies by letter", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { letter ->
+                            val selected = query.equals(letter, true)
+                            var focused by remember(letter) { mutableStateOf(false) }
+                            Box(
+                                Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
+                                    .border(if (focused) 2.dp else if (selected) 1.5.dp else 1.dp,
+                                        if (focused) Color.White else if (selected) Color(0xFFFF6972) else Color.White.copy(alpha = 0.16f),
+                                        RoundedCornerShape(5.dp))
+                                    .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
+                                    .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
+                                    .onFocusChanged { focused = it.isFocused }.focusable(),
+                                contentAlignment = Alignment.Center
+                            ) { Text(letter, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ChoiceChip("‹  Back", true, { onSelectedOption(null) })
+                    Spacer(Modifier.width(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(selectedOption!!, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 11.sp)
+                    }
                 }
             }
             when (selectedOption) {
                 "Alphabet" -> {
-                    Text("Choose a starting letter", color = TextMuted, fontSize = 12.sp)
-                    val alphabetChoices = ('A'..'Z').map { it.toString() }
-                    val firstAlphabetRow = alphabetChoices.take(13)
-                    val secondAlphabetRow = alphabetChoices.drop(13)
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            val numericalSelected = query == "#"
-                            var numericalFocused by remember { mutableStateOf(false) }
-                            Box(
-                                Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                    .background(if (numericalFocused) Color(0xFFE50914) else if (numericalSelected) Color(0xFF741A25) else Color(0xFF202326))
-                                    .border(if (numericalFocused) 3.dp else 1.dp, if (numericalFocused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
-                                    .focusRequester(numericalFocusRequester)
-                                    .clickable { onAlphabetPage(0); onQuery("#"); onAlphabetical(true) }
-                                    .onFocusChanged { numericalFocused = it.isFocused }.focusable(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("Numbers#", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                            firstAlphabetRow.forEach { letter ->
-                                val selected = query.equals(letter, true)
-                                var focused by remember(letter) { mutableStateOf(false) }
-                                Box(
-                                    Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                        .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
-                                        .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
-                                        .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
-                                        .onFocusChanged { focused = it.isFocused }.focusable(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(letter, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            secondAlphabetRow.forEach { letter ->
-                                val selected = query.equals(letter, true)
-                                var focused by remember(letter) { mutableStateOf(false) }
-                                Box(
-                                    Modifier.weight(1f).height(31.dp).clip(RoundedCornerShape(7.dp))
-                                        .background(if (focused) Color(0xFFE50914) else if (selected) Color(0xFF741A25) else Color(0xFF202326))
-                                        .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFFA0A8) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
-                                        .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
-                                        .onFocusChanged { focused = it.isFocused }.focusable(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(letter, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            repeat(13 - secondAlphabetRow.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
                 "Year" -> FilterChips(listOf("All") + (2026 downTo 1950).map(Int::toString), year, onSelect = onYear)
                 "Cast" -> {
                     SearchField("Find an actor", actor, onActor, Modifier.fillMaxWidth(), actorFocus)
