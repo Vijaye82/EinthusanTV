@@ -2291,7 +2291,16 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 9.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(movie.title, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(
+                movie.title,
+                Modifier.fillMaxWidth().height(26.dp),
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
             Text(
                 listOf(movie.language, movie.year).filter { it.isNotBlank() && it != "—" }.joinToString("  •  "),
                 color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp, maxLines = 1
