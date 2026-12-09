@@ -99,9 +99,23 @@ class EinthusanCatalogRepository(
                 if (websiteQuality != null) movie.copy(qualityLabel = websiteQuality) else movie
             }
 
-            if (homeMoviesWithWebsiteQuality.isEmpty()) CatalogResult.Failure(
+            // Read the first Home tranche from each film's watch page too: this is
+            // where Einthusan exposes #quality_true4k, even when the browse board omits it.
+            val enrichedHomeMovies = coroutineScope {
+                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+                val candidates = homeMoviesWithWebsiteQuality.take(40)
+                val enriched = candidates.map { movie ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull() ?: movie
+                        }
+                    }
+                }.awaitAll()
+                enriched + homeMoviesWithWebsiteQuality.drop(candidates.size)
+            }
+            if (enrichedHomeMovies.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
-            ) else CatalogResult.Success(homeMoviesWithWebsiteQuality.toSnapshot())
+            ) else CatalogResult.Success(enrichedHomeMovies.toSnapshot())
         } catch (error: Exception) {
             CatalogResult.Failure("Could not load the Einthusan catalogue: ${error.message ?: "network error"}", error)
         }
@@ -666,8 +680,24 @@ class EinthusanCatalogRepository(
         val year = yearSources.firstNotNullOfOrNull { source ->
             Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
-        if (poster == null && year == null) return null
-        return movie.copy(year = movie.year ?: year, posterUrl = poster ?: movie.posterUrl)
+        // Einthusan exposes true 4K as a separate watch-page selector, distinct from UHD.
+        val true4kSelector = document.selectFirst("#quality_true4k")
+        val hasTrue4k = true4kSelector != null &&
+            !true4kSelector.hasAttr("disabled") &&
+            !true4kSelector.classNames().any { it.contains("disabled", ignoreCase = true) } &&
+            !true4kSelector.attr("aria-disabled").equals("true", ignoreCase = true)
+        val qualityLabel = when {
+            hasTrue4k -> "4K_ICON"
+            document.selectFirst("#quality_uhd") != null -> "UHD"
+            document.selectFirst("#quality_hd") != null -> "HD"
+            else -> movie.qualityLabel
+        }
+        if (poster == null && year == null && qualityLabel == movie.qualityLabel) return null
+        return movie.copy(
+            year = movie.year ?: year,
+            posterUrl = poster ?: movie.posterUrl,
+            qualityLabel = qualityLabel
+        )
     }
 
     private fun extractPosterFromStyles(element: org.jsoup.nodes.Element, pageUrl: String): String? {
