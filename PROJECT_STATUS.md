@@ -774,3 +774,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added a narrowly scoped Up-key handler to the update action button; other directions and button actions remain unchanged.
 - Code commit: `734b59e20f9ab6d6b78accb7e94043c52bfca5a3` on `feature/live-artwork-service`.
 - Build verification pending. App updater download/install implementation itself was not changed; only remote focus navigation was adjusted. No merge to `main`.
+
+
+## 2026-12-09 — Broaden per-movie 4K badge detection
+
+- User confirmed stacked stream-quality badges now display correctly, but the separate Einthusan website 4K marker is still missing from Home cards.
+- Verified the current official Tamil browse page explicitly shows the 4K marker on Scene and Jailer 2 after the year/language metadata. The parser had only inspected one narrow metadata container for that exact text, which could omit the marker when Einthusan places it beside the watch-link wrapper.
+- Updated detection to normalize and inspect text from the selected movie's metadata container, watch-link container, and card, while still requiring the explicit year + language + 4K sequence and staying within that individual movie card. This does not treat UHD as 4K.
+- Code commit: `ecceb6bec48c720687e732ad7563f142a8c0f5ee` on `feature/live-artwork-service`.
+- Build verification pending. No updater changes; no merge to `main`.
