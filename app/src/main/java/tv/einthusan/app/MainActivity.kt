@@ -2422,12 +2422,12 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             // Show every quality tier known for this title, highest first.
             // Einthusan's 4K artwork marker is distinct from the UHD playback stream.
             val websiteQuality = qualityLabel?.uppercase().orEmpty()
-            val availableQualities = buildList {
-                if (websiteQuality == "4K_ICON" || websiteQuality == "4K") add("4K_ICON")
-                if ((uhdAvailable && websiteQuality != "4K_ICON" && websiteQuality != "4K") || websiteQuality == "UHD") add("UHD")
-                if (websiteQuality == "HD" || websiteQuality == "4K_ICON" || websiteQuality == "4K" || websiteQuality == "UHD" || websiteQuality.isBlank()) add("HD")
-                if (websiteQuality == "SD") add("SD")
-            }.distinct()
+            val availableQualities = when {
+                websiteQuality == "4K_ICON" || websiteQuality == "4K" -> listOf("4K_ICON")
+                websiteQuality == "UHD" || uhdAvailable -> listOf("UHD")
+                websiteQuality == "SD" -> listOf("SD")
+                else -> listOf("HD")
+            }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
@@ -2644,16 +2644,16 @@ private fun MovieDetails(
         if (cachedUhdAvailability != null) {
             uhdAvailable = cachedUhdAvailability
             // Prefer UHD automatically when the saved catalogue confirms it.
-            onQualityChange(if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
+            onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else if (cachedUhdAvailability) PlaybackRequest.Quality.UHD else PlaybackRequest.Quality.HD)
         } else {
             uhdAvailable = null
-            onQualityChange(PlaybackRequest.Quality.HD)
+            onQualityChange(if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.HD)
             val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
                 EinthusanPlaybackRepository(accountRepository).resolve(
                     PlaybackRequest(
                         movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
                         movie.language.lowercase(),
-                        PlaybackRequest.Quality.UHD
+                        if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") PlaybackRequest.Quality.FOUR_K else PlaybackRequest.Quality.UHD
                     )
                 )
             }
@@ -2791,8 +2791,10 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true) null else playFocus)
-                    if (uhdAvailable == true) {
+                    QualityPlayButton(label = "Play", isUhd = false, contentDescription = "1080 Full HD", onClick = { onQualityChange(PlaybackRequest.Quality.HD); onPlay() }, focusRequester = if (uhdAvailable == true || movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") null else playFocus)
+                    if (movie.qualityLabel == "4K_ICON" || movie.qualityLabel == "4K") {
+                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, focusRequester = playFocus)
+                    } else if (uhdAvailable == true) {
                         QualityPlayButton(label = "Play", isUhd = true, contentDescription = "4K Ultra HD", onClick = { onQualityChange(PlaybackRequest.Quality.UHD); onPlay() }, focusRequester = playFocus)
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
@@ -3383,7 +3385,9 @@ private fun PlayerScreen(
                     quality = when (quality) {
                         PlaybackRequest.Quality.AUTO -> PlaybackRequest.Quality.HD
                         PlaybackRequest.Quality.HD -> PlaybackRequest.Quality.UHD
-                        PlaybackRequest.Quality.UHD -> PlaybackRequest.Quality.AUTO
+                        PlaybackRequest.Quality.UHD -> PlaybackRequest.Quality.FOUR_K
+                        PlaybackRequest.Quality.FOUR_K -> PlaybackRequest.Quality.AUTO
+                        PlaybackRequest.Quality.SD -> PlaybackRequest.Quality.HD
                     }
                 })
             }
