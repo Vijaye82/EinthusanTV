@@ -2095,8 +2095,8 @@ private fun SearchPage(
                                 Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(5.dp))
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF202326))
                                     // Match the movie-card outline; selected letters use the solid red tile.
-                                    .border(if (focused) 2.dp else 1.dp,
-                                        if (focused) Color.White else Color.White.copy(alpha = 0.18f),
+                                    .border(if (focused) 3.dp else 1.dp,
+                                        if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.18f),
                                         RoundedCornerShape(5.dp))
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
                                     .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
@@ -2192,13 +2192,13 @@ private fun SearchMovieTile(
             if (it.isFocused) onFocused()
         }
             .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) Color(0xFFE50914) else Color(0xFF17191C))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .background(Color(0xFF17191C))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
             .clickable(onClick = onOpen).focusable().padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
-            PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
+            PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable)
             if (resolvedQualities.isNotEmpty()) {
                 Column(
@@ -2437,7 +2437,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clip(RoundedCornerShape(11.dp))
             .border(
                 if (focused) 3.dp else 1.dp,
-                if (focused) Color.White else Color.White.copy(alpha = 0.18f),
+                if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.18f),
                 RoundedCornerShape(11.dp)
             )
             .onFocusChanged {
@@ -2446,7 +2446,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             }
             .clickable(onClick = onSelect)
     ) {
-        PosterArtwork(movie, Modifier.fillMaxSize())
+        PosterArtwork(movie, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         if (onRemoveFromContinue != null) {
             Box(
                 Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp)
