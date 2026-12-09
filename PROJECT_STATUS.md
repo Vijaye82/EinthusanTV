@@ -693,3 +693,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated `CatalogRepository.loadHome()` to reject responses with fewer than 20 titles as incomplete.
 - Updated Home refresh to retry failed/incomplete loads three times with short delays, preserve the existing cache on failure, and merge fresh results ahead of cached titles instead of dropping cached entries.
 - Changes committed on `feature/live-artwork-service`; Android build and TV verification pending. No updater changes; no merge to main.
+
+
+## Correction to build #751 review and Home cache reconciliation — 9 December 2026
+- Re-opened #751's actual compiler log. The failure was in `CatalogRepository.kt` line 62: a Kotlin interpolation had been escaped as a literal `\${...}`, leaving the nested `"UTF-8"` expression syntactically invalid. The earlier note attributing #751 to the Payment History nullable-row fix was inaccurate.
+- Corrected the query expression using string concatenation and corrected an escaped interpolation in the Home load-status string.
+- Restored the intended Home cache behaviour: show cached titles immediately; refresh from all language boards; only accept a complete snapshot; on success replace the cache so new titles are added and removed titles disappear; on incomplete/failing refresh leave the existing cache untouched and retry.
+- The complete-snapshot validation rejects any empty language board and total snapshots under 20 titles. Build #757 is the latest run for the latest source and is pending; no APK is verified yet.
