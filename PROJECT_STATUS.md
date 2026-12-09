@@ -808,3 +808,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Removed the key-event listener entirely. The Download and install button now declares an explicit Compose focus-property Up target pointing to the Check for updates button. This uses Compose's focus system directly rather than manually interpreting remote key events.
 - Code commit: `48c1e07b65e33fd7c2dda29fe25ca0dc4a59d9b6` on `feature/live-artwork-service`.
 - Build verification pending. Update download/install logic unchanged; no updater backend changes and no merge to `main`.
+
+
+## 2026-12-09 — Keep focus on Download and install when pressing Down
+
+- User reported that pressing Down while the App Update screen's Download and install button is focused moved focus into Settings > Storage.
+- Added a scoped Compose focus rule to that button: Up still moves to Check for updates, while Down is cancelled and focus remains on Download and install. Other controls and navigation remain unchanged.
+- Code commit: `4c6e4f6f33ef9669049d2203a91b1188835f9f82` on `feature/live-artwork-service`.
+- Build verification pending. No changes to the update download/install implementation; no merge to `main`.
