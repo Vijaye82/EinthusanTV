@@ -12,7 +12,7 @@ import java.security.MessageDigest
  * Only movie metadata is stored. Posters remain remote URLs and are fetched by Coil
  * when a card is actually displayed, so the cache never downloads poster files.
  */
-internal class CatalogSearchCache(context: Context) {
+class CatalogSearchCache(context: Context) {
     private val directory = File(context.noBackupFilesDir, "catalogue-search-cache").apply { mkdirs() }
 
     fun read(key: String): List<Movie>? = runCatching {
