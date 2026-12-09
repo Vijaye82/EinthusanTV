@@ -2937,32 +2937,30 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    when {
-                        if (fourKAvailable == true) {
-                            QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
-                            val altLabel = when (alternativeQuality) {
-                                PlaybackRequest.Quality.UHD -> "UHD"
-                                PlaybackRequest.Quality.HD -> "HD"
-                                PlaybackRequest.Quality.SD -> "SD"
-                                else -> "AUTO"
-                            }
-                            QualityPlayButton(label = "Play", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
-                        } else {
-                            val fallbackQuality = when {
-                                hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> PlaybackRequest.Quality.SD
-                                uhdAvailable == true -> PlaybackRequest.Quality.UHD
-                                hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                                hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                                else -> PlaybackRequest.Quality.AUTO
-                            }
-                            val fallbackLabel = when (fallbackQuality) {
-                                PlaybackRequest.Quality.UHD -> "UHD"
-                                PlaybackRequest.Quality.HD -> "HD"
-                                PlaybackRequest.Quality.SD -> "SD"
-                                else -> "AUTO"
-                            }
-                            QualityPlayButton(label = "Play", isUhd = fallbackQuality == PlaybackRequest.Quality.UHD, contentDescription = "$fallbackLabel stream", onClick = { onQualityChange(fallbackQuality); onPlay() }, qualityLabel = fallbackLabel.takeIf { it != "AUTO" }, focusRequester = playFocus)
+                    if (fourKAvailable == true) {
+                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
+                        val altLabel = when (alternativeQuality) {
+                            PlaybackRequest.Quality.UHD -> "UHD"
+                            PlaybackRequest.Quality.HD -> "HD"
+                            PlaybackRequest.Quality.SD -> "SD"
+                            else -> "AUTO"
                         }
+                        QualityPlayButton(label = "Play", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
+                    } else {
+                        val fallbackQuality = when {
+                            hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> PlaybackRequest.Quality.SD
+                            uhdAvailable == true -> PlaybackRequest.Quality.UHD
+                            hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                            hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                            else -> PlaybackRequest.Quality.AUTO
+                        }
+                        val fallbackLabel = when (fallbackQuality) {
+                            PlaybackRequest.Quality.UHD -> "UHD"
+                            PlaybackRequest.Quality.HD -> "HD"
+                            PlaybackRequest.Quality.SD -> "SD"
+                            else -> "AUTO"
+                        }
+                        QualityPlayButton(label = "Play", isUhd = fallbackQuality == PlaybackRequest.Quality.UHD, contentDescription = "$fallbackLabel stream", onClick = { onQualityChange(fallbackQuality); onPlay() }, qualityLabel = fallbackLabel.takeIf { it != "AUTO" }, focusRequester = playFocus)
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
