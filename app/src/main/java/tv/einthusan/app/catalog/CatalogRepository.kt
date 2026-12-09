@@ -274,14 +274,25 @@ class EinthusanCatalogRepository(
         }
 
         val document = Jsoup.parse(html, pageUrl)
+        // Confirm that Einthusan actually returned the requested page. Some edge/cache
+        // responses are HTTP 200 but contain a stale page or a challenge document; those
+        // must be retried rather than silently counted as successfully fetched pages.
+        val pageHeading = Regex(
+            """Page\s+(\d+)\s+of\s+(\d+)""",
+            RegexOption.IGNORE_CASE
+        ).find(document.text())
+        val returnedPage = pageHeading?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val returnedPageCount = pageHeading?.groupValues?.getOrNull(2)?.toIntOrNull()
+        if (returnedPage != null && returnedPage != pageNumber) {
+            throw IllegalStateException("Einthusan returned page $returnedPage when page $pageNumber was requested")
+        }
+        if (pageNumber > 1 && returnedPage == null) {
+            throw IllegalStateException("Einthusan page $pageNumber did not contain its pagination marker")
+        }
         val pageCount = if (pageNumber == 1) {
-            // Einthusan currently renders text such as "Page 1 of 11( 61 results )".
-            // Keep page-count detection independent of the optional result-count
-            // formatting, and fall back to the actual numbered pagination links.
-            val textPageCount = Regex(
-                """Page\s+\d+\s+of\s+(\d+)""",
-                RegexOption.IGNORE_CASE
-            ).find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
+            // Read the total from Einthusan's own pagination heading; numbered links
+            // only expose a moving window (usually the first ten pages).
+            val textPageCount = returnedPageCount
             val linkedPageCount = document.select("a[href]").mapNotNull { link ->
                 runCatching { URI(link.attr("abs:href")).rawQuery.orEmpty() }
                     .getOrNull()
@@ -291,7 +302,7 @@ class EinthusanCatalogRepository(
                     ?.toIntOrNull()
             }.maxOrNull()
             (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
-        } else 1
+        } else (returnedPageCount ?: 1)
         val expectedCount = if (pageNumber == 1) {
             Regex("""(?i)\b(\d+)\s+results?\b""")
                 .find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
@@ -376,7 +387,13 @@ class EinthusanCatalogRepository(
                 languageVerified = false
             )
         }.distinctBy { it.id }
-        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
+        if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
+            throw IllegalStateException("Einthusan page $pageNumber contained movie links but none could be parsed")
+        }
+        if (pageNumber > 1 && movies.isEmpty()) {
+            throw IllegalStateException("Einthusan page $pageNumber returned no movie cards; retrying instead of accepting an empty page")
+        }
+        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount returnedPage=$returnedPage watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
         return WebsitePage(movies, pageCount, expectedCount)
     }
 
