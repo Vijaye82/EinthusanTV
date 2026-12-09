@@ -461,76 +461,95 @@ class EinthusanCatalogRepository(
      * website's own pagination rather than the smaller Home/Stremio snapshot.
      * Page failures are counted separately and never treated as empty catalogue pages.
      */
+    /**
+     * Crawl the public A-Z and numeric results indexes for every supported language.
+     * The browse feed is deliberately not used: it is a small discovery feed, not
+     * the complete archive. Each letter's own pagination is followed independently.
+     */
     suspend fun auditWebsiteCatalogue(
         onProgress: suspend (CatalogueAuditProgress) -> Unit
     ): CatalogueAuditResult = withContext(Dispatchers.IO) {
         val allMovies = linkedMapOf<String, Movie>()
         var pagesChecked = 0
         var pagesFailed = 0
-        val languageCount = languages.size
-        languages.forEachIndexed { languageIndex, language ->
-            // Use the website's all-titles browse listing, not the limited Home feed.
-            val browseBase = "https://einthusan.tv/movie/browse/"
-            val browseQuery = "lang=" + URLEncoder.encode(language, "UTF-8")
-            var first: WebsitePage? = null
-            var firstError: Exception? = null
-            for (attempt in 0..2) {
-                try {
-                    first = fetchWebsitePage(browseBase, browseQuery, 1, language)
-                    break
-                } catch (error: Exception) {
-                    firstError = error
-                    if (attempt < 2) delay(700L * (attempt + 1))
-                }
-            }
-            if (first == null) {
-                pagesFailed++
-                onProgress(CatalogueAuditProgress(language, languageIndex + 1, languageCount, 0, 0, allMovies.size, pagesFailed))
-                Log.w("EinthusanCatalog", "CATALOGUE_AUDIT first page failed language=$language: ${firstError?.message}")
-                return@forEachIndexed
-            }
-            pagesChecked++
-            first.movies.forEach { allMovies.putIfAbsent(it.id, it) }
-            val pageCount = first.pageCount.coerceIn(1, 500)
-            onProgress(CatalogueAuditProgress(language, languageIndex + 1, languageCount, 1, pageCount, allMovies.size, pagesFailed))
-            val remaining = (2..pageCount).toList()
-            if (remaining.isNotEmpty()) {
-                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-                val outcomes = coroutineScope {
-                    remaining.map { pageNumber ->
-                        async(Dispatchers.IO) {
-                            semaphore.withPermit {
-                                var page: WebsitePage? = null
-                                var errorMessage: String? = null
-                                for (attempt in 0..2) {
-                                    try {
-                                        page = fetchWebsitePage(browseBase, browseQuery, pageNumber, language)
-                                        break
-                                    } catch (error: Exception) {
-                                        errorMessage = error.message
-                                        if (attempt < 2) delay(500L * (attempt + 1))
-                                    }
-                                }
-                                pageNumber to (page to errorMessage)
-                            }
-                        }
-                    }.awaitAll()
-                }
-                outcomes.forEach { (pageNumber, outcome) ->
-                    val page = outcome.first
-                    if (page == null) {
-                        pagesFailed++
-                        Log.w("EinthusanCatalog", "CATALOGUE_AUDIT page failed language=$language page=$pageNumber: ${outcome.second}")
-                    } else {
-                        pagesChecked++
-                        page.movies.forEach { allMovies.putIfAbsent(it.id, it) }
+        val alphabetFilters = listOf("#") + ('A'..'Z').map { it.toString() }
+        val totalBoards = languages.size * alphabetFilters.size
+        var boardIndex = 0
+
+        languages.forEach { language ->
+            alphabetFilters.forEach { alphabet ->
+                boardIndex++
+                val base = "https://einthusan.tv/movie/results/"
+                val query = buildList {
+                    add("lang=" + URLEncoder.encode(language, "UTF-8"))
+                    if (alphabet == "#") add("find=Numbers")
+                    else {
+                        add("find=Alphabets")
+                        add("alpha=" + URLEncoder.encode(alphabet, "UTF-8"))
                     }
-                    onProgress(CatalogueAuditProgress(language, languageIndex + 1, languageCount, 1 + outcomes.count { it.first <= pageNumber }, pageCount, allMovies.size, pagesFailed))
+                }.joinToString("&")
+
+                var first: WebsitePage? = null
+                var firstError: String? = null
+                for (attempt in 0..2) {
+                    try {
+                        first = fetchWebsitePage(base, query, 1, language)
+                        break
+                    } catch (error: Exception) {
+                        firstError = error.message
+                        if (attempt < 2) delay(600L * (attempt + 1))
+                    }
                 }
+                if (first == null) {
+                    pagesFailed++
+                    onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 0, 0, allMovies.size, pagesFailed))
+                    Log.w("EinthusanCatalog", "CATALOGUE_AUDIT first page failed language=$language alpha=$alphabet: $firstError")
+                    return@forEach
+                }
+
+                pagesChecked++
+                first.movies.forEach { allMovies.putIfAbsent(it.id, it) }
+                val pageCount = first.pageCount.coerceIn(1, 500)
+                onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 1, pageCount, allMovies.size, pagesFailed))
+
+                if (pageCount > 1) {
+                    val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+                    val outcomes = coroutineScope {
+                        (2..pageCount).map { pageNumber ->
+                            async(Dispatchers.IO) {
+                                semaphore.withPermit {
+                                    var page: WebsitePage? = null
+                                    var errorMessage: String? = null
+                                    for (attempt in 0..2) {
+                                        try {
+                                            page = fetchWebsitePage(base, query, pageNumber, language)
+                                            break
+                                        } catch (error: Exception) {
+                                            errorMessage = error.message
+                                            if (attempt < 2) delay(500L * (attempt + 1))
+                                        }
+                                    }
+                                    pageNumber to (page to errorMessage)
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                    outcomes.forEachIndexed { index, outcome ->
+                        val page = outcome.second.first
+                        if (page == null) {
+                            pagesFailed++
+                            Log.w("EinthusanCatalog", "CATALOGUE_AUDIT page failed language=$language alpha=$alphabet page=${outcome.first}: ${outcome.second.second}")
+                        } else {
+                            pagesChecked++
+                            page.movies.forEach { allMovies.putIfAbsent(it.id, it) }
+                        }
+                        onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, index + 2, pageCount, allMovies.size, pagesFailed))
+                    }
+                }
+                kotlinx.coroutines.yield()
             }
-            // Yield between language boards so the UI can render progress on TV.
-            kotlinx.coroutines.yield()
         }
+
         val movies = allMovies.values.toList()
         val result = CatalogueAuditResult(
             moviesDiscovered = movies.size,
