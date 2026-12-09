@@ -346,6 +346,30 @@ class EinthusanAccountRepository(
                 if (siblings != null && index >= 0 && index + 1 < siblings.size) {
                     clean(siblings[index + 1].text()).takeIf { it.isNotBlank() }?.let { return it }
                 }
+                // Einthusan's current account page uses a non-semantic
+                // ul.table/li/th/p layout. A label's value is sometimes a later
+                // paragraph inside the same list item, not its immediate sibling.
+                val listItem = element.parents().firstOrNull { it.tagName() == "li" }
+                if (listItem != null) {
+                    val rowElements = listItem.getAllElements()
+                    val labelIndex = rowElements.indexOf(element)
+                    if (labelIndex >= 0) {
+                        val rowValue = rowElements.drop(labelIndex + 1).firstNotNullOfOrNull { candidate ->
+                            if (candidate.tagName() !in setOf("p", "span", "strong", "b", "td")) {
+                                null
+                            } else {
+                                clean(candidate.ownText()).takeIf { value ->
+                                    value.isNotBlank() && labels.none { normalized(value).startsWith(it) }
+                                }
+                            }
+                        }
+                        if (rowValue != null) return rowValue
+                    }
+                    val nextRow = listItem.nextElementSibling()
+                        ?.let { clean(it.text()) }
+                        ?.takeIf { it.isNotBlank() && labels.none { label -> normalized(it).startsWith(label) } }
+                    if (nextRow != null) return nextRow
+                }
                 val combined = clean(element.parent()?.text().orEmpty())
                 val labelText = element.ownText().trim()
                 val remainder = combined.removePrefix(labelText).trim().trimStart(':', '-', '—')
@@ -399,7 +423,9 @@ class EinthusanAccountRepository(
         )
         val rawDate = patterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1) } ?: return null
         val formats = listOf("MMMM d, yyyy", "MMM d, yyyy", "MMMM d yyyy", "MMM d yyyy",
-            "d MMMM yyyy", "d MMM yyyy", "dd/MM/yyyy", "d/M/yyyy", "MM/dd/yyyy", "M/d/yyyy", "yyyy-MM-dd")
+            "d MMMM yyyy", "d MMM yyyy", "dd/MM/yyyy", "d/M/yyyy", "MM/dd/yyyy", "M/d/yyyy",
+            "dd-MM-yyyy", "d-M-yyyy", "dd-MMM-yyyy", "d-MMM-yyyy", "dd MMM yyyy", "d MMM yyyy",
+            "yyyy-MM-dd", "yyyy/MM/dd")
         return formats.firstNotNullOfOrNull { format ->
             runCatching { SimpleDateFormat(format, Locale.ENGLISH).apply { isLenient = false }.parse(rawDate)?.time }.getOrNull()
         }
