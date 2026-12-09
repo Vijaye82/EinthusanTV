@@ -271,7 +271,18 @@ class EinthusanAccountRepository(
         val shape = elements.take(12).joinToString(",") {
             "${it.tagName()}.${it.classNames().take(2).joinToString(".")}"
         }
-        "heading=found ancestors=${ancestors.take(4).joinToString("/") { "${it.tagName()}#${it.id().take(30)}.${it.classNames().take(2).joinToString(".")}" }} tables=${document.select("table").size} divNodes=${elements.size} subscriptionLabels=$subscriptionLabels expiryLabels=$expiryLabels shape=$shape"
+        // Show only ordered direct-child text in the Payment History list.
+        // These are membership labels/values, not credentials or cookie data.
+        val paymentLists = section.select("ul.table").take(3).mapIndexed { index, list ->
+            val rows = list.select("> li").take(4).map { item ->
+                item.children().take(8).joinToString("|") { child ->
+                    val safeText = child.ownText().replace(Regex("\\s+"), " ").trim().take(36)
+                    "${child.tagName()}=$safeText"
+                }
+            }
+            "list$index[${rows.joinToString(";")}]"
+        }
+        "heading=found ancestors=${ancestors.take(4).joinToString("/") { "${it.tagName()}#${it.id().take(30)}.${it.classNames().take(2).joinToString(".")}" }} tables=${document.select("table").size} divNodes=${elements.size} subscriptionLabels=$subscriptionLabels expiryLabels=$expiryLabels shape=$shape paymentLists=${paymentLists.joinToString("/")}"
     }.getOrDefault("parse=failed")
 
     /**
