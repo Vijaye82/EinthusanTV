@@ -3000,7 +3000,7 @@ private fun MovieDetails(
                         if (uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD"))) add("UHD" to PlaybackRequest.Quality.UHD)
                         if (hasQuality(movie, "HD")) add("HD" to PlaybackRequest.Quality.HD)
                         if (hasQuality(movie, "SD")) add("SD" to PlaybackRequest.Quality.SD)
-                    }.distinctBy { it.second }.take(2)
+                    }.distinctBy { it.second }
                     val optionsToShow = playOptions.ifEmpty {
                         listOf(
                             when (alternativeQuality) {
@@ -3012,15 +3012,21 @@ private fun MovieDetails(
                             }
                         )
                     }
-                    optionsToShow.forEachIndexed { index, (tier, streamQuality) ->
-                        QualityPlayButton(
-                            label = "Play",
-                            isUhd = tier == "4K" || tier == "UHD",
-                            contentDescription = "$tier stream",
-                            onClick = { onQualityChange(streamQuality); onPlay() },
-                            qualityLabel = tier.takeIf { it != "AUTO" },
-                            focusRequester = if (index == 0) playFocus else null
-                        )
+                    Row(
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        optionsToShow.forEachIndexed { index, (tier, streamQuality) ->
+                            QualityPlayButton(
+                                label = "Play",
+                                isUhd = tier == "4K" || tier == "UHD",
+                                contentDescription = "$tier stream",
+                                onClick = { onQualityChange(streamQuality); onPlay() },
+                                qualityLabel = tier.takeIf { it != "AUTO" },
+                                focusRequester = if (index == 0) playFocus else null
+                            )
+                        }
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
