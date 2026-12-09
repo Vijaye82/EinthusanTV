@@ -738,7 +738,7 @@ class EinthusanCatalogRepository(
     private fun extractYouTubeId(source: String?): String? {
         val value = source?.trim().orEmpty()
         if (value.isBlank()) return null
-        return Regex("(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
+        return Regex("""(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})""")
             .find(value)?.groupValues?.getOrNull(1)
             ?: Regex("^([A-Za-z0-9_-]{11})").find(value)?.groupValues?.getOrNull(1)
     }
