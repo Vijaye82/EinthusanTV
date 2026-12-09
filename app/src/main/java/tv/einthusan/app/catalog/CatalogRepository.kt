@@ -500,7 +500,15 @@ class EinthusanCatalogRepository(
                     .containsMatchIn(source)
                 val explicitLabel = Regex("""^4k(?:\s+(?:ultra\s+)?hd)?(?:\s+(?:icon|badge|quality))?$""")
                     .matches(accessible)
-                dedicatedClass || dedicatedAsset || explicitLabel
+                // Some Einthusan layouts render the 4K mark as visible text inside
+                // a badge element (rather than an image, title, or aria-label).
+                // Inspect only quality/badge nodes belonging to this one movie card;
+                // never promote a general "UHD" label or incidental title text.
+                val visibleBadgeText = marker in oneMovieContainer.select(
+                    ".quality, .resolution, .badge, .label, [class*=quality], [class*=badge]"
+                ) && Regex("""^4k(?:\s+(?:ultra\s+)?hd)?$""")
+                    .matches(marker.text().replace(Regex("\\s+"), " ").trim().lowercase())
+                dedicatedClass || dedicatedAsset || explicitLabel || visibleBadgeText
             }
             Movie(
                 id = "einthusan_${movieLanguage}_$movieId",
