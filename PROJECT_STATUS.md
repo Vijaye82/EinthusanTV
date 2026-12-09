@@ -725,3 +725,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Restored a visible quality badge on Home movie cards when the Home feed lacks Einthusan's per-title marker: show UHD only when a positive UHD playback-availability result is confirmed for that title; otherwise show the standard HD badge. If the website provides a specific SD/HD/UHD/4K marker, that exact marker takes precedence. In particular, stream UHD availability is never promoted to the website's dedicated 4K icon.
 - Code commit: `4509a148e0fdcb786a1ca47ac67f6e4a45cdceac` on `feature/live-artwork-service`.
 - Build and Fire TV verification pending. No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Correct agreed discovery focus and remove Continue Watching entries
+
+- Corrected the prior styling change: discovery tiles retain their normal blue fill; focus is indicated by a grey outline only (no red focused fill). Alphabet selection remains the existing red selected-letter state, separate from its grey focus outline.
+- Added a small, individually focusable × control at the top-right of each Continue Watching poster. Activating it removes that title's saved watch-progress entry, so it disappears from the shelf and stays removed after relaunch; it does not delete the movie or its My List entry.
+- Code commit: `ca5ce075f6e6cce38cfb2201892f841213291200` on `feature/live-artwork-service`.
+- Build #761 pending. Build #760 contains the earlier, incorrect red-fill styling and should not be used as the final version.
+- No updater changes; no merge to `main`.
