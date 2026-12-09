@@ -475,6 +475,45 @@ class EinthusanCatalogRepository(
         }
 
     /**
+     * Read the trailer link published on the actual Einthusan movie page.
+     * This is preferred to a title-based third-party guess for movie details.
+     */
+    suspend fun lookupWebsiteTrailer(movieId: String, language: String): String? =
+        withContext(Dispatchers.IO) {
+            val safeId = movieId.trim().takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
+                ?: return@withContext null
+            val pageUrl = "https://einthusan.tv/movie/watch/$safeId/?lang=${URLEncoder.encode(language.lowercase(), "UTF-8")}"
+            val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+            }
+            try {
+                if (connection.responseCode !in 200..299) return@withContext null
+                val html = connection.inputStream.bufferedReader().use { it.readText() }
+                val document = Jsoup.parse(html, pageUrl)
+                val candidates = buildList {
+                    document.select("iframe[src], a[href], video[src], source[src]").forEach { element ->
+                        add(element.attr("abs:src").ifBlank { element.attr("abs:href") })
+                    }
+                    Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
+                        .findAll(html).forEach { add("https://www.youtube.com/watch?v=${it.groupValues[1]}") }
+                }
+                candidates.firstNotNullOfOrNull { raw ->
+                    Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
+                        .find(raw)?.groupValues?.getOrNull(1)
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    /**
      * Resolve a TMDB-listed YouTube trailer for the Home hero only. The service filters
      * videos to Trailer/Teaser types, so the client never guesses from a title or URL.
      */
