@@ -686,7 +686,7 @@ class EinthusanCatalogRepository(
                 add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
             }
             val year = yearSources.firstNotNullOfOrNull { source ->
-                Regex("""\\b(19\\d{2}|20\\d{2})\\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
 
             // Read quality and accessibility markers from the same .info row.
