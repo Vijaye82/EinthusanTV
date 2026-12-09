@@ -591,3 +591,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Reviewed the job logs. Early runs exposed missing `CircleShape` references and a malformed settings-button modifier argument. Intermediate commits also briefly introduced an unbalanced Alphabet/SearchPage block, producing cascading unresolved composable errors.
 - The current #732 log narrowed the remaining compiler failure to the missing `CircleShape` import. Added `androidx.compose.foundation.shape.CircleShape` in commit `8a2749d`.
 - Next build must be green before releasing/testing this set of changes. No updater changes; no merge to main.
+
+
+## Account Payment History extraction follow-up — 9 December 2026
+- User-provided TV diagnostics confirm the account page has a Payment History section rendered as `div.payments` / `ul.table` / `li` / `th` / multiple `p` elements (not an HTML table). The parser found one Subscription and one Expiry label but displayed the neighbouring label as the value.
+- Updated the non-table parser to match the label within its own `ul.table > li` item and read the last paragraph in that same item (the bottom value), before using the generic sibling fallback.
+- Change committed on `feature/live-artwork-service` as `2fdbc523`; build verification pending. Build #733 passed after the earlier CircleShape import fix.
+- No updater changes; no merge to main.
