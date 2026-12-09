@@ -3269,8 +3269,8 @@ private fun SettingsPage(
                     val healthScope = rememberCoroutineScope()
                     val preferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
                     var scanning by remember { mutableStateOf(false) }
-                    var scanned by remember { mutableIntStateOf(0) }
-                    var total by remember { mutableIntStateOf(0) }
+                    var total by remember { mutableIntStateOf(preferences.getInt("catalogue_health_last_total", 0)) }
+                    var scanned by remember { mutableIntStateOf(total) }
                     var missingPosters by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_posters", 0)) }
                     var missingYears by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_years", 0)) }
                     var missingTrailers by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_trailers", 0)) }
