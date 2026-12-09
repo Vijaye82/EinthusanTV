@@ -1,5 +1,6 @@
 package tv.einthusan.app.catalog
 
+import android.content.Context
 import android.util.Log
 
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,8 @@ class EinthusanCatalogRepository(
     private val artworkServiceBaseUrl: String = "",
     private val languages: List<String> = listOf(
         "tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"
-    )
+    ),
+    private val searchCache: CatalogSearchCache? = null
 ) : CatalogRepository {
     override suspend fun loadHome(): CatalogResult = withContext(Dispatchers.IO) {
         try {
@@ -62,10 +64,37 @@ class EinthusanCatalogRepository(
             val selectedLanguages = query.language?.let { listOf(it.lowercase()) } ?: languages
             val searchTerm = query.search?.trim().orEmpty()
             val alphabet = query.alphabet?.trim()?.uppercase()
+            val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             val partialByLanguage = java.util.concurrent.ConcurrentHashMap<String, List<Movie>>()
+            val cachedLanguages = mutableSetOf<String>()
+
+            fun cacheKey(language: String) =
+                "website-v2|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+
+            if (isWebsiteQuery) {
+                selectedLanguages.forEach { language ->
+                    val cached = searchCache?.read(cacheKey(language))
+                    if (!cached.isNullOrEmpty()) {
+                        partialByLanguage[language] = cached
+                        cachedLanguages += language
+                    }
+                }
+                if (partialByLanguage.isNotEmpty()) {
+                    val cachedMovies = filterAndSort(partialByLanguage.values.flatten().distinctBy { it.id }, query)
+                    kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        onPartialResults(cachedMovies.toSnapshot())
+                    }
+                    Log.i("EinthusanCatalog", "SEARCH cache hit languages=${cachedLanguages.size} movies=${cachedMovies.size}")
+                }
+            }
 
             suspend fun publishPartial(language: String, movies: List<Movie>) {
                 partialByLanguage[language] = movies
+                // Keep a previously completed local collection on screen while its
+                // background refresh runs. Never replace 61 verified items with a
+                // six-item first-page snapshot during navigation.
+                if (language in cachedLanguages) return
                 val combined = partialByLanguage.values.flatten().distinctBy { it.id }
                 val filtered = filterAndSort(combined, query)
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
@@ -77,19 +106,31 @@ class EinthusanCatalogRepository(
             val movies = coroutineScope {
                 selectedLanguages.map { language ->
                     async(Dispatchers.IO) {
-                        if (searchTerm.isNotBlank() || alphabet != null) {
+                        val fetched = if (isWebsiteQuery) {
                             requestWebsiteResults(language, searchTerm, alphabet) { partial ->
                                 publishPartial(language, partial)
+                            }.also { complete ->
+                                // Only complete, count-verified collections are persisted.
+                                searchCache?.write(cacheKey(language), complete)
                             }
                         } else {
                             requestAllMetas("/$language/catalog/movie/$language.json")
                                 .mapNotNull { it.toMovie(language) }
                         }
+                        if (isWebsiteQuery) partialByLanguage[language] = fetched
+                        fetched
                     }
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            CatalogResult.Success(filterAndSort(movies, query).toSnapshot())
+            val finalSnapshot = filterAndSort(movies, query).toSnapshot()
+            if (isWebsiteQuery) {
+                kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    onPartialResults(finalSnapshot)
+                }
+            }
+            CatalogResult.Success(finalSnapshot)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -136,7 +177,8 @@ class EinthusanCatalogRepository(
 
         val firstPage = fetchWebsitePage(base, firstQuery, 1, language)
         val pageCount = firstPage.pageCount
-        Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount firstPageMovies=${firstPage.movies.size}")
+        val expectedCount = firstPage.expectedCount
+        Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount expectedCount=$expectedCount firstPageMovies=${firstPage.movies.size}")
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
         onPartialResults(found.values.toList())
@@ -229,10 +271,16 @@ class EinthusanCatalogRepository(
                 onPartialResults(found.values.toList())
             }
         }
+        if (expectedCount != null && found.size != expectedCount) {
+            throw IllegalStateException(
+                "Incomplete Einthusan catalogue for $language: website reports $expectedCount titles but the app extracted ${found.size}. The incomplete result was not cached."
+            )
+        }
+        Log.i("EinthusanCatalog", "SEARCH complete language=$language alphabet=$alphabet uniqueMovies=${found.size} expectedCount=$expectedCount")
         found.values.toList()
     }
 
-    private data class WebsitePage(val movies: List<Movie>, val pageCount: Int)
+    private data class WebsitePage(val movies: List<Movie>, val pageCount: Int, val expectedCount: Int?)
 
     private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int, language: String): WebsitePage {
         val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
@@ -272,6 +320,10 @@ class EinthusanCatalogRepository(
             }.maxOrNull()
             (textPageCount ?: linkedPageCount ?: 1).coerceIn(1, 60)
         } else 1
+        val expectedCount = if (pageNumber == 1) {
+            Regex("""(?i)\\b(\\d+)\\s+results?\\b""")
+                .find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
+        } else null
 
         val watchAnchors = document.select("a[href]").filter {
             it.attr("href").contains("/watch/", ignoreCase = true)
@@ -282,10 +334,14 @@ class EinthusanCatalogRepository(
                 ?.groupValues?.getOrNull(1) ?: return@mapNotNull null
 
             val ancestors = anchor.parents()
-            val card = ancestors.firstOrNull {
-                it.selectFirst("img") != null && (it.selectFirst("h3") != null || it.selectFirst("h2") != null)
-            } ?: ancestors.firstOrNull { it.selectFirst("img") != null }
-                ?: ancestors.firstOrNull { it.hasClass("block1") }
+            // Einthusan's result grid uses block1 as its movie-card wrapper.
+            // Prefer the nearest explicit card boundary before generic image/heading
+            // ancestors, which can otherwise climb into a neighbouring grid container.
+            val card = ancestors.firstOrNull { it.hasClass("block1") }
+                ?: ancestors.firstOrNull {
+                    it.selectFirst("img") != null && (it.selectFirst("h3") != null || it.selectFirst("h2") != null)
+                }
+                ?: ancestors.firstOrNull { it.selectFirst("img") != null }
                 ?: anchor.parent()
                 ?: anchor
             val image = card.selectFirst("img") ?: anchor.selectFirst("img")
@@ -348,8 +404,8 @@ class EinthusanCatalogRepository(
                 languageVerified = false
             )
         }.distinctBy { it.id }
-        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} url=$pageUrl")
-        return WebsitePage(movies, pageCount)
+        Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
+        return WebsitePage(movies, pageCount, expectedCount)
     }
 
     private fun extractPosterUrl(image: org.jsoup.nodes.Element?, pageUrl: String): String? {
