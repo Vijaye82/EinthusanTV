@@ -2038,7 +2038,7 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
-            val resolvedQuality = movie.qualityLabel ?: uhdAvailable?.let { if (it) "UHD" else "HD" }
+            val resolvedQuality = movie.qualityLabel
             if (resolvedQuality != null) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -2310,9 +2310,11 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.End
         ) {
-            val resolvedQuality = qualityLabel ?: if (uhdAvailable) "UHD" else "HD"
-            QualityIndicator(label = resolvedQuality, modifier = Modifier.height(20.dp))
-            if (resolvedQuality == "UHD") QualityIndicator(label = "HD", modifier = Modifier.height(20.dp))
+            // Show only the source website's per-title quality marker. Stream
+            // availability is a playback capability, not proof of the website badge.
+            if (!qualityLabel.isNullOrBlank()) {
+                QualityIndicator(label = qualityLabel, modifier = Modifier.height(20.dp))
+            }
         }
     }
 }
