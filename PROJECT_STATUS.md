@@ -584,3 +584,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Search poster recovery now checks the Einthusan movie page, then the artwork service for any still-missing poster on the visible page; recovered URLs are written back to the correct per-language search cache.
 - Commits: `9ac504e` (layout/pagination), `3c44cc2` and `af37902` (poster recovery/cache), `92f94db` (focus styling), `3a78b14` (alphabet branch correction), `704eb2c` (criteria-aware result retention).
 - Build and TV verification pending. No updater changes; no merge to main.
+
+
+## Build failure follow-up — 9 December 2026
+- Runs #725–#732 all failed at `:app:compileReleaseKotlin` in `MainActivity.kt`; no APK was published from these runs.
+- Reviewed the job logs. Early runs exposed missing `CircleShape` references and a malformed settings-button modifier argument. Intermediate commits also briefly introduced an unbalanced Alphabet/SearchPage block, producing cascading unresolved composable errors.
+- The current #732 log narrowed the remaining compiler failure to the missing `CircleShape` import. Added `androidx.compose.foundation.shape.CircleShape` in commit `8a2749d`.
+- Next build must be green before releasing/testing this set of changes. No updater changes; no merge to main.
