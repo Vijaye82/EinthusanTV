@@ -2420,12 +2420,11 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             horizontalAlignment = Alignment.End
         ) {
             // Show every quality tier known for this title, highest first.
-            // Einthusan's 4K artwork marker is distinct from the UHD playback stream.
+            // Einthusan's true 4K selector is a distinct tier above UHD.
             val websiteQuality = qualityLabel?.uppercase().orEmpty()
             val availableQualities = when {
                 websiteQuality == "4K_ICON" || websiteQuality == "4K" -> listOf("4K_ICON")
                 websiteQuality == "UHD" || uhdAvailable -> listOf("UHD")
-                websiteQuality == "SD" -> listOf("SD")
                 else -> listOf("HD")
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
@@ -3389,7 +3388,6 @@ private fun PlayerScreen(
                         PlaybackRequest.Quality.HD -> PlaybackRequest.Quality.UHD
                         PlaybackRequest.Quality.UHD -> PlaybackRequest.Quality.FOUR_K
                         PlaybackRequest.Quality.FOUR_K -> PlaybackRequest.Quality.AUTO
-                        PlaybackRequest.Quality.SD -> PlaybackRequest.Quality.HD
                     }
                 })
             }
