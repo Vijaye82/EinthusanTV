@@ -634,3 +634,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - The existing parser detected 4K only from class names, image asset filenames, or accessible labels. It did not inspect visible text inside the website's own quality/badge element, so it could miss a text-rendered 4K badge and fall back to UHD.
 - Added a strict exact-text detector for `4K` / `4K UHD` inside quality/resolution/badge/label elements scoped to the individual movie card. Plain `UHD` is not promoted. This aims to preserve per-title distinction.
 - Commit: `84daa91` on `feature/live-artwork-service`; build verification pending. Build #738 passed for diagnostic change. No updater changes; no merge to main.
+
+
+## Payment History DOM structure refinement — 9 December 2026
+- User supplied a clearer photo of sign-in diagnostics. It confirms the Payment History diagnostic currently begins with column headings `Status`, `Date`, `Amount`, `Purchaser ID`, and `Subscription`, but the displayed report is truncated before useful value cells.
+- Existing parser's assumption that each `ul.table > li` has a `th` heading followed by value paragraphs is not supported by the diagnostic output. Do not swap fields based on the current partial report.
+- Updated the safe diagnostic to report row count and ordered descendant cell tag/text values (shortened), so the next report can identify the actual bottom data row and column positions. It still excludes account names, cookie values, credentials and transaction identifiers.
+- Commit: `8d8d5ea` on `feature/live-artwork-service`; build verification pending. No updater changes; no merge to main.
