@@ -948,6 +948,13 @@ private fun EinthusanTvApp() {
                         page = destination
                         selectedMovie = null
                         playerOpen = false
+                        // MOVIES is also the way back out of a Search sub-screen.
+                        // Reset this even when page is already MOVIES, otherwise the
+                        // Alphabet option remains selected and the landing menu is hidden.
+                        if (destination == "MOVIES") {
+                            searchSelectedOption = null
+                            searchAlphabetPage = 0
+                        }
                         if (destination == "HOME") revealFeatured("Home navigation selection")
                     }, homeNavFocus, moviesNavFocus, searchNavFocus, myListNavFocus, signInNavFocus,
                         detailsEntryFocus ?: homePlayFocusRequester,
