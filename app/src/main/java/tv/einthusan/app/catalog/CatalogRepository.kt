@@ -692,11 +692,16 @@ class EinthusanCatalogRepository(
         val explicitPageQuality = qualitySources.firstNotNullOfOrNull { source ->
             Regex("""(?i)\b(?:in\s+)?(4K|UHD|HD|SD)\b""").find(source)?.groupValues?.getOrNull(1)?.uppercase()
         }
+        // Preserve every available website stream, not just the highest tier.
+        // The Einthusan page can offer true 4K and HD together (and similar combinations).
+        val availableQualityLabels = buildList {
+            if (hasTrue4k) add("4K_ICON")
+            if (document.selectFirst("#quality_uhd") != null) add("UHD")
+            if (document.selectFirst("#quality_hd") != null) add("HD")
+            if (document.selectFirst("#quality_sd") != null) add("SD")
+        }
         val qualityLabel = when {
-            hasTrue4k -> "4K_ICON"
-            document.selectFirst("#quality_uhd") != null -> "UHD"
-            document.selectFirst("#quality_hd") != null -> "HD"
-            document.selectFirst("#quality_sd") != null -> "SD"
+            availableQualityLabels.isNotEmpty() -> availableQualityLabels.joinToString(",")
             explicitPageQuality == "4K" -> "4K_ICON"
             explicitPageQuality != null -> explicitPageQuality
             else -> null
