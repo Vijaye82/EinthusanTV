@@ -1243,6 +1243,7 @@ private fun EinthusanTvApp() {
                                 }
                             },
                             onHome = { page = "HOME" },
+                            homeNavigationFocus = homeNavFocus,
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
@@ -2592,6 +2593,7 @@ private fun SettingsPage(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onHome: () -> Unit,
+    homeNavigationFocus: FocusRequester,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
     onShowAccountDiagnostics: () -> Unit,
@@ -2678,10 +2680,19 @@ private fun SettingsPage(
                 .background(SurfaceDark, RoundedCornerShape(16.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                        leftSectionFocus.getValue(selectedSection).requestFocus()
-                        true
-                    } else false
+                    if (event.type != KeyEventType.KeyDown) false
+                    else when (event.key) {
+                        Key.DirectionLeft -> {
+                            leftSectionFocus.getValue(selectedSection).requestFocus()
+                            true
+                        }
+                        Key.DirectionUp -> {
+                            // From the Account/details panel, Up returns directly
+                            // to the first primary navigation item (Home).
+                            runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
+                        }
+                        else -> false
+                    }
                 }
                 .padding(horizontal = 26.dp, vertical = 22.dp)
                 .verticalScroll(settingsDetailScrollState),
