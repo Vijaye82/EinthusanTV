@@ -3294,11 +3294,12 @@ private fun NavButton(
         onClick = onClick,
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(if (label == "SETTINGS") Modifier.size(48.dp) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 shadowElevation = if (focused) 7f else 0f
-                shape = RoundedCornerShape(10.dp)
+                shape = if (label == "SETTINGS") CircleShape else RoundedCornerShape(10.dp)
                 clip = false
             }
             .onPreviewKeyEvent { event ->
@@ -3339,10 +3340,7 @@ private fun NavButton(
         ),
         shape = if (label == "SETTINGS") CircleShape else RoundedCornerShape(10.dp),
         contentPadding = if (label == "SETTINGS") PaddingValues(0.dp)
-            else PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        modifier = if (label == "SETTINGS") Modifier.size(48.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-        else Modifier
+            else PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
         if (label == "SETTINGS") {
             Canvas(Modifier.size(29.dp)) {
