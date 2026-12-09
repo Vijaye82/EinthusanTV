@@ -1254,7 +1254,16 @@ private fun EinthusanTvApp() {
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
-                            onLookupYear = { movie -> artworkRepository.lookupWebsiteMovieMetadata(movie)?.year },
+                            onLookupYear = { movie ->
+                                val websiteMovie = tv.einthusan.app.catalog.Movie(
+                                    id = movie.id,
+                                    title = movie.title,
+                                    einthusanId = movie.einthusanId,
+                                    language = movie.language,
+                                    year = movie.year.toIntOrNull()
+                                )
+                                artworkRepository.lookupWebsiteMovieMetadata(websiteMovie)?.year?.toString()
+                            },
                             onLookupTrailer = { movie ->
                                 // Result-page cards already carry a validated trailer ID.
                                 // Use it directly for website search results; Home/feed
@@ -2678,7 +2687,7 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
-    onLookupYear: suspend (CatalogMovie) -> Int?,
+    onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     cachedFourKAvailability: Boolean?, onFourKAvailability: (Boolean) -> Unit,
@@ -2688,7 +2697,7 @@ private fun MovieDetails(
     upFocusRequester: FocusRequester
 ) {
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
-    var resolvedYear by remember(movie.id) { mutableStateOf(movie.year) }
+    var resolvedYear by remember(movie.id) { mutableStateOf(movie.year.takeIf { it.isNotBlank() && it != "—" }) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
     var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
@@ -2893,7 +2902,7 @@ private fun MovieDetails(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
-                            Text(resolvedYear?.toString() ?: "Year unavailable", color = TextMuted, fontSize = 12.sp)
+                            Text(resolvedYear ?: "Year unavailable", color = TextMuted, fontSize = 12.sp)
                             if (movie.genre.isNotBlank() && !movie.genre.equals("Cinema", ignoreCase = true)) {
                                 Text("•", color = TextMuted)
                                 Text(movie.genre, color = TextMuted, fontSize = 12.sp)
