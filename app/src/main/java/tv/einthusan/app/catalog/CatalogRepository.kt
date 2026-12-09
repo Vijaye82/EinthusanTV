@@ -70,7 +70,7 @@ class EinthusanCatalogRepository(
                     async(Dispatchers.IO) {
                         runCatching {
                             semaphore.withPermit {
-                                val query = "lang=\${URLEncoder.encode(language, "UTF-8")}"
+                                val query = "lang=" + URLEncoder.encode(language, "UTF-8")
                                 fetchWebsitePage("https://einthusan.tv/movie/results/", query, 1, language)
                                     .movies.mapNotNull { movie ->
                                         movie.einthusanId?.takeIf { !movie.qualityLabel.isNullOrBlank() }
