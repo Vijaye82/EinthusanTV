@@ -3319,6 +3319,8 @@ private fun SettingsPage(
                     var missingYears by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_years", 0)) }
                     var missingTrailers by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_trailers", 0)) }
                     var missingQuality by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_quality", 0)) }
+                    var missingFromLocal by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_local", 0)) }
+                    var localCacheCount by remember { mutableIntStateOf(catalogueMovies.size) }
                     var posterTitles by remember { mutableStateOf(emptyList<String>()) }
                     var yearTitles by remember { mutableStateOf(emptyList<String>()) }
                     var trailerTitles by remember { mutableStateOf(emptyList<String>()) }
@@ -3327,17 +3329,18 @@ private fun SettingsPage(
                     val scanComplete = preferences.getBoolean("catalogue_health_complete", false)
 
                     Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Website-wide audit across all supported languages and published catalogue pages. Trailer counts mean no direct trailer link was found on the listing page; failed pages are reported separately.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HealthMetric("MOVIES FOUND", moviesDiscovered.toString(), Modifier.weight(1f))
+                    Text("Compares all website A–Z and number listings with the movie IDs currently in this device's Home catalogue cache.", color = TextMuted, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        HealthMetric("WEBSITE MOVIES", moviesDiscovered.toString(), Modifier.weight(1f))
+                        HealthMetric("LOCAL CACHE", localCacheCount.toString(), Modifier.weight(1f))
+                        HealthMetric("MISSING IN APP", missingFromLocal.toString(), Modifier.weight(1f))
                         HealthMetric("NO POSTER", missingPosters.toString(), Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         HealthMetric("NO YEAR", missingYears.toString(), Modifier.weight(1f))
                         HealthMetric("NO TRAILER", missingTrailers.toString(), Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HealthMetric("NO QUALITY", missingQuality.toString(), Modifier.weight(1f))
-                        HealthMetric("PAGES CHECKED", pagesCompleted.toString(), Modifier.weight(1f))
-                        HealthMetric("PAGES FAILED", pagesFailed.toString(), Modifier.weight(1f))
+                        HealthMetric("FAILED PAGES", pagesFailed.toString(), Modifier.weight(1f))
                     }
                     if (scanning) {
                         Text("Scanning $currentLanguage ($languageIndex of $languageCount languages)", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -3346,7 +3349,7 @@ private fun SettingsPage(
                             modifier = Modifier.fillMaxWidth(),
                             color = Color(0xFFE50914)
                         )
-                        Text("Current language pages: $pagesCompleted / $pagesTotal • Unique movies found: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 11.sp)
+                        Text("Pages checked: $pagesCompleted • Unique movies: $moviesDiscovered • Failed: $pagesFailed", color = TextMuted, fontSize = 10.sp, maxLines = 1)
                     } else if (lastScan.isNotBlank()) {
                         Text("Last scan: $lastScan • " + if (scanComplete) "All language pages completed" else "Incomplete — some pages failed", color = TextMuted, fontSize = 11.sp)
                     } else {
@@ -3371,8 +3374,8 @@ private fun SettingsPage(
                                             currentLanguage = update.language.replaceFirstChar { it.uppercase() }
                                             languageIndex = update.languageIndex
                                             languageCount = update.languageCount
-                                            pagesCompleted = update.pagesCompleted
-                                            pagesTotal = update.pagesTotal
+                                            pagesCompleted = update.totalPagesChecked
+                                            pagesTotal = maxOf(pagesTotal, update.pagesTotal)
                                             pagesFailed = update.pagesFailed
                                             moviesDiscovered = update.moviesDiscovered
                                             preferences.edit()
@@ -3391,6 +3394,7 @@ private fun SettingsPage(
                                         missingYears = result.missingYears.size
                                         missingTrailers = result.missingTrailers.size
                                         missingQuality = result.missingQuality.size
+                                        missingFromLocal = result.missingFromLocal.size
                                         posterTitles = result.missingPosters
                                         yearTitles = result.missingYears
                                         trailerTitles = result.missingTrailers
@@ -3405,6 +3409,7 @@ private fun SettingsPage(
                                             .putInt("catalogue_health_missing_years", missingYears)
                                             .putInt("catalogue_health_missing_trailers", missingTrailers)
                                             .putInt("catalogue_health_missing_quality", missingQuality)
+                                            .putInt("catalogue_health_missing_local", missingFromLocal)
                                             .putBoolean("catalogue_health_complete", pagesFailed == 0)
                                             .apply()
                                     } catch (error: Exception) {
@@ -3421,14 +3426,8 @@ private fun SettingsPage(
                         Text("Please keep the app open while the website audit runs.", color = TextMuted, fontSize = 11.sp)
                     }
                     if (!scanning && lastScan.isNotBlank()) {
-                        Text("MISSING POSTERS ($missingPosters)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(posterTitles.take(10).joinToString(" • ").ifBlank { if (missingPosters == 0) "No missing poster URLs found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
-                        Text("MISSING RELEASE YEARS ($missingYears)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(yearTitles.take(10).joinToString(" • ").ifBlank { if (missingYears == 0) "No missing release years found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
-                        Text("NO TRAILER LINK IN RESULTS ($missingTrailers)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(trailerTitles.take(10).joinToString(" • ").ifBlank { if (missingTrailers == 0) "No missing trailer links found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
-                        Text("MISSING QUALITY MARKERS ($missingQuality)", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        Text(qualityTitles.take(10).joinToString(" • ").ifBlank { if (missingQuality == 0) "No missing quality markers found." else "Run another scan to view affected titles." }, color = TextMuted, fontSize = 11.sp)
+                        Text("GAPS  •  Posters: $missingPosters   Years: $missingYears   Trailer links: $missingTrailers   Quality: $missingQuality   Missing from app: $missingFromLocal", color = TextMuted, fontSize = 10.sp, maxLines = 2, lineHeight = 12.sp)
+                        Text("Trailer count means no direct link was found on the listing page. Missing from app compares website movie IDs with the current local Home cache.", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                 }
                 "Storage" -> {
