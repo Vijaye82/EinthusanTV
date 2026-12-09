@@ -218,7 +218,10 @@ private fun UpdateSettingsActionButton(
 }
 
 @Composable
-fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
+fun AppUpdateSettingsControls(
+    focusRequester: FocusRequester,
+    homeFocusRequester: FocusRequester
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -265,7 +268,8 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
             // Keep the focused button enabled while the request runs. Disabling
             // a focused Compose TV button drops remote focus to the parent/Home.
             enabled = !downloading,
-            focusRequester = focusRequester
+            focusRequester = focusRequester,
+            upFocusRequester = homeFocusRequester
         )
 
         Text(status, color = Color.White)
