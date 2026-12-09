@@ -552,3 +552,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added direct trailer discovery from the film's own Einthusan watch page, parsing YouTube embed/watch/youtu.be links. Movie detail and featured trailer lookups now prefer that official page link before the existing artwork-service fallback. This is a new source path and is not yet proven against the supplied film until a successful build and TV test.
 - Source commits: 0ebf8b39a14b5535fbb454a2771a4da0bd12a2e1 (detail UI), e86573bfacc917fddc3d09cec6f744e995187b5c (fresh metadata cache + poster attrs), 4601c6e46763f6a306d236e3d801fdebe92b4c09 (website trailer lookup), 315b1b5f16d7e179975dab320d712f1adb93aee3 (use website trailer lookup).
 - Important: do not claim missing search posters/year or official trailer playback fixed until tested on Fire TV. If the direct watch-page parser does not find the trailer, inspect the exact page markup and/or trailer diagnostics rather than guessing. No updater changes; no merge to main.
+
+## Account payment-history parser follow-up — 9 December 2026
+- Reviewed the latest Fire TV sign-in diagnostics supplied by the user. The account request returns HTTP 200, the session is confirmed active, and the page contains Payment History and Premium markers.
+- The diagnostic identifies the actual non-table layout: `div.payments` containing `ul.table` / `li` / `th` / `p` elements. The parser detects exactly one subscription label and one expiry label, but still returns no complete payment-history record.
+- Updated `EinthusanAccountRepository.kt` to look for a value later in the same list item and in the next list item, in addition to the existing adjacent-sibling logic. This specifically covers the observed list-based layout.
+- Commit: `e682425af154229a8956bf9c33440f399ec2d206` (`Handle Einthusan div-based payment history values`).
+- Build and physical TV validation are pending. Do not claim subscription/expiry extraction is fixed until a new APK is built and the user verifies the displayed values. No updater changes; no merge to main.
