@@ -734,3 +734,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Code commit: `ca5ce075f6e6cce38cfb2201892f841213291200` on `feature/live-artwork-service`.
 - Build #761 pending. Build #760 contains the earlier, incorrect red-fill styling and should not be used as the final version.
 - No updater changes; no merge to `main`.
+
+
+## 2026-12-09 — Include search-played movies in Continue Watching
+
+- Root cause: playback progress was saved for any selected movie, but the Home Continue Watching shelf resolved entries only by searching the Home catalogue list. A movie found through Alphabet/Year/Cast/Search that was absent from the Home feed therefore had saved progress but no Home catalogue card to display.
+- Watch-progress records now also persist a compact snapshot of the movie metadata (title, language, year, poster/background, Einthusan ID and related display fields). Home resolves each Continue Watching item from the current Home catalogue first, then uses the saved snapshot as a fallback. Existing watch-progress entries remain backward-compatible; new playback updates populate the snapshot.
+- Code commit: `7ab890df25a103611f1096d0cb72c87076289aad` on `feature/live-artwork-service`.
+- Build verification pending. No updater changes; no merge to `main`.
