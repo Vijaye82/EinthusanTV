@@ -1253,7 +1253,8 @@ private fun EinthusanTvApp() {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             accountRepository = accountRepository,
-                            onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language) },
+                            onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
+                            onLookupYear = { movie -> artworkRepository.lookupWebsiteMovieMetadata(movie)?.year },
                             onLookupTrailer = { movie ->
                                 // Result-page cards already carry a validated trailer ID.
                                 // Use it directly for website search results; Home/feed
@@ -2677,6 +2678,7 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
+    onLookupYear: suspend (CatalogMovie) -> Int?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
     cachedFourKAvailability: Boolean?, onFourKAvailability: (Boolean) -> Unit,
@@ -2686,6 +2688,7 @@ private fun MovieDetails(
     upFocusRequester: FocusRequester
 ) {
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
+    var resolvedYear by remember(movie.id) { mutableStateOf(movie.year) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
     var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
@@ -2705,6 +2708,12 @@ private fun MovieDetails(
     var trailerStarted by remember(movie.id) { mutableStateOf(false) }
     var trailerPrepared by remember(movie.id) { mutableStateOf(false) }
     var trailerEnded by remember(movie.id) { mutableStateOf(false) }
+
+    LaunchedEffect(movie.id) {
+        if (resolvedYear == null) {
+            resolvedYear = runCatching { onLookupYear(movie) }.getOrNull()
+        }
+    }
 
     LaunchedEffect(movie.id) {
         trailerLoading = true
@@ -2871,18 +2880,20 @@ private fun MovieDetails(
                 ) {
                     Column(Modifier.weight(0.68f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(movie.title, color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                movie.qualityLabel.orEmpty().split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach { quality ->
-                                    QualityIndicator(label = quality, modifier = Modifier.height(22.dp))
-                                }
-                            }
-                        }
+                        Text(
+                            movie.title,
+                            color = Color.White,
+                            fontSize = 25.sp,
+                            lineHeight = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
-                            Text(movie.year, color = TextMuted, fontSize = 12.sp)
+                            Text(resolvedYear?.toString() ?: "Year unavailable", color = TextMuted, fontSize = 12.sp)
                             if (movie.genre.isNotBlank() && !movie.genre.equals("Cinema", ignoreCase = true)) {
                                 Text("•", color = TextMuted)
                                 Text(movie.genre, color = TextMuted, fontSize = 12.sp)
@@ -2890,6 +2901,19 @@ private fun MovieDetails(
                             movie.rating?.let {
                                 Text("•", color = TextMuted)
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        val detailQualities = buildList {
+                            if (fourKAvailable == true) add("4K")
+                            if (uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD"))) add("UHD")
+                            if (hasQuality(movie, "HD")) add("HD")
+                            if (hasQuality(movie, "SD")) add("SD")
+                        }.distinct().take(4)
+                        if (detailQualities.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                detailQualities.forEach { tier ->
+                                    QualityIndicator(label = tier, modifier = Modifier.height(19.dp))
+                                }
                             }
                         }
                     }
@@ -2943,30 +2967,32 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    if (fourKAvailable == true) {
-                        QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
-                        val altLabel = when (alternativeQuality) {
-                            PlaybackRequest.Quality.UHD -> "UHD"
-                            PlaybackRequest.Quality.HD -> "HD"
-                            PlaybackRequest.Quality.SD -> "SD"
-                            else -> "AUTO"
-                        }
-                        QualityPlayButton(label = "Play", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
-                    } else {
-                        val fallbackQuality = when {
-                            hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> PlaybackRequest.Quality.SD
-                            uhdAvailable == true -> PlaybackRequest.Quality.UHD
-                            hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                            hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                            else -> PlaybackRequest.Quality.AUTO
-                        }
-                        val fallbackLabel = when (fallbackQuality) {
-                            PlaybackRequest.Quality.UHD -> "UHD"
-                            PlaybackRequest.Quality.HD -> "HD"
-                            PlaybackRequest.Quality.SD -> "SD"
-                            else -> "AUTO"
-                        }
-                        QualityPlayButton(label = "Play", isUhd = fallbackQuality == PlaybackRequest.Quality.UHD, contentDescription = "$fallbackLabel stream", onClick = { onQualityChange(fallbackQuality); onPlay() }, qualityLabel = fallbackLabel.takeIf { it != "AUTO" }, focusRequester = playFocus)
+                    val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
+                        if (fourKAvailable == true) add("4K" to PlaybackRequest.Quality.FOUR_K)
+                        if (uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD"))) add("UHD" to PlaybackRequest.Quality.UHD)
+                        if (hasQuality(movie, "HD")) add("HD" to PlaybackRequest.Quality.HD)
+                        if (hasQuality(movie, "SD")) add("SD" to PlaybackRequest.Quality.SD)
+                    }.distinctBy { it.second }.take(2)
+                    val optionsToShow = playOptions.ifEmpty {
+                        listOf(
+                            when (alternativeQuality) {
+                                PlaybackRequest.Quality.FOUR_K -> "4K" to PlaybackRequest.Quality.FOUR_K
+                                PlaybackRequest.Quality.UHD -> "UHD" to PlaybackRequest.Quality.UHD
+                                PlaybackRequest.Quality.HD -> "HD" to PlaybackRequest.Quality.HD
+                                PlaybackRequest.Quality.SD -> "SD" to PlaybackRequest.Quality.SD
+                                else -> "AUTO" to PlaybackRequest.Quality.AUTO
+                            }
+                        )
+                    }
+                    optionsToShow.forEachIndexed { index, (tier, streamQuality) ->
+                        QualityPlayButton(
+                            label = "Play",
+                            isUhd = tier == "4K" || tier == "UHD",
+                            contentDescription = "$tier stream",
+                            onClick = { onQualityChange(streamQuality); onPlay() },
+                            qualityLabel = tier.takeIf { it != "AUTO" },
+                            focusRequester = if (index == 0) playFocus else null
+                        )
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
