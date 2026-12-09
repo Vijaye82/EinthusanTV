@@ -1405,6 +1405,7 @@ private fun EinthusanTvApp() {
                         )
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
+                            catalogueMovies = catalogueMovies,
                             languages = languages,
                             selectedLanguage = language,
                             onLanguageChange = {
@@ -3046,8 +3047,20 @@ private fun formatStorageBytes(bytes: Long): String {
 }
 
 @Composable
+private fun HealthMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(Color(0xFF202020), RoundedCornerShape(10.dp)).padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun SettingsPage(
     versionName: String,
+    catalogueMovies: List<CatalogMovie>,
     languages: List<String>,
     selectedLanguage: String,
     onLanguageChange: (String) -> Unit,
@@ -3062,7 +3075,7 @@ private fun SettingsPage(
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Storage", "About")
+    val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Catalogue Health", "Storage", "About")
     val menuItems = sections + "Back to Home"
     var selectedSection by remember { mutableStateOf("Account") }
     val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
@@ -3250,6 +3263,94 @@ private fun SettingsPage(
                     Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("View trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open the report and take a photo of the screen.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
+                }
+                "Catalogue Health" -> {
+                    val context = LocalContext.current
+                    val healthScope = rememberCoroutineScope()
+                    val preferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
+                    var scanning by remember { mutableStateOf(false) }
+                    var scanned by remember { mutableIntStateOf(0) }
+                    var total by remember { mutableIntStateOf(0) }
+                    var missingPosters by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_posters", 0)) }
+                    var missingYears by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_years", 0)) }
+                    var missingTrailers by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_trailers", 0)) }
+                    var lastScan by remember { mutableStateOf(preferences.getString("catalogue_health_last_scan", "") ?: "") }
+                    var posterTitles by remember { mutableStateOf(emptyList<String>()) }
+                    var yearTitles by remember { mutableStateOf(emptyList<String>()) }
+                    var trailerTitles by remember { mutableStateOf(emptyList<String>()) }
+                    val scanProgress = if (total > 0) scanned.toFloat() / total.toFloat() else 0f
+
+                    Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Audit the catalogue snapshot currently loaded on this device. This is read-only: it does not download artwork or change movie records.",
+                        color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HealthMetric("CATALOGUE", catalogueMovies.size.toString(), Modifier.weight(1f))
+                        HealthMetric("NO POSTER", missingPosters.toString(), Modifier.weight(1f))
+                        HealthMetric("NO YEAR", missingYears.toString(), Modifier.weight(1f))
+                        HealthMetric("NO TRAILER", missingTrailers.toString(), Modifier.weight(1f))
+                    }
+                    if (scanning) {
+                        LinearProgressIndicator(progress = { scanProgress }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE50914))
+                        Text("Auditing $scanned of $total entries…", color = TextMuted, fontSize = 11.sp)
+                    } else if (lastScan.isNotBlank()) {
+                        Text("Last completed scan: $lastScan • $scanned / $total checked", color = TextMuted, fontSize = 11.sp)
+                    } else {
+                        Text("No scan completed on this device yet.", color = TextMuted, fontSize = 11.sp)
+                    }
+                    if (!scanning) {
+                        PrimaryButton(
+                            "Scan catalogue",
+                            onClick = {
+                                scanning = true
+                                scanned = 0
+                                total = catalogueMovies.size
+                                posterTitles = emptyList()
+                                yearTitles = emptyList()
+                                trailerTitles = emptyList()
+                                healthScope.launch {
+                                    val noPoster = mutableListOf<String>()
+                                    val noYear = mutableListOf<String>()
+                                    val noTrailer = mutableListOf<String>()
+                                    catalogueMovies.forEach { movie ->
+                                        if (movie.posterUrl.isNullOrBlank()) noPoster += movie.title
+                                        if (movie.year.isBlank() || movie.year == "—" || movie.year == "0") noYear += movie.title
+                                        if (movie.trailerId.isNullOrBlank()) noTrailer += movie.title
+                                        scanned++
+                                        kotlinx.coroutines.yield()
+                                    }
+                                    missingPosters = noPoster.size
+                                    missingYears = noYear.size
+                                    missingTrailers = noTrailer.size
+                                    posterTitles = noPoster
+                                    yearTitles = noYear
+                                    trailerTitles = noTrailer
+                                    lastScan = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+                                    preferences.edit()
+                                        .putString("catalogue_health_last_scan", lastScan)
+                                        .putInt("catalogue_health_last_total", total)
+                                        .putInt("catalogue_health_missing_posters", missingPosters)
+                                        .putInt("catalogue_health_missing_years", missingYears)
+                                        .putInt("catalogue_health_missing_trailers", missingTrailers)
+                                        .apply()
+                                    scanning = false
+                                }
+                            },
+                            focusRequester = rightSectionFocus.getValue(selectedSection)
+                        )
+                    } else {
+                        Text("Scan in progress…", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (!scanning && scanned > 0) {
+                        Text("MISSING POSTERS (" + posterTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(posterTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have poster URLs." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text("MISSING RELEASE YEARS (" + yearTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(yearTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have release years." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text("MISSING TRAILERS (" + trailerTitles.size + ")", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(trailerTitles.take(12).joinToString(" • ").ifBlank { "All checked titles have trailer links." }, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text("Up to 12 titles are shown in each category. A missing trailer means no trailer URL is currently stored; it does not prove one is unavailable.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    }
                 }
                 "Storage" -> {
                     val context = LocalContext.current
