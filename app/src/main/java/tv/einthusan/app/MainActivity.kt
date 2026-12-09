@@ -1161,6 +1161,7 @@ private fun EinthusanTvApp() {
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
                             uhdAvailability = uhdAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
+                            onMovieFocused = { startUhdCheck(it, debounceMs = 250L) },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
@@ -1783,6 +1784,7 @@ private fun SearchPage(
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
+    onMovieFocused: (CatalogMovie) -> Unit,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
     onOpenExploreMovies: () -> Unit
@@ -1990,9 +1992,15 @@ private fun SearchPage(
                     contentPadding = PaddingValues(8.dp)
                 ) {
                     items(visibleMovies, key = { it.id }) { movie ->
-                        SearchMovieTile(movie, favourites.contains(movie.id), onOpen = {
-                            onSelect(movie, "search|${movie.id}")
-                        }, onSave = { onToggleSaved(movie.id) })
+                        val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                        SearchMovieTile(
+                            movie,
+                            favourites.contains(movie.id),
+                            uhdAvailable = uhdAvailability[qualityKey],
+                            onFocused = { onMovieFocused(movie) },
+                            onOpen = { onSelect(movie, "search|${movie.id}") },
+                            onSave = { onToggleSaved(movie.id) }
+                        )
                     }
                 }
                 if (selectedOption == "Alphabet" && alphabetPageCount > 1) {
@@ -2010,22 +2018,35 @@ private fun SearchPage(
 }
 
 @Composable
-private fun SearchMovieTile(movie: CatalogMovie, saved: Boolean, onOpen: () -> Unit, onSave: () -> Unit) {
+private fun SearchMovieTile(
+    movie: CatalogMovie,
+    saved: Boolean,
+    uhdAvailable: Boolean?,
+    onFocused: () -> Unit,
+    onOpen: () -> Unit,
+    onSave: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
+        Modifier.fillMaxWidth().onFocusChanged {
+            focused = it.isFocused
+            if (it.isFocused) onFocused()
+        }
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) Color(0xFFE50914) else Color(0xFF17191C))
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
             .clickable(onClick = onOpen).focusable().padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        AsyncImage(
-            model = movie.posterUrl,
-            contentDescription = movie.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(7.dp))
-        )
+        Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
+            PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
+            if (uhdAvailable != null) {
+                QualityBadge(
+                    isUhd = uhdAvailable,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).height(19.dp)
+                )
+            }
+        }
         Text(movie.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp)
         Text("${movie.year}  ·  ${movie.language}", color = TextMuted, fontSize = 9.sp, maxLines = 1)
         if (movie.rating != null) Text("★ ${"%.1f".format(movie.rating)}", color = Color(0xFFFFC65C), fontSize = 10.sp)
