@@ -1898,7 +1898,23 @@ private fun SearchPage(
                                         if (optionFocused) Color(0xFFB8C2CC) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .clickable { onSelectedOption(option); if (option == "Alphabet") { onQuery("#"); onAlphabetical(true) } }
+                                    .clickable {
+                                        onSelectedOption(option)
+                                        // Each discovery mode starts with its own clean criteria.
+                                        // In particular, a previous Year selection must not constrain Alphabet.
+                                        onYear("All")
+                                        onGenre("All")
+                                        onActor("")
+                                        onDirector("")
+                                        onAlphabetPage(0)
+                                        if (option == "Alphabet") {
+                                            onQuery("#")
+                                            onAlphabetical(true)
+                                        } else {
+                                            onQuery("")
+                                            onAlphabetical(false)
+                                        }
+                                    }
                                     .onFocusChanged { optionFocused = it.isFocused }
                                     .focusable(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
