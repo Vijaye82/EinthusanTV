@@ -48,6 +48,15 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }.take(500)
 
+            // A very small response is usually a transient/incomplete upstream feed,
+            // not a genuine catalogue replacement. Do not let Home persist a one-title
+            // response over a previously complete cache.
+            if (movies.size < 20) {
+                return@withContext CatalogResult.Failure(
+                    "The catalogue response was incomplete (${movies.size} titles). Keeping the saved Home catalogue and retrying later."
+                )
+            }
+
             // The Stremio Home feed does not include Einthusan's original quality
             // badge. Read the first page of the public browse catalogue per language
             // and join its per-title quality marker onto Home cards by Einthusan ID.
