@@ -295,7 +295,7 @@ class EinthusanAccountRepository(
             val subscriptionColumn = header.indexOfFirst { normalized(it).contains("subscription") }
             val expiryColumn = header.indexOfFirst { normalized(it).contains("expiry") }
             val expiryPattern = Regex(
-                """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
+                """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
             )
             val latest = rows.drop(headerIndex + 1).asReversed().firstNotNullOfOrNull { cells ->
                 if (cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
@@ -347,7 +347,7 @@ class EinthusanAccountRepository(
         val subscription = valueAfterLabel(section, setOf("subscription", "membership", "plan"))
         val expiryRaw = valueAfterLabel(section, setOf("expiry", "expires", "validuntil", "expiration"))
         val expiryPattern = Regex(
-            """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
+            """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
         )
         val expiry = expiryRaw?.let { expiryPattern.find(it)?.value ?: it.takeIf { value ->
             value.matches(Regex("""(?i)(?:lifetime|expired|in\\s+\\d+\\s+\\w+|\\d{1,2}\\s+\\w+\\s+ago)"""))
