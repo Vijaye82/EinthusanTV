@@ -43,7 +43,8 @@ data class CatalogueAuditResult(
     val missingPosters: List<String>,
     val missingYears: List<String>,
     val missingTrailers: List<String>,
-    val missingQuality: List<String>
+    val missingQuality: List<String>,
+    val missingFromLocal: List<String> = emptyList()
 )
 
 data class CatalogSection(
