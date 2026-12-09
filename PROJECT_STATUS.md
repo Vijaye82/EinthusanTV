@@ -1,3 +1,12 @@
+## A–Z result artwork, year metadata and quality badges — 9 December 2026
+- Search result tiles now use the same resilient poster/fallback artwork component as the rest of the app, rather than rendering a blank image when a poster URL is missing or fails.
+- The website parser now checks all images in the movie card and card background-image metadata, not just the first image.
+- When an A–Z page still lacks a year or poster, the app checks the matching public movie watch page for metadata for the 20 titles on the currently visible result page only (four requests maximum at once). It does not crawl every title's watch page.
+- Search cache key version increased to v5 so previously cached incomplete A–Z cards are refreshed.
+- Search result tiles now request the existing signed-in UHD availability check when focused and show the corresponding HD/UHD badge once confirmed.
+- The A–Z page number is now a search effect key, so changing result pages also refreshes the visible page's missing metadata.
+- Source commits: `d753f5f77938c77bdf43c193e7b444f6b391f33e`, `c8d7a1ebabac58763b523c4956c2e54814b4a17c`, `4f6e9a32f6bff3916e23da192d5fab6b919a7c3e`, `1c8e46e3b6ae52a51d48a054d258030483c4e360`, `5aa00c0b1e2e1ace58ae9be9f98598ffb7fd5e4e`, and `b1cb9af36692c3a0f2f282f93dc542e42b90273d`. Build verification and physical TV validation pending.
+
 ## Movies discovery layout and TV remote focus — 9 December 2026
 - Top-navigation Movies now opens the Search Einthusan discovery tile screen shown in the user's TV photo.
 - The previous Explore Movies catalogue/filter screen is now opened by the bottom-right Search tile, with a magnifying-glass glyph and focus highlight.
