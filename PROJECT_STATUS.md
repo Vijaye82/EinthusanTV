@@ -685,3 +685,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - #746 also exposed a separate malformed UTF-8 query-encoding expression in the new Home quality lookup, in addition to the same nullable-row errors.
 - Fixed nullable row access with explicit `firstOrNull()/lastOrNull()` guards (commit `b65351c`) and changed URL encoding to `URLEncoder.encode(language, Charsets.UTF_8.name())` (commit `f540f10`).
 - These fixes are on `feature/live-artwork-service`; verification is pending in the queued Actions builds. No updater changes; no merge to main.
+
+
+## Home shelves intermittently incomplete — 9 December 2026
+- Reviewed user video: on one Home visit, Recently added contained only one title and Your next favourite was empty; after leaving/reopening the app, Home populated normally.
+- Root cause risk found: Home accepted any non-empty upstream catalogue response and overwrote the saved Home catalogue. A transient partial response could therefore replace a fuller cache. Both shelves are derived from the same filtered Home movie list, explaining why they could be sparse together.
+- Updated `CatalogRepository.loadHome()` to reject responses with fewer than 20 titles as incomplete.
+- Updated Home refresh to retry failed/incomplete loads three times with short delays, preserve the existing cache on failure, and merge fresh results ahead of cached titles instead of dropping cached entries.
+- Changes committed on `feature/live-artwork-service`; Android build and TV verification pending. No updater changes; no merge to main.
