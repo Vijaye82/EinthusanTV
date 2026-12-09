@@ -1408,7 +1408,7 @@ private fun EinthusanTvApp() {
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
                             catalogueMovies = catalogueMovies,
-                            onRunCatalogueAudit = { progress -> artworkRepository.auditWebsiteCatalogue(progress) },
+                            onRunCatalogueAudit = { localIds, progress -> artworkRepository.auditWebsiteCatalogue(localIds, progress) },
                             languages = languages,
                             selectedLanguage = language,
                             onLanguageChange = {
@@ -3094,7 +3094,7 @@ private fun HealthMetric(label: String, value: String, modifier: Modifier = Modi
 private fun SettingsPage(
     versionName: String,
     catalogueMovies: List<CatalogMovie>,
-    onRunCatalogueAudit: suspend (suspend (CatalogueAuditProgress) -> Unit) -> CatalogueAuditResult,
+    onRunCatalogueAudit: suspend (Set<String>, suspend (CatalogueAuditProgress) -> Unit) -> CatalogueAuditResult,
     languages: List<String>,
     selectedLanguage: String,
     onLanguageChange: (String) -> Unit,
@@ -3366,7 +3366,8 @@ private fun SettingsPage(
                                 preferences.edit().putBoolean("catalogue_health_complete", false).apply()
                                 healthScope.launch {
                                     try {
-                                        val result = onRunCatalogueAudit { update ->
+                                        val localMovieIds = catalogueMovies.mapNotNull { it.einthusanId }.toSet()
+                                        val result = onRunCatalogueAudit(localMovieIds) { update ->
                                             currentLanguage = update.language.replaceFirstChar { it.uppercase() }
                                             languageIndex = update.languageIndex
                                             languageCount = update.languageCount
