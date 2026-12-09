@@ -668,7 +668,7 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical) {
+    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage) {
         if (page == "SEARCH" || page == "MOVIES") {
             delay(450)
             searchLoading = true
