@@ -79,6 +79,7 @@ class CatalogSearchCache(context: Context) {
         .put("runtimeMinutes", runtimeMinutes ?: JSONObject.NULL)
         .put("trailerId", trailerId ?: JSONObject.NULL)
         .put("languageVerified", languageVerified)
+        .put("qualityLabel", qualityLabel ?: JSONObject.NULL)
 
     private fun JSONObject.toMovie(): Movie? {
         val id = optString("id").takeIf { it.isNotBlank() } ?: return null
@@ -103,7 +104,8 @@ class CatalogSearchCache(context: Context) {
             rating = if (isNull("rating")) null else optDouble("rating"),
             runtimeMinutes = if (isNull("runtimeMinutes")) null else optInt("runtimeMinutes"),
             trailerId = stringOrNull("trailerId"),
-            languageVerified = optBoolean("languageVerified", false)
+            languageVerified = optBoolean("languageVerified", false),
+            qualityLabel = stringOrNull("qualityLabel")
         )
     }
 
