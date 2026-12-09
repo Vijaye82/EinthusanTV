@@ -145,51 +145,69 @@ class EinthusanCatalogRepository(
 
     private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v1|" + language.lowercase()
 
-    /** Load every browse page for a language and persist only a complete ID index. */
+    /** Refresh a complete browse index at most once per day; stale data remains usable offline. */
     private suspend fun loadBrowseIndex(language: String): Map<String, Movie> {
         val key = browseIndexCacheKey(language)
-        val cached = searchCache?.read(key).orEmpty()
-        if (cached.isNotEmpty()) {
-            Log.i("EinthusanCatalog", "BROWSE_INDEX cache hit language=$language movies=${cached.size}")
-            return cached.mapNotNull { movie -> movie.einthusanId?.let { it to movie } }.toMap()
+        fun asIndex(movies: List<Movie>) =
+            movies.mapNotNull { movie -> movie.einthusanId?.let { it to movie } }.toMap()
+
+        val fresh = searchCache?.read(key, BROWSE_INDEX_REFRESH_MS).orEmpty()
+        if (fresh.isNotEmpty()) {
+            Log.i("EinthusanCatalog", "BROWSE_INDEX fresh cache language=$language movies=${fresh.size}")
+            return asIndex(fresh)
         }
-        val base = "https://einthusan.tv/movie/browse/"
-        val query = "lang=" + URLEncoder.encode(language, Charsets.UTF_8)
-        val first = fetchWebsitePage(base, query, 1, language)
-        val found = linkedMapOf<String, Movie>()
-        first.movies.forEach { movie -> movie.einthusanId?.let { found[it] = movie } }
-        val remainingPages = (2..first.pageCount).toList()
-        if (remainingPages.isNotEmpty()) {
-            val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-            val pages = coroutineScope {
-                remainingPages.map { page ->
-                    async(Dispatchers.IO) {
-                        semaphore.withPermit { fetchWebsitePage(base, query, page, language) }
-                    }
-                }.awaitAll()
+        // Keep the last complete snapshot available while attempting the daily refresh.
+        val stale = searchCache?.read(key).orEmpty()
+        try {
+            val base = "https://einthusan.tv/movie/browse/"
+            val query = "lang=" + URLEncoder.encode(language, Charsets.UTF_8)
+            val first = fetchWebsitePage(base, query, 1, language)
+            val found = linkedMapOf<String, Movie>()
+            first.movies.forEach { movie -> movie.einthusanId?.let { found[it] = movie } }
+            val remainingPages = (2..first.pageCount).toList()
+            if (remainingPages.isNotEmpty()) {
+                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+                val pages = coroutineScope {
+                    remainingPages.map { page ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit { fetchWebsitePage(base, query, page, language) }
+                        }
+                    }.awaitAll()
+                }
+                pages.forEach { page ->
+                    page.movies.forEach { movie -> movie.einthusanId?.let { found.putIfAbsent(it, movie) } }
+                }
             }
-            pages.forEach { page -> page.movies.forEach { movie -> movie.einthusanId?.let { found.putIfAbsent(it, movie) } } }
+            if (first.expectedCount != null && found.size != first.expectedCount) {
+                throw IllegalStateException("Incomplete Einthusan browse index for $language: expected ${first.expectedCount}, extracted ${found.size}; keeping previous snapshot.")
+            }
+            if (found.isEmpty()) throw IllegalStateException("Einthusan returned an empty browse index for $language")
+            // Replacing the full snapshot naturally incorporates additions, removals,
+            // and changes to quality, dubbed and CC markers.
+            val complete = found.values.map { movie ->
+                Movie(
+                    id = movie.id,
+                    title = movie.title,
+                    einthusanId = movie.einthusanId,
+                    language = movie.language,
+                    year = movie.year,
+                    qualityLabel = movie.qualityLabel,
+                    isDubbed = movie.isDubbed,
+                    hasSubtitles = movie.hasSubtitles
+                )
+            }
+            searchCache?.write(key, complete)
+            Log.i("EinthusanCatalog", "BROWSE_INDEX daily refresh language=$language pages=${first.pageCount} movies=${complete.size} previous=${stale.size}")
+            return found
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (stale.isNotEmpty()) {
+                Log.w("EinthusanCatalog", "BROWSE_INDEX refresh failed; retaining stale language=$language movies=${stale.size}: ${error.message}")
+                return asIndex(stale)
+            }
+            throw error
         }
-        if (first.expectedCount != null && found.size != first.expectedCount) {
-            throw IllegalStateException("Incomplete Einthusan browse index for $language: expected ${first.expectedCount}, extracted ${found.size}; not caching partial data.")
-        }
-        // The index is a compact lookup, not a second copy of the full search catalogue.
-        // Keep only identity and the three website metadata fields needed by every screen.
-        val complete = found.values.map { movie ->
-            Movie(
-                id = movie.id,
-                title = movie.title,
-                einthusanId = movie.einthusanId,
-                language = movie.language,
-                year = movie.year,
-                qualityLabel = movie.qualityLabel,
-                isDubbed = movie.isDubbed,
-                hasSubtitles = movie.hasSubtitles
-            )
-        }
-        if (complete.isNotEmpty()) searchCache?.write(key, complete)
-        Log.i("EinthusanCatalog", "BROWSE_INDEX refreshed language=$language pages=${first.pageCount} movies=${complete.size}")
-        return found
     }
 
     /** Join Home, Search and Alphabet records using exact language + Einthusan ID. */
