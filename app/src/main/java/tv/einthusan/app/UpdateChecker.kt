@@ -228,6 +228,7 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
         UpdateSettingsActionButton(
             label = if (checking) "Checking…" else "Check for updates",
             onClick = {
+                if (checking) return@UpdateSettingsActionButton
                 checking = true
                 available = null
                 status = "Checking for updates…"
@@ -248,7 +249,9 @@ fun AppUpdateSettingsControls(focusRequester: FocusRequester) {
                     }
                 }
             },
-            enabled = !checking && !downloading,
+            // Keep the focused button enabled while the request runs. Disabling
+            // a focused Compose TV button drops remote focus to the parent/Home.
+            enabled = !downloading,
             focusRequester = focusRequester
         )
 
