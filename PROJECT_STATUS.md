@@ -466,3 +466,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - User supplied a clear screenshot of the signed-in `/account/?lang=tamil` page. The latest green Payment History transaction visibly shows Subscription `Free Three Years` and Expiry `in 1 year`; older transaction is above it and must not be used.
 - Reworked `latestPaymentHistoryRow` to scan individual HTML tables for a header row containing Subscription and Expiry instead of slicing the page at the first literal “Payment History” occurrence. Header matching tolerates surrounding labels/markup, and the parser takes both fields from the same latest row only when both values are present. No profile-wide Premium/Lifetime fallback is used.
 - Corrected the relative-expiry regex escaping. Source commits: `cf80eb5b2d946e315a9684b0e4b7c53c79fc2b0b`, `bcc80eb572d9620c380a75cf8d07ab41dbeef4d1`. Build and live TV validation pending. The account page is authenticated, so its raw HTML is not available for automated inspection; the screenshot grounds the expected values. No updater changes; no merge to `main`.
+
+
+## Settings left-menu vertical spacing — 9 December 2026
+- User's latest TV screenshot confirms the left Settings options still occupy only the upper part of the panel. Updated each of the eight menu entries to use equal available vertical weight, with a 32dp minimum height, so they distribute down the panel instead of leaving a large empty gap. Existing D-pad ordering, focus requesters, and Back to Home placement are unchanged.
+- Source commit: `e073514e2a68eff0126e041bd53f4f1e0993a53d`. Build and Fire TV visual validation pending. No updater changes; no merge to `main`.
