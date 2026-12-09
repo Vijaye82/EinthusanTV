@@ -488,7 +488,14 @@ class EinthusanCatalogRepository(
             // A generic "4k" substring is not proof of a 4K badge: it can
             // occur in artwork URLs, alt text, or unrelated card metadata. Only
             // accept a dedicated icon asset/class or an explicit accessible label.
-            val hasNew4kIcon = oneMovieContainer.select("img, svg, [class], [title], [aria-label]").any { marker ->
+            // Current Einthusan browse cards render the dedicated 4K marker
+            // in the metadata row after the year and language (e.g. "2026 Tamil 4K").
+            // That row can sit outside the narrow watch-link container, so inspect
+            // the metadata container for this one movie. UHD is never matched here.
+            val hasInline4kMark = Regex(
+                """(?i)\b(?:19|20)\d{2}\s+(?:TAMIL|TELUGU|HINDI|MALAYALAM|KANNADA|BENGALI|PUNJABI|MARATHI)\s+4K\b"""
+            ).containsMatchIn(metadataCard.text().replace(Regex("\s+"), " "))
+            val hasNew4kIcon = hasInline4kMark || metadataCard.select("img, svg, [class], [title], [aria-label]").any { marker ->
                 val classes = marker.classNames().joinToString(" ").lowercase()
                 val source = listOf(marker.attr("src"), marker.attr("data-src"),
                     marker.attr("data-original")).joinToString(" ").lowercase()
