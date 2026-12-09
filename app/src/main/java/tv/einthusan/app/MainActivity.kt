@@ -220,7 +220,8 @@ private data class WatchProgress(
     val movieId: String,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val movieSnapshot: CatalogMovie? = null
 ) {
     val fraction: Float get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
@@ -578,7 +579,28 @@ private fun EinthusanTvApp() {
                     movieId = item.optString("movieId"),
                     positionMs = item.optLong("positionMs"),
                     durationMs = item.optLong("durationMs"),
-                    updatedAt = item.optLong("updatedAt")
+                    updatedAt = item.optLong("updatedAt"),
+                    movieSnapshot = item.optJSONObject("movie")?.let { saved ->
+                        val castArray = saved.optJSONArray("cast")
+                        CatalogMovie(
+                            title = saved.optString("title"),
+                            language = saved.optString("language"),
+                            year = saved.optString("year", "—"),
+                            genre = saved.optString("genre", "Cinema"),
+                            leadActor = saved.optString("leadActor"),
+                            director = saved.optString("director"),
+                            description = saved.optString("description"),
+                            id = saved.optString("id", item.optString("movieId")),
+                            einthusanId = saved.optString("einthusanId").takeIf { it.isNotBlank() },
+                            posterUrl = saved.optString("posterUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                            backgroundUrl = saved.optString("backgroundUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                            rating = saved.optDouble("rating").takeIf { it > 0.0 },
+                            cast = castArray?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList(),
+                            trailerId = saved.optString("trailerId").takeIf { it.isNotBlank() },
+                            languageVerified = saved.optBoolean("languageVerified"),
+                            qualityLabel = saved.optString("qualityLabel").takeIf { it.isNotBlank() }
+                        ).takeIf { it.title.isNotBlank() }
+                    }
                 ).takeIf { it.movieId.isNotBlank() && it.positionMs > 0L && it.durationMs > 0L && it.fraction < 0.97f }
             }.sortedByDescending { it.updatedAt }
         }.getOrDefault(emptyList()))
@@ -855,6 +877,25 @@ private fun EinthusanTvApp() {
                 put("positionMs", progress.positionMs)
                 put("durationMs", progress.durationMs)
                 put("updatedAt", progress.updatedAt)
+                progress.movieSnapshot?.let { movie ->
+                    put("movie", JSONObject()
+                        .put("title", movie.title)
+                        .put("language", movie.language)
+                        .put("year", movie.year)
+                        .put("genre", movie.genre)
+                        .put("leadActor", movie.leadActor)
+                        .put("director", movie.director)
+                        .put("description", movie.description.take(1200))
+                        .put("id", movie.id)
+                        .put("einthusanId", movie.einthusanId ?: "")
+                        .put("posterUrl", movie.posterUrl ?: "")
+                        .put("backgroundUrl", movie.backgroundUrl ?: "")
+                        .put("rating", movie.rating ?: 0.0)
+                        .put("cast", JSONArray(movie.cast.take(12)))
+                        .put("trailerId", movie.trailerId ?: "")
+                        .put("languageVerified", movie.languageVerified)
+                        .put("qualityLabel", movie.qualityLabel ?: ""))
+                }
             })
         }
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -942,7 +983,7 @@ private fun EinthusanTvApp() {
                                 watchProgress.filterNot { it.movieId == selectedMovie!!.id }
                             } else {
                                 (watchProgress.filterNot { it.movieId == selectedMovie!!.id } +
-                                    WatchProgress(selectedMovie!!.id, positionMs, durationMs))
+                                    WatchProgress(selectedMovie!!.id, positionMs, durationMs, movieSnapshot = selectedMovie))
                                     .sortedByDescending { it.updatedAt }
                             }
                         }
@@ -1326,7 +1367,8 @@ private fun EinthusanTvApp() {
                                 // Featured artwork is fixed above this scrolling shelf area.
                                 Spacer(Modifier.height(18.dp))
                                 val continueMovies = watchProgress.mapNotNull { progress ->
-                                    catalogueMovies.firstOrNull { it.id == progress.movieId }?.let { it to progress }
+                                    (catalogueMovies.firstOrNull { it.id == progress.movieId } ?: progress.movieSnapshot)
+                                        ?.let { it to progress }
                                 }
                                 if (continueMovies.isNotEmpty()) {
                                     ShelfHeading("Continue watching", "Pick up where you left off")
