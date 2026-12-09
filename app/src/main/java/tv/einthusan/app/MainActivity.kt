@@ -2627,7 +2627,7 @@ private fun SettingsPage(
                 val isHome = item == "Back to Home"
                 var focused by remember(item) { mutableStateOf(false) }
                 Box(
-                    Modifier.fillMaxWidth().height(32.dp)
+                    Modifier.fillMaxWidth().weight(1f).heightIn(min = 32.dp)
                         .focusRequester(menuFocus.getValue(item))
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (!isHome && selectedSection == item && focused) Color(0xFFE50914) else SurfaceRaised)
