@@ -502,7 +502,7 @@ class EinthusanCatalogRepository(
                 }
                 if (first == null) {
                     pagesFailed++
-                    onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 0, 0, allMovies.size, pagesFailed))
+                    onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 0, 0, allMovies.size, pagesFailed, pagesChecked))
                     Log.w("EinthusanCatalog", "CATALOGUE_AUDIT first page failed language=$language alpha=$alphabet: $firstError")
                     return@forEach
                 }
@@ -510,7 +510,7 @@ class EinthusanCatalogRepository(
                 pagesChecked++
                 first.movies.forEach { allMovies.putIfAbsent(it.id, it) }
                 val pageCount = first.pageCount.coerceIn(1, 500)
-                onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 1, pageCount, allMovies.size, pagesFailed))
+                onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, 1, pageCount, allMovies.size, pagesFailed, pagesChecked))
 
                 if (pageCount > 1) {
                     val semaphore = kotlinx.coroutines.sync.Semaphore(3)
@@ -543,7 +543,7 @@ class EinthusanCatalogRepository(
                             pagesChecked++
                             page.movies.forEach { allMovies.putIfAbsent(it.id, it) }
                         }
-                        onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, index + 2, pageCount, allMovies.size, pagesFailed))
+                        onProgress(CatalogueAuditProgress(language, boardIndex, totalBoards, index + 2, pageCount, allMovies.size, pagesFailed, pagesChecked))
                     }
                 }
                 kotlinx.coroutines.yield()
