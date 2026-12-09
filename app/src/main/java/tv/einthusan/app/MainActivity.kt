@@ -2645,7 +2645,13 @@ private fun SettingsPage(
                                 val index = menuItems.indexOf(item)
                                 when (event.key) {
                                     Key.DirectionUp -> {
-                                        if (index > 0) menuFocus.getValue(menuItems[index - 1]).requestFocus()
+                                        if (index > 0) {
+                                            menuFocus.getValue(menuItems[index - 1]).requestFocus()
+                                        } else {
+                                            // Account is the first left-menu row: Up must
+                                            // leave Settings and move to the primary Home tab.
+                                            runCatching { homeNavigationFocus.requestFocus() }
+                                        }
                                         true
                                     }
                                     Key.DirectionDown -> {
