@@ -2769,11 +2769,6 @@ private fun MovieDetails(
                 }
                 onQualityChange(alternativeQuality)
             }
-            hasQuality(movie, "UHD") -> {
-                uhdAvailable = true
-                alternativeQuality = PlaybackRequest.Quality.UHD
-                onQualityChange(PlaybackRequest.Quality.UHD)
-            }
             else -> {
                 uhdAvailable = null
                 val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
@@ -2788,7 +2783,27 @@ private fun MovieDetails(
                     available == true -> PlaybackRequest.Quality.UHD
                     hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
                     hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                    else -> PlaybackRequest.Quality.AUTO
+                    else -> {
+                        // Some 4K result cards omit the other quality markers.
+                        // Confirm the best non-4K option rather than showing a blind AUTO choice.
+                        val hdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                            EinthusanPlaybackRepository(accountRepository).resolve(
+                                PlaybackRequest(movieId, language, PlaybackRequest.Quality.HD)
+                            )
+                        }
+                        if (hdResult is PlaybackResult.Ready && hdResult.sources.isNotEmpty()) {
+                            PlaybackRequest.Quality.HD
+                        } else {
+                            val sdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                EinthusanPlaybackRepository(accountRepository).resolve(
+                                    PlaybackRequest(movieId, language, PlaybackRequest.Quality.SD)
+                                )
+                            }
+                            if (sdResult is PlaybackResult.Ready && sdResult.sources.isNotEmpty()) {
+                                PlaybackRequest.Quality.SD
+                            } else PlaybackRequest.Quality.AUTO
+                        }
+                    }
                 }
                 onQualityChange(alternativeQuality)
             }
@@ -2924,14 +2939,14 @@ private fun MovieDetails(
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     when {
                         if (fourKAvailable == true) {
-                            QualityPlayButton(label = "Play 4K", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
+                            QualityPlayButton(label = "Play", isUhd = true, contentDescription = "True 4K", onClick = { onQualityChange(PlaybackRequest.Quality.FOUR_K); onPlay() }, qualityLabel = "4K", focusRequester = playFocus)
                             val altLabel = when (alternativeQuality) {
                                 PlaybackRequest.Quality.UHD -> "UHD"
                                 PlaybackRequest.Quality.HD -> "HD"
                                 PlaybackRequest.Quality.SD -> "SD"
                                 else -> "AUTO"
                             }
-                            QualityPlayButton(label = "Play $altLabel", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
+                            QualityPlayButton(label = "Play", isUhd = alternativeQuality == PlaybackRequest.Quality.UHD, contentDescription = "$altLabel stream", onClick = { onQualityChange(alternativeQuality); onPlay() }, qualityLabel = altLabel.takeIf { it != "AUTO" })
                         } else {
                             val fallbackQuality = when {
                                 hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> PlaybackRequest.Quality.SD
