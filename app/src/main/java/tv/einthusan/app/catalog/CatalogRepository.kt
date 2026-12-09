@@ -75,8 +75,14 @@ class EinthusanCatalogRepository(
                     // Display only a previously completed collection while refreshing.
                     // Never stream page-by-page counts that can look like a final result.
                     val recoveredCachedMovies = recoverVisibleWebsiteMetadata(cachedMovies, query)
-                    // Persist recovered poster URLs so later page visits render immediately.
-                    searchCache?.write(cacheKey(language = selectedLanguages.first()), recoveredCachedMovies)
+                    // Persist repaired entries back into their own language cache.
+                    val recoveredById = recoveredCachedMovies.associateBy { it.id }
+                    selectedLanguages.forEach { cachedLanguage ->
+                        val languageCached = searchCache?.read(cacheKey(cachedLanguage)).orEmpty()
+                        if (languageCached.isNotEmpty()) {
+                            searchCache?.write(cacheKey(cachedLanguage), languageCached.map { recoveredById[it.id] ?: it })
+                        }
+                    }
                     val cachedSnapshot = filterAndSort(recoveredCachedMovies, query).toSnapshot()
                     kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
