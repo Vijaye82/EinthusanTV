@@ -379,7 +379,7 @@ class EinthusanCatalogRepository(
             val metadataCard = ancestors.firstOrNull { candidate ->
                 candidate.select("a[href]").count {
                     it.attr("href").contains("/watch/", ignoreCase = true)
-                } == 1 && Regex("""\\b(19\\d{2}|20\\d{2})\\b""").containsMatchIn(candidate.text())
+                } == 1 && Regex("""\b(19\d{2}|20\d{2})\b""").containsMatchIn(candidate.text())
             } ?: card
             val yearText = buildString {
                 append(metadataCard.text()).append(' ')
