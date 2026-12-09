@@ -2360,7 +2360,7 @@ private fun QualityIndicator(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    if (label.equals("4K_ICON", ignoreCase = true) || label.equals("UHD", ignoreCase = true)) {
+    if (label.equals("4K_ICON", ignoreCase = true)) {
         Box(
             modifier = modifier
                 .width(38.dp)
