@@ -247,21 +247,31 @@ class EinthusanAccountRepository(
      */
     private fun paymentHistoryStructureDiagnostic(html: String): String = runCatching {
         val document = Jsoup.parse(html)
+        fun normalized(value: String) = value.replace(Regex("\\s+"), " ").trim()
+            .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
         val heading = document.getAllElements().firstOrNull {
-            it.ownText().replace(Regex("\\s+"), " ").trim().equals("Payment History", true)
+            normalized(it.ownText()).contains("paymenthistory")
         } ?: document.getAllElements().firstOrNull {
-            it.ownText().contains("Payment History", true)
+            normalized(it.text()).equals("paymenthistory")
         }
         if (heading == null) return@runCatching "heading=missing tables=${document.select("table").size}"
-        val ancestors = heading.parents().take(5).map { element ->
-            "${element.tagName()}#${element.id().take(40)}.${element.classNames().take(3).joinToString(".")}"
+        val ancestors = heading.parents().take(5).toList()
+        val section = ancestors.firstOrNull { candidate ->
+            val text = normalized(candidate.text())
+            text.contains("paymenthistory") && text.contains("subscription") &&
+                (text.contains("expiry") || text.contains("expires") || text.contains("validuntil"))
+        } ?: heading.parent() ?: heading
+        val elements = section.getAllElements()
+        val subscriptionLabels = elements.count {
+            normalized(it.ownText()).let { text -> text == "subscription" || text == "membership" || text == "plan" }
         }
-        val nearby = heading.parents().take(4).firstOrNull { it.select("tr").isNotEmpty() }
-        val rows = nearby?.select("tr").orEmpty()
-        val rowShapes = rows.takeLast(5).joinToString(",") { row ->
-            row.select("th,td").size.toString()
+        val expiryLabels = elements.count {
+            normalized(it.ownText()).let { text -> text in setOf("expiry", "expires", "validuntil", "expiration") }
         }
-        "heading=found ancestors=${ancestors.joinToString("/") } tables=${document.select("table").size} rows=${rows.size} cellCounts=${rowShapes}"
+        val shape = elements.take(12).joinToString(",") {
+            "${it.tagName()}.${it.classNames().take(2).joinToString(".")}"
+        }
+        "heading=found ancestors=${ancestors.take(4).joinToString("/") { "${it.tagName()}#${it.id().take(30)}.${it.classNames().take(2).joinToString(".")}" }} tables=${document.select("table").size} divNodes=${elements.size} subscriptionLabels=$subscriptionLabels expiryLabels=$expiryLabels shape=$shape"
     }.getOrDefault("parse=failed")
 
     /**
