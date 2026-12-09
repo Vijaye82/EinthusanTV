@@ -2222,9 +2222,26 @@ private fun SearchMovieTile(
                 }
             }
         }
-        Text(movie.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp)
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("${movie.year}  ·  ${movie.language}", color = TextMuted, fontSize = 9.sp, maxLines = 1)
+        Text(
+            movie.title,
+            modifier = Modifier.fillMaxWidth().height(26.dp),
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            lineHeight = 13.sp,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            "${movie.year}  ·  ${movie.language}",
+            modifier = Modifier.fillMaxWidth().height(12.dp),
+            color = TextMuted,
+            fontSize = 9.sp,
+            maxLines = 1
+        )
+        // Reserve the same metadata slot for every tile so absent DUBBED/CC
+        // labels never change card height or make poster frames appear uneven.
+        Box(Modifier.fillMaxWidth().height(11.dp), contentAlignment = Alignment.CenterStart) {
             if (movie.isDubbed || movie.hasSubtitles) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (movie.isDubbed) Text("DUBBED", color = Color(0xFF9CCBFF), fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
@@ -2232,7 +2249,9 @@ private fun SearchMovieTile(
                 }
             }
         }
-        if (movie.rating != null) Text("★ ${"%.1f".format(movie.rating)}", color = Color(0xFFFFC65C), fontSize = 10.sp)
+        Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.CenterStart) {
+            movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
+        }
     }
 }
 
