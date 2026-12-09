@@ -2046,7 +2046,6 @@ private fun SearchMovieTile(
                     horizontalAlignment = Alignment.End
                 ) {
                     QualityIndicator(label = resolvedQuality, modifier = Modifier.height(19.dp))
-                    if (resolvedQuality == "UHD") QualityIndicator(label = "HD", modifier = Modifier.height(19.dp))
                 }
             }
         }
