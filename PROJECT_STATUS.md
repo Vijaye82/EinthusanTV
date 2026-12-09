@@ -669,3 +669,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Replaced the incorrect per-list-item heading/last-paragraph parser with row-based extraction: read headers from the first row, values from the bottom row, and map Subscription and Expiry by their header column indexes. Purchaser ID is never read for diagnostics or display.
 - Commit: `91d70bc` on `feature/live-artwork-service`; build verification pending. The exact value cells remain to be confirmed by the next successful build/TV test.
 - No updater changes; no merge to main.
+
+
+## Home quality badges and browse focus styling — 9 December 2026
+- User's latest TV photo shows Scene and Jailer 2 still displaying UHD on Continue Watching despite the website showing a dedicated 4K marker. Root cause: Home uses the Stremio board feed, which has no Einthusan website quality label, and the UI incorrectly inferred a website badge from the separate UHD stream-availability check.
+- Home loading now enriches board-feed movies with the source website's per-title quality marker from the public browse results, matched by language + Einthusan ID. UHD stream availability is no longer used as a fallback badge on Home shelves or Search tiles. A missing website marker now means no quality badge rather than an invented UHD label.
+- Updated browse-option and Search focus styling: focus retains the blue card fill and gains a stronger grey outline like the Settings selection. Alphabet letters use the same grey focus outline; the selected letter uses the existing reddish accent for its text and selected background.
+- Commits: `bd396be`, `1406454`, `680e2be`, `a33baaa` on `feature/live-artwork-service`. Build verification pending; latest UI commit's Actions run: [#48321522466](https://github.com/Vijaye82/EinthusanTV/actions/runs/48321522466). No updater changes; no merge to main.
