@@ -2416,7 +2416,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             val websiteQuality = qualityLabel?.uppercase().orEmpty()
             val availableQualities = buildList {
                 if (websiteQuality == "4K_ICON" || websiteQuality == "4K") add("4K_ICON")
-                if (uhdAvailable || websiteQuality == "UHD") add("UHD")
+                if ((uhdAvailable && websiteQuality != "4K_ICON" && websiteQuality != "4K") || websiteQuality == "UHD") add("UHD")
                 if (websiteQuality == "HD" || websiteQuality == "4K_ICON" || websiteQuality == "4K" || websiteQuality == "UHD" || websiteQuality.isBlank()) add("HD")
                 if (websiteQuality == "SD") add("SD")
             }.distinct()
