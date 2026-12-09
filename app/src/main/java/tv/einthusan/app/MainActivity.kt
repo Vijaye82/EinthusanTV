@@ -145,10 +145,10 @@ private data class CatalogMovie(
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
-    val qualityLabel: String? = null
+    val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false
 )
 
-private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v2"
+private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
 private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
@@ -182,7 +182,9 @@ private fun restoreHomeCatalogueCache(context: android.content.Context): List<Ca
                 cast = castArray?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList(),
                 trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
                 languageVerified = item.optBoolean("languageVerified"),
-                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() }
+                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+                isDubbed = item.optBoolean("isDubbed", false),
+                hasSubtitles = item.optBoolean("hasSubtitles", false)
             )
         }
     }.getOrDefault(emptyList())
@@ -208,7 +210,9 @@ private fun persistHomeCatalogueCache(context: android.content.Context, movies: 
                 .put("cast", JSONArray(movie.cast.take(12)))
                 .put("trailerId", movie.trailerId ?: "")
                 .put("languageVerified", movie.languageVerified)
-                .put("qualityLabel", movie.qualityLabel ?: ""))
+                .put("qualityLabel", movie.qualityLabel ?: "")
+                .put("isDubbed", movie.isDubbed)
+                .put("hasSubtitles", movie.hasSubtitles))
         }
         val root = JSONObject().put("schema", 1).put("savedAt", System.currentTimeMillis()).put("movies", items)
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -599,7 +603,9 @@ private fun EinthusanTvApp() {
                             cast = castArray?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: emptyList(),
                             trailerId = saved.optString("trailerId").takeIf { it.isNotBlank() },
                             languageVerified = saved.optBoolean("languageVerified"),
-                            qualityLabel = saved.optString("qualityLabel").takeIf { it.isNotBlank() }
+                            qualityLabel = saved.optString("qualityLabel").takeIf { it.isNotBlank() },
+                            isDubbed = saved.optBoolean("isDubbed", false),
+                            hasSubtitles = saved.optBoolean("hasSubtitles", false)
                         ).takeIf { it.title.isNotBlank() }
                     }
                 ).takeIf { it.movieId.isNotBlank() && it.positionMs > 0L && it.durationMs > 0L && it.fraction < 0.97f }
@@ -675,7 +681,8 @@ private fun EinthusanTvApp() {
                                 genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                                 director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                                 einthusanId = movie.einthusanId,
-                                posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
+                                posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                             )
                         }
                         if (freshMovies.size >= 20) {
@@ -740,7 +747,8 @@ private fun EinthusanTvApp() {
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
                             rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                         )
                     }
                     searchStatus = "Loading more catalogue pages…"
@@ -754,7 +762,8 @@ private fun EinthusanTvApp() {
                                 director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                                 einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
                                 rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel
+                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                             )
                         }
                         searchStatus = "Catalogue search complete"
