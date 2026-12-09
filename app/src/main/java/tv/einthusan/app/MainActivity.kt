@@ -1948,16 +1948,16 @@ private fun SearchPage(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
                                     .then(if (option == "Alphabet") Modifier.focusRequester(alphabetOptionFocusRequester) else Modifier)
                                     .graphicsLayer {
-                                        val focusScale = if (optionFocused) 1.035f else 1f
+                                        val focusScale = if (optionFocused) 1.055f else 1f
                                         scaleX = focusScale
                                         scaleY = focusScale
-                                        shadowElevation = if (optionFocused) 14f else 0f
+                                        shadowElevation = if (optionFocused) 28f else 0f
                                     }
                                     .background(Color(0xFF202326))
                                     // A clear grey focus ring, matching the Settings navigation cue.
                                     .border(
-                                        if (optionFocused) 3.dp else 1.dp,
-                                        if (optionFocused) Color(0xFFB8C0CA) else Color.White.copy(alpha = 0.10f),
+                                        if (optionFocused) 5.dp else 1.dp,
+                                        if (optionFocused) Color(0xFFE5E9EE) else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
