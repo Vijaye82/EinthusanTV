@@ -717,3 +717,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Code commit: `d82d12bdb34e82fc2da592c289d38d2989157847` on `feature/live-artwork-service`.
 - A GitHub Actions run was not yet returned for this commit at the time of this update; build verification is still pending.
 - No changes were made to the app updater, and nothing was merged into `main`.
+
+
+## 2026-12-09 — Restore discovery focus selection and Home quality badges
+
+- User supplied TV photos showing the Movies discovery tiles still used the neutral blue/grey appearance while focused. Focused discovery tiles now use the agreed red selected fill, with the separate light focus outline, scale and shadow retained. Alphabet letter selection remains red, with its independent focus outline.
+- Restored a visible quality badge on Home movie cards when the Home feed lacks Einthusan's per-title marker: show UHD only when a positive UHD playback-availability result is confirmed for that title; otherwise show the standard HD badge. If the website provides a specific SD/HD/UHD/4K marker, that exact marker takes precedence. In particular, stream UHD availability is never promoted to the website's dedicated 4K icon.
+- Code commit: `4509a148e0fdcb786a1ca47ac67f6e4a45cdceac` on `feature/live-artwork-service`.
+- Build and Fire TV verification pending. No updater changes; no merge to `main`.
