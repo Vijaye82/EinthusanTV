@@ -700,3 +700,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Corrected the query expression using string concatenation and corrected an escaped interpolation in the Home load-status string.
 - Restored the intended Home cache behaviour: show cached titles immediately; refresh from all language boards; only accept a complete snapshot; on success replace the cache so new titles are added and removed titles disappear; on incomplete/failing refresh leave the existing cache untouched and retry.
 - The complete-snapshot validation rejects any empty language board and total snapshots under 20 titles. Build #757 is the latest run for the latest source and is pending; no APK is verified yet.
+
+
+## Latest Home refresh build failures — 9 December 2026
+- Reviewed builds #752–#755. #752–#755 all failed at Kotlin compilation in `CatalogRepository.kt` around the Home website-quality lookup's URL encoding. The compiler interpreted the nested `"UTF-8"` string incorrectly and reported `Unresolved reference UTF` / syntax errors. This was a source-code issue, not a Maven/network issue.
+- Replaced the encoding argument with `Charsets.UTF_8` in commit `a3e08ebb` to avoid the string-literal issue.
+- Build #758 (`48325836445`) is queued for this exact latest commit. Builds #756 and #757 are older commits and remain in progress/pending; do not treat them as verification of latest source. No successful APK yet.
+- Home cache semantics remain: cached titles show immediately; only a complete response from all configured language boards can replace the cache; a failed/incomplete refresh preserves old cache and retries. No updater changes; no merge to main.
