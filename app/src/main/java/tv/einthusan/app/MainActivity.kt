@@ -2917,7 +2917,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                     )
                 }
                 if (movie.hasSubtitles) {
-                    SubtitleBadge(Modifier.width(34.dp))
+                    SubtitleBadge(Modifier.width(60.dp))
                 }
             }
         }
