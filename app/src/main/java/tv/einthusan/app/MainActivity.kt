@@ -1885,7 +1885,10 @@ private fun FeaturedHero(
                     // Derive width from the available height instead of using a screen-width fraction.
                     .padding(top = 22.dp, end = 22.dp)
                     .fillMaxHeight(0.76f)
-                    .aspectRatio(16f / 9f)
+                    // The height is the fixed dimension: derive the width from it.
+                    // Compose otherwise prefers the available width, which can leave
+                    // the WebView visibly letterboxed inside a taller outline.
+                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                     // Square-corner outline matches the 16:9 player exactly.
                     // Do not clip or round the WebView surface; that can break Fire TV playback.
                     .border(1.dp, Color.White.copy(alpha = 0.35f))
