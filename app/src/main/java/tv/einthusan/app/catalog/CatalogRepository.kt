@@ -105,7 +105,7 @@ class EinthusanCatalogRepository(
                     val combined = selectedLanguages.flatMap { partialMoviesByLanguage[it].orEmpty() }
                         .distinctBy { it.id }
                     val firstWindowComplete = firstWindowLanguages.size == selectedLanguages.size
-                    val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && alphabet != null
+                    val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && (alphabet != null || searchTerm.isNotBlank())
                     if (shouldPrepareVisible) globalFirstWindowPrepared = true
                     val prepared = if (shouldPrepareVisible) {
                         recoverVisibleWebsiteMetadata(combined, query).also { recovered ->
@@ -175,7 +175,7 @@ class EinthusanCatalogRepository(
             val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
             // Preserve the globally recovered visible-page artwork when emitting the
             // final merged result; do not overwrite it with the pre-recovery page rows.
-            val recoveredMovies = if (isWebsiteQuery && alphabet != null && globalFirstWindowPrepared) {
+            val recoveredMovies = if (isWebsiteQuery && globalFirstWindowPrepared) {
                 indexedMovies.map { globallyPreparedMovies[it.id] ?: it }
             } else recoverVisibleWebsiteMetadata(indexedMovies, query)
             val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
@@ -458,7 +458,7 @@ class EinthusanCatalogRepository(
 
     private suspend fun recoverVisibleWebsiteMetadata(movies: List<Movie>, query: CatalogQuery): List<Movie> =
         coroutineScope {
-            if (query.alphabet == null) return@coroutineScope movies
+            if (query.alphabet == null && query.search.isNullOrBlank()) return@coroutineScope movies
             // Resolve all 30 titles visible in the TV grid. Fetching
             // watch pages for every entry in a long alphabet would be wasteful.
             val visible = filterAndSort(movies, query)
