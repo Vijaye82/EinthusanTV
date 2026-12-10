@@ -856,6 +856,33 @@ class EinthusanCatalogRepository(
         return WebsitePage(movies, pageCount, expectedCount)
     }
 
+    /**
+     * Resolve a catalogue/feed movie against Einthusan's own Search Results HTML.
+     * The search is narrowed by title, but a result is accepted only when its website ID
+     * exactly matches the supplied Einthusan ID. Quality, dubbed and CC therefore come
+     * exclusively from the same result-card parser used by Search.
+     */
+    suspend fun lookupWebsiteSearchMarkers(movie: Movie): Movie? = withContext(Dispatchers.IO) {
+        val websiteId = movie.einthusanId?.trim()
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) } ?: return@withContext null
+        val language = movie.language.lowercase()
+            .takeIf { it in languages } ?: return@withContext null
+        val title = movie.title.trim().takeIf { it.isNotBlank() } ?: return@withContext null
+        val base = "https://einthusan.tv/movie/results/"
+        val query = "lang=${URLEncoder.encode(language, "UTF-8")}&query=${URLEncoder.encode(title, "UTF-8")}"
+        val first = fetchWebsitePage(base, query, 1, language)
+        first.movies.firstOrNull { it.einthusanId == websiteId }?.let { return@withContext it }
+        // Search can return multiple pages for common titles. Walk those result pages
+        // until the exact website ID is found; never accept a title-only near match.
+        for (page in 2..first.pageCount.coerceAtMost(50)) {
+            val match = fetchWebsitePage(base, query, page, language).movies
+                .firstOrNull { it.einthusanId == websiteId }
+            if (match != null) return@withContext match
+        }
+        Log.w("EinthusanCatalog", "WEBSITE_MARKERS exact ID not found title=$title language=$language id=$websiteId")
+        null
+    }
+
     /** Recover missing release year and poster metadata from the title's own Einthusan watch page. */
     suspend fun lookupWebsiteMovieMetadata(movie: Movie): Movie? =
         withContext(Dispatchers.IO) { fetchWebsiteMovieMetadata(movie) }
