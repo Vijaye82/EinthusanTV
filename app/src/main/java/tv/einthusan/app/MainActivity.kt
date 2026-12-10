@@ -1465,6 +1465,7 @@ private fun EinthusanTvApp() {
                                 appPreferences.edit().putString("catalogue_language", it).apply()
                             },
                             accountState = accountState,
+                            guestMode = guestMode,
                             onSignIn = { page = "SIGN IN" },
                             onSignOut = { showSignOutConfirmation = true },
                             onHome = { page = "HOME" },
@@ -3238,6 +3239,7 @@ private fun SettingsPage(
     selectedLanguage: String,
     onLanguageChange: (String) -> Unit,
     accountState: AccountState,
+    guestMode: Boolean,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onHome: () -> Unit,
@@ -3365,9 +3367,10 @@ private fun SettingsPage(
                 "Account" -> {
                     Text("Your account", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        when (accountState) {
-                            is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
-                            is AccountState.Error -> "Session needs attention"
+                        when {
+                            accountState is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
+                            accountState is AccountState.Error -> "Session needs attention"
+                            guestMode -> "Guest mode"
                             else -> "Not signed in"
                         },
                         color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
@@ -3396,14 +3399,15 @@ private fun SettingsPage(
                         }
                     }
                     Text(
-                        when (accountState) {
-                            is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
-                            is AccountState.Error -> accountState.message
-                            else -> "Sign in to access playback features available to your account."
+                        when {
+                            accountState is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
+                            accountState is AccountState.Error -> accountState.message
+                            guestMode -> "Guest access: SD and HD where available, ad-supported playback, and local My List and Continue Watching. UHD and 4K are unavailable."
+                            else -> "Sign in to access playback features available to your account, or choose Guest Mode."
                         },
                         color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
                     )
-                    if (accountState !is AccountState.SignedIn) SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    if (accountState !is AccountState.SignedIn) SecondaryButton(if (guestMode) "Sign in to Einthusan" else "Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
                     Spacer(Modifier.height(2.dp))
                     Text("Signed-out troubleshooting report (no passwords or cookie values).", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
