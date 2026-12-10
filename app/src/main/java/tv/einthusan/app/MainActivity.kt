@@ -2909,6 +2909,7 @@ private fun MovieDetails(
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var resolvedYear by remember(movie.id) { mutableStateOf(movie.year.takeIf { it.isNotBlank() && it != "—" }) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
+    var posterBackdropFailed by remember(artworkMovie.posterUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
     var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
     var alternativeQuality by remember(movie.id) {
@@ -3053,13 +3054,29 @@ private fun MovieDetails(
             .background(SurfaceDark, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
     ) {
-        if (!artworkMovie.backgroundUrl.isNullOrBlank() && !backgroundFailed) {
+        // Backdrop priority: verified cinematic still, then this movie's own poster,
+        // then the neutral dark SurfaceDark panel. Coil persists successful image bytes
+        // in its on-device disk cache so revisiting a title does not require a re-download.
+        val backdropUrl = artworkMovie.backgroundUrl?.takeIf { it.isNotBlank() && !backgroundFailed }
+            ?: artworkMovie.posterUrl?.takeIf { it.isNotBlank() && !posterBackdropFailed }
+        if (backdropUrl != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(artworkMovie.backgroundUrl).crossfade(true).build(),
-                contentDescription = null,
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(backdropUrl)
+                    .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = movie.title + " backdrop",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(455.dp),
-                onError = { backgroundFailed = true }
+                onError = {
+                    if (backdropUrl == artworkMovie.backgroundUrl) {
+                        backgroundFailed = true
+                    } else {
+                        posterBackdropFailed = true
+                    }
+                }
             )
             Box(
                 Modifier.fillMaxWidth().height(455.dp)
