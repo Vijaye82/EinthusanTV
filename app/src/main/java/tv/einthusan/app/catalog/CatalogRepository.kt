@@ -334,6 +334,9 @@ class EinthusanCatalogRepository(
         pages[1] = firstPage.movies.map { fresh ->
             val old = oldFirstById[fresh.id]
             if (old == null) fresh else fresh.copy(
+                if (fresh.year == null && old.year != null) {
+                    Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING")
+                }
                 year = fresh.year ?: old.year,
                 qualityLabel = fresh.qualityLabel,
                 trailerId = fresh.trailerId ?: old.trailerId,
@@ -426,6 +429,9 @@ class EinthusanCatalogRepository(
                 pages[number] = result.movies.map { fresh ->
                     val old = oldById[fresh.id]
                     if (old == null) fresh else fresh.copy(
+                        if (fresh.year == null && old.year != null) {
+                            Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING")
+                        }
                         year = fresh.year ?: old.year,
                         qualityLabel = fresh.qualityLabel,
                         trailerId = fresh.trailerId ?: old.trailerId,
