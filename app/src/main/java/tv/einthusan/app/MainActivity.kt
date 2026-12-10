@@ -3445,12 +3445,11 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = buildList {
-                            if (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" })) add("4K")
-                            if (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities)) add("UHD")
-                            if (hdAvailable == true) add("HD")
-                            if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) add("SD")
-                        }.filterNot { guestMode && it in setOf("UHD", "4K") }
+                        // Einthusan Search-result HTML is the single source of truth
+                        // for displayed quality tiers. Do not let playback probes override it.
+                        val detailQualities = catalogueQualities
+                            .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+                            .map { if (it == "4K_ICON") "4K" else it }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 detailQualities.forEach { tier ->
@@ -3535,19 +3534,19 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
-                        // Match the badges above: live results override stale UHD/4K labels.
-                        if (!guestMode && (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" }))) {
-                            add("4K" to PlaybackRequest.Quality.FOUR_K)
-                        }
-                        if (!guestMode && (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities))) {
-                            add("UHD" to PlaybackRequest.Quality.UHD)
-                        }
-                        if (hdAvailable == true) add("HD" to PlaybackRequest.Quality.HD)
-                        if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) {
-                            add("SD" to PlaybackRequest.Quality.SD)
-                        }
-                    }.distinctBy { it.second }
+                    // Play choices mirror the exact quality tiers extracted from
+                    // Einthusan Search-result HTML; playback probes do not rewrite the list.
+                    val playOptions = catalogueQualities
+                        .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+                        .mapNotNull { tier ->
+                            when (tier) {
+                                "4K_ICON", "4K" -> "4K" to PlaybackRequest.Quality.FOUR_K
+                                "UHD" -> "UHD" to PlaybackRequest.Quality.UHD
+                                "HD" -> "HD" to PlaybackRequest.Quality.HD
+                                "SD" -> "SD" to PlaybackRequest.Quality.SD
+                                else -> null
+                            }
+                        }.distinctBy { it.second }
                     val optionsToShow = playOptions
                     Row(
                         Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),
