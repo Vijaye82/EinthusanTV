@@ -678,7 +678,7 @@ private fun EinthusanTvApp() {
                 JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                     .getString("verified_feature_cache", "{}") ?: "{}")
             }.getOrNull()
-            val cachedSlot = cached?.optLong("rotationSlot", cached.optLong("savedAt", 0L) / rotationIntervalMs)
+            val cachedSlot = cached?.let { it.optLong("rotationSlot", it.optLong("savedAt", 0L) / rotationIntervalMs) }
             val cachedLanguage = cached?.optString("language")
             val alreadySelectedForSlot = cachedSlot == rotationSlot && cachedLanguage == language
 
