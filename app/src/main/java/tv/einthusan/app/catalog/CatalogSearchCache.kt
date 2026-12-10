@@ -7,6 +7,18 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
+ * Page-aware search cache. Each Einthusan page is stored independently so a refreshed
+ * page can replace its old membership (including removals) without discarding other pages.
+ */
+data class CachedSearchPages(
+    val pageCount: Int,
+    val expectedCount: Int?,
+    val pages: Map<Int, List<Movie>>
+) {
+    val movies: List<Movie> get() = pages.toSortedMap().values.flatten().distinctBy { it.id }
+}
+
+/**
  * Small on-device cache for completed website search collections.
  *
  * Only movie metadata is stored. Posters remain remote URLs and are fetched by Coil
@@ -26,6 +38,56 @@ class CatalogSearchCache(context: Context) {
         }
         restored.takeIf { it.isNotEmpty() }
     }.getOrNull()
+
+    /** Read page data even when stale; search displays it first and validates it online. */
+    fun readSearchPages(key: String): CachedSearchPages? = runCatching {
+        val file = fileFor(key)
+        if (!file.isFile) return null
+        val root = JSONObject(file.readText(Charsets.UTF_8))
+        if (root.optInt("version") != 2) return null
+        val pageArray = root.optJSONArray("pages") ?: return null
+        val pages = linkedMapOf<Int, List<Movie>>()
+        for (index in 0 until pageArray.length()) {
+            val page = pageArray.optJSONObject(index) ?: continue
+            val pageNumber = page.optInt("number")
+            val movies = page.optJSONArray("movies") ?: continue
+            if (pageNumber > 0) {
+                pages[pageNumber] = (0 until movies.length()).mapNotNull { movies.optJSONObject(it)?.toMovie() }
+            }
+        }
+        if (pages.isEmpty()) null else CachedSearchPages(
+            pageCount = root.optInt("pageCount", pages.keys.maxOrNull() ?: 1).coerceAtLeast(1),
+            expectedCount = if (root.isNull("expectedCount")) null else root.optInt("expectedCount"),
+            pages = pages
+        )
+    }.getOrNull()
+
+    /** Atomically replace page membership while retaining other already cached pages. */
+    fun writeSearchPages(key: String, entry: CachedSearchPages) {
+        if (entry.pages.isEmpty()) return
+        runCatching {
+            val root = JSONObject()
+                .put("version", 2)
+                .put("savedAt", System.currentTimeMillis())
+                .put("pageCount", entry.pageCount)
+                .put("expectedCount", entry.expectedCount ?: JSONObject.NULL)
+            root.put("pages", JSONArray().also { array ->
+                entry.pages.toSortedMap().forEach { (number, movies) ->
+                    array.put(JSONObject().put("number", number).put(
+                        "movies", JSONArray().also { movieArray -> movies.forEach { movieArray.put(it.toJson()) } }
+                    ))
+                }
+            })
+            val target = fileFor(key)
+            val temporary = File(directory, target.name + ".tmp")
+            temporary.writeText(root.toString(), Charsets.UTF_8)
+            if (!temporary.renameTo(target)) {
+                target.writeText(root.toString(), Charsets.UTF_8)
+                temporary.delete()
+            }
+            trim()
+        }
+    }
 
     fun write(key: String, movies: List<Movie>) {
         if (movies.isEmpty()) return
