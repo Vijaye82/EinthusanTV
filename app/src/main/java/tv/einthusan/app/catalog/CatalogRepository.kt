@@ -28,6 +28,7 @@ import java.net.URLEncoder
  * requested by this catalogue client.
  */
 private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
+private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 class EinthusanCatalogRepository(
     private val baseUrl: String,
@@ -62,10 +63,9 @@ class EinthusanCatalogRepository(
                 )
             }
 
-            // Reuse the persistent, complete Einthusan browse index for all Home titles.
-            // The index is keyed by language + exact Einthusan ID and stores quality,
-            // dubbed and subtitle markers from each movie's own result card.
-            val homeMoviesWithWebsiteMetadata = enrichWithBrowseIndex(movies)
+            // Enrich the Home snapshot from Einthusan Search Results HTML. The
+            // per-title marker cache avoids repeating successful lookups on every refresh.
+            val homeMoviesWithWebsiteMetadata = enrichHomeWithSearchResults(movies)
             if (homeMoviesWithWebsiteMetadata.isEmpty()) CatalogResult.Failure(
                 "The catalogue service returned no titles. Check its availability and language configuration."
             ) else CatalogResult.Success(homeMoviesWithWebsiteMetadata.toSnapshot())
@@ -175,6 +175,41 @@ class EinthusanCatalogRepository(
         } catch (error: Exception) {
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
         }
+    }
+
+    private fun homeSearchMarkerCacheKey(movie: Movie) =
+        "home-search-markers-v1|${movie.language.lowercase()}|${movie.einthusanId.orEmpty()}"
+
+    /**
+     * Populate Home's movie records from the same Search Results HTML parser used by
+     * interactive Search. A result is accepted only on exact Einthusan ID + language.
+     * Successful marker records are cached locally so a normal Home refresh does not
+     * issue another request for every title.
+     */
+    private suspend fun enrichHomeWithSearchResults(movies: List<Movie>): List<Movie> = coroutineScope {
+        val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+        movies.map { movie ->
+            async(Dispatchers.IO) {
+                val websiteId = movie.einthusanId?.takeIf { it.isNotBlank() }
+                    ?: return@async movie
+                val key = homeSearchMarkerCacheKey(movie)
+                val cached = searchCache?.read(key, HOME_SEARCH_MARKER_CACHE_TTL_MS)
+                    ?.firstOrNull { it.einthusanId == websiteId && it.language.equals(movie.language, true) }
+                val websiteMovie = cached ?: runCatching {
+                    semaphore.withPermit { lookupWebsiteSearchMarkers(movie) }
+                }.onFailure {
+                    Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS lookup failed title=${movie.title} id=$websiteId: ${it.message}")
+                }.getOrNull()
+                if (websiteMovie == null) return@async movie
+                val markerRecord = movie.copy(
+                    qualityLabel = websiteMovie.qualityLabel,
+                    isDubbed = websiteMovie.isDubbed,
+                    hasSubtitles = websiteMovie.hasSubtitles
+                )
+                if (cached == null) searchCache?.write(key, listOf(markerRecord))
+                markerRecord
+            }
+        }.awaitAll()
     }
 
     private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v4|" + language.lowercase()
