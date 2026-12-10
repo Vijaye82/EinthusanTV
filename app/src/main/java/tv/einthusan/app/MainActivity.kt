@@ -4210,12 +4210,12 @@ private fun PrimaryButton(
         onClick = onClick,
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .border(
                 width = if (focused) 2.dp else 1.dp,
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(9.dp)
             )
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(containerColor = Magenta, contentColor = Color.White),
         shape = RoundedCornerShape(9.dp),
