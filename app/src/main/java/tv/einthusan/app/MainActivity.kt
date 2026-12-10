@@ -2545,7 +2545,7 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
-            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -2841,7 +2841,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
             }
         }
     }
