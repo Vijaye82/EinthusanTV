@@ -1962,12 +1962,7 @@ private fun FeaturedHero(
                         )
                     }
                     if (movie.hasSubtitles) {
-                        Image(
-                            painter = painterResource(R.drawable.badge_subtitle),
-                            contentDescription = "Subtitles",
-                            modifier = Modifier.width(75.dp).height(15.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        SubtitleBadge(Modifier.width(75.dp).height(15.dp))
                     }
                 }
             }
@@ -2432,12 +2427,7 @@ private fun SearchMovieTile(
                         )
                     }
                     if (movie.hasSubtitles) {
-                        Image(
-                            painter = painterResource(R.drawable.badge_subtitle),
-                            contentDescription = "Subtitles",
-                            modifier = Modifier.width(70.dp).height(14.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        SubtitleBadge(Modifier.width(70.dp).height(14.dp))
                     }
                 }
             }
@@ -3190,12 +3180,7 @@ private fun MovieDetails(
                                     )
                                 }
                                 if (movie.hasSubtitles) {
-                                    Image(
-                                        painter = painterResource(R.drawable.badge_subtitle),
-                                        contentDescription = "Subtitles",
-                                        modifier = Modifier.width(75.dp).height(15.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
+                                    SubtitleBadge(Modifier.width(75.dp).height(15.dp))
                                 }
                             }
                         }
@@ -3294,6 +3279,26 @@ private fun MovieDetails(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SubtitleBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .background(Color.Black.copy(alpha = 0.48f), RoundedCornerShape(4.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 0.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "CC",
+            color = Color.White,
+            fontSize = 9.sp,
+            lineHeight = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.9.sp
+        )
     }
 }
 
