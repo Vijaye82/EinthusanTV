@@ -1624,7 +1624,7 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 // Isolated experiment: this duplicate shelf owns its own preview state.
                                 ShelfHeading("TEST", "Experimental focus-to-trailer preview — Recently Added remains unchanged")
