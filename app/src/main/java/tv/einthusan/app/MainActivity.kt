@@ -1084,11 +1084,13 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Movie Search owns the query/alphabet state. Never apply that transient value
+    // to Home: Alphabet "#" would otherwise leave only titles containing "#"
+    // (for example #cult) visible when the viewer returns to the Home shelves.
     val filtered = catalogueMovies.filter { movie ->
         (language == "All" || movie.language == language) &&
             (genre == "All" || movie.genre.equals(genre, true)) &&
             (year == "All" || movie.year == year) &&
-            (query.isBlank() || movie.title.contains(query, true) || movie.language.contains(query, true)) &&
             (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
             (director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
