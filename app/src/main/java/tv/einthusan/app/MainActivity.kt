@@ -2367,14 +2367,14 @@ private fun SearchMovieTile(
         )
         // Keep a fixed badge slot so cards stay aligned when a title has no
         // dubbed/subtitle markers.
-        Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(19.dp).clipToBounds(), contentAlignment = Alignment.CenterStart) {
             if (movie.isDubbed || movie.hasSubtitles) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (movie.isDubbed) {
                         Image(
                             painter = painterResource(R.drawable.badge_dubbed),
                             contentDescription = "Dubbed",
-                            modifier = Modifier.height(10.dp).aspectRatio(2.55f),
+                            modifier = Modifier.height(14.dp).aspectRatio(2.55f),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -2382,7 +2382,7 @@ private fun SearchMovieTile(
                         Image(
                             painter = painterResource(R.drawable.badge_subtitle),
                             contentDescription = "Subtitles",
-                            modifier = Modifier.height(10.dp).aspectRatio(5f),
+                            modifier = Modifier.height(14.dp).aspectRatio(5f),
                             contentScale = ContentScale.Fit
                         )
                     }
