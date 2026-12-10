@@ -13,6 +13,7 @@ class EinthusanPlaybackRepository(
         account.resolveMovie(
             movieId = request.movieId,
             language = request.language,
-            quality = request.preferredQuality
+            quality = request.preferredQuality,
+            allowGuest = request.guestMode
         )
 }
