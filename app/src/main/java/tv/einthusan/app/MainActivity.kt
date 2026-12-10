@@ -1438,6 +1438,7 @@ private fun EinthusanTvApp() {
                                     { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                                     { title -> favourites = favourites - title },
                                     firstItemFocusRequester = myListEntryFocus,
+                                    onMovieFocused = { startUhdCheck(it) },
                                     uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState
                                 )
                             }
@@ -1556,6 +1557,7 @@ private fun EinthusanTvApp() {
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
                                         uhdAvailability = uhdAvailabilityState,
                                         fourKAvailability = fourKAvailabilityState,
+                                        onMovieFocused = { startUhdCheck(it) },
                                         onUpPressed = {
                                             // Reveal the full hero first, then move focus into it.
                                             scope.launch {
