@@ -847,16 +847,12 @@ class EinthusanCatalogRepository(
             explicitPageQuality != null -> explicitPageQuality
             else -> null
         }
-        val trailerId = buildList {
-            document.select("iframe[src], a[href], video[src], source[src]").forEach { element ->
-                add(element.attr("abs:src").ifBlank { element.attr("abs:href") })
+        val trailerPattern = Regex("""(?i)(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)([A-Za-z0-9_-]{11})""")
+        val trailerId = trailerPattern.find(html)?.groupValues?.getOrNull(1)
+            ?: document.select("iframe[src], a[href], video[src], source[src]").firstNotNullOfOrNull { element ->
+                trailerPattern.find(element.attr("abs:src").ifBlank { element.attr("abs:href") })
+                    ?.groupValues?.getOrNull(1)
             }
-            Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
-                .findAll(html).forEach { add(it.groupValues[1]) }
-        }.firstNotNullOfOrNull { raw ->
-            Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
-                .find(raw)?.groupValues?.getOrNull(1)
-        }
         if (poster == null && year == null && qualityLabel == movie.qualityLabel && trailerId == movie.trailerId) return null
         return movie.copy(
             year = movie.year ?: year,
