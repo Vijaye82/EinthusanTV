@@ -375,17 +375,16 @@ class EinthusanCatalogRepository(
                 "websitePages=$refreshStart..$targetLastPage pageCount=$pageCount cachedPages=${pages.size}"
         )
 
-        suspend fun publish(prepareVisiblePage: Boolean) {
-            val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
-            // Search result pages are the freshest source for poster, quality, dubbed
-            // and CC markers. The daily browse index is reserved for Home enrichment.
-            val prepared = if (prepareVisiblePage && alphabet != null) {
-                recoverVisibleWebsiteMetadata(allMovies, query)
-            } else allMovies
-            val preparedById = prepared.associateBy { it.id }
-            pages.keys.toList().forEach { pageNumber ->
+        suspend fun publish(batchPageNumbers: List<Int>) {
+            val batchMovies = batchPageNumbers.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
+            // Enrich this exact 30-title batch before publishing. The same pipeline
+            // runs for both the first batch and the next preloaded batch.
+            val preparedBatch = enrichWebsiteBatch(batchMovies)
+            val preparedById = preparedBatch.associateBy { it.id }
+            batchPageNumbers.forEach { pageNumber ->
                 pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
             }
+            val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
             searchCache?.writeSearchPages(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
@@ -458,11 +457,11 @@ class EinthusanCatalogRepository(
         // Persist the refreshed first page even if the remaining pages fail.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         fetchBatch(firstBatchPages)
-        publish(prepareVisiblePage = alphabet != null && prepareVisiblePerLanguage)
+        publish(firstBatchPages)
 
         // Preload one page ahead, but do not continue crawling the full alphabet.
         fetchBatch(secondBatchPages)
-        if (secondBatchPages.isNotEmpty()) publish(prepareVisiblePage = false)
+        if (secondBatchPages.isNotEmpty()) publish(secondBatchPages)
 
         val completeCachedPrefix = (1..pageCount).all { pages.containsKey(it) }
         val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
@@ -480,14 +479,11 @@ class EinthusanCatalogRepository(
         allMovies
     }
 
-    private suspend fun recoverVisibleWebsiteMetadata(movies: List<Movie>, query: CatalogQuery): List<Movie> =
+    private suspend fun enrichWebsiteBatch(movies: List<Movie>): List<Movie> =
         coroutineScope {
-            if (query.alphabet == null && query.search.isNullOrBlank()) return@coroutineScope movies
-            // Resolve all 30 titles visible in the TV grid. Fetching
-            // watch pages for every entry in a long alphabet would be wasteful.
-            val visible = filterAndSort(movies, query)
-                .drop(query.resultPage.coerceAtLeast(0) * 30)
-                .take(30)
+            // Enrich all titles in this fetched 30-film window, including text searches
+            // and the second batch; do not restrict recovery to the first visible page.
+            val visible = movies.distinctBy { it.id }.take(30)
             // A result-card thumbnail is not always the film poster: some Einthusan
             // layouts expose a cast/profile image in the card while the watch page
             // publishes the actual title artwork via og:image. Re-check every visible
@@ -527,8 +523,7 @@ class EinthusanCatalogRepository(
             // screenshot showed cast portraits being used as thumbnails. Ask the strict
             // title/year/language matcher for verified artwork for every visible title,
             // and let a confident TMDB poster replace the ambiguous card image.
-            val artworkCandidates = filterAndSort(withWebsiteMetadata, query)
-                .drop(query.resultPage.coerceAtLeast(0) * 30).take(30)
+            val artworkCandidates = withWebsiteMetadata.take(30)
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank() || artworkCandidates.isEmpty()) return@coroutineScope withWebsiteMetadata
             val artwork = artworkCandidates.map { movie ->
