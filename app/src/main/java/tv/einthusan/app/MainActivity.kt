@@ -781,9 +781,9 @@ private fun EinthusanTvApp() {
                                 einthusanId = movie.einthusanId,
                                 posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast,
                                 trailerId = movie.trailerId ?: known?.trailerId, languageVerified = movie.languageVerified,
-                                qualityLabel = movie.qualityLabel ?: known?.qualityLabel,
-                                isDubbed = movie.isDubbed || known?.isDubbed == true,
-                                hasSubtitles = movie.hasSubtitles || known?.hasSubtitles == true
+                                qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed,
+                                hasSubtitles = movie.hasSubtitles
                             )
                         }
                         if (freshMovies.size >= 20) {
@@ -1338,43 +1338,6 @@ private fun EinthusanTvApp() {
                             guestMode = guestMode,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
-                            onLookupWebsiteMarkers = { movie ->
-                                val websiteMovie = tv.einthusan.app.catalog.Movie(
-                                    id = movie.id,
-                                    title = movie.title,
-                                    einthusanId = movie.einthusanId,
-                                    language = movie.language,
-                                    year = movie.year.toIntOrNull(),
-                                    qualityLabel = movie.qualityLabel,
-                                    isDubbed = movie.isDubbed,
-                                    hasSubtitles = movie.hasSubtitles
-                                )
-                                artworkRepository.lookupWebsiteSearchMarkers(websiteMovie)?.let { result ->
-                                    val corrected = movie.copy(
-                                        qualityLabel = result.qualityLabel,
-                                        isDubbed = result.isDubbed,
-                                        hasSubtitles = result.hasSubtitles
-                                    )
-                                    // Feed the exact website result-card markers back to
-                                    // every in-memory copy so Home/Search posters stay in sync.
-                                    remoteSearchMovies = remoteSearchMovies.map { item ->
-                                        if (item.id == movie.id) item.copy(
-                                            qualityLabel = result.qualityLabel,
-                                            isDubbed = result.isDubbed,
-                                            hasSubtitles = result.hasSubtitles
-                                        ) else item
-                                    }
-                                    catalogueMovies = catalogueMovies.map { item ->
-                                        if (item.id == movie.id) item.copy(
-                                            qualityLabel = result.qualityLabel,
-                                            isDubbed = result.isDubbed,
-                                            hasSubtitles = result.hasSubtitles
-                                        ) else item
-                                    }
-                                    if (selectedMovie?.id == movie.id) selectedMovie = corrected
-                                    Triple(result.qualityLabel, result.isDubbed, result.hasSubtitles)
-                                }
-                            },
                             onLookupYear = { movie ->
                                 val websiteMovie = tv.einthusan.app.catalog.Movie(
                                     id = movie.id,
@@ -3214,7 +3177,6 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
-    onLookupWebsiteMarkers: suspend (CatalogMovie) -> Triple<String?, Boolean, Boolean>?,
     onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
@@ -3225,9 +3187,6 @@ private fun MovieDetails(
     upFocusRequester: FocusRequester
 ) {
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
-    var websiteQualityLabel by remember(movie.id) { mutableStateOf(movie.qualityLabel) }
-    var websiteIsDubbed by remember(movie.id) { mutableStateOf(movie.isDubbed) }
-    var websiteHasSubtitles by remember(movie.id) { mutableStateOf(movie.hasSubtitles) }
     var resolvedYear by remember(movie.id) { mutableStateOf(movie.year.takeIf { it.isNotBlank() && it != "—" }) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var posterBackdropFailed by remember(artworkMovie.posterUrl) { mutableStateOf(false) }
@@ -3261,15 +3220,6 @@ private fun MovieDetails(
         if (isFireTv4kMax && trailerId != null) {
             delay(2_000L)
             if (!trailerPrepared) trailerPrepared = true
-        }
-    }
-
-    LaunchedEffect(movie.id, movie.einthusanId, movie.title, movie.language) {
-        val markers = runCatching { onLookupWebsiteMarkers(movie) }.getOrNull()
-        if (markers != null) {
-            websiteQualityLabel = markers.first
-            websiteIsDubbed = markers.second
-            websiteHasSubtitles = markers.third
         }
     }
 
@@ -3469,7 +3419,7 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
-                val catalogueQualities = websiteQualityLabels(websiteQualityLabel)
+                val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
@@ -3523,12 +3473,12 @@ private fun MovieDetails(
                         }
                         // Keep accessibility/language badges directly beneath the
                         // stream-quality row on the details page, matching movie cards.
-                        if (websiteIsDubbed || websiteHasSubtitles) {
+                        if (movie.isDubbed || movie.hasSubtitles) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                if (websiteIsDubbed) {
+                                if (movie.isDubbed) {
                                     Image(
                                         painter = painterResource(R.drawable.badge_dubbed),
                                         contentDescription = "Dubbed",
@@ -3536,7 +3486,7 @@ private fun MovieDetails(
                                         contentScale = ContentScale.Fit
                                     )
                                 }
-                                if (websiteHasSubtitles) {
+                                if (movie.hasSubtitles) {
                                     SubtitleBadge(Modifier.width(75.dp).height(15.dp))
                                 }
                             }
