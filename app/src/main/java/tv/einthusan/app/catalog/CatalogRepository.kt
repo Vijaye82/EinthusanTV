@@ -279,11 +279,20 @@ class EinthusanCatalogRepository(
         val pageCount = firstPage.pageCount.coerceAtLeast(1)
         val expectedCount = firstPage.expectedCount
         val pages = cached?.pages?.toMutableMap() ?: linkedMapOf()
+        val oldFirstIds = pages[1].orEmpty().map { it.id }
+        val newFirstIds = firstPage.movies.map { it.id }
+        if (oldFirstIds.isNotEmpty() && oldFirstIds != newFirstIds) {
+            // An insertion/removal near the start shifts every later page. Discard
+            // downstream membership so the refreshed window cannot mix old ordering.
+            pages.keys.filter { it > 1 }.forEach(pages::remove)
+            Log.i("EinthusanCatalog", "SEARCH page=1 membership changed; invalidated downstream cached pages")
+        }
         pages[1] = firstPage.movies
         val pageSize = 5 // 5 website pages × 6 movies = 30 app cards.
         val requestedPage = query.resultPage.coerceAtLeast(0)
         val targetFirstPage = requestedPage * pageSize + 1
         val targetLastPage = minOf(pageCount, (requestedPage + 2) * pageSize)
+        pages.keys.filter { it > targetLastPage || it > pageCount }.forEach(pages::remove)
         val prefixIsCached = (1 until targetFirstPage).all { pages.containsKey(it) }
         val refreshStart = if (prefixIsCached) targetFirstPage else 1
         val firstWindowEnd = minOf(pageCount, (requestedPage + 1) * pageSize)
@@ -296,9 +305,18 @@ class EinthusanCatalogRepository(
 
         suspend fun publish(prepareVisiblePage: Boolean) {
             val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
+            val indexed = enrichWithBrowseIndex(allMovies)
             val prepared = if (prepareVisiblePage && alphabet != null) {
-                recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(allMovies), query)
-            } else allMovies
+                recoverVisibleWebsiteMetadata(indexed, query)
+            } else indexed
+            val preparedById = prepared.associateBy { it.id }
+            pages.keys.toList().forEach { pageNumber ->
+                pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
+            }
+            searchCache?.writeSearchPages(
+                cacheKey,
+                CachedSearchPages(pageCount, expectedCount, pages.toMap())
+            )
             val snapshot = filterAndSort(prepared, query).toSnapshot()
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -337,6 +355,14 @@ class EinthusanCatalogRepository(
                     }
                 }
             }.awaitAll()
+            val earliestChangedPage = outcomes.firstOrNull { (number, result) ->
+                pages[number]?.map { it.id }?.let { it != result.movies.map { movie -> movie.id } } ?: true
+            }?.first
+            if (earliestChangedPage != null) {
+                // A changed page can shift the ordering of every later website page.
+                // Keep only refreshed pages at/after the earliest changed page.
+                pages.keys.filter { it > earliestChangedPage }.forEach(pages::remove)
+            }
             outcomes.forEach { (number, result) -> pages[number] = result.movies }
             searchCache?.writeSearchPages(
                 cacheKey,
