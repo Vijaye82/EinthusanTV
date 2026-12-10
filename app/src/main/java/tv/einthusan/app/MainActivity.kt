@@ -422,11 +422,12 @@ private fun EinthusanTvApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val accountRepository = remember { EinthusanAccountRepository(context.applicationContext) }
+    val catalogueSearchCache = remember { CatalogSearchCache(context.applicationContext) }
     val artworkRepository = remember {
         EinthusanCatalogRepository(
             baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
             artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL,
-            searchCache = CatalogSearchCache(context.applicationContext)
+            searchCache = catalogueSearchCache
         )
     }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
@@ -1521,6 +1522,10 @@ private fun EinthusanTvApp() {
                             report = TrailerDiagnostics.read(context),
                             onBack = { page = "SETTINGS" }
                         )
+                        "HOME DIAGNOSTICS" -> HomeMarkerDiagnosticsPage(
+                            report = catalogueSearchCache.readText("home-search-marker-diagnostics-v1").orEmpty(),
+                            onBack = { page = "SETTINGS" }
+                        )
                         "SIGN-IN DIAGNOSTICS" -> SignInDiagnosticsPage(
                             report = File(context.filesDir, "account-session-diagnostics.txt")
                                 .takeIf { it.exists() }?.readText().orEmpty(),
@@ -1544,6 +1549,7 @@ private fun EinthusanTvApp() {
                             homeNavigationFocus = homeNavFocus,
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
+                            onShowHomeDiagnostics = { page = "HOME DIAGNOSTICS" },
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
                             onRefreshAccount = {
                                 scope.launch { accountState = accountRepository.currentState() }
@@ -3666,6 +3672,28 @@ private fun HealthMetric(label: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
+private fun HomeMarkerDiagnosticsPage(report: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("HOME MARKER DIAGNOSTICS", color = Color(0xFFFF6972), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        Text("Copy this report and send it in your ChatGPT conversation.", color = TextMuted, fontSize = 13.sp)
+        if (report.isBlank()) {
+            Text("No Home diagnostic report yet. Return to Home, allow the catalogue refresh to finish, then come back here.", color = Color.White, fontSize = 14.sp)
+        } else {
+            Text(report, color = Color.White, fontSize = 10.sp, lineHeight = 14.sp)
+            SecondaryButton("Copy diagnostics", onClick = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("EinthusanTV Home diagnostics", report))
+            })
+        }
+        SecondaryButton("Back to Settings", onClick = onBack)
+    }
+}
+
+@Composable
 private fun SettingsPage(
     versionName: String,
     catalogueMovies: List<CatalogMovie>,
@@ -3681,11 +3709,12 @@ private fun SettingsPage(
     homeNavigationFocus: FocusRequester,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
+    onShowHomeDiagnostics: () -> Unit,
     onShowAccountDiagnostics: () -> Unit,
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    val sections = listOf("Account", "Language", "App update", "Playback", "Trailer diagnostics", "Catalogue Health", "Storage", "About")
+    val sections = listOf("Account", "Language", "App update", "Playback", "Home diagnostics", "Trailer diagnostics", "Catalogue Health", "Storage", "About")
     val menuItems = sections + "Back to Home"
     var selectedSection by remember { mutableStateOf("Account") }
     val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
@@ -3880,6 +3909,11 @@ private fun SettingsPage(
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
+                }
+                "Home diagnostics" -> {
+                    Text("Inspect Home quality badges", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Shows the last Home Search Results lookup for every movie, including its title, year, language, catalogue ID, matched website ID, extracted quality labels, dubbed and CC markers. Reopen Home and refresh the catalogue before viewing for a fresh report.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    SecondaryButton("View Home diagnostics", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Trailer diagnostics" -> {
                     Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
