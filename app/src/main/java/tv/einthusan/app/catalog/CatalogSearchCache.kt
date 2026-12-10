@@ -19,10 +19,10 @@ data class CachedSearchPages(
 }
 
 /**
- * Small on-device cache for completed website search collections.
+ * Small on-device cache for website search pages and the persistent browse index.
  *
- * Only movie metadata is stored. Posters remain remote URLs and are fetched by Coil
- * when a card is actually displayed, so the cache never downloads poster files.
+ * Movie metadata and page membership are stored independently. Posters remain remote URLs
+ * and are fetched by Coil when a card is displayed, so the cache never downloads poster files.
  */
 class CatalogSearchCache(context: Context) {
     private val directory = File(context.noBackupFilesDir, "catalogue-search-cache").apply { mkdirs() }
