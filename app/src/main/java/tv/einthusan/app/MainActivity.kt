@@ -437,6 +437,7 @@ private fun EinthusanTvApp() {
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var remoteSearchTotalPages by remember { mutableIntStateOf(1) }
+    var remoteSearchTotalResults by remember { mutableIntStateOf(0) }
     var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryLoading by remember { mutableStateOf(false) }
@@ -783,6 +784,7 @@ private fun EinthusanTvApp() {
             if (lastSearchCriteria != criteria) {
                 remoteSearchMovies = emptyList()
                 remoteSearchTotalPages = 1
+                remoteSearchTotalResults = 0
                 lastSearchCriteria = criteria
             }
             delay(450)
@@ -803,6 +805,7 @@ private fun EinthusanTvApp() {
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
+                    remoteSearchTotalResults = partialSnapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                     remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
                         // A stale/cache partial may arrive after a details lookup has
                         // already recovered this title's year. Never regress verified
@@ -824,6 +827,7 @@ private fun EinthusanTvApp() {
                 when (result) {
                     is CatalogResult.Success -> {
                         remoteSearchTotalPages = result.snapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
+                        remoteSearchTotalResults = result.snapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                         remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
                             // The final network snapshot can be older than a year
                             // recovered while the viewer was in the details screen.
@@ -1372,7 +1376,7 @@ private fun EinthusanTvApp() {
                             genre = genre, onGenre = { genre = it },
                             year = year, onYear = { year = it },
                             alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
-                            movies = searchFiltered, totalPages = remoteSearchTotalPages, favourites = favourites,
+                            movies = searchFiltered, totalPages = remoteSearchTotalPages, totalResults = remoteSearchTotalResults, favourites = favourites,
                             onSelect = { movie, focusKey ->
                                 returnFocusKey = focusKey
                                 detailReturnScrollPosition = homeContentScrollState.value
@@ -2041,7 +2045,7 @@ private fun SearchPage(
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
-    movies: List<CatalogMovie>, totalPages: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
+    movies: List<CatalogMovie>, totalPages: Int, totalResults: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
     gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
@@ -2270,7 +2274,7 @@ private fun SearchPage(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("RESULTS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
                 Spacer(Modifier.weight(1f))
-                Text(if (searchLoading) "Loading…" else "${displayedMovies.size} movies", color = TextMuted, fontSize = 11.sp)
+                Text(if (searchLoading) "Loading…" else "${(totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
             }
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
