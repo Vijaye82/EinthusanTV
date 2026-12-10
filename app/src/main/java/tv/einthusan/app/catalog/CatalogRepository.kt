@@ -177,39 +177,48 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun homeSearchMarkerCacheKey(movie: Movie) =
-        "home-search-markers-v1|${movie.language.lowercase()}|${movie.einthusanId.orEmpty()}"
+    private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v1"
 
     /**
      * Populate Home's movie records from the same Search Results HTML parser used by
      * interactive Search. A result is accepted only on exact Einthusan ID + language.
-     * Successful marker records are cached locally so a normal Home refresh does not
-     * issue another request for every title.
+     * One consolidated cache file retains markers for the whole Home catalogue.
      */
     private suspend fun enrichHomeWithSearchResults(movies: List<Movie>): List<Movie> = coroutineScope {
+        val cachedByWebsiteKey = searchCache
+            ?.read(HOME_SEARCH_MARKER_CACHE_KEY, HOME_SEARCH_MARKER_CACHE_TTL_MS)
+            .orEmpty()
+            .mapNotNull { cached ->
+                cached.einthusanId?.let { "${cached.language.lowercase()}|$it" to cached }
+            }.toMap()
         val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-        movies.map { movie ->
+        val enriched = movies.map { movie ->
             async(Dispatchers.IO) {
                 val websiteId = movie.einthusanId?.takeIf { it.isNotBlank() }
                     ?: return@async movie
-                val key = homeSearchMarkerCacheKey(movie)
-                val cached = searchCache?.read(key, HOME_SEARCH_MARKER_CACHE_TTL_MS)
-                    ?.firstOrNull { it.einthusanId == websiteId && it.language.equals(movie.language, true) }
+                val key = "${movie.language.lowercase()}|$websiteId"
+                val cached = cachedByWebsiteKey[key]
                 val websiteMovie = cached ?: runCatching {
                     semaphore.withPermit { lookupWebsiteSearchMarkers(movie) }
                 }.onFailure {
                     Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS lookup failed title=${movie.title} id=$websiteId: ${it.message}")
                 }.getOrNull()
                 if (websiteMovie == null) return@async movie
-                val markerRecord = movie.copy(
+                movie.copy(
                     qualityLabel = websiteMovie.qualityLabel,
                     isDubbed = websiteMovie.isDubbed,
                     hasSubtitles = websiteMovie.hasSubtitles
                 )
-                if (cached == null) searchCache?.write(key, listOf(markerRecord))
-                markerRecord
             }
         }.awaitAll()
+        val markerRecords = enriched.mapNotNull { movie ->
+            movie.einthusanId?.let { id ->
+                movie.takeIf { it.qualityLabel != null || it.isDubbed || it.hasSubtitles }
+                    ?.let { "${movie.language.lowercase()}|$id" to it }
+            }
+        }.toMap()
+        if (markerRecords.isNotEmpty()) searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
+        enriched
     }
 
     private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v4|" + language.lowercase()
