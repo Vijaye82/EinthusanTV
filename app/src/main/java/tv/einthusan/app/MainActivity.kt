@@ -780,8 +780,13 @@ private fun EinthusanTvApp() {
                     )
                 ) { partialSnapshot ->
                     remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
+                        // A stale/cache partial may arrive after a details lookup has
+                        // already recovered this title's year. Never regress verified
+                        // in-memory metadata back to the placeholder.
+                        val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
+                            ?.takeIf { it.isNotBlank() && it != "—" }
                         CatalogMovie(
-                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: knownYear ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                             einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
@@ -795,8 +800,12 @@ private fun EinthusanTvApp() {
                 when (result) {
                     is CatalogResult.Success -> {
                         remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                            // The final network snapshot can be older than a year
+                            // recovered while the viewer was in the details screen.
+                            val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
+                                ?.takeIf { it.isNotBlank() && it != "—" }
                             CatalogMovie(
-                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: knownYear ?: "—",
                                 genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                                 director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                                 einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
