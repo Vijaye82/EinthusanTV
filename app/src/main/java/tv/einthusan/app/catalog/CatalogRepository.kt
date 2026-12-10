@@ -777,21 +777,44 @@ class EinthusanCatalogRepository(
             // language (for example "2024 Tamil"). Scope extraction to this movie only.
             val info = detailsBlock.selectFirst(".info")
             val yearSources = buildList {
-                add(info?.selectFirst("p")?.text().orEmpty())
+                // Read the complete per-film metadata block, not only its first paragraph.
+                add(info?.text().orEmpty())
                 add(detailsBlock.selectFirst("[data-year]")?.attr("data-year").orEmpty())
                 add(detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
                 add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
+                listOf("[itemprop=releaseDate]", "[itemprop=datePublished]", ".movie-year", ".year")
+                    .forEach { selector ->
+                        detailsBlock.select(selector).forEach { element ->
+                            add(element.text())
+                            add(element.attr("content"))
+                            add(element.attr("datetime"))
+                            add(element.attr("data-year"))
+                            add(element.attr("data-release-year"))
+                        }
+                    }
             }
             val year = yearSources.firstNotNullOfOrNull { source ->
                 Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
 
-            // Read quality and accessibility markers from the same .info row.
+            // Only count quality markers that are enabled in this movie's results row.
+            fun isEnabledResultMarker(selector: String): Boolean {
+                val marker = info?.selectFirst(selector) ?: return false
+                val disabledAncestor = marker.parents().any { parent ->
+                    parent.hasAttr("disabled") ||
+                        parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
+                        parent.attr("aria-disabled").equals("true", ignoreCase = true)
+                }
+                return !marker.hasAttr("disabled") &&
+                    !marker.classNames().any { it.contains("disabled", ignoreCase = true) } &&
+                    !marker.attr("aria-disabled").equals("true", ignoreCase = true) &&
+                    !disabledAncestor
+            }
             val qualityLabels = buildList {
-                if (info?.selectFirst("i.hd") != null) add("HD")
-                if (info?.selectFirst("span.badge-4k") != null) add("4K_ICON")
-                if (info?.selectFirst("i.ultrahd, i.uhd, span.badge-uhd") != null) add("UHD")
-                if (info?.selectFirst("i.sd, span.badge-sd") != null) add("SD")
+                if (isEnabledResultMarker("i.hd")) add("HD")
+                if (isEnabledResultMarker("span.badge-4k")) add("4K_ICON")
+                if (isEnabledResultMarker("i.ultrahd, i.uhd, span.badge-uhd")) add("UHD")
+                if (isEnabledResultMarker("i.sd, span.badge-sd")) add("SD")
             }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
             val isDubbed = detailsBlock.selectFirst(".title .dubbed, .dubbed") != null
