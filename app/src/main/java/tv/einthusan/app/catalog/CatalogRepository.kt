@@ -335,15 +335,16 @@ class EinthusanCatalogRepository(
             val old = oldFirstById[fresh.id]
             if (old == null) fresh else {
                 if (fresh.year == null && old.year != null) {
-                    Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING"
+                    Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING")
                 }
                 fresh.copy(
                     year = fresh.year ?: old.year,
-                qualityLabel = fresh.qualityLabel,
-                trailerId = fresh.trailerId ?: old.trailerId,
-                isDubbed = fresh.isDubbed,
-                hasSubtitles = fresh.hasSubtitles
-            )
+                    qualityLabel = fresh.qualityLabel,
+                    trailerId = fresh.trailerId ?: old.trailerId,
+                    isDubbed = fresh.isDubbed,
+                    hasSubtitles = fresh.hasSubtitles
+                )
+            }
         }
         // A single-language search maps five website pages to one 30-title app page.
         // With "All" languages, one page per language per window keeps the combined
@@ -431,15 +432,16 @@ class EinthusanCatalogRepository(
                     val old = oldById[fresh.id]
                     if (old == null) fresh else {
                         if (fresh.year == null && old.year != null) {
-                            Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING"
+                            Log.w("EinthusanCatalog", "YEAR_CACHE_FALLBACK title=${fresh.title} id=${fresh.id} cachedYear=${old.year}; fresh parser returned MISSING")
                         }
                         fresh.copy(
                             year = fresh.year ?: old.year,
-                        qualityLabel = fresh.qualityLabel,
-                        trailerId = fresh.trailerId ?: old.trailerId,
-                        isDubbed = fresh.isDubbed,
-                        hasSubtitles = fresh.hasSubtitles
-                    )
+                            qualityLabel = fresh.qualityLabel,
+                            trailerId = fresh.trailerId ?: old.trailerId,
+                            isDubbed = fresh.isDubbed,
+                            hasSubtitles = fresh.hasSubtitles
+                        )
+                    }
                 }
             }
             searchCache?.writeSearchPages(
