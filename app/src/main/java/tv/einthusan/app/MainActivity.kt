@@ -564,6 +564,7 @@ private fun EinthusanTvApp() {
     val searchGridStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.grid.LazyGridState>() }
     val recentEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
+    val testShelfEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
     val exploreLanguageEntryFocus = remember { FocusRequester() }
@@ -1620,6 +1621,11 @@ private fun EinthusanTvApp() {
                                         }
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+                                ShelfHeading("Your next favourite film", "More films selected from the catalogue")
+                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                    favourites = if (title in favourites) favourites - title else favourites + title
+                                }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                    onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 // Isolated experiment: this duplicate shelf owns its own preview state.
                                 ShelfHeading("TEST", "Experimental focus-to-trailer preview — Recently Added remains unchanged")
                                 testPreviewMovie?.let { previewMovie ->
@@ -1683,9 +1689,9 @@ private fun EinthusanTvApp() {
                                     onToggleSaved = { title ->
                                         favourites = if (title in favourites) favourites - title else favourites + title
                                     },
-                                    upEntryFocus = recentEntryFocus,
-                                    downEntryFocus = recommendationsEntryFocus,
-                                    firstItemFocusRequester = remember { FocusRequester() },
+                                    upEntryFocus = recommendationsEntryFocus,
+                                    downEntryFocus = null,
+                                    firstItemFocusRequester = testShelfEntryFocus,
                                     onUpPressed = {
                                         testPreviewMovie = null
                                         runCatching { recommendationsEntryFocus.requestFocus() }
@@ -1697,11 +1703,7 @@ private fun EinthusanTvApp() {
                                     uhdAvailability = uhdAvailabilityState,
                                     fourKAvailability = fourKAvailabilityState
                                 )
-                                ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
-                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+
                             }
                         }
                     }
