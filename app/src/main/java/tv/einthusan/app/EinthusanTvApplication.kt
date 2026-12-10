@@ -23,8 +23,8 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory {
                     .build()
             }
             .memoryCache {
-                MemoryCache.Builder()
-                    .maxSizePercent(appContext, 0.20)
+                MemoryCache.Builder(appContext)
+                    .maxSizePercent(0.20)
                     .build()
             }
             .build()
