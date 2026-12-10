@@ -162,6 +162,16 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
+            if (globallyPreparedMovies.isNotEmpty()) {
+                selectedLanguages.forEach { cachedLanguage ->
+                    val key = cacheKey(cachedLanguage)
+                    val cachedEntry = searchCache?.readSearchPages(key) ?: return@forEach
+                    val preparedPages = cachedEntry.pages.mapValues { (_, pageMovies) ->
+                        pageMovies.map { globallyPreparedMovies[it.id] ?: it }
+                    }
+                    searchCache?.writeSearchPages(key, cachedEntry.copy(pages = preparedPages))
+                }
+            }
             val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
             // Preserve the globally recovered visible-page artwork when emitting the
             // final merged result; do not overwrite it with the pre-recovery page rows.
