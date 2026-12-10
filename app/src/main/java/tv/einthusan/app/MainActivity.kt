@@ -2683,21 +2683,26 @@ private fun QualityBadge(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    val normalized = label.uppercase().let { if (it == "4K") "UHD" else it }
-    val badgeColor = when (normalized) {
-        "UHD" -> Color(0xFF168FE8)
-        "SD" -> Color(0xFF9E9E9E)
+    // Keep true 4K visually distinct from UHD. A 4K label must never be
+    // normalised to UHD because the playback selector and catalogue badges use
+    // these exact labels to communicate different stream tiers.
+    val normalized = label.uppercase()
+    val isFourK = normalized == "4K" || normalized == "4K_ICON"
+    val badgeColor = when {
+        isFourK -> Color(0xFF8B35D6)
+        normalized == "UHD" -> Color(0xFF168FE8)
+        normalized == "SD" -> Color(0xFF9E9E9E)
         else -> Color(0xFFFF702E)
     }
     Box(
         modifier = modifier
-            .width(if (normalized == "UHD") 42.dp else 30.dp)
+            .width(if (normalized == "UHD") 42.dp else if (isFourK) 38.dp else 30.dp)
             .clip(RoundedCornerShape(5.dp))
             .background(badgeColor),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = normalized,
+            text = if (isFourK) "4K" else normalized,
             color = Color.White,
             fontSize = 11.sp,
             fontWeight = FontWeight.Black,
@@ -3004,10 +3009,10 @@ private fun MovieDetails(
                             }
                         }
                         val detailQualities = buildList {
-                            val catalogueHas4K = hasQuality(movie, "4K_ICON", "4K")
                             when {
+                                // Only a confirmed 4K playback resolver result may
+                                // advertise true 4K. Catalogue UHD markers stay UHD.
                                 fourKAvailable == true -> add("4K")
-                                catalogueHas4K && (uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD"))) -> add("4K")
                                 uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) -> add("UHD")
                             }
                             if (hasQuality(movie, "HD")) add("HD")
@@ -3071,15 +3076,11 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    val catalogueHas4K = hasQuality(movie, "4K_ICON", "4K")
                     val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
-                        // Einthusan's result card can expose both its 4K badge and
-                        // the underlying UHD marker for the same stream. Present one
-                        // 4K choice, not duplicate 4K + UHD buttons.
+                        // True 4K is offered only when the playback resolver confirms
+                        // a 4K stream. UHD remains a separate quality choice.
                         when {
                             fourKAvailable == true -> add("4K" to PlaybackRequest.Quality.FOUR_K)
-                            catalogueHas4K && (uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD"))) ->
-                                add("4K" to PlaybackRequest.Quality.UHD)
                             uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) ->
                                 add("UHD" to PlaybackRequest.Quality.UHD)
                         }
