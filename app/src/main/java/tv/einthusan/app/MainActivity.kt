@@ -3758,61 +3758,49 @@ private fun SignInPage(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.fillMaxWidth().widthIn(max = 1040.dp).heightIn(min = 390.dp)
+            Modifier.fillMaxWidth().widthIn(max = 1040.dp).heightIn(min = 320.dp)
                 .background(SurfaceDark, RoundedCornerShape(20.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                 .clip(RoundedCornerShape(20.dp))
         ) {
             Column(
-                Modifier.weight(0.9f).fillMaxHeight()
-                    .background(SurfaceDark)
-                    .padding(30.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                Modifier.weight(0.9f).padding(24.dp),
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Image(
-                        painter = painterResource(id = R.drawable.einthusantv_brand_banner),
-                        contentDescription = "EinthusanTV",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(92.dp)
-                    )
-                    Text("YOUR CINEMA. YOUR ACCOUNT.", color = Color(0xFFFF8790), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                    Text("A world of films,\nall in one place.", color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
-                    Text("Sign in with your existing Einthusan account to access available playback features.", color = Color(0xFFD7C9CE), fontSize = 13.sp, lineHeight = 19.sp)
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.einthusantv_brand_banner),
+                    contentDescription = "EinthusanTV",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().height(76.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("YOUR CINEMA. YOUR ACCOUNT.", color = Color(0xFFFF8790), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("A world of films,\nall in one place.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+                Text("Sign in with your existing Einthusan account to access available playback features.", color = Color(0xFFD7C9CE), fontSize = 12.sp, lineHeight = 17.sp)
             }
             Column(
-                Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 34.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.weight(1.1f).padding(horizontal = 26.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("WELCOME BACK", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                Text("Sign in to Einthusan", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 when (state) {
                     is AccountState.SignedIn -> {
+                        Text("ACCOUNT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("You’re signed in" + (state.displayName?.let { " as $it" } ?: ""), color = Color(0xFF8DE6B2), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Your account session is held in memory for this app session.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Your account session is held in memory for this app session.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                         SecondaryButton("Sign out", onSignOut, focusRequester = emailFocus)
                     }
                     else -> {
-                        Text("Use your existing Einthusan credentials. Your password is sent only to Einthusan over HTTPS and is not saved by the app.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("WATCH WITHOUT SIGNING IN", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        PrimaryButton("Continue as Guest", onContinueGuest, modifier = Modifier.fillMaxWidth())
+                        Text("Browse with SD/HD where available. My List and Continue Watching stay on this device. UHD and 4K are not included.", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
+                        Text("OR SIGN IN", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         OutlinedTextField(
                             value = email, onValueChange = { email = it },
                             label = { Text("Email address") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().focusRequester(emailFocus),
-                            shape = RoundedCornerShape(11.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                cursorColor = Color(0xFFFF5962), focusedContainerColor = Color(0xFF202020),
-                                unfocusedContainerColor = Color(0xFF202020)
-                            )
-                        )
-                        OutlinedTextField(                            value = password, onValueChange = { password = it },
-                            label = { Text("Password") }, singleLine = true,
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
-                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.fillMaxWidth().height(54.dp).focusRequester(emailFocus),
+                            shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
                                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
@@ -3820,14 +3808,25 @@ private fun SignInPage(
                                 unfocusedContainerColor = Color(0xFF202020)
                             )
                         )
-                        if (state is AccountState.Error) Text(state.message, color = Color(0xFFFF8A9A), fontSize = 12.sp, lineHeight = 17.sp)
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it },
+                            label = { Text("Password") }, singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth().height(54.dp).focusRequester(passwordFocus),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                cursorColor = Color(0xFFFF5962), focusedContainerColor = Color(0xFF202020),
+                                unfocusedContainerColor = Color(0xFF202020)
+                            )
+                        )
+                        if (state is AccountState.Error) Text(state.message, color = Color(0xFFFF8A9A), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2)
                         PrimaryButton(
                             if (state is AccountState.SigningIn) "Signing in…" else "Sign in",
                             { if (state !is AccountState.SigningIn && email.isNotBlank() && password.isNotBlank()) onSignIn(email.trim(), password) },
                             focusRequester = submitFocus
                         )
-                        SecondaryButton("Continue as Guest", onContinueGuest)
-                        Text("Guest access includes SD and HD where available, local My List and Continue Watching. UHD and 4K are unavailable.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
