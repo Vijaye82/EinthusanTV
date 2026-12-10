@@ -261,7 +261,7 @@ class EinthusanCatalogRepository(
             if (indexed == null) movie else movie.copy(
                 // Current results win; fill omitted fields from the complete Einthusan browse index.
                 year = movie.year ?: indexed.year,
-                qualityLabel = movie.qualityLabel,
+                qualityLabel = movie.qualityLabel ?: indexed.qualityLabel,
                 trailerId = movie.trailerId ?: indexed.trailerId,
                 isDubbed = movie.isDubbed || indexed.isDubbed,
                 hasSubtitles = movie.hasSubtitles || indexed.hasSubtitles
