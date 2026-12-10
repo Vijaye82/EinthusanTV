@@ -96,8 +96,10 @@ class EinthusanCatalogRepository(
             val partialMutex = kotlinx.coroutines.sync.Mutex()
             val firstWindowLanguages = mutableSetOf<String>()
             var globalFirstWindowPrepared = false
+            var globallyPreparedMovies: Map<String, Movie> = emptyMap()
             suspend fun publishLanguagePartial(language: String, snapshot: CatalogSnapshot) {
                 partialMutex.withLock {
+                    firstWindowLanguages.add(language)
                     partialMoviesByLanguage[language] = snapshot.sections.flatMap { it.movies }
                     val combined = selectedLanguages.flatMap { partialMoviesByLanguage[it].orEmpty() }
                         .distinctBy { it.id }
@@ -105,7 +107,17 @@ class EinthusanCatalogRepository(
                     val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && alphabet != null
                     if (shouldPrepareVisible) globalFirstWindowPrepared = true
                     val prepared = if (shouldPrepareVisible) {
-                        recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(combined), query)
+                        recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(combined), query).also { recovered ->
+                            globallyPreparedMovies = recovered.associateBy { it.id }
+                            selectedLanguages.forEach { cachedLanguage ->
+                                val key = cacheKey(cachedLanguage)
+                                val cachedEntry = searchCache?.readSearchPages(key) ?: return@forEach
+                                val preparedPages = cachedEntry.pages.mapValues { (_, pageMovies) ->
+                                    pageMovies.map { globallyPreparedMovies[it.id] ?: it }
+                                }
+                                searchCache?.writeSearchPages(key, cachedEntry.copy(pages = preparedPages))
+                            }
+                        }
                     } else combined
                     val combinedSnapshot = filterAndSort(prepared, query).toSnapshot()
                     withContext(Dispatchers.Main.immediate) {
@@ -136,11 +148,8 @@ class EinthusanCatalogRepository(
                                 language, searchTerm, alphabet, query,
                                 cachedSearchPages[language], cacheKey(language),
                                 pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
-                                prepareVisiblePerLanguage = selectedLanguages.size == 1,
+                                prepareVisiblePerLanguage = false,
                                 onPartialResults = { languageSnapshot ->
-                                    if (alphabet != null && language !in firstWindowLanguages) {
-                                        partialMutex.withLock { firstWindowLanguages.add(language) }
-                                    }
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
                             )
@@ -153,10 +162,11 @@ class EinthusanCatalogRepository(
             }.distinctBy { it.id }
 
             val indexedMovies = enrichWithBrowseIndex(movies)
-            // Staged website searches already recover the active 30-card window before
-            // publishing it; avoid repeating the same watch-page/artwork lookups here.
-            val recoveredMovies = if (isWebsiteQuery && alphabet != null && globalFirstWindowPrepared) indexedMovies
-                else recoverVisibleWebsiteMetadata(indexedMovies, query)
+            // Preserve the globally recovered visible-page artwork when emitting the
+            // final merged result; do not overwrite it with the pre-recovery page rows.
+            val recoveredMovies = if (isWebsiteQuery && alphabet != null && globalFirstWindowPrepared) {
+                indexedMovies.map { globallyPreparedMovies[it.id] ?: it }
+            } else recoverVisibleWebsiteMetadata(indexedMovies, query)
             val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
