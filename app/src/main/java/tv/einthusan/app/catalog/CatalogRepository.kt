@@ -29,6 +29,7 @@ import java.net.URLEncoder
  */
 private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
 private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v1"
 
 class EinthusanCatalogRepository(
     private val baseUrl: String,
@@ -176,8 +177,6 @@ class EinthusanCatalogRepository(
             CatalogResult.Failure("Catalogue search failed: ${error.message ?: "network error"}", error)
         }
     }
-
-    private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v1"
 
     /**
      * Populate Home's movie records from the same Search Results HTML parser used by
