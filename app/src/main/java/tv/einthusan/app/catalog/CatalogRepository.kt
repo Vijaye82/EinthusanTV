@@ -432,8 +432,10 @@ class EinthusanCatalogRepository(
                     // so use watch-page metadata only to fill genuinely missing fields.
                     posterUrl = movie.posterUrl ?: watchPageMetadata.posterUrl,
                     year = movie.year ?: watchPageMetadata.year,
-                    // Keep browse-result quality/accessibility markers authoritative.
-                    qualityLabel = movie.qualityLabel,
+                    // Refresh stream quality and trailer from the movie's own watch
+                    // page; dubbed and CC remain sourced from the results/browse listing.
+                    qualityLabel = watchPageMetadata.qualityLabel ?: movie.qualityLabel,
+                    trailerId = watchPageMetadata.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
                 )
@@ -845,11 +847,22 @@ class EinthusanCatalogRepository(
             explicitPageQuality != null -> explicitPageQuality
             else -> null
         }
-        if (poster == null && year == null && qualityLabel == movie.qualityLabel) return null
+        val trailerId = buildList {
+            document.select("iframe[src], a[href], video[src], source[src]").forEach { element ->
+                add(element.attr("abs:src").ifBlank { element.attr("abs:href") })
+            }
+            Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
+                .findAll(html).forEach { add(it.groupValues[1]) }
+        }.firstNotNullOfOrNull { raw ->
+            Regex("""(?i)(?:youtube(?:-nocookie)?\\.com/(?:embed/|watch\\?v=)|youtu\\.be/)([A-Za-z0-9_-]{11})""")
+                .find(raw)?.groupValues?.getOrNull(1)
+        }
+        if (poster == null && year == null && qualityLabel == movie.qualityLabel && trailerId == movie.trailerId) return null
         return movie.copy(
             year = movie.year ?: year,
             posterUrl = poster ?: movie.posterUrl,
-            qualityLabel = qualityLabel
+            qualityLabel = qualityLabel,
+            trailerId = trailerId
         )
     }
 
