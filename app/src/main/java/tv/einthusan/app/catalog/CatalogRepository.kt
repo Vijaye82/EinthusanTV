@@ -765,41 +765,28 @@ class EinthusanCatalogRepository(
                 ?: extractPosterFromStyles(posterBlock, pageUrl)
             val synopsis = detailsBlock.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
 
-            // Einthusan search-result markup places release year/language in
-            // <div class="info"><p>2023<span>Tamil</span></p>...</div>.
-            // Read that exact structure first; then retain broader metadata fallbacks
-            // for older or alternate result-card layouts.
+            // Read the release year only from this movie card’s own .info paragraph.
+            // Avoid arbitrary paragraphs: synopsis text can contain unrelated years.
             val yearPattern = Regex("""\b(19\d{2}|20\d{2})\b""")
-            val metadataParagraph = detailsBlock.select(".info > p:not(.cc), .info p:not(.cc)")
-                .firstOrNull { paragraph ->
-                    !paragraph.hasClass("synopsis") &&
-                        yearPattern.containsMatchIn(paragraph.text())
-                }
-                ?: detailsBlock.select("p").firstOrNull { paragraph ->
-                    !paragraph.hasClass("cc") &&
-                        !paragraph.hasClass("synopsis") &&
-                        yearPattern.containsMatchIn(paragraph.text())
-                }
-            val yearSources = buildList {
-                add(metadataParagraph?.text().orEmpty())
-                add(detailsBlock.selectFirst(".info [data-year]")?.attr("data-year").orEmpty())
-                add(detailsBlock.selectFirst("[data-year]")?.attr("data-year").orEmpty())
-                add(detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
-                add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
-                listOf("[itemprop=releaseDate]", "[itemprop=datePublished]", ".movie-year", ".year")
-                    .forEach { selector ->
-                        detailsBlock.select(selector).forEach { element ->
-                            add(element.text())
-                            add(element.attr("content"))
-                            add(element.attr("datetime"))
-                            add(element.attr("data-year"))
-                            add(element.attr("data-release-year"))
-                        }
+            val infoParagraph = detailsBlock.select(".info > p, .info p").firstOrNull { paragraph ->
+                !paragraph.hasClass("cc") && !paragraph.hasClass("synopsis") &&
+                    yearPattern.containsMatchIn(paragraph.ownText())
+            }
+            val yearCandidates = buildList {
+                add("result-card-info" to infoParagraph?.ownText().orEmpty())
+                add("result-card-data-year" to detailsBlock.selectFirst(".info [data-year]")?.attr("data-year").orEmpty())
+                add("result-card-release-year" to detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
+                listOf("[itemprop=releaseDate]", "[itemprop=datePublished]", ".movie-year", ".year").forEach { selector ->
+                    detailsBlock.select(selector).forEach { element ->
+                        add("result-card-explicit-field" to listOf(element.text(), element.attr("content"), element.attr("datetime")).joinToString(" "))
                     }
+                }
             }
-            val year = yearSources.firstNotNullOfOrNull { source ->
-                Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val yearMatch = yearCandidates.firstNotNullOfOrNull { (source, value) ->
+                yearPattern.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { it to source }
             }
+            val year = yearMatch?.first
+            Log.i("EinthusanCatalog", "YEAR_PARSE source=${yearMatch?.second ?: "missing"} title=${title} einthusanId=${movieId} year=${year ?: "MISSING"} infoText=${infoParagraph?.ownText().orEmpty()}")
 
             fun isEnabledResultMarker(selector: String): Boolean {
                 val marker = detailsBlock.selectFirst(selector) ?: return false
@@ -898,37 +885,29 @@ class EinthusanCatalogRepository(
             ) null else runCatching { URL(URL(pageUrl), raw).toString() }.getOrNull()
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         } ?: extractPosterFromStyles(document.body(), pageUrl)
+        // Accept only explicitly labelled release-date fields; page titles and arbitrary
+        // JSON/script text may contain unrelated years.
         val yearSources = buildList {
-            // Einthusan pages have used several metadata layouts over time. Read
-            // explicit release/date fields first, including the results-card info
-            // markup when it is repeated on the watch page.
-            listOf(
-                "meta[property=article:published_time]", "meta[itemprop=datePublished]",
-                "meta[name=release_date]", "meta[property=og:release_date]",
+            listOf("meta[name=release_date]", "meta[property=og:release_date]",
+                "meta[itemprop=datePublished]", "meta[itemprop=releaseDate]",
                 "[itemprop=datePublished]", "[itemprop=releaseDate]", "time[datetime]",
-                "[data-year]", "[data-release-year]", ".info p", ".info",
-                ".movie-info", ".movie-info p", ".movie-details", ".movie-details p",
-                ".movie-meta", ".movie-meta p", ".release-info", ".movie-year", ".year"
-            ).forEach { selector ->
+                "[data-year]", "[data-release-year]", ".info > p", ".info p",
+                ".release-info", ".movie-year", ".year").forEach { selector ->
                 document.select(selector).forEach { element ->
-                    add(element.text())
-                    add(element.attr("content"))
-                    add(element.attr("datetime"))
-                    add(element.attr("data-year"))
-                    add(element.attr("data-release-year"))
+                    add(element.attr("content")); add(element.attr("datetime"))
+                    add(element.attr("data-year")); add(element.attr("data-release-year"))
+                    add(element.ownText())
                 }
             }
-            // Some pages expose releaseDate only in their structured metadata.
             document.select("script[type=application/ld+json]").forEach { script ->
-                add(script.data())
-                add(script.html())
+                Regex("""(?i)["\u0027](?:releaseDate|datePublished)["\u0027]\s*:\s*["\u0027]([^"\u0027]+)["\u0027]""")
+                    .findAll(script.data()).forEach { match -> add(match.groupValues[1]) }
             }
-            add(document.selectFirst("meta[property=og:title]")?.attr("content").orEmpty())
-            add(document.title())
         }
         val year = yearSources.firstNotNullOfOrNull { source ->
             Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
+        Log.i("EinthusanCatalog", "YEAR_PARSE source=${if (year == null) "watch-page-missing" else "watch-page-explicit"} title=${movie.title} einthusanId=${movieId} year=${year ?: "MISSING"}")
         // The watch-page title can explicitly advertise SD (e.g. "Tamil in SD").
         // Prefer available selectors, then the page's own title/meta quality label.
         // Never retain a stale browse-card HD label when the watch page says SD.
