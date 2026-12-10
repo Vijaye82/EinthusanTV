@@ -3339,9 +3339,18 @@ private fun MovieDetails(
         }
     }
 
+    // Size the details surface to the synopsis instead of squeezing long text
+    // into the fixed trailer band. Estimate wrapped lines conservatively for TV width.
+    val synopsisLines = ((movie.description.length + 54) / 55).coerceAtLeast(1)
+    val detailContentHeight = (
+        180 + 14 + synopsisLines * 20 +
+            (if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) 34 else 0) +
+            (if (movie.director.isNotBlank()) 20 else 0) + 66
+        ).coerceIn(405, 650)
+
     Box(
         Modifier.fillMaxWidth()
-            .heightIn(min = 455.dp)
+            .heightIn(min = (detailContentHeight + 52).dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                     runCatching { upFocusRequester.requestFocus(); true }.getOrDefault(false)
@@ -3365,7 +3374,7 @@ private fun MovieDetails(
                     .build(),
                 contentDescription = movie.title + " backdrop",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(455.dp),
+                modifier = Modifier.fillMaxWidth().height((detailContentHeight + 52).dp),
                 onError = {
                     if (backdropUrl == artworkMovie.backgroundUrl) {
                         backgroundFailed = true
@@ -3375,7 +3384,7 @@ private fun MovieDetails(
                 }
             )
             Box(
-                Modifier.fillMaxWidth().height(455.dp)
+                Modifier.fillMaxWidth().height((detailContentHeight + 52).dp)
                     .background(
                         Brush.horizontalGradient(
                             0f to Color(0xFF101010).copy(alpha = 0.93f),
@@ -3392,16 +3401,16 @@ private fun MovieDetails(
         ) {
             PosterArtwork(
                 artworkMovie,
-                Modifier.width(270.dp).height(405.dp),
+                Modifier.width(270.dp).height(detailContentHeight.dp),
                 contentScale = ContentScale.Fit
             )
-            Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
+            Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
                 // The frame itself is sized from the available slot, so its outline
                 // always follows the video rather than enclosing spare letterbox space.
-                val trailerBandHeight = 260.dp
+                val trailerBandHeight = 180.dp
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -3474,7 +3483,7 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.78f).fillMaxHeight(),
+                            Modifier.weight(1.25f).fillMaxHeight(),
                             contentAlignment = Alignment.TopStart
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
@@ -3507,9 +3516,9 @@ private fun MovieDetails(
                 }
                 // Add a deliberate two-line breathing gap below the trailer/title row
                 // so the synopsis sits lower and the preview has more visual presence.
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (movie.description.isNotBlank()) {
