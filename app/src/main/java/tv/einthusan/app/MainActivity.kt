@@ -554,6 +554,8 @@ private fun EinthusanTvApp() {
 
     val movieFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val movieShelfStates = remember { mutableMapOf<String, LazyListState>() }
+    // Keep Search's lazy grid viewport alive while Movie Details temporarily replaces it.
+    val searchGridStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.grid.LazyGridState>() }
     val recentEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
@@ -1373,7 +1375,8 @@ private fun EinthusanTvApp() {
                                 selectedMovie = movie
                             },
                             onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                            focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates, restoreFocusKey = returnFocusKey,
+                            focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates,
+                            gridStates = searchGridStates, restoreFocusKey = returnFocusKey,
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
                             uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
@@ -2032,7 +2035,8 @@ private fun SearchPage(
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
     movies: List<CatalogMovie>, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
-    focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?,
+    focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
+    gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, fourKAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
@@ -2077,12 +2081,18 @@ private fun SearchPage(
     val alphabetPageSize = 30
     val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
-    // Search cards are removed from composition while Movie Details is open. Reattach
-    // focus to the exact selected card when SearchPage returns, not merely to the grid.
-    LaunchedEffect(restoreFocusKey, visibleMovies, selectedOption, alphabetPage) {
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|$alphabetPage"
+    val gridState = remember(gridStateKey) {
+        gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
+    }
+    // Search cards are removed from composition while Movie Details is open. Restore
+    // the exact result, including the internal grid position for non-alphabet searches.
+    LaunchedEffect(restoreFocusKey, visibleMovies, selectedOption, alphabetPage, gridState) {
         val targetKey = restoreFocusKey?.takeIf { it.startsWith("search|") } ?: return@LaunchedEffect
         val targetId = targetKey.removePrefix("search|")
-        if (visibleMovies.any { it.id == targetId }) {
+        val targetIndex = visibleMovies.indexOfFirst { it.id == targetId }
+        if (targetIndex >= 0) {
+            if (selectedOption != "Alphabet") gridState.scrollToItem(targetIndex)
             delay(240)
             focusRequesters[targetKey]?.let { runCatching { it.requestFocus() } }
         }
@@ -2297,6 +2307,7 @@ private fun SearchPage(
                     }
                 } else {
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
