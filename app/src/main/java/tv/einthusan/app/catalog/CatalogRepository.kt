@@ -389,7 +389,7 @@ class EinthusanCatalogRepository(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
             )
-            val snapshot = filterAndSort(prepared, query).toSnapshot()
+            val snapshot = filterAndSort(allMovies, query).toSnapshot()
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 onPartialResults(snapshot)
@@ -398,8 +398,8 @@ class EinthusanCatalogRepository(
 
         // Refresh in two bounded stages. The first 30 are published as soon as their
         // five website pages are ready; only then do we fetch the next 30.
-        val firstBatchPages = targetPages.filter { it <= firstWindowEnd }
-        val secondBatchPages = targetPages.filter { it > firstWindowEnd }
+        val firstBatchPages = (refreshStart..firstWindowEnd).filter { it in pages }
+        val secondBatchPages = ((firstWindowEnd + 1)..targetLastPage).filter { it in pages || it in targetPages }
 
         suspend fun fetchBatch(pageNumbers: List<Int>) {
             if (pageNumbers.isEmpty()) return
@@ -511,7 +511,7 @@ class EinthusanCatalogRepository(
                     year = movie.year ?: watchPageMetadata.year,
                     // Refresh stream quality and trailer from the movie's own watch
                     // page; dubbed and CC remain sourced from the results/browse listing.
-                    qualityLabel = watchPageMetadata.qualityLabel.orEmpty(),
+                    qualityLabel = movie.qualityLabel,
                     trailerId = watchPageMetadata.trailerId ?: movie.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
