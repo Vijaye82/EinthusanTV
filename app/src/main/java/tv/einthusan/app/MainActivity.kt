@@ -174,6 +174,7 @@ private data class CatalogMovie(
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+private const val STREAM_AVAILABILITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
     runCatching {
@@ -510,7 +511,9 @@ private fun EinthusanTvApp() {
                 // responses as proof that UHD existed.
                 // Keep confirmed results indefinitely. HD-only entries are still
                 // rechecked by the startup/language scan; confirmed UHD stays fast.
-                if (item.optInt("schema", 0) == 3 && checkedAt > 0L) {
+                if (item.optInt("schema", 0) == 3 && checkedAt > 0L &&
+                    now - checkedAt in 0L..STREAM_AVAILABILITY_CACHE_TTL_MS
+                ) {
                     put(key, item.optBoolean("available"))
                 }
             }
@@ -525,7 +528,10 @@ private fun EinthusanTvApp() {
         androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply {
             stored?.keys()?.forEach { key ->
                 val item = stored.optJSONObject(key) ?: return@forEach
-                if (item.optInt("schema", 1) == 1) put(key, item.optBoolean("available"))
+                val checkedAt = item.optLong("checkedAt", 0L)
+                if (item.optInt("schema", 0) == 2 && checkedAt > 0L &&
+                    System.currentTimeMillis() - checkedAt in 0L..STREAM_AVAILABILITY_CACHE_TTL_MS
+                ) put(key, item.optBoolean("available"))
             }
         }
     }
@@ -533,7 +539,7 @@ private fun EinthusanTvApp() {
         fourKAvailabilityState[key] = available
         val json = JSONObject()
         fourKAvailabilityState.forEach { (entryKey, value) ->
-            json.put(entryKey, JSONObject().put("schema", 1).put("available", value))
+            json.put(entryKey, JSONObject().put("schema", 2).put("available", value).put("checkedAt", System.currentTimeMillis()))
         }
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit().putString("fourk_availability", json.toString()).apply()
