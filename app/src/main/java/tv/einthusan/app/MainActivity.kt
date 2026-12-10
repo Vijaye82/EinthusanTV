@@ -3802,8 +3802,9 @@ private fun SignInPage(
                         Text("OR SIGN IN", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         OutlinedTextField(
                             value = email, onValueChange = { email = it },
-                            label = { Text("Email address") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().height(54.dp).focusRequester(emailFocus),
+                            label = { Text("Email address", fontSize = 14.sp) }, singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
+                            modifier = Modifier.fillMaxWidth().height(68.dp).focusRequester(emailFocus),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
@@ -3814,9 +3815,10 @@ private fun SignInPage(
                         )
                         OutlinedTextField(
                             value = password, onValueChange = { password = it },
-                            label = { Text("Password") }, singleLine = true,
+                            label = { Text("Password", fontSize = 14.sp) }, singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth().height(54.dp).focusRequester(passwordFocus),
+                            modifier = Modifier.fillMaxWidth().height(68.dp).focusRequester(passwordFocus),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
