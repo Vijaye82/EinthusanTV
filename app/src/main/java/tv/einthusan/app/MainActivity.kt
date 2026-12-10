@@ -3400,8 +3400,12 @@ private fun MovieDetails(
 
 @Composable
 private fun SubtitleBadge(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap = remember(context) {
+        android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.badge_subtitle).asImageBitmap()
+    }
     Image(
-        painter = painterResource(id = R.drawable.badge_subtitle),
+        bitmap = bitmap,
         contentDescription = "CC subtitles",
         modifier = modifier,
         contentScale = ContentScale.FillBounds,
