@@ -3714,7 +3714,7 @@ private fun SettingsPage(
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
-    val sections = listOf("Account", "Language", "App update", "Playback", "Home diagnostics", "Trailer diagnostics", "Catalogue Health", "Storage", "About")
+    val sections = listOf("Account", "Language", "App update", "Playback", "Diagnostics", "Catalogue Health", "Storage", "About")
     val menuItems = sections + "Back to Home"
     var selectedSection by remember { mutableStateOf("Account") }
     val leftSectionFocus = remember { sections.associateWith { FocusRequester() } }
@@ -3910,15 +3910,11 @@ private fun SettingsPage(
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
-                "Home diagnostics" -> {
-                    Text("Inspect Home quality badges", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Shows the last Home Search Results lookup for every movie, including its title, year, language, catalogue ID, matched website ID, extracted quality labels, dubbed and CC markers. Reopen Home and refresh the catalogue before viewing for a fresh report.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                    SecondaryButton("View Home diagnostics", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
-                }
-                "Trailer diagnostics" -> {
-                    Text("Help us troubleshoot trailers", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("View trailer lookup results, YouTube player errors and WebView loading events on your TV. Reproduce the black trailer, then open the report and take a photo of the screen.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
+                "Diagnostics" -> {
+                    Text("Diagnostics", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Troubleshoot Home quality badges and trailer playback using reports collected by EinthusanTV.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    SecondaryButton("Show Home page diagnostic", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
                 }
                 "Catalogue Health" -> {
                     val context = LocalContext.current
