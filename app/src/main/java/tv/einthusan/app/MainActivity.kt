@@ -2172,6 +2172,12 @@ private fun SearchPage(
     var composerQuery by remember { mutableStateOf("") }
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
+    var yearDecade by remember { mutableStateOf(if (year == "All") "2020s" else "${(year.toIntOrNull() ?: 2026) / 10 * 10}s") }
+    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s")
+    val yearsInDecade = if (yearDecade == "2020s") (2026 downTo 2020).map(Int::toString) else {
+        val decadeStart = yearDecade.removeSuffix("s").toIntOrNull() ?: 2020
+        (minOf(decadeStart + 9, 2026) downTo decadeStart.coerceAtLeast(1950)).map(Int::toString)
+    }
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
@@ -2204,7 +2210,7 @@ private fun SearchPage(
     val alphabetPageSize = 30
     val alphabetPageCount = totalPages.coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2368,7 +2374,41 @@ private fun SearchPage(
             }
             when (selectedOption) {
                 "Alphabet" -> { }
-                "Year" -> FilterChips(listOf("All") + (2026 downTo 1950).map(Int::toString), year, onSelect = onYear)
+                "Year" -> {
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        FilterChips(
+                            listOf("All") + yearDecades,
+                            if (year == "All") "All" else yearDecade,
+                            onSelect = { decade ->
+                                yearDecade = if (decade == "All") "2020s" else decade
+                                val start = decade.removeSuffix("s").toIntOrNull() ?: 2020
+                                val validYears = if (decade == "2020s") (2026 downTo 2020).toList()
+                                    else (minOf(start + 9, 2026) downTo start.coerceAtLeast(1950)).toList()
+                                if (decade == "All" || year.toIntOrNull() !in validYears) {
+                                    onAlphabetPage(0)
+                                    onQuery("")
+                                    onYear("All")
+                                }
+                            }
+                        )
+                        Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        FilterChips(
+                            yearsInDecade,
+                            year,
+                            onSelect = { selectedYear ->
+                                onAlphabetPage(0)
+                                onQuery("")
+                                onYear(selectedYear)
+                            }
+                        )
+                    }
+                }
                 "Cast" -> {
                     SearchField("Find an actor", actor, onActor, Modifier.fillMaxWidth(), actorFocus)
                     DiscoveryPeopleShelf("Choose an actor", actors, discoveryLoading, onActorSelected)
