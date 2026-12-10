@@ -1100,7 +1100,7 @@ private fun EinthusanTvApp() {
                     // shelves can never push the app's primary navigation off-screen.
                     val detailsEntryFocus = if (selectedMovie != null) detailsPlayFocus else null
                     TopNavigation(page, accountState is AccountState.SignedIn, guestMode, { destination ->
-                        page = if (destination == "GUEST") "SETTINGS" else destination
+                        page = if (destination == "GUEST" || destination == "PROFILE" || destination == "SETTINGS") "SETTINGS" else destination
                         selectedMovie = null
                         playerOpen = false
                         // MOVIES is also the way back out of a Search sub-screen.
@@ -1677,7 +1677,7 @@ private fun TopNavigation(
     homeEntry: FocusRequester, moviesEntry: FocusRequester, searchEntry: FocusRequester, myListEntry: FocusRequester, signInEntry: FocusRequester,
     onHomeFocused: () -> Unit = {}
 ) {
-    val accountDestination = when { signedIn -> "SETTINGS"; guestMode -> "GUEST"; else -> "SIGN IN" }
+    val accountDestination = when { signedIn -> "PROFILE"; guestMode -> "SETTINGS"; else -> "SIGN IN" }
     val items = listOf(
         Triple("HOME", homeNav, homeEntry), Triple("MOVIES", moviesNav, moviesEntry),
         Triple("MY LIST", myListNav, myListEntry),
@@ -1703,7 +1703,7 @@ private fun TopNavigation(
                     modifier = Modifier.background(Color(0xFF1D3044), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
             }
             items.forEachIndexed { index, (item, requester, entry) ->
-                NavButton(item, page == item, { onNavigate(item) }, requester,
+                NavButton(item, (page == item || (item == "PROFILE" && page == "SETTINGS")), { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
                     onFocused = { if (item == "HOME") onHomeFocused() })
             }
@@ -3978,12 +3978,12 @@ private fun NavButton(
         onClick = onClick,
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .then(if (label == "SETTINGS") Modifier.size(48.dp) else Modifier)
+            .then(if (label == "SETTINGS" || label == "PROFILE") Modifier.size(48.dp) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 shadowElevation = if (focused) 7f else 0f
-                shape = if (label == "SETTINGS") CircleShape else RoundedCornerShape(10.dp)
+                shape = if (label == "SETTINGS" || label == "PROFILE") CircleShape else RoundedCornerShape(10.dp)
                 clip = false
             }
             .onPreviewKeyEvent { event ->
@@ -4008,7 +4008,7 @@ private fun NavButton(
                 if (it.isFocused) onFocused()
             }
             .then(
-                if (label == "SETTINGS" && focused) Modifier.border(
+                if ((label == "SETTINGS" || label == "PROFILE") && focused) Modifier.border(
                     width = 2.dp,
                     color = Color(0xFF43536A),
                     shape = CircleShape
@@ -4018,29 +4018,40 @@ private fun NavButton(
             // Settings is a floating circular icon: no rectangular button fill.
             // Focus is shown by a subtle circular outline in the same grey-blue
             // used by the surrounding navigation treatment.
-            containerColor = if (label == "SETTINGS") Color.Transparent
+            containerColor = if (label == "SETTINGS" || label == "PROFILE") Color.Transparent
                 else if (focused) Color(0xFF43536A) else Color(0xFF242A33),
             contentColor = Color.White
         ),
         shape = if (label == "SETTINGS") CircleShape else RoundedCornerShape(10.dp),
-        contentPadding = if (label == "SETTINGS") PaddingValues(0.dp)
+        contentPadding = if (label == "SETTINGS" || label == "PROFILE") PaddingValues(0.dp)
             else PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        if (label == "SETTINGS") {
+        if (label == "SETTINGS" || label == "PROFILE") {
             Canvas(Modifier.size(29.dp)) {
-                val stroke = Color(0xFFFF424D)
-                drawCircle(
-                    color = stroke,
-                    radius = size.minDimension / 2f - 1.5.dp.toPx(),
-                    style = Stroke(width = if (focused) 2.8.dp.toPx() else 2.2.dp.toPx())
-                )
-                drawCircle(color = Color.White, radius = size.minDimension * 0.13f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
-                drawRoundRect(
-                    color = Color.White,
-                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.57f),
-                    size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.25f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.18f, size.width * 0.18f)
-                )
+                val stroke = if (label == "PROFILE") Color(0xFFFF424D) else Color(0xFF9AA4B2)
+                val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+                if (label == "PROFILE") {
+                    drawCircle(color = stroke, radius = size.minDimension / 2f - 1.5.dp.toPx(),
+                        style = Stroke(width = if (focused) 2.8.dp.toPx() else 2.2.dp.toPx()))
+                    drawCircle(color = Color.White, radius = size.minDimension * 0.13f,
+                        center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.36f))
+                    drawRoundRect(color = Color.White,
+                        topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.27f, size.height * 0.57f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.46f, size.height * 0.25f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.18f, size.width * 0.18f))
+                } else {
+                    drawCircle(stroke, radius = size.minDimension * 0.30f, style = Stroke(width = 3.dp.toPx()))
+                    for (angle in 0 until 8) {
+                        val radians = Math.toRadians(angle * 45.0)
+                        val inner = size.minDimension * 0.31f
+                        val outer = size.minDimension * 0.46f
+                        drawLine(stroke,
+                            androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(radians).toFloat() * inner, center.y + kotlin.math.sin(radians).toFloat() * inner),
+                            androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(radians).toFloat() * outer, center.y + kotlin.math.sin(radians).toFloat() * outer),
+                            strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                    drawCircle(stroke, radius = size.minDimension * 0.10f)
+                }
             }
         } else {
             Text(label, fontSize = 10.sp, fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Bold, letterSpacing = 0.35.sp)
