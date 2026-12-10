@@ -1350,6 +1350,28 @@ private fun EinthusanTvApp() {
                                     hasSubtitles = movie.hasSubtitles
                                 )
                                 artworkRepository.lookupWebsiteSearchMarkers(websiteMovie)?.let { result ->
+                                    val corrected = movie.copy(
+                                        qualityLabel = result.qualityLabel,
+                                        isDubbed = result.isDubbed,
+                                        hasSubtitles = result.hasSubtitles
+                                    )
+                                    // Feed the exact website result-card markers back to
+                                    // every in-memory copy so Home/Search posters stay in sync.
+                                    remoteSearchMovies = remoteSearchMovies.map { item ->
+                                        if (item.id == movie.id) item.copy(
+                                            qualityLabel = result.qualityLabel,
+                                            isDubbed = result.isDubbed,
+                                            hasSubtitles = result.hasSubtitles
+                                        ) else item
+                                    }
+                                    catalogueMovies = catalogueMovies.map { item ->
+                                        if (item.id == movie.id) item.copy(
+                                            qualityLabel = result.qualityLabel,
+                                            isDubbed = result.isDubbed,
+                                            hasSubtitles = result.hasSubtitles
+                                        ) else item
+                                    }
+                                    if (selectedMovie?.id == movie.id) selectedMovie = corrected
                                     Triple(result.qualityLabel, result.isDubbed, result.hasSubtitles)
                                 }
                             },
