@@ -2184,7 +2184,7 @@ private fun SearchPage(
                 EmptyState("No matching movies", searchStatus)
             } else {
                 if (selectedOption == "Alphabet") {
-                    // Alphabet results are capped at 20 per page. Keep them in the
+                    // Alphabet results show 30 prepared cards per page. Keep them in the
                     // page's single verticalScroll container rather than nesting a
                     // LazyVerticalGrid with its own vertical scroll viewport. On TV,
                     // nested scroll/focus bring-into-view can make rows jump and clip
