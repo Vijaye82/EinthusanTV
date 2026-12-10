@@ -2181,7 +2181,7 @@ private fun SearchPage(
         year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
         else -> "2020s"
     }
-    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s", "1920s")
+    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s", "1940s", "1930s", "1920s")
     val decadeStart = yearDecade.removeSuffix("s").toIntOrNull() ?: 2020
     val yearsInDecade = (minOf(decadeStart + 9, if (decadeStart == 2020) 2026 else decadeStart + 9) downTo decadeStart.coerceAtLeast(1920)).map(Int::toString)
     LaunchedEffect(selectedOption) {
@@ -2374,15 +2374,13 @@ private fun SearchPage(
                 }
                 if (selectedOption == "Year") {
                     Column(
-                        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        FilterChips(
-                            listOf("All years") + yearDecades,
-                            if (year == "All") "All years" else yearDecade,
+                        YearFilterRow(
+                            options = listOf("All years") + yearDecades,
+                            selected = if (year == "All") "All years" else yearDecade,
                             firstChipFocusRequester = yearDecadeFocusRequester,
                             downEntryFocus = yearFocus,
                             onSelect = { selection ->
@@ -2393,9 +2391,9 @@ private fun SearchPage(
                             }
                         )
                         Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        FilterChips(
-                            yearsInDecade,
-                            year.takeIf { it.toIntOrNull() != null } ?: "",
+                        YearFilterRow(
+                            options = yearsInDecade,
+                            selected = year.takeIf { it.toIntOrNull() != null } ?: "",
                             upEntryFocus = yearDecadeFocusRequester,
                             firstChipFocusRequester = yearFocus,
                             onSelect = { selectedYear ->
@@ -2725,6 +2723,59 @@ private fun FilterChips(options: List<String>, selected: String, upEntryFocus: F
         itemsIndexed(options) { index, option ->
             val requester = if (index == 0) firstChipFocusRequester else null
             ChoiceChip(option, selected == option, onClick = { onSelect(option) }, focusRequester = requester)
+        }
+    }
+}
+
+@Composable
+private fun YearFilterRow(
+    options: List<String>,
+    selected: String,
+    upEntryFocus: FocusRequester? = null,
+    downEntryFocus: FocusRequester? = null,
+    firstChipFocusRequester: FocusRequester? = null,
+    onSelect: (String) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier.focusGroup().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) {
+                false
+            } else {
+                when (event.key) {
+                    Key.DirectionUp -> upEntryFocus?.let { requester ->
+                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                    } ?: false
+                    Key.DirectionDown -> downEntryFocus?.let { requester ->
+                        runCatching { requester.requestFocus(); true }.getOrDefault(false)
+                    } ?: false
+                    else -> false
+                }
+            }
+        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(vertical = 3.dp)
+    ) {
+        itemsIndexed(options) { index, option ->
+            var focused by remember(option) { mutableStateOf(false) }
+            Box(
+                Modifier.widthIn(min = 48.dp).height(34.dp).clip(RoundedCornerShape(5.dp))
+                    .background(if (selected == option) Color(0xFFE50914) else Color(0xFF171B22))
+                    .border(
+                        if (focused) 3.dp else 1.dp,
+                        if (focused) Color(0xFF7B8490)
+                        else if (selected == option) Color(0xFFE50914)
+                        else Color(0xFF3B82F6),
+                        RoundedCornerShape(5.dp)
+                    )
+                    .then(if (index == 0 && firstChipFocusRequester != null) Modifier.focusRequester(firstChipFocusRequester) else Modifier)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { onSelect(option) }
+                    .focusable()
+                    .padding(horizontal = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(option, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
         }
     }
 }
