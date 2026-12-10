@@ -2563,7 +2563,9 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
-            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
+            // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
+            // Do not let playback availability checks override the website's labels.
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, null, null, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
