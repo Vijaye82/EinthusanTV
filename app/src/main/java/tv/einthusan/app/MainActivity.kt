@@ -1264,7 +1264,20 @@ private fun EinthusanTvApp() {
                                     language = movie.language,
                                     year = movie.year.toIntOrNull()
                                 )
-                                artworkRepository.lookupWebsiteMovieMetadata(websiteMovie)?.year?.toString()
+                                val recoveredYear = artworkRepository.lookupWebsiteMovieMetadata(websiteMovie)?.year
+                                if (recoveredYear != null) {
+                                    // Feed the verified watch-page year back into the
+                                    // catalogue lists so the tile is corrected as well
+                                    // as the open details panel.
+                                    val yearText = recoveredYear.toString()
+                                    remoteSearchMovies = remoteSearchMovies.map { item ->
+                                        if (item.id == movie.id && (item.year.isBlank() || item.year == "—")) item.copy(year = yearText) else item
+                                    }
+                                    catalogueMovies = catalogueMovies.map { item ->
+                                        if (item.id == movie.id && (item.year.isBlank() || item.year == "—")) item.copy(year = yearText) else item
+                                    }
+                                }
+                                recoveredYear?.toString()
                             },
                             onLookupTrailer = { movie ->
                                 // Result-page cards already carry a validated trailer ID.
