@@ -2077,6 +2077,16 @@ private fun SearchPage(
     val alphabetPageSize = 30
     val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
+    // Search cards are removed from composition while Movie Details is open. Reattach
+    // focus to the exact selected card when SearchPage returns, not merely to the grid.
+    LaunchedEffect(restoreFocusKey, visibleMovies, selectedOption, alphabetPage) {
+        val targetKey = restoreFocusKey?.takeIf { it.startsWith("search|") } ?: return@LaunchedEffect
+        val targetId = targetKey.removePrefix("search|")
+        if (visibleMovies.any { it.id == targetId }) {
+            delay(240)
+            focusRequesters[targetKey]?.let { runCatching { it.requestFocus() } }
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (selectedOption == null) {
             Column(
@@ -2265,8 +2275,13 @@ private fun SearchPage(
                                 rowMovies.forEach { movie ->
                                     val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
                                     Box(Modifier.weight(1f)) {
+                                        val focusKey = "search|${movie.id}"
+                                        val tileFocusRequester = remember(focusKey) {
+                                            focusRequesters.getOrPut(focusKey) { FocusRequester() }
+                                        }
                                         SearchMovieTile(
                                             movie,
+                                            tileFocusRequester,
                                             favourites.contains(movie.id),
                                             uhdAvailable = uhdAvailability[qualityKey],
                                             fourKAvailable = fourKAvailability[qualityKey] == true,
@@ -2290,8 +2305,13 @@ private fun SearchPage(
                     ) {
                         items(visibleMovies, key = { it.id }) { movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                            val focusKey = "search|${movie.id}"
+                            val tileFocusRequester = remember(focusKey) {
+                                focusRequesters.getOrPut(focusKey) { FocusRequester() }
+                            }
                             SearchMovieTile(
                                 movie,
+                                tileFocusRequester,
                                 favourites.contains(movie.id),
                                 uhdAvailable = uhdAvailability[qualityKey],
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
@@ -2319,6 +2339,7 @@ private fun SearchPage(
 @Composable
 private fun SearchMovieTile(
     movie: CatalogMovie,
+    focusRequester: FocusRequester,
     saved: Boolean,
     uhdAvailable: Boolean?,
     fourKAvailable: Boolean,
@@ -2328,7 +2349,7 @@ private fun SearchMovieTile(
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().onFocusChanged {
+        Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
             focused = it.isFocused
             if (it.isFocused) onFocused()
         }
@@ -3063,15 +3084,18 @@ private fun MovieDetails(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(
+                        Modifier.weight(1.12f).fillMaxHeight().clipToBounds(),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(
                             movie.title,
                             color = Color.White,
-                            fontSize = 25.sp,
-                            lineHeight = 29.sp,
+                            fontSize = 23.sp,
+                            lineHeight = 27.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -3128,9 +3152,11 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
+                            // Keep the preview inside its own measured column. An aspect-ratio
+                            // width derived from height could exceed the Row's weighted slot
+                            // on some TV resolutions and draw over the movie title.
                             Modifier.weight(1.35f).fillMaxHeight()
-                                .widthIn(max = 420.dp)
-                                .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                                .clipToBounds()
                                 .border(1.dp, Color.White.copy(alpha = 0.35f)),
                             contentAlignment = Alignment.Center
                         ) {
