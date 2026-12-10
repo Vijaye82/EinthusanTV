@@ -122,7 +122,10 @@ class EinthusanCatalogRepository(
             }.distinctBy { it.id }
 
             val indexedMovies = enrichWithBrowseIndex(movies)
-            val recoveredMovies = recoverVisibleWebsiteMetadata(indexedMovies, query)
+            // Staged website searches already recover the active 30-card window before
+            // publishing it; avoid repeating the same watch-page/artwork lookups here.
+            val recoveredMovies = if (isWebsiteQuery && alphabet != null) indexedMovies
+                else recoverVisibleWebsiteMetadata(indexedMovies, query)
             val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
@@ -284,7 +287,7 @@ class EinthusanCatalogRepository(
         if (oldFirstIds.isNotEmpty() && oldFirstIds != newFirstIds) {
             // An insertion/removal near the start shifts every later page. Discard
             // downstream membership so the refreshed window cannot mix old ordering.
-            pages.keys.filter { it > 1 }.forEach(pages::remove)
+            pages.keys.filter { it > 1 }.forEach { pages.remove(it) }
             Log.i("EinthusanCatalog", "SEARCH page=1 membership changed; invalidated downstream cached pages")
         }
         pages[1] = firstPage.movies
@@ -292,7 +295,7 @@ class EinthusanCatalogRepository(
         val requestedPage = query.resultPage.coerceAtLeast(0)
         val targetFirstPage = requestedPage * pageSize + 1
         val targetLastPage = minOf(pageCount, (requestedPage + 2) * pageSize)
-        pages.keys.filter { it > targetLastPage || it > pageCount }.forEach(pages::remove)
+        pages.keys.filter { it > targetLastPage || it > pageCount }.forEach { pages.remove(it) }
         val prefixIsCached = (1 until targetFirstPage).all { pages.containsKey(it) }
         val refreshStart = if (prefixIsCached) targetFirstPage else 1
         val firstWindowEnd = minOf(pageCount, (requestedPage + 1) * pageSize)
@@ -361,7 +364,7 @@ class EinthusanCatalogRepository(
             if (earliestChangedPage != null) {
                 // A changed page can shift the ordering of every later website page.
                 // Keep only refreshed pages at/after the earliest changed page.
-                pages.keys.filter { it > earliestChangedPage }.forEach(pages::remove)
+                pages.keys.filter { it > earliestChangedPage }.forEach { pages.remove(it) }
             }
             outcomes.forEach { (number, result) -> pages[number] = result.movies }
             searchCache?.writeSearchPages(
