@@ -73,7 +73,8 @@ data class CatalogQuery(
     val search: String? = null,
     val alphabet: String? = null,
     val sort: Sort = Sort.RECENT,
-    val resultPage: Int = 0
+    val resultPage: Int = 0,
+    val decade: String? = null
 ) {
     enum class Sort { RECENT, TITLE_ASC, YEAR_DESC, RATING_DESC }
 }
