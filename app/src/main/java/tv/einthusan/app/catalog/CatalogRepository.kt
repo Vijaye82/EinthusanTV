@@ -761,16 +761,24 @@ class EinthusanCatalogRepository(
                 ?: extractPosterFromStyles(posterBlock, pageUrl)
             val synopsis = detailsBlock.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
 
-            // Reference HTML: .block2 contains a direct metadata <p> with the
-            // year/language and quality markers, followed by a separate <p class="cc">.
-            // Do not assume a .info wrapper; it is absent in the supplied captures.
-            val metadataParagraph = detailsBlock.select("p").firstOrNull { paragraph ->
-                !paragraph.hasClass("cc") &&
+            // Einthusan search-result markup places release year/language in
+            // <div class="info"><p>2023<span>Tamil</span></p>...</div>.
+            // Read that exact structure first; then retain broader metadata fallbacks
+            // for older or alternate result-card layouts.
+            val yearPattern = Regex("""\b(19\d{2}|20\d{2})\b""")
+            val metadataParagraph = detailsBlock.select(".info > p:not(.cc), .info p:not(.cc)")
+                .firstOrNull { paragraph ->
                     !paragraph.hasClass("synopsis") &&
-                    Regex("""\b(19\d{2}|20\d{2})\b""").containsMatchIn(paragraph.text())
-            }
+                        yearPattern.containsMatchIn(paragraph.text())
+                }
+                ?: detailsBlock.select("p").firstOrNull { paragraph ->
+                    !paragraph.hasClass("cc") &&
+                        !paragraph.hasClass("synopsis") &&
+                        yearPattern.containsMatchIn(paragraph.text())
+                }
             val yearSources = buildList {
                 add(metadataParagraph?.text().orEmpty())
+                add(detailsBlock.selectFirst(".info [data-year]")?.attr("data-year").orEmpty())
                 add(detailsBlock.selectFirst("[data-year]")?.attr("data-year").orEmpty())
                 add(detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
                 add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
