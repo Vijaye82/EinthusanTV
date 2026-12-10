@@ -3178,6 +3178,8 @@ private fun MovieDetails(
     var posterBackdropFailed by remember(artworkMovie.posterUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
     var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
+    var hdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(hasQuality(movie, "HD")) }
+    var sdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(hasQuality(movie, "SD")) }
     var alternativeQuality by remember(movie.id) {
         mutableStateOf(
             when {
@@ -3303,16 +3305,22 @@ private fun MovieDetails(
                             )
                         }
                         if (hdResult is PlaybackResult.Ready && hdResult.sources.isNotEmpty()) {
+                            hdAvailable = true
                             PlaybackRequest.Quality.HD
                         } else {
+                            hdAvailable = false
                             val sdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
                                 EinthusanPlaybackRepository(accountRepository).resolve(
                                     PlaybackRequest(movieId, language, PlaybackRequest.Quality.SD)
                                 )
                             }
                             if (sdResult is PlaybackResult.Ready && sdResult.sources.isNotEmpty()) {
+                                sdAvailable = true
                                 PlaybackRequest.Quality.SD
-                            } else PlaybackRequest.Quality.AUTO
+                            } else {
+                                sdAvailable = false
+                                PlaybackRequest.Quality.AUTO
+                            }
                         }
                     }
                 }
@@ -3383,14 +3391,14 @@ private fun MovieDetails(
                 // Give the trailer a proper cinematic 16:9 frame with more height.
                 // The frame itself is sized from the available slot, so its outline
                 // always follows the video rather than enclosing spare letterbox space.
-                val trailerBandHeight = 245.dp
+                val trailerBandHeight = 260.dp
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(
-                        Modifier.weight(1.12f).fillMaxHeight().clipToBounds(),
+                        Modifier.weight(0.92f).fillMaxHeight().clipToBounds(),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -3417,9 +3425,16 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = websiteQualityLabels(movie.qualityLabel, cachedUhdAvailability, cachedFourKAvailability)
-                            .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
-                            .map { if (it == "4K_ICON") "4K" else it }
+                        val detailQualities = buildList {
+                            if (fourKAvailable == true) add("4K")
+                            if (uhdAvailable == true) add("UHD")
+                            if (hdAvailable == true) add("HD")
+                            if (isEmpty() && sdAvailable == true) add("SD")
+                            // Until live probes complete, retain explicit catalogue tiers.
+                            if (isEmpty() && fourKAvailable == null && uhdAvailable == null) {
+                                addAll(websiteQualityLabels(movie.qualityLabel).map { if (it == "4K_ICON") "4K" else it })
+                            }
+                        }.filterNot { guestMode && it in setOf("UHD", "4K") }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 detailQualities.forEach { tier ->
@@ -3452,15 +3467,15 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.62f).fillMaxHeight(),
-                            contentAlignment = Alignment.TopCenter
+                            Modifier.weight(1.78f).fillMaxHeight(),
+                            contentAlignment = Alignment.TopStart
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
                             // and cover share those same bounds, avoiding the old oversized
                             // rectangular outline around a letterboxed video.
                             Box(
                                 Modifier.fillMaxHeight()
-                                    .aspectRatio(16f / 9f)
+                                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                     .border(1.dp, Color.White.copy(alpha = 0.45f))
                             ) {
                                 FeaturedYouTubeTrailer(
@@ -3505,16 +3520,20 @@ private fun MovieDetails(
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
-                        // Playback choices mirror the exact quality tiers supplied by
-                        // Einthusan's movie metadata; resolver probes never add tiers.
-                        websiteQualityLabels(movie.qualityLabel)
-                            .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
-                            .forEach { tier ->
-                            when (tier) {
-                                "4K_ICON", "4K" -> add("4K" to PlaybackRequest.Quality.FOUR_K)
-                                "UHD" -> add("UHD" to PlaybackRequest.Quality.UHD)
-                                "HD" -> add("HD" to PlaybackRequest.Quality.HD)
-                                "SD" -> add("SD" to PlaybackRequest.Quality.SD)
+                        // Only offer tiers confirmed by the catalogue or live resolver.
+                        if (fourKAvailable == true && !guestMode) add("4K" to PlaybackRequest.Quality.FOUR_K)
+                        if (uhdAvailable == true && !guestMode) add("UHD" to PlaybackRequest.Quality.UHD)
+                        if (hdAvailable == true) add("HD" to PlaybackRequest.Quality.HD)
+                        if (isEmpty() && sdAvailable == true) add("SD" to PlaybackRequest.Quality.SD)
+                        // While checks are pending, keep explicitly declared catalogue tiers.
+                        if (isEmpty() && fourKAvailable == null && uhdAvailable == null) {
+                            websiteQualityLabels(movie.qualityLabel).forEach { tier ->
+                                when (tier) {
+                                    "4K_ICON", "4K" -> if (!guestMode) add("4K" to PlaybackRequest.Quality.FOUR_K)
+                                    "UHD" -> if (!guestMode) add("UHD" to PlaybackRequest.Quality.UHD)
+                                    "HD" -> add("HD" to PlaybackRequest.Quality.HD)
+                                    "SD" -> add("SD" to PlaybackRequest.Quality.SD)
+                                }
                             }
                         }
                     }.distinctBy { it.second }
