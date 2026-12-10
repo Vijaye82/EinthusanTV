@@ -2235,6 +2235,18 @@ private fun SearchPage(
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
+    // When an Alphabet page changes, move TV focus to the first movie on that page.
+    // The requester is registered by the tile during composition, so wait for the
+    // new page's first card to exist before requesting focus.
+    LaunchedEffect(selectedOption, alphabetPage, visibleMovies.firstOrNull()?.id) {
+        if (selectedOption == "Alphabet") {
+            val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
+            delay(280)
+            focusRequesters["search|" + firstMovie.id]?.let { requester ->
+                runCatching { requester.requestFocus() }
+            }
+        }
+    }
     // Search cards are removed from composition while Movie Details is open. Restore
     // the exact result, including the internal grid position for non-alphabet searches.
     LaunchedEffect(restoreFocusKey, visibleMovies, selectedOption, alphabetPage, gridState) {
