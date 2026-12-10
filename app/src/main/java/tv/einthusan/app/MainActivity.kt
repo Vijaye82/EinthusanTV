@@ -2917,7 +2917,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                     )
                 }
                 if (movie.hasSubtitles) {
-                    SubtitleBadge(Modifier.width(48.dp).height(13.dp))
+                    SubtitleBadge(Modifier.width(34.dp).height(12.dp))
                 }
             }
         }
@@ -2969,7 +2969,10 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
             val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalAlignment = Alignment.End
+            ) {
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                 }
@@ -2994,12 +2997,13 @@ private fun websiteQualityLabels(
     val hasHd = "HD" in catalogue
     val hasSd = "SD" in catalogue
 
+    // Keep every tier reported by the catalogue. The poster stack is rendered
+    // highest-to-lowest so the slowest available tier (SD) sits at the bottom.
     return buildList {
         if (hasFourK) add("4K_ICON")
         if (hasUhd) add("UHD")
         if (hasHd) add("HD")
-        // SD is a fallback tier only, never displayed alongside a higher tier.
-        if (!hasFourK && !hasUhd && !hasHd && hasSd) add("SD")
+        if (hasSd) add("SD")
     }
 }
 
