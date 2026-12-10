@@ -1948,7 +1948,7 @@ private fun FeaturedHero(
                         Image(
                             painter = painterResource(R.drawable.badge_subtitle),
                             contentDescription = "Subtitles",
-                            modifier = Modifier.height(15.dp).aspectRatio(5f),
+                            modifier = Modifier.height(15.dp).aspectRatio(2.55f),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -2387,7 +2387,7 @@ private fun SearchMovieTile(
                         Image(
                             painter = painterResource(R.drawable.badge_subtitle),
                             contentDescription = "Subtitles",
-                            modifier = Modifier.height(14.dp).aspectRatio(5f),
+                            modifier = Modifier.height(14.dp).aspectRatio(2.55f),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -3114,7 +3114,7 @@ private fun MovieDetails(
                                     Image(
                                         painter = painterResource(R.drawable.badge_subtitle),
                                         contentDescription = "Subtitles",
-                                        modifier = Modifier.height(15.dp).aspectRatio(5f),
+                                        modifier = Modifier.height(15.dp).aspectRatio(2.55f),
                                         contentScale = ContentScale.Fit
                                     )
                                 }
