@@ -2407,7 +2407,7 @@ private fun SearchPage(
                         )
                     }
                 }
-            }
+            } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Spacer(Modifier.width(12.dp))
