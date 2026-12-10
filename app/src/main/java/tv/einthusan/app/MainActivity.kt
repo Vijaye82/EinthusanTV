@@ -2839,22 +2839,20 @@ private fun MovieDetails(
     LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
         val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
         val language = movie.language.lowercase()
-        val fourKListed = hasQuality(movie, "4K", "4K_ICON")
-        if (fourKListed) {
-            if (cachedFourKAvailability != null) {
-                fourKAvailable = cachedFourKAvailability
-            } else {
-                val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                    EinthusanPlaybackRepository(accountRepository).resolve(
-                        PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
-                    )
-                }
-                val confirmed = classifyFourKAvailability(fourKResult)
-                fourKAvailable = confirmed
-                if (confirmed != null) onFourKAvailability(confirmed)
-            }
+        // Do not gate the 4K probe on the browse-card badge. Some Einthusan
+        // result pages omit the 4K marker even though the watch page exposes a
+        // working true-4K stream. The playback resolver is the source of truth.
+        if (cachedFourKAvailability != null) {
+            fourKAvailable = cachedFourKAvailability
         } else {
-            fourKAvailable = false
+            val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(
+                    PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
+                )
+            }
+            val confirmed = classifyFourKAvailability(fourKResult)
+            fourKAvailable = confirmed
+            if (confirmed != null) onFourKAvailability(confirmed)
         }
 
         when {
