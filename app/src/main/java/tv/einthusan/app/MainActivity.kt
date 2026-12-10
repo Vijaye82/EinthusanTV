@@ -588,6 +588,7 @@ private fun EinthusanTvApp() {
     var introVisible by remember { mutableStateOf(true) }
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
+    var testPreviewMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -1618,11 +1619,88 @@ private fun EinthusanTvApp() {
                                         }
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+                                // Isolated experiment: this duplicate shelf owns its own preview state.
+                                ShelfHeading("TEST", "Experimental focus-to-trailer preview — Recently Added remains unchanged")
+                                testPreviewMovie?.let { previewMovie ->
+                                    FeaturedHero(
+                                        movie = previewMovie,
+                                        enableInlineTrailer = true,
+                                        previewActive = testPreviewMovie?.id == previewMovie.id,
+                                        autoFocusPlayButton = false,
+                                        onHeroFocus = { },
+                                        onLookupArtwork = { movie ->
+                                            artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language)
+                                        },
+                                        onPlay = {
+                                            returnFocusKey = null
+                                            selectedPlaybackQuality = PlaybackRequest.Quality.AUTO
+                                            selectedMovie = previewMovie
+                                            playerOpen = true
+                                        },
+                                        onDetails = {
+                                            returnFocusKey = null
+                                            selectedMovie = previewMovie
+                                        },
+                                        onLookupTrailer = { movie ->
+                                            val directWebsiteTrailer = movie.trailerId
+                                                ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                            val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
+                                                artworkRepository.lookupWebsiteTrailer(id, movie.language)
+                                            }
+                                            websiteTrailer
+                                                ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                                ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
+                                                    TrailerDiagnostics.record(context, "TEST shelf: $message")
+                                                }
+                                        },
+                                        onWatchTrailer = { trailerId ->
+                                            runCatching {
+                                                val youtubeUri = Uri.parse("https://www.youtube.com/watch?v=$trailerId")
+                                                val packages = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+                                                val installed = packages.firstOrNull { packageName ->
+                                                    runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
+                                                }
+                                                val intent = if (installed != null) {
+                                                    Intent("com.google.android.youtube.intent.action.WATCH", youtubeUri).setPackage(installed)
+                                                } else Intent(Intent.ACTION_VIEW, youtubeUri).setPackage("com.amazon.cloud9")
+                                                context.startActivity(intent)
+                                            }
+                                        }
+                                    )
+                                }
+                                MovieShelf(
+                                    movies = filtered.sortedByDescending { it.year }.take(18),
+                                    favourites = favourites,
+                                    shelfId = "home-test-preview",
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey ->
+                                        returnFocusKey = focusKey
+                                        selectedMovie = movie
+                                    },
+                                    onToggleSaved = { title ->
+                                        favourites = if (title in favourites) favourites - title else favourites + title
+                                    },
+                                    upEntryFocus = recentEntryFocus,
+                                    downEntryFocus = recommendationsEntryFocus,
+                                    firstItemFocusRequester = remember { FocusRequester() },
+                                    onUpPressed = {
+                                        testPreviewMovie = null
+                                        runCatching { recentEntryFocus.requestFocus() }
+                                    },
+                                    onMovieFocused = {
+                                        startUhdCheck(it)
+                                        testPreviewMovie = it
+                                    },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState
+                                )
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+                                    onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                             }
                         }
                     }
@@ -1767,6 +1845,8 @@ private fun TopNavigation(
 private fun FeaturedHero(
     movie: CatalogMovie,
     enableInlineTrailer: Boolean = true,
+    previewActive: Boolean? = null,
+    autoFocusPlayButton: Boolean = true,
     onHeroFocus: (Boolean) -> Unit,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onPlay: () -> Unit,
@@ -1788,11 +1868,13 @@ private fun FeaturedHero(
     var trailerPlaybackStarted by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
 
-    // Give the remote an immediately visible, actionable default on first entry.
-    LaunchedEffect(movie.id, playFocusRequester) {
-        delay(250L)
-        playFocusRequester?.let { requester ->
-            runCatching { requester.requestFocus() }
+    // The experimental shelf preview must never steal focus from its movie card.
+    LaunchedEffect(movie.id, playFocusRequester, autoFocusPlayButton) {
+        if (autoFocusPlayButton) {
+            delay(250L)
+            playFocusRequester?.let { requester ->
+                runCatching { requester.requestFocus() }
+            }
         }
     }
 
@@ -1808,13 +1890,13 @@ private fun FeaturedHero(
 
     // Start the preview after the hero receives focus, and keep its lifetime
     // inside the featured shelf. Leaving the hero disposes the player immediately.
-    LaunchedEffect(movie.id, enableInlineTrailer) {
+    LaunchedEffect(movie.id, enableInlineTrailer, previewActive) {
         if (!enableInlineTrailer) return@LaunchedEffect
         while (isActive) {
-            snapshotFlow { heroHasFocus }.first { it }
+            snapshotFlow { previewActive ?: heroHasFocus }.first { it }
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero entered title=${movie.title} movieId=${movie.id}")
             delay(5_000L)
-            if (!heroHasFocus) continue
+            if (!(previewActive ?: heroHasFocus)) continue
 
             if (trailerId == null && !trailerFailed) {
                 TrailerDiagnostics.record(diagnosticContext, "LOOKUP begin title=${movie.title}")
@@ -1831,7 +1913,7 @@ private fun FeaturedHero(
                 }
             }
 
-            snapshotFlow { heroHasFocus }.first { !it }
+            snapshotFlow { previewActive ?: heroHasFocus }.first { !it }
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero left; stopping inline trailer title=${movie.title}")
             trailerId = null
             trailerLoading = false
