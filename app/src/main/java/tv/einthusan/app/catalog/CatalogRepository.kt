@@ -234,17 +234,15 @@ class EinthusanCatalogRepository(
             if (found.isEmpty()) throw IllegalStateException("Einthusan returned an empty browse index for $language")
             // Replacing the full snapshot naturally incorporates additions, removals,
             // and changes to quality, dubbed and CC markers.
+            val previousByWebsiteId = stale.mapNotNull { old -> old.einthusanId?.let { it to old } }.toMap()
             val complete = found.values.map { movie ->
-                Movie(
-                    id = movie.id,
-                    title = movie.title,
-                    einthusanId = movie.einthusanId,
-                    language = movie.language,
-                    year = movie.year,
-                    qualityLabel = movie.qualityLabel,
-                    trailerId = movie.trailerId,
-                    isDubbed = movie.isDubbed,
-                    hasSubtitles = movie.hasSubtitles
+                val previous = movie.einthusanId?.let(previousByWebsiteId::get)
+                movie.copy(
+                    year = movie.year ?: previous?.year,
+                    qualityLabel = movie.qualityLabel ?: previous?.qualityLabel,
+                    trailerId = movie.trailerId ?: previous?.trailerId,
+                    isDubbed = movie.isDubbed || previous?.isDubbed == true,
+                    hasSubtitles = movie.hasSubtitles || previous?.hasSubtitles == true
                 )
             }
             searchCache?.write(key, complete)
@@ -348,7 +346,17 @@ class EinthusanCatalogRepository(
             pages.keys.filter { it > 1 }.forEach { pages.remove(it) }
             Log.i("EinthusanCatalog", "SEARCH page=1 membership changed; invalidated downstream cached pages")
         }
-        pages[1] = firstPage.movies
+        val oldFirstById = pages[1].orEmpty().associateBy { it.id }
+        pages[1] = firstPage.movies.map { fresh ->
+            val old = oldFirstById[fresh.id]
+            if (old == null) fresh else fresh.copy(
+                year = fresh.year ?: old.year,
+                qualityLabel = fresh.qualityLabel ?: old.qualityLabel,
+                trailerId = fresh.trailerId ?: old.trailerId,
+                isDubbed = fresh.isDubbed || old.isDubbed,
+                hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
+            )
+        }
         // A single-language search maps five website pages to one 30-title app page.
         // With "All" languages, one page per language per window keeps the combined
         // cross-language preload bounded while still supplying enough titles globally.
@@ -428,7 +436,19 @@ class EinthusanCatalogRepository(
                 // Keep only refreshed pages at/after the earliest changed page.
                 pages.keys.filter { it > earliestChangedPage }.forEach { pages.remove(it) }
             }
-            outcomes.forEach { (number, result) -> pages[number] = result.movies }
+            outcomes.forEach { (number, result) ->
+                val oldById = pages[number].orEmpty().associateBy { it.id }
+                pages[number] = result.movies.map { fresh ->
+                    val old = oldById[fresh.id]
+                    if (old == null) fresh else fresh.copy(
+                        year = fresh.year ?: old.year,
+                        qualityLabel = fresh.qualityLabel ?: old.qualityLabel,
+                        trailerId = fresh.trailerId ?: old.trailerId,
+                        isDubbed = fresh.isDubbed || old.isDubbed,
+                        hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
+                    )
+                }
+            }
             searchCache?.writeSearchPages(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
