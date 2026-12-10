@@ -721,7 +721,7 @@ class EinthusanAccountRepository(
     suspend fun resolveMovie(movieId: String, language: String, quality: PlaybackRequest.Quality, allowGuest: Boolean = false): PlaybackResult =
         withContext(Dispatchers.IO) {
             if (!signedIn && !allowGuest) return@withContext PlaybackResult.Unavailable("Sign in or choose Guest Mode before playing this title.")
-            if (allowGuest && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
+            if (allowGuest && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K, PlaybackRequest.Quality.AUTO)) {
                 return@withContext PlaybackResult.Unavailable("UHD and 4K streaming are not available in Guest Mode.")
             }
             val safeId = movieId.trim()
