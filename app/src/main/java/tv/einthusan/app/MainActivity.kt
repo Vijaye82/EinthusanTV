@@ -348,7 +348,6 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
     }
 
     MaterialTheme {
-        CompositionLocalProvider(LocalGuestMode provides guestMode) {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
@@ -1278,6 +1277,7 @@ private fun EinthusanTvApp() {
                         ) {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
+                            guestMode = guestMode,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
                             onLookupYear = { movie ->
@@ -2333,7 +2333,7 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
-            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable, guestMode = LocalGuestMode.current)
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -2664,7 +2664,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
         ) {
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
-            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalGuestMode.current)
+            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
@@ -2857,7 +2857,7 @@ private fun QualityPlayButton(
 
 @Composable
 private fun MovieDetails(
-    movie: CatalogMovie, saved: Boolean, accountRepository: EinthusanAccountRepository,
+    movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
