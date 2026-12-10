@@ -475,7 +475,18 @@ class EinthusanCatalogRepository(
             val recovered = visible.map { movie ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        val metadata = runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull()
+                        var metadata = runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull()
+                        // A transient watch-page response can omit release metadata even
+                        // when the detail page exposes it. Retry only the missing-year case;
+                        // this does not alter or infer any stream-quality information.
+                        if (movie.year == null && metadata?.year == null) {
+                            repeat(2) { retry ->
+                                if (metadata?.year == null) {
+                                    delay(350L * (retry + 1))
+                                    metadata = runCatching { fetchWebsiteMovieMetadata(movie) }.getOrNull()
+                                }
+                            }
+                        }
                         if (metadata != null) Log.i("EinthusanCatalog", "SEARCH metadata recovered title=${movie.title} year=${metadata.year} poster=${metadata.posterUrl != null}")
                         movie.id to metadata
                     }
