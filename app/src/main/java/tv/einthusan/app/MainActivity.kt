@@ -1340,6 +1340,16 @@ private fun EinthusanTvApp() {
                             guestMode = guestMode,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
+                            onLookupMarkers = { movie ->
+                                val identityMovie = tv.einthusan.app.catalog.Movie(
+                                    id = movie.id,
+                                    title = movie.title,
+                                    einthusanId = movie.einthusanId,
+                                    language = movie.language,
+                                    year = movie.year.toIntOrNull()
+                                )
+                                artworkRepository.lookupWebsiteSearchMarkersByIdentity(identityMovie)
+                            },
                             onLookupYear = { movie ->
                                 val websiteMovie = tv.einthusan.app.catalog.Movie(
                                     id = movie.id,
@@ -3189,6 +3199,7 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
+    onLookupMarkers: suspend (CatalogMovie) -> tv.einthusan.app.catalog.Movie?,
     onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
@@ -3200,6 +3211,8 @@ private fun MovieDetails(
 ) {
     var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
     var resolvedYear by remember(movie.id) { mutableStateOf(movie.year.takeIf { it.isNotBlank() && it != "—" }) }
+    var websiteMarkers by remember(movie.id) { mutableStateOf<tv.einthusan.app.catalog.Movie?>(null) }
+    var websiteMarkersLoaded by remember(movie.id) { mutableStateOf(false) }
     var backgroundFailed by remember(artworkMovie.backgroundUrl) { mutableStateOf(false) }
     var posterBackdropFailed by remember(artworkMovie.posterUrl) { mutableStateOf(false) }
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
@@ -3239,6 +3252,17 @@ private fun MovieDetails(
         if (resolvedYear == null) {
             resolvedYear = runCatching { onLookupYear(movie) }.getOrNull()
         }
+    }
+
+    // Resolve quality/dubbed/CC from Search Results HTML using title + year + language.
+    // This deliberately does not depend on the feed's potentially different Einthusan ID.
+    LaunchedEffect(movie.id, resolvedYear) {
+        val identityYear = resolvedYear?.toIntOrNull() ?: movie.year.toIntOrNull()
+        if (identityYear != null) {
+            val identityMovie = movie.copy(year = identityYear.toString())
+            websiteMarkers = runCatching { onLookupMarkers(identityMovie) }.getOrNull()
+        }
+        websiteMarkersLoaded = true
     }
 
     LaunchedEffect(movie.id) {
@@ -3431,7 +3455,10 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
-                val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
+                val effectiveQualityLabel = if (websiteMarkersLoaded) websiteMarkers?.qualityLabel else movie.qualityLabel
+                val effectiveDubbed = if (websiteMarkersLoaded) websiteMarkers?.isDubbed == true else movie.isDubbed
+                val effectiveSubtitles = if (websiteMarkersLoaded) websiteMarkers?.hasSubtitles == true else movie.hasSubtitles
+                val catalogueQualities = websiteQualityLabels(effectiveQualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
@@ -3485,12 +3512,12 @@ private fun MovieDetails(
                         }
                         // Keep accessibility/language badges directly beneath the
                         // stream-quality row on the details page, matching movie cards.
-                        if (movie.isDubbed || movie.hasSubtitles) {
+                        if (effectiveDubbed || effectiveSubtitles) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                if (movie.isDubbed) {
+                                if (effectiveDubbed) {
                                     Image(
                                         painter = painterResource(R.drawable.badge_dubbed),
                                         contentDescription = "Dubbed",
@@ -3498,7 +3525,7 @@ private fun MovieDetails(
                                         contentScale = ContentScale.Fit
                                     )
                                 }
-                                if (movie.hasSubtitles) {
+                                if (effectiveSubtitles) {
                                     SubtitleBadge(Modifier.width(75.dp))
                                 }
                             }
