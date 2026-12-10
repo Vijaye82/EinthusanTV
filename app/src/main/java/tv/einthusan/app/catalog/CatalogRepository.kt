@@ -782,17 +782,29 @@ class EinthusanCatalogRepository(
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         } ?: extractPosterFromStyles(document.body(), pageUrl)
         val yearSources = buildList {
+            // Einthusan pages have used several metadata layouts over time. Read
+            // explicit release/date fields first, including the results-card info
+            // markup when it is repeated on the watch page.
             listOf(
                 "meta[property=article:published_time]", "meta[itemprop=datePublished]",
-                "meta[name=release_date]", "[itemprop=datePublished]", "time[datetime]",
-                ".movie-info", ".movie-details", ".movie-meta", ".release-info", ".movie-year", ".year"
+                "meta[name=release_date]", "meta[property=og:release_date]",
+                "[itemprop=datePublished]", "[itemprop=releaseDate]", "time[datetime]",
+                "[data-year]", "[data-release-year]", ".info p", ".info",
+                ".movie-info", ".movie-info p", ".movie-details", ".movie-details p",
+                ".movie-meta", ".movie-meta p", ".release-info", ".movie-year", ".year"
             ).forEach { selector ->
                 document.select(selector).forEach { element ->
                     add(element.text())
                     add(element.attr("content"))
                     add(element.attr("datetime"))
                     add(element.attr("data-year"))
+                    add(element.attr("data-release-year"))
                 }
+            }
+            // Some pages expose releaseDate only in their structured metadata.
+            document.select("script[type=application/ld+json]").forEach { script ->
+                add(script.data())
+                add(script.html())
             }
             add(document.selectFirst("meta[property=og:title]")?.attr("content").orEmpty())
             add(document.title())
