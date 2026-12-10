@@ -65,7 +65,7 @@ function isRateLimited(ip) {
   return bucket.count > 60;
 }
 
-async function findMovieStill(movieId, fallbackBackdropPath) {
+async function findMovieStill(movieId) {
   try {
     const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/images");
     // Do not restrict image languages here. Regional films often have only
@@ -86,10 +86,13 @@ async function findMovieStill(movieId, fallbackBackdropPath) {
         (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0) ||
         (Number(b.width) || 0) - (Number(a.width) || 0)
       )[0];
-    return best?.file_path || fallbackBackdropPath || null;
+    // Only use a frame from the movie's dedicated backdrops collection.
+    // Search-result backdrop_path can be generic promotional artwork, so leave
+    // backgroundUrl empty and let Android fall back to the verified movie poster.
+    return best?.file_path || null;
   } catch (error) {
-    console.warn("TMDB still lookup failed; using search backdrop fallback", error instanceof Error ? error.message : error);
-    return fallbackBackdropPath || null;
+    console.warn("TMDB still lookup failed; Android will fall back to the verified poster", error instanceof Error ? error.message : error);
+    return null;
   }
 }
 
@@ -202,12 +205,12 @@ async function searchMovie(item) {
     })),
     matched: Boolean(match),
   }));
-  // Prefer a high-quality frame/still from TMDB's dedicated movie images
-  // collection. If no still is available, use the matched movie's standard
-  // backdrop. A null result lets Android retain the Einthusan catalogue image.
+  // Use only a high-quality frame/still from TMDB's dedicated movie images
+  // collection. Do not substitute search-result backdrop artwork: Android applies
+  // the explicit fallback order of verified still, verified poster, then dark.
   const [backdropPath, trailerId] = match
     ? await Promise.all([
-      findMovieStill(match.id, match.backdrop_path),
+      findMovieStill(match.id),
       item.includeTrailer ? findMovieTrailer(match.id, match.original_language || item.language) : Promise.resolve(null),
     ])
     : [null, null];
