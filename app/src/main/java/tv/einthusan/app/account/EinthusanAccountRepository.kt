@@ -718,9 +718,12 @@ class EinthusanAccountRepository(
      * Resolves a movie through Einthusan's own watch page and AJAX player handshake.
      * The site's response controls access and quality; no stream URL is fabricated or cached.
      */
-    suspend fun resolveMovie(movieId: String, language: String, quality: PlaybackRequest.Quality): PlaybackResult =
+    suspend fun resolveMovie(movieId: String, language: String, quality: PlaybackRequest.Quality, allowGuest: Boolean = false): PlaybackResult =
         withContext(Dispatchers.IO) {
-            if (!signedIn) return@withContext PlaybackResult.Unavailable("Sign in to your Einthusan account before playing this title.")
+            if (!signedIn && !allowGuest) return@withContext PlaybackResult.Unavailable("Sign in or choose Guest Mode before playing this title.")
+            if (allowGuest && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
+                return@withContext PlaybackResult.Unavailable("UHD and 4K streaming are not available in Guest Mode.")
+            }
             val safeId = movieId.trim()
             val safeLanguage = language.trim().lowercase()
             if (safeId.isBlank() || !safeLanguage.matches(Regex("[a-z]+"))) {
