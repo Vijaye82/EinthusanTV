@@ -2467,7 +2467,7 @@ private fun SearchPage(
                                             tileFocusRequester,
                                             favourites.contains(movie.id),
                                             uhdAvailable = uhdAvailability[qualityKey],
-                                            fourKAvailable = fourKAvailability[qualityKey] == true,
+                                            fourKAvailable = fourKAvailability[qualityKey],
                                             onFocused = { onMovieFocused(movie) },
                                             onOpen = { onSelect(movie, "search|${movie.id}") },
                                             onSave = { onToggleSaved(movie.id) }
@@ -2526,7 +2526,7 @@ private fun SearchMovieTile(
     focusRequester: FocusRequester,
     saved: Boolean,
     uhdAvailable: Boolean?,
-    fourKAvailable: Boolean,
+    fourKAvailable: Boolean?,
     onFocused: () -> Unit,
     onOpen: () -> Unit,
     onSave: () -> Unit
@@ -2841,14 +2841,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"] == true, fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean = false, fourKAvailable: Boolean = false, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -2956,25 +2956,38 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
     }
 }
 
-private fun websiteQualityLabels(qualityLabel: String?): List<String> {
-    val available = qualityLabel.orEmpty().uppercase().split(",", " ", "|")
+private fun websiteQualityLabels(
+    qualityLabel: String?,
+    uhdAvailable: Boolean? = null,
+    fourKAvailable: Boolean? = null
+): List<String> {
+    val catalogue = qualityLabel.orEmpty().uppercase()
+        .split(",", " ", "|", ";")
         .map { it.trim() }.filter { it.isNotBlank() }.toSet()
-    // Keep UHD and true 4K independent. Prefer HD over SD when both are offered.
+
+    // Completed availability checks override stale catalogue labels. Unknown
+    // availability falls back to catalogue metadata until a live check completes.
+    val hasFourK = fourKAvailable ?: ("4K_ICON" in catalogue || "4K" in catalogue)
+    val hasUhd = uhdAvailable ?: ("UHD" in catalogue)
+    val hasHd = "HD" in catalogue
+    val hasSd = "SD" in catalogue
+
     return buildList {
-        if ("4K_ICON" in available || "4K" in available) add("4K_ICON")
-        if ("UHD" in available) add("UHD")
-        if ("HD" in available) add("HD")
-        else if ("SD" in available) add("SD")
+        if (hasFourK) add("4K_ICON")
+        if (hasUhd) add("UHD")
+        if (hasHd) add("HD")
+        // SD is a fallback tier only, never displayed alongside a higher tier.
+        if (!hasFourK && !hasUhd && !hasHd && hasSd) add("SD")
     }
 }
 
-private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean, guestMode: Boolean = false): List<String> {
-    val labels = websiteQualityLabels(qualityLabel).toMutableList()
-    if (uhdAvailable && "UHD" !in labels) labels.add("UHD")
-    if (fourKAvailable && "4K_ICON" !in labels && "4K" !in labels) labels.add(0, "4K_ICON")
-    return labels.filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
-}
-
+private fun qualityBadgesForMovie(
+    qualityLabel: String?,
+    uhdAvailable: Boolean?,
+    fourKAvailable: Boolean?,
+    guestMode: Boolean = false
+): List<String> = websiteQualityLabels(qualityLabel, uhdAvailable, fourKAvailable)
+    .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
 @Composable
 private fun PosterArtwork(
     movie: CatalogMovie,
