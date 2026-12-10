@@ -452,14 +452,16 @@ private fun EinthusanTvApp() {
             val cached = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                 .getString("verified_feature_cache", "{}") ?: "{}")
             val savedAt = cached.optLong("savedAt", 0L)
+            val movieLanguage = cached.optString("movieLanguage")
             val backdrop = cached.optString("backdropUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
             if (cached.optString("language") != language ||
+                !movieLanguage.equals("Tamil", ignoreCase = true) ||
                 System.currentTimeMillis() - savedAt > 7L * 24L * 60L * 60L * 1000L ||
                 backdrop == null
             ) return@runCatching null
             val movie = CatalogMovie(
                 title = cached.optString("title"),
-                language = cached.optString("movieLanguage"),
+                language = movieLanguage,
                 year = cached.optString("year"),
                 genre = cached.optString("genre", "Cinema"),
                 leadActor = cached.optString("leadActor"),
@@ -661,8 +663,10 @@ private fun EinthusanTvApp() {
     LaunchedEffect(catalogueMovies, language) {
         // Keep the last verified feature visible while the next candidate batch is checked.
         // Process small batches and stop as soon as a verified landscape still is found.
+        // The featured shelf is specifically the Tamil film feature. Do not
+        // let the "All" Home filter accidentally promote a Telugu/Hindi board title.
         val candidates = catalogueMovies
-            .filter { language == "All" || it.language.equals(language, ignoreCase = true) }
+            .filter { it.language.equals("Tamil", ignoreCase = true) }
             .take(12)
         if (candidates.isNotEmpty()) {
             val selected = withTimeoutOrNull(75_000L) {
@@ -670,9 +674,8 @@ private fun EinthusanTvApp() {
                     val results = coroutineScope {
                         batch.map { movie ->
                             async {
-                                val expectedLanguage = if (language == "All") movie.language else language
                                 movie to artworkRepository.lookupVerifiedLanguageBackdrop(
-                                    movie.id, movie.title, movie.year, expectedLanguage
+                                    movie.id, movie.title, movie.year, "Tamil"
                                 )?.second
                             }
                         }.awaitAll()
