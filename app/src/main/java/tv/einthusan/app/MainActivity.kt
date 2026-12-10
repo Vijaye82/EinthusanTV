@@ -493,7 +493,6 @@ private fun EinthusanTvApp() {
     var director by remember { mutableStateOf("") }
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
-    var movieDetailsOrigin by remember { mutableStateOf("HOME") }
     // Experimental Home shelf: only selections from this shelf use the cinematic reveal.
     var cinematicPreviewActive by remember { mutableStateOf(false) }
     var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
@@ -1233,7 +1232,7 @@ private fun EinthusanTvApp() {
                                     // The selected feature already carries its verified still; avoid a duplicate artwork request here.
                                     onLookupArtwork = { null },
                                     onPlay = { returnFocusKey = null; selectedPlaybackQuality = PlaybackRequest.Quality.AUTO; selectedMovie = featuredMovie; playerOpen = true },
-                                    onDetails = { movieDetailsOrigin = "HOME"; returnFocusKey = null; selectedMovie = featuredMovie },
+                                    onDetails = { returnFocusKey = null; selectedMovie = featuredMovie },
                                     onLookupTrailer = { movie: CatalogMovie ->
                                         // Result-page cards already carry a validated trailer ID.
                                         // Use it directly for website search results; Home/feed
@@ -1337,7 +1336,6 @@ private fun EinthusanTvApp() {
                         MovieDetails(
                             selectedMovie!!, selectedMovie!!.title in favourites,
                             guestMode = guestMode,
-                            homeDetail = movieDetailsOrigin == "HOME",
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
                             onLookupYear = { movie ->
@@ -1422,7 +1420,6 @@ private fun EinthusanTvApp() {
                             onSelect = { movie, focusKey ->
                                 returnFocusKey = focusKey
                                 detailReturnScrollPosition = homeContentScrollState.value
-                                movieDetailsOrigin = "SEARCH"
                                 selectedMovie = movie
                             },
                             onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
@@ -1477,7 +1474,7 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Saved films", "Pick up where your next movie night begins")
                                 MovieShelf(
                                     saved, favourites, "my-list", movieFocusRequesters, movieShelfStates, returnFocusKey,
-                                    { movie, focusKey -> movieDetailsOrigin = if (page == "HOME") "HOME" else "OTHER"; returnFocusKey = focusKey; selectedMovie = movie },
+                                    { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                                     { title -> favourites = favourites - title },
                                     firstItemFocusRequester = myListEntryFocus,
                                     onMovieFocused = { startUhdCheck(it) },
@@ -1561,7 +1558,7 @@ private fun EinthusanTvApp() {
                                 Spacer(Modifier.weight(1f))
                                 SecondaryButton(if (alphabetical) "Sort: A–Z" else "Sort: Featured", onClick = { alphabetical = !alphabetical })
                             }
-                            MovieShelf(filtered, favourites, "movies", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> movieDetailsOrigin = "HOME"; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                            MovieShelf(filtered, favourites, "movies", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                 favourites = if (title in favourites) favourites - title else favourites + title
                             }, upEntryFocus = exploreYearEntryFocus, firstItemFocusRequester = exploreMoviesEntryFocus,
                                 onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
@@ -1614,7 +1611,7 @@ private fun EinthusanTvApp() {
                                     )
                                 }
                                         ShelfHeading("Recently added", "Fresh additions and recent releases")
-                                MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> movieDetailsOrigin = "HOME"; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onUpPressed = if (continueMovies.isEmpty()) {
@@ -1632,7 +1629,7 @@ private fun EinthusanTvApp() {
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> movieDetailsOrigin = "HOME"; cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
@@ -1655,7 +1652,6 @@ private fun EinthusanTvApp() {
                                             playerOpen = true
                                         },
                                         onDetails = {
-                                            movieDetailsOrigin = "HOME"
                                             returnFocusKey = null
                                             selectedMovie = previewMovie
                                         },
@@ -1695,7 +1691,6 @@ private fun EinthusanTvApp() {
                                     restoreFocusKey = returnFocusKey,
                                     onSelect = { movie, focusKey ->
                                         returnFocusKey = focusKey
-                                        movieDetailsOrigin = "HOME"
                                         selectedMovie = movie
                                     },
                                     onToggleSaved = { title ->
@@ -3166,7 +3161,7 @@ private fun QualityPlayButton(
 
 @Composable
 private fun MovieDetails(
-    movie: CatalogMovie, saved: Boolean, guestMode: Boolean, homeDetail: Boolean, accountRepository: EinthusanAccountRepository,
+    movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
@@ -3271,7 +3266,7 @@ private fun MovieDetails(
             if (confirmed != null) onFourKAvailability(confirmed)
             // A successful resolver response can expose multiple tiers at once.
             // Preserve every tier it explicitly lists, not just the requested 4K tier.
-            if (homeDetail && fourKResult is PlaybackResult.Ready) {
+            if (fourKResult is PlaybackResult.Ready) {
                 if (fourKResult.sources.any { it.label.equals("UHD", true) }) {
                     uhdAvailable = true
                     onUhdAvailability(true)
@@ -3320,20 +3315,20 @@ private fun MovieDetails(
                             )
                         }
                         if (hdResult is PlaybackResult.Ready && hdResult.sources.isNotEmpty()) {
-                            if (homeDetail) hdAvailable = true
+                            hdAvailable = true
                             PlaybackRequest.Quality.HD
                         } else {
-                            if (homeDetail) hdAvailable = false
+                            hdAvailable = false
                             val sdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
                                 EinthusanPlaybackRepository(accountRepository).resolve(
                                     PlaybackRequest(movieId, language, PlaybackRequest.Quality.SD)
                                 )
                             }
                             if (sdResult is PlaybackResult.Ready && sdResult.sources.isNotEmpty()) {
-                                if (homeDetail) sdAvailable = true
+                                sdAvailable = true
                                 PlaybackRequest.Quality.SD
                             } else {
-                                if (homeDetail) sdAvailable = false
+                                sdAvailable = false
                                 PlaybackRequest.Quality.AUTO
                             }
                         }
@@ -3401,20 +3396,19 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
-                val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
                 // The frame itself is sized from the available slot, so its outline
                 // always follows the video rather than enclosing spare letterbox space.
-                val trailerBandHeight = if (homeDetail) 260.dp else 245.dp
+                val trailerBandHeight = 260.dp
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
-                    horizontalArrangement = Arrangement.spacedBy(if (homeDetail) 14.dp else 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(
-                        Modifier.weight(if (homeDetail) 0.92f else 1.12f).fillMaxHeight().clipToBounds(),
+                        Modifier.weight(0.92f).fillMaxHeight().clipToBounds(),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -3441,18 +3435,13 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = if (homeDetail) {
-                            buildList {
-                                if (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" })) add("4K")
-                                if (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities)) add("UHD")
-                                if (hdAvailable == true) add("HD")
-                                if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) add("SD")
-                            }.filterNot { guestMode && it in setOf("UHD", "4K") }
-                        } else {
-                            websiteQualityLabels(movie.qualityLabel, cachedUhdAvailability, cachedFourKAvailability)
-                                .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
-                                .map { if (it == "4K_ICON") "4K" else it }
-                        }
+                        val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
+                        val detailQualities = buildList {
+                            if (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" })) add("4K")
+                            if (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities)) add("UHD")
+                            if (hdAvailable == true) add("HD")
+                            if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) add("SD")
+                        }.filterNot { guestMode && it in setOf("UHD", "4K") }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 detailQualities.forEach { tier ->
@@ -3485,15 +3474,15 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(if (homeDetail) 1.78f else 1.62f).fillMaxHeight(),
-                            contentAlignment = if (homeDetail) Alignment.TopStart else Alignment.TopCenter
+                            Modifier.weight(1.78f).fillMaxHeight(),
+                            contentAlignment = Alignment.TopStart
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
                             // and cover share those same bounds, avoiding the old oversized
                             // rectangular outline around a letterboxed video.
                             Box(
                                 Modifier.fillMaxHeight()
-                                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = homeDetail)
+                                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                     .border(1.dp, Color.White.copy(alpha = 0.45f))
                             ) {
                                 FeaturedYouTubeTrailer(
@@ -3537,29 +3526,19 @@ private fun MovieDetails(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
-                    val playOptions = if (homeDetail) {
-                        buildList<Pair<String, PlaybackRequest.Quality>> {
-                            // Home exposes only tiers currently confirmed or explicitly catalogued.
-                            if (!guestMode && (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" }))) add("4K" to PlaybackRequest.Quality.FOUR_K)
-                            if (!guestMode && (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities))) add("UHD" to PlaybackRequest.Quality.UHD)
-                            if (hdAvailable == true) add("HD" to PlaybackRequest.Quality.HD)
-                            if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) add("SD" to PlaybackRequest.Quality.SD)
-                        }.distinctBy { it.second }
-                    } else {
-                        // Preserve Search's original catalogue-driven playback choices.
-                        buildList<Pair<String, PlaybackRequest.Quality>> {
-                            websiteQualityLabels(movie.qualityLabel)
-                                .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
-                                .forEach { tier ->
-                                    when (tier) {
-                                        "4K_ICON", "4K" -> add("4K" to PlaybackRequest.Quality.FOUR_K)
-                                        "UHD" -> add("UHD" to PlaybackRequest.Quality.UHD)
-                                        "HD" -> add("HD" to PlaybackRequest.Quality.HD)
-                                        "SD" -> add("SD" to PlaybackRequest.Quality.SD)
-                                    }
-                                }
-                        }.distinctBy { it.second }
-                    }
+                    val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
+                        // Match the badges above: live results override stale UHD/4K labels.
+                        if (!guestMode && (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" }))) {
+                            add("4K" to PlaybackRequest.Quality.FOUR_K)
+                        }
+                        if (!guestMode && (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities))) {
+                            add("UHD" to PlaybackRequest.Quality.UHD)
+                        }
+                        if (hdAvailable == true) add("HD" to PlaybackRequest.Quality.HD)
+                        if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) {
+                            add("SD" to PlaybackRequest.Quality.SD)
+                        }
+                    }.distinctBy { it.second }
                     val optionsToShow = playOptions
                     Row(
                         Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),
