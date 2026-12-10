@@ -3147,17 +3147,7 @@ private fun MovieDetails(
                             }
                         }
                     }.distinctBy { it.second }
-                    val optionsToShow = playOptions.ifEmpty {
-                        listOf(
-                            when (alternativeQuality) {
-                                PlaybackRequest.Quality.FOUR_K -> "4K" to PlaybackRequest.Quality.FOUR_K
-                                PlaybackRequest.Quality.UHD -> "UHD" to PlaybackRequest.Quality.UHD
-                                PlaybackRequest.Quality.HD -> "HD" to PlaybackRequest.Quality.HD
-                                PlaybackRequest.Quality.SD -> "SD" to PlaybackRequest.Quality.SD
-                                else -> "AUTO" to PlaybackRequest.Quality.AUTO
-                            }
-                        )
-                    }
+                    val optionsToShow = playOptions
                     Row(
                         Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3169,9 +3159,12 @@ private fun MovieDetails(
                                 isUhd = tier == "4K" || tier == "UHD",
                                 contentDescription = "$tier stream",
                                 onClick = { onQualityChange(streamQuality); onPlay() },
-                                qualityLabel = tier.takeIf { it != "AUTO" },
+                                qualityLabel = tier,
                                 focusRequester = if (index == 0) playFocus else null
                             )
+                        }
+                        if (optionsToShow.isEmpty()) {
+                            Text("Stream qualities unavailable", color = TextMuted, fontSize = 11.sp)
                         }
                     }
                     SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
