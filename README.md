@@ -22,3 +22,12 @@ Catalogue data, Einthusan account authentication, and video playback are intenti
 - Amazon Fire TV (keep the app independent of Google Play Services)
 
 Package: `tv.einthusan.app`
+
+
+## Protected playback behaviour — check before changing
+
+**Do not change the stream-quality selection or playback-quality logic as part of unrelated work.**
+This includes quality detection, quality labels/options, selected playback quality, quality fallback behaviour,
+and the quality passed into playback requests. Before making any change in this area, first review the
+existing implementation and its tests, explain why a change is necessary, and get explicit approval.
+Keep catalogue metadata, artwork, layout, and pagination fixes separate from stream-quality behaviour.
