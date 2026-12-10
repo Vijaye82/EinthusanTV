@@ -3056,6 +3056,31 @@ private fun MovieDetails(
                                 }
                             }
                         }
+                        // Keep accessibility/language badges directly beneath the
+                        // stream-quality row on the details page, matching movie cards.
+                        if (movie.isDubbed || movie.hasSubtitles) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                if (movie.isDubbed) {
+                                    Image(
+                                        painter = painterResource(R.drawable.badge_dubbed),
+                                        contentDescription = "Dubbed",
+                                        modifier = Modifier.height(15.dp).aspectRatio(2.55f),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                                if (movie.hasSubtitles) {
+                                    Image(
+                                        painter = painterResource(R.drawable.badge_subtitle),
+                                        contentDescription = "Subtitles",
+                                        modifier = Modifier.height(15.dp).aspectRatio(5f),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                        }
                     }
                     // Only create the trailer surface once a real video ID has
                     // been resolved. No trailer means no empty outlined placeholder.
