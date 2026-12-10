@@ -406,6 +406,11 @@ class EinthusanCatalogRepository(
                 Log.i("EinthusanCatalog", "SEARCH fallback page=$pageNumber recoveredMovies=${loadedPage.movies.size}")
                 loadedPage.movies.forEach { found.putIfAbsent(it.id, it) }
             }
+            // If an initial page needed the sequential retry path, still prepare and
+            // publish the first 30-card view before continuing with the full snapshot.
+            if (alphabet != null && !initialBatchPublished) {
+                publishPartialResults(prepareVisiblePage = true)
+            }
         }
         if (expectedCount != null && found.size != expectedCount) {
             throw IllegalStateException(
