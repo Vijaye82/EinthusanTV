@@ -830,7 +830,8 @@ private fun EinthusanTvApp() {
                     CatalogQuery(
                         language = language.takeIf { it != "All" },
                         genre = genre.takeIf { it != "All" },
-                        year = year.takeIf { it != "All" }?.toIntOrNull(),
+                        year = year.takeIf { it != "All" && !it.endsWith("s") }?.toIntOrNull(),
+                        decade = year.takeIf { it.endsWith("s") },
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
@@ -2174,12 +2175,15 @@ private fun SearchPage(
     var composerQuery by remember { mutableStateOf("") }
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
-    var yearDecade by remember { mutableStateOf(if (year == "All") "2020s" else "${(year.toIntOrNull() ?: 2026) / 10 * 10}s") }
-    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s")
-    val yearsInDecade = if (yearDecade == "2020s") (2026 downTo 2020).map(Int::toString) else {
-        val decadeStart = yearDecade.removeSuffix("s").toIntOrNull() ?: 2020
-        (minOf(decadeStart + 9, 2026) downTo decadeStart.coerceAtLeast(1950)).map(Int::toString)
+    val yearDecadeFocusRequester = remember { FocusRequester() }
+    val yearDecade = when {
+        year.endsWith("s") -> year
+        year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
+        else -> "2020s"
     }
+    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s", "1920s")
+    val decadeStart = yearDecade.removeSuffix("s").toIntOrNull() ?: 2020
+    val yearsInDecade = (minOf(decadeStart + 9, if (decadeStart == 2020) 2026 else decadeStart + 9) downTo decadeStart.coerceAtLeast(1920)).map(Int::toString)
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
@@ -2187,31 +2191,40 @@ private fun SearchPage(
         } else if (selectedOption == "Alphabet") {
             delay(100)
             runCatching { numericalFocusRequester.requestFocus() }
+        } else if (selectedOption == "Year") {
+            delay(100)
+            runCatching { yearDecadeFocusRequester.requestFocus() }
         }
     }
-    val displayedMovies = remember(movies, selectedOption, alphabetical, query) {
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year) {
         when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
-                val first = movie.title.trimStart().firstOrNull()
                 when {
-                    // The website's Numbers# collection is not limited to titles
-                    // whose first visible character is a digit. Einthusan includes
-                    // hash-prefixed and other catalogued entries in this collection,
-                    // so trust the server-side Numbers results instead of filtering
-                    // the returned titles a second time here.
+                    // Trust the website's Numbers collection rather than inferring it from title characters.
                     query == "#" -> true
                     query.isBlank() -> true
                     else -> movie.title.trimStart().startsWith(query, ignoreCase = true)
                 }
             }.sortedBy { it.title.lowercase() }
+            "Year" -> movies.filter { movie ->
+                when {
+                    year == "All" -> true
+                    year.endsWith("s") -> movie.year.startsWith(year.removeSuffix("s"))
+                    else -> movie.year == year
+                }
+            }
             "Popularity" -> movies.sortedByDescending { it.rating ?: 0.0 }
             "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
             else -> movies
         }
     }
     val alphabetPageSize = 30
-    val alphabetPageCount = totalPages.coerceAtLeast(1)
-    val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
+    val alphabetPageCount = if (selectedOption == "Year") {
+        ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
+    } else totalPages.coerceAtLeast(1)
+    val visibleMovies = if (selectedOption == "Alphabet" || selectedOption == "Year") {
+        displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize)
+    } else displayedMovies
     val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
@@ -2223,7 +2236,7 @@ private fun SearchPage(
         val targetId = targetKey.removePrefix("search|")
         val targetIndex = visibleMovies.indexOfFirst { it.id == targetId }
         if (targetIndex >= 0) {
-            if (selectedOption != "Alphabet") gridState.scrollToItem(targetIndex)
+            if (selectedOption != "Alphabet" && selectedOption != "Year") gridState.scrollToItem(targetIndex)
             delay(240)
             focusRequesters[targetKey]?.let { runCatching { it.requestFocus() } }
         }
@@ -2322,49 +2335,79 @@ private fun SearchPage(
                 }
             }
         } else {
-            if (selectedOption == "Alphabet") {
+            if (selectedOption == "Alphabet" || selectedOption == "Year") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Alphabet", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Browse $selectedLanguage movies by letter", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                        Text(if (selectedOption == "Alphabet") "Alphabet" else "Year", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (selectedOption == "Alphabet") "Browse $selectedLanguage movies by letter"
+                            else "Browse $selectedLanguage movies by decade and year",
+                            color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp
+                        )
                     }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { letter ->
-                            val selected = query.equals(letter, true)
-                            var focused by remember(letter) { mutableStateOf(false) }
-                            Box(
-                                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(5.dp))
-                                    // Keep the original dark fill and thin outline for idle letters.
-                                    // Focus adds the same neutral grey ring used elsewhere in the TV UI;
-                                    // selection alone uses the red fill, even when focus moves away.
-                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
-                                    .border(
-                                        if (focused) 3.dp else 1.dp,
-                                        if (focused) Color(0xFF7B8490)
-                                        else if (selected) Color(0xFFE50914)
-                                        else Color(0xFF3B82F6),
-                                        RoundedCornerShape(5.dp)
-                                    )
-                                    .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
-                                    // Match the movie-result tile focus treatment exactly:
-                                    // neutral grey 3dp border follows remote focus, while
-                                    // the selected letter keeps its red fill.
-                                    .onFocusChanged { focused = it.isFocused }
-                                    .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
-                                    .focusable(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    letter,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                    if (selectedOption == "Alphabet") {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { letter ->
+                                val selected = query.equals(letter, true)
+                                var focused by remember(letter) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(5.dp))
+                                        .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                        .border(
+                                            if (focused) 3.dp else 1.dp,
+                                            if (focused) Color(0xFF7B8490)
+                                            else if (selected) Color(0xFFE50914)
+                                            else Color(0xFF3B82F6),
+                                            RoundedCornerShape(5.dp)
+                                        )
+                                        .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
+                                        .onFocusChanged { focused = it.isFocused }
+                                        .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
+                                        .focusable(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(letter, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                         }
                     }
                 }
-            } else {
+                if (selectedOption == "Year") {
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        FilterChips(
+                            listOf("All years") + yearDecades,
+                            if (year == "All") "All years" else yearDecade,
+                            firstChipFocusRequester = yearDecadeFocusRequester,
+                            downEntryFocus = yearFocus,
+                            onSelect = { selection ->
+                                onAlphabetPage(0)
+                                onQuery("")
+                                onAlphabetical(false)
+                                onYear(if (selection == "All years") "All" else selection)
+                            }
+                        )
+                        Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        FilterChips(
+                            yearsInDecade,
+                            year.takeIf { it.toIntOrNull() != null } ?: "",
+                            upEntryFocus = yearDecadeFocusRequester,
+                            firstChipFocusRequester = yearFocus,
+                            onSelect = { selectedYear ->
+                                onAlphabetPage(0)
+                                onQuery("")
+                                onAlphabetical(false)
+                                onYear(selectedYear)
+                            }
+                        )
+                    }
+                }
+            }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Spacer(Modifier.width(12.dp))
@@ -2375,48 +2418,7 @@ private fun SearchPage(
                 }
             }
             when (selectedOption) {
-                "Alphabet" -> { }
-                "Year" -> {
-                    Column(
-                        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        ChoiceChip("All years", year == "All", {
-                            yearDecade = "2020s"
-                            onAlphabetPage(0)
-                            onQuery("")
-                            onYear("All")
-                        })
-                        FilterChips(
-                            yearDecades,
-                            yearDecade,
-                            onSelect = { decade ->
-                                yearDecade = decade
-                                val start = decade.removeSuffix("s").toIntOrNull() ?: 2020
-                                val validYears = if (decade == "2020s") (2026 downTo 2020).toList()
-                                    else (minOf(start + 9, 2026) downTo start.coerceAtLeast(1950)).toList()
-                                if (year.toIntOrNull() !in validYears) {
-                                    onAlphabetPage(0)
-                                    onQuery("")
-                                    onYear("All")
-                                }
-                            }
-                        )
-                        Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        FilterChips(
-                            yearsInDecade,
-                            year,
-                            onSelect = { selectedYear ->
-                                onAlphabetPage(0)
-                                onQuery("")
-                                onYear(selectedYear)
-                            }
-                        )
-                    }
-                }
+                "Alphabet", "Year" -> { }
                 "Cast" -> {
                     SearchField("Find an actor", actor, onActor, Modifier.fillMaxWidth(), actorFocus)
                     DiscoveryPeopleShelf("Choose an actor", actors, discoveryLoading, onActorSelected)
@@ -2439,8 +2441,8 @@ private fun SearchPage(
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
-                if (selectedOption == "Alphabet") {
-                    // Alphabet results show 30 prepared cards per page. Keep them in the
+                if (selectedOption == "Alphabet" || selectedOption == "Year") {
+                    // Alphabet and Year results share the same prepared-card grid and page size. Keep them in the
                     // page's single verticalScroll container rather than nesting a
                     // LazyVerticalGrid with its own vertical scroll viewport. On TV,
                     // nested scroll/focus bring-into-view can make rows jump and clip
@@ -2506,7 +2508,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if (selectedOption == "Alphabet" && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year") && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         SecondaryButton("‹ Previous", onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) })
                         Spacer(Modifier.width(18.dp))
