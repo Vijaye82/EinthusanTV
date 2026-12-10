@@ -773,12 +773,16 @@ class EinthusanCatalogRepository(
                 ?: extractPosterFromStyles(posterBlock, pageUrl)
             val synopsis = detailsBlock.selectFirst(".synopsis")?.text()?.trim()?.takeIf { it.isNotBlank() }
 
-            // The first metadata paragraph in .block2 .info contains release year and
-            // language (for example "2024 Tamil"). Scope extraction to this movie only.
-            val info = detailsBlock.selectFirst(".info")
+            // Reference HTML: .block2 contains a direct metadata <p> with the
+            // year/language and quality markers, followed by a separate <p class="cc">.
+            // Do not assume a .info wrapper; it is absent in the supplied captures.
+            val metadataParagraph = detailsBlock.select("p").firstOrNull { paragraph ->
+                !paragraph.hasClass("cc") &&
+                    !paragraph.hasClass("synopsis") &&
+                    Regex("""\b(19\d{2}|20\d{2})\b""").containsMatchIn(paragraph.text())
+            }
             val yearSources = buildList {
-                // Read the complete per-film metadata block, not only its first paragraph.
-                add(info?.text().orEmpty())
+                add(metadataParagraph?.text().orEmpty())
                 add(detailsBlock.selectFirst("[data-year]")?.attr("data-year").orEmpty())
                 add(detailsBlock.selectFirst("[data-release-year]")?.attr("data-release-year").orEmpty())
                 add(detailsBlock.selectFirst("time[datetime]")?.attr("datetime").orEmpty())
@@ -797,13 +801,13 @@ class EinthusanCatalogRepository(
                 Regex("""\b(19\d{2}|20\d{2})\b""").find(source)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
 
-            // Only count quality markers that are enabled in this movie's results row.
             fun isEnabledResultMarker(selector: String): Boolean {
-                val marker = info?.selectFirst(selector) ?: return false
+                val marker = detailsBlock.selectFirst(selector) ?: return false
                 val disabledAncestor = marker.parents().any { parent ->
-                    parent.hasAttr("disabled") ||
-                        parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
-                        parent.attr("aria-disabled").equals("true", ignoreCase = true)
+                    parent !== detailsBlock && parent !== movieRoot &&
+                        (parent.hasAttr("disabled") ||
+                            parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
+                            parent.attr("aria-disabled").equals("true", ignoreCase = true))
                 }
                 return !marker.hasAttr("disabled") &&
                     !marker.classNames().any { it.contains("disabled", ignoreCase = true) } &&
@@ -811,15 +815,14 @@ class EinthusanCatalogRepository(
                     !disabledAncestor
             }
             val qualityLabels = buildList {
-                if (isEnabledResultMarker("i.hd")) add("HD")
-                // Do not trust decorative 4K markers on search cards. True 4K
-                // is only accepted from the enabled watch-page #quality_true4k control.
-                if (isEnabledResultMarker("i.ultrahd, i.uhd, span.badge-uhd")) add("UHD")
-                if (isEnabledResultMarker("i.sd, span.badge-sd")) add("SD")
+                if (isEnabledResultMarker("i.hd, .hd")) add("HD")
+                if (isEnabledResultMarker("i.ultra, .ultra, i.ultrahd, i.uhd, .uhd, span.badge-uhd")) add("UHD")
+                if (isEnabledResultMarker("i.sd, .sd, span.badge-sd")) add("SD")
+                if (isEnabledResultMarker(".badge-4k")) add("4K_ICON")
             }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
             val qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
             val isDubbed = detailsBlock.selectFirst(".title .dubbed, .dubbed") != null
-            val hasSubtitles = info?.selectFirst("p.cc") != null
+            val hasSubtitles = detailsBlock.selectFirst("p.cc, .cc") != null
             // Search result cards sometimes publish a direct Trailer link in .extras.
             // Ignore disabled placeholders and unrelated extras (for example Wiki).
             // Store only a validated YouTube ID so the UI can use it without another
