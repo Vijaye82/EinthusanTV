@@ -239,6 +239,22 @@ class EinthusanCatalogRepository(
             matched?.let { markerIdentityKey(original)?.let { key -> key to it } }
         }.toMap()
         if (markerRecords.isNotEmpty()) searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
+        val report = buildString {
+            appendLine("EinthusanTV Home marker diagnostics")
+            appendLine("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
+            appendLine("Movies: ${movies.size} | Matched: ${markerRecords.size} | Missing: ${movies.size - markerRecords.size}")
+            appendLine()
+            results.forEach { (movie, matched) ->
+                val status = when {
+                    matched == null -> "NOT_FOUND"
+                    cachedByIdentity[markerIdentityKey(movie)] != null -> "CACHE_HIT"
+                    else -> "MATCH"
+                }
+                val source = matched ?: movie
+                appendLine("[$status] ${movie.title} | language=${movie.language} | year=${movie.year ?: "unknown"} | catalogueId=${movie.einthusanId ?: "missing"} | websiteId=${matched?.einthusanId ?: "not matched"} | labels=${source.qualityLabel.orEmpty().ifBlank { "none" }} | dubbed=${source.isDubbed} | cc=${source.hasSubtitles}")
+            }
+        }
+        searchCache?.writeText("home-search-marker-diagnostics-v1", report)
         Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS summary total=${movies.size} matched=${markerRecords.size} missing=${movies.size - markerRecords.size}")
         enriched
     }
