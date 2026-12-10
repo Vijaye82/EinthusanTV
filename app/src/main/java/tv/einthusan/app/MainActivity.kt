@@ -3411,7 +3411,7 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = websiteQualityLabels(movie.qualityLabel)
+                        val detailQualities = websiteQualityLabels(movie.qualityLabel, cachedUhdAvailability, cachedFourKAvailability)
                             .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
                             .map { if (it == "4K_ICON") "4K" else it }
                         if (detailQualities.isNotEmpty()) {
