@@ -90,12 +90,35 @@ class EinthusanCatalogRepository(
                     searchCache?.readSearchPages(cacheKey(language))
                 }
             } else emptyMap()
+            val partialMoviesByLanguage = selectedLanguages.associateWith { language ->
+                cachedSearchPages[language]?.movies.orEmpty()
+            }.toMutableMap()
+            val partialMutex = kotlinx.coroutines.sync.Mutex()
+            val firstWindowLanguages = mutableSetOf<String>()
+            var globalFirstWindowPrepared = false
+            suspend fun publishLanguagePartial(language: String, snapshot: CatalogSnapshot) {
+                partialMutex.withLock {
+                    partialMoviesByLanguage[language] = snapshot.sections.flatMap { it.movies }
+                    val combined = selectedLanguages.flatMap { partialMoviesByLanguage[it].orEmpty() }
+                        .distinctBy { it.id }
+                    val firstWindowComplete = firstWindowLanguages.size == selectedLanguages.size
+                    val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && alphabet != null
+                    if (shouldPrepareVisible) globalFirstWindowPrepared = true
+                    val prepared = if (shouldPrepareVisible) {
+                        recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(combined), query)
+                    } else combined
+                    val combinedSnapshot = filterAndSort(prepared, query).toSnapshot()
+                    withContext(Dispatchers.Main.immediate) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        onPartialResults(combinedSnapshot)
+                    }
+                }
+            }
             if (isWebsiteQuery) {
-                val cachedMovies = cachedSearchPages.values.filterNotNull()
-                    .flatMap { it.movies }.distinctBy { it.id }
+                val cachedMovies = partialMoviesByLanguage.values.flatten().distinctBy { it.id }
                 if (cachedMovies.isNotEmpty()) {
-                    // Stale-while-revalidate: render the saved pages immediately, then
-                    // refresh the active and next app-page windows from Einthusan.
+                    // Stale-while-revalidate: show saved pages immediately, then refresh
+                    // the active and next app-page windows from Einthusan.
                     val cachedSnapshot = filterAndSort(cachedMovies, query).toSnapshot()
                     withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -111,7 +134,15 @@ class EinthusanCatalogRepository(
                         if (isWebsiteQuery) {
                             requestWebsiteResults(
                                 language, searchTerm, alphabet, query,
-                                cachedSearchPages[language], cacheKey(language), onPartialResults
+                                cachedSearchPages[language], cacheKey(language),
+                                pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
+                                prepareVisiblePerLanguage = selectedLanguages.size == 1,
+                                onPartialResults = { languageSnapshot ->
+                                    if (alphabet != null && language !in firstWindowLanguages) {
+                                        partialMutex.withLock { firstWindowLanguages.add(language) }
+                                    }
+                                    publishLanguagePartial(language, languageSnapshot)
+                                }
                             )
                         } else {
                             requestAllMetas("/$language/catalog/movie/$language.json")
@@ -124,7 +155,7 @@ class EinthusanCatalogRepository(
             val indexedMovies = enrichWithBrowseIndex(movies)
             // Staged website searches already recover the active 30-card window before
             // publishing it; avoid repeating the same watch-page/artwork lookups here.
-            val recoveredMovies = if (isWebsiteQuery && alphabet != null) indexedMovies
+            val recoveredMovies = if (isWebsiteQuery && alphabet != null && globalFirstWindowPrepared) indexedMovies
                 else recoverVisibleWebsiteMetadata(indexedMovies, query)
             val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
             if (isWebsiteQuery) {
@@ -262,6 +293,8 @@ class EinthusanCatalogRepository(
         query: CatalogQuery,
         cached: CachedSearchPages?,
         cacheKey: String,
+        pagesPerAppPage: Int,
+        prepareVisiblePerLanguage: Boolean,
         onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
@@ -291,7 +324,10 @@ class EinthusanCatalogRepository(
             Log.i("EinthusanCatalog", "SEARCH page=1 membership changed; invalidated downstream cached pages")
         }
         pages[1] = firstPage.movies
-        val pageSize = 5 // 5 website pages × 6 movies = 30 app cards.
+        // A single-language search maps five website pages to one 30-title app page.
+        // With "All" languages, one page per language per window keeps the combined
+        // cross-language preload bounded while still supplying enough titles globally.
+        val pageSize = pagesPerAppPage.coerceAtLeast(1)
         val requestedPage = query.resultPage.coerceAtLeast(0)
         val targetFirstPage = requestedPage * pageSize + 1
         val targetLastPage = minOf(pageCount, (requestedPage + 2) * pageSize)
@@ -376,8 +412,7 @@ class EinthusanCatalogRepository(
         // Persist the refreshed first page even if the remaining pages fail.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         fetchBatch(firstBatchPages)
-        if (alphabet != null) publish(prepareVisiblePage = true)
-        else publish(prepareVisiblePage = false)
+        publish(prepareVisiblePage = alphabet != null && prepareVisiblePerLanguage)
 
         // Preload one page ahead, but do not continue crawling the full alphabet.
         fetchBatch(secondBatchPages)
