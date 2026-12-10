@@ -3860,7 +3860,13 @@ private fun PlayerScreen(
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build().apply { playWhenReady = false } }
     var playbackStatus by remember(movie.id) { mutableStateOf("Checking your Einthusan account and finding a stream…") }
-    var quality by remember(movie.id) { mutableStateOf(initialQuality) }
+    var quality by remember(movie.id) {
+        mutableStateOf(
+            if (guestMode && initialQuality in setOf(PlaybackRequest.Quality.AUTO, PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
+                if ("HD" in websiteQualityLabels(movie.qualityLabel)) PlaybackRequest.Quality.HD else PlaybackRequest.Quality.SD
+            } else initialQuality
+        )
+    }
     var playerChromeVisible by remember(movie.id) { mutableStateOf(true) }
     DisposableEffect(player) {
         onDispose {
