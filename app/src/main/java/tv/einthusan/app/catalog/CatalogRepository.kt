@@ -107,7 +107,7 @@ class EinthusanCatalogRepository(
                     val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && alphabet != null
                     if (shouldPrepareVisible) globalFirstWindowPrepared = true
                     val prepared = if (shouldPrepareVisible) {
-                        recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(combined), query).also { recovered ->
+                        recoverVisibleWebsiteMetadata(combined, query).also { recovered ->
                             globallyPreparedMovies = recovered.associateBy { it.id }
                             selectedLanguages.forEach { cachedLanguage ->
                                 val key = cacheKey(cachedLanguage)
@@ -161,7 +161,7 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            val indexedMovies = enrichWithBrowseIndex(movies)
+            val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
             // Preserve the globally recovered visible-page artwork when emitting the
             // final merged result; do not overwrite it with the pre-recovery page rows.
             val recoveredMovies = if (isWebsiteQuery && alphabet != null && globalFirstWindowPrepared) {
@@ -354,10 +354,11 @@ class EinthusanCatalogRepository(
 
         suspend fun publish(prepareVisiblePage: Boolean) {
             val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
-            val indexed = enrichWithBrowseIndex(allMovies)
+            // Search result pages are the freshest source for poster, quality, dubbed
+            // and CC markers. The daily browse index is reserved for Home enrichment.
             val prepared = if (prepareVisiblePage && alphabet != null) {
-                recoverVisibleWebsiteMetadata(indexed, query)
-            } else indexed
+                recoverVisibleWebsiteMetadata(allMovies, query)
+            } else allMovies
             val preparedById = prepared.associateBy { it.id }
             pages.keys.toList().forEach { pageNumber ->
                 pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
