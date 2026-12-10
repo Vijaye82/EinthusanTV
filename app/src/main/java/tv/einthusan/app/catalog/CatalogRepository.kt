@@ -279,21 +279,31 @@ class EinthusanCatalogRepository(
         Log.i("EinthusanCatalog", "SEARCH start language=$language alphabet=$alphabet pageCount=$pageCount expectedCount=$expectedCount firstPageMovies=${firstPage.movies.size}")
         val found = linkedMapOf<String, Movie>()
         firstPage.movies.forEach { found.putIfAbsent(it.id, it) }
-        suspend fun publishPartialResults() {
-            val snapshot = filterAndSort(found.values.toList(), query).toSnapshot()
+        suspend fun publishPartialResults(prepareVisiblePage: Boolean = false) {
+            // For A–Z browsing, don't reveal the initial 30-card page until its
+            // visible titles have been enriched with browse metadata and verified
+            // poster/year recovery. Later catalogue pages can stream in afterward.
+            val current = found.values.toList()
+            val prepared = if (prepareVisiblePage && alphabet != null) {
+                recoverVisibleWebsiteMetadata(enrichWithBrowseIndex(current), query)
+            } else current
+            val snapshot = filterAndSort(prepared, query).toSnapshot()
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 onPartialResults(snapshot)
             }
         }
-        // Show the first page immediately; the UI labels the total as Loading until
-        // the complete advertised collection has been verified.
-        publishPartialResults()
+        // Non-alphabet searches retain their fast first-page preview. Alphabet pages
+        // wait until all six source pages (36 titles) are available and prepared.
+        if (alphabet == null) publishPartialResults()
 
         // Preload the first six Einthusan pages (36 movies) as the initial app batch.
         // Six concurrent workers complete that first batch quickly; later pages continue
         // in bounded batches while the TV grid displays 30 movies per app page.
         val remainingPages = (2..pageCount).toList()
+        if (alphabet != null && remainingPages.isEmpty()) {
+            publishPartialResults(prepareVisiblePage = true)
+        }
         if (remainingPages.isNotEmpty()) {
             val semaphore = kotlinx.coroutines.sync.Semaphore(6)
             // A single failed page must not cancel sibling requests and leave a partial
@@ -350,7 +360,7 @@ class EinthusanCatalogRepository(
                                 // Pages 1–6 are now available together: 36 titles,
                                 // enough to fill the first 30-title app page and start
                                 // the next one without waiting for the full archive.
-                                publishPartialResults()
+                                publishPartialResults(prepareVisiblePage = true)
                                 initialBatchPublished = true
                                 pagesSincePublish = 0
                             }
@@ -410,7 +420,7 @@ class EinthusanCatalogRepository(
     private suspend fun recoverVisibleWebsiteMetadata(movies: List<Movie>, query: CatalogQuery): List<Movie> =
         coroutineScope {
             if (query.alphabet == null) return@coroutineScope movies
-            // Only resolve the 20 titles currently visible in the TV grid. Fetching
+            // Resolve all 30 titles visible in the TV grid. Fetching
             // watch pages for every entry in a long alphabet would be wasteful.
             val visible = filterAndSort(movies, query)
                 .drop(query.resultPage.coerceAtLeast(0) * 30)
@@ -453,7 +463,7 @@ class EinthusanCatalogRepository(
             // title/year/language matcher for verified artwork for every visible title,
             // and let a confident TMDB poster replace the ambiguous card image.
             val artworkCandidates = filterAndSort(withWebsiteMetadata, query)
-                .drop(query.resultPage.coerceAtLeast(0) * 20).take(20)
+                .drop(query.resultPage.coerceAtLeast(0) * 30).take(30)
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank() || artworkCandidates.isEmpty()) return@coroutineScope withWebsiteMetadata
             val artwork = artworkCandidates.map { movie ->
