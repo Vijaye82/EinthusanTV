@@ -3439,9 +3439,14 @@ private fun SettingsPage(
                             true
                         }
                         Key.DirectionUp -> {
-                            // From the Account/details panel, Up returns directly
-                            // to the first primary navigation item (Home).
-                            runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
+                            if (selectedSection == "App update") {
+                                // Let the update controls handle Up navigation:
+                                // Download and install -> Check for updates -> Home.
+                                false
+                            } else {
+                                // Other settings detail panels return directly to Home.
+                                runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
+                            }
                         }
                         else -> false
                     }
