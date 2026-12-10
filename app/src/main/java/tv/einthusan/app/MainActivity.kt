@@ -2723,8 +2723,10 @@ private fun QualityBadge(
 ) {
     val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD", "4K") }
         ?: if (isUhd) "UHD" else "HD"
+    // Match the movie-tile palette: true 4K is purple, UHD is blue.
     val badgeColor = when (badgeText) {
-        "UHD", "4K" -> Color(0xFF168FE8)
+        "4K" -> Color(0xFF8B35D6)
+        "UHD" -> Color(0xFF168FE8)
         "SD" -> Color(0xFF68758A)
         else -> Color(0xFFFF702E)
     }
@@ -3010,9 +3012,10 @@ private fun MovieDetails(
                         }
                         val detailQualities = buildList {
                             when {
-                                // Only a confirmed 4K playback resolver result may
-                                // advertise true 4K. Catalogue UHD markers stay UHD.
-                                fourKAvailable == true -> add("4K")
+                                // Keep the detail panel aligned with the listing badge.
+                                // A site's explicit 4K marker is retained as 4K; the
+                                // resolver's confirmed 4K result can also promote it.
+                                fourKAvailable == true || hasQuality(movie, "4K_ICON", "4K") -> add("4K")
                                 uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) -> add("UHD")
                             }
                             if (hasQuality(movie, "HD")) add("HD")
@@ -3080,7 +3083,8 @@ private fun MovieDetails(
                         // True 4K is offered only when the playback resolver confirms
                         // a 4K stream. UHD remains a separate quality choice.
                         when {
-                            fourKAvailable == true -> add("4K" to PlaybackRequest.Quality.FOUR_K)
+                            fourKAvailable == true || hasQuality(movie, "4K_ICON", "4K") ->
+                                add("4K" to PlaybackRequest.Quality.FOUR_K)
                             uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) ->
                                 add("UHD" to PlaybackRequest.Quality.UHD)
                         }
