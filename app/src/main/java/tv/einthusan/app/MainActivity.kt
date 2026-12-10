@@ -2941,6 +2941,18 @@ private fun MovieDetails(
     var trailerStarted by remember(movie.id) { mutableStateOf(false) }
     var trailerPrepared by remember(movie.id) { mutableStateOf(false) }
     var trailerEnded by remember(movie.id) { mutableStateOf(false) }
+    val deviceModel = android.os.Build.MODEL.trim().uppercase()
+    val isFireTv4kMax = android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
+        deviceModel in setOf("AFTKA", "AFTKRT")
+
+    // On 4K Max, never leave the opaque startup cover over the player for
+    // more than two seconds. Older Fire TV models keep the safer player readiness gate.
+    LaunchedEffect(trailerId, isFireTv4kMax) {
+        if (isFireTv4kMax && trailerId != null) {
+            delay(2_000L)
+            if (!trailerPrepared) trailerPrepared = true
+        }
+    }
 
     LaunchedEffect(movie.id) {
         if (resolvedYear == null) {
@@ -3115,11 +3127,10 @@ private fun MovieDetails(
             Column(Modifier.weight(1f).height(405.dp), verticalArrangement = Arrangement.Top) {
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
-                val trailerBandHeight = when {
-                    movie.description.length > 420 -> 160.dp
-                    movie.description.length > 260 -> 175.dp
-                    else -> 190.dp
-                }
+                // Give the trailer a proper cinematic 16:9 frame with more height.
+                // The frame itself is sized from the available slot, so its outline
+                // always follows the video rather than enclosing spare letterbox space.
+                val trailerBandHeight = 230.dp
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -3193,28 +3204,32 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            // Keep the preview inside its own measured column. An aspect-ratio
-                            // width derived from height could exceed the Row's weighted slot
-                            // on some TV resolutions and draw over the movie title.
-                            Modifier.weight(1.35f).fillMaxHeight()
-                                .clipToBounds()
-                                .border(1.dp, Color.White.copy(alpha = 0.35f)),
+                            Modifier.weight(1.5f).fillMaxHeight(),
                             contentAlignment = Alignment.Center
                         ) {
-                            FeaturedYouTubeTrailer(
-                                videoId = trailerId!!,
-                                onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
-                                onPlaybackReady = { trailerStarted = true; trailerLoading = false },
-                                onPlaybackError = { trailerFailed = true; trailerLoading = false },
-                                onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            if (!trailerPrepared) {
-                                Box(
-                                    Modifier.fillMaxSize().background(Color(0xFF090909)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
+                            // Apply the border to the exact 16:9 video bounds. The player
+                            // and cover share those same bounds, avoiding the old oversized
+                            // rectangular outline around a letterboxed video.
+                            Box(
+                                Modifier.fillMaxHeight()
+                                    .aspectRatio(16f / 9f)
+                                    .border(1.dp, Color.White.copy(alpha = 0.45f))
+                            ) {
+                                FeaturedYouTubeTrailer(
+                                    videoId = trailerId!!,
+                                    onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
+                                    onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
+                                    onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (!trailerPrepared) {
+                                    Box(
+                                        Modifier.fillMaxSize().background(Color(0xFF090909)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }
