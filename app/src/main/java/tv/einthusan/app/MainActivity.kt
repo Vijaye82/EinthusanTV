@@ -3425,15 +3425,12 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
+                        val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
                         val detailQualities = buildList {
-                            if (fourKAvailable == true) add("4K")
-                            if (uhdAvailable == true) add("UHD")
+                            if (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" })) add("4K")
+                            if (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities)) add("UHD")
                             if (hdAvailable == true) add("HD")
-                            if (isEmpty() && sdAvailable == true) add("SD")
-                            // Until live probes complete, retain explicit catalogue tiers.
-                            if (isEmpty() && fourKAvailable == null && uhdAvailable == null) {
-                                addAll(websiteQualityLabels(movie.qualityLabel).map { if (it == "4K_ICON") "4K" else it })
-                            }
+                            if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) add("SD")
                         }.filterNot { guestMode && it in setOf("UHD", "4K") }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3520,21 +3517,16 @@ private fun MovieDetails(
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
-                        // Only offer tiers confirmed by the catalogue or live resolver.
-                        if (fourKAvailable == true && !guestMode) add("4K" to PlaybackRequest.Quality.FOUR_K)
-                        if (uhdAvailable == true && !guestMode) add("UHD" to PlaybackRequest.Quality.UHD)
+                        // Match the badges above: live results override stale UHD/4K labels.
+                        if (!guestMode && (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" }))) {
+                            add("4K" to PlaybackRequest.Quality.FOUR_K)
+                        }
+                        if (!guestMode && (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities))) {
+                            add("UHD" to PlaybackRequest.Quality.UHD)
+                        }
                         if (hdAvailable == true) add("HD" to PlaybackRequest.Quality.HD)
-                        if (isEmpty() && sdAvailable == true) add("SD" to PlaybackRequest.Quality.SD)
-                        // While checks are pending, keep explicitly declared catalogue tiers.
-                        if (isEmpty() && fourKAvailable == null && uhdAvailable == null) {
-                            websiteQualityLabels(movie.qualityLabel).forEach { tier ->
-                                when (tier) {
-                                    "4K_ICON", "4K" -> if (!guestMode) add("4K" to PlaybackRequest.Quality.FOUR_K)
-                                    "UHD" -> if (!guestMode) add("UHD" to PlaybackRequest.Quality.UHD)
-                                    "HD" -> add("HD" to PlaybackRequest.Quality.HD)
-                                    "SD" -> add("SD" to PlaybackRequest.Quality.SD)
-                                }
-                            }
+                        if (isEmpty() && (sdAvailable == true || "SD" in catalogueQualities)) {
+                            add("SD" to PlaybackRequest.Quality.SD)
                         }
                     }.distinctBy { it.second }
                     val optionsToShow = playOptions
