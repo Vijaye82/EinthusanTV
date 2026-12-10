@@ -212,10 +212,7 @@ class EinthusanCatalogRepository(
             }
         }.awaitAll()
         val markerRecords = enriched.mapNotNull { movie ->
-            movie.einthusanId?.let { id ->
-                movie.takeIf { it.qualityLabel != null || it.isDubbed || it.hasSubtitles }
-                    ?.let { "${movie.language.lowercase()}|$id" to it }
-            }
+            movie.einthusanId?.let { id -> "${movie.language.lowercase()}|$id" to movie }
         }.toMap()
         if (markerRecords.isNotEmpty()) searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
         enriched
