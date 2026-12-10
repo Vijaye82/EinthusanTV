@@ -272,7 +272,8 @@ class EinthusanCatalogRepository(
     private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> =
         movies.filter { movie ->
             (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
-                (query.year == null || movie.year == query.year)
+                (query.year == null || movie.year == query.year) &&
+                (query.decade == null || movie.year?.toString()?.startsWith(query.decade.removeSuffix("s")) == true)
         }.let { list ->
             when (query.sort) {
                 CatalogQuery.Sort.TITLE_ASC -> list.sortedBy { it.title.lowercase() }
