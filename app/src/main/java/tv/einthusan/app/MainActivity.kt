@@ -3264,6 +3264,16 @@ private fun MovieDetails(
             val confirmed = classifyFourKAvailability(fourKResult)
             fourKAvailable = confirmed
             if (confirmed != null) onFourKAvailability(confirmed)
+            // A successful resolver response can expose multiple tiers at once.
+            // Preserve every tier it explicitly lists, not just the requested 4K tier.
+            if (fourKResult is PlaybackResult.Ready) {
+                if (fourKResult.sources.any { it.label.equals("UHD", true) }) {
+                    uhdAvailable = true
+                    onUhdAvailability(true)
+                }
+                if (fourKResult.sources.any { it.label.equals("HD", true) }) hdAvailable = true
+                if (fourKResult.sources.any { it.label.equals("SD", true) }) sdAvailable = true
+            }
         }
 
         when {
