@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -3284,22 +3285,13 @@ private fun MovieDetails(
 
 @Composable
 private fun SubtitleBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .background(Color.Black.copy(alpha = 0.48f), RoundedCornerShape(4.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 0.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            "CC",
-            color = Color.White,
-            fontSize = 9.sp,
-            lineHeight = 10.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 0.9.sp
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.badge_subtitle),
+        contentDescription = "CC subtitles",
+        modifier = modifier,
+        contentScale = ContentScale.FillBounds,
+        filterQuality = FilterQuality.High
+    )
 }
 
 private fun formatStorageBytes(bytes: Long): String {
