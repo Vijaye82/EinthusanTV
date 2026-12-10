@@ -3405,6 +3405,7 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
+                val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
@@ -3444,7 +3445,6 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val catalogueQualities = websiteQualityLabels(movie.qualityLabel)
                         val detailQualities = buildList {
                             if (fourKAvailable == true || (fourKAvailable == null && catalogueQualities.any { it == "4K_ICON" || it == "4K" })) add("4K")
                             if (uhdAvailable == true || (uhdAvailable == null && "UHD" in catalogueQualities)) add("UHD")
