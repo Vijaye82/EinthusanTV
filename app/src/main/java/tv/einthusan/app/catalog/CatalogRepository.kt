@@ -881,29 +881,27 @@ class EinthusanCatalogRepository(
         // The watch-page title can explicitly advertise SD (e.g. "Tamil in SD").
         // Prefer available selectors, then the page's own title/meta quality label.
         // Never retain a stale browse-card HD label when the watch page says SD.
-        val true4kSelector = document.selectFirst("#quality_true4k")
-        val hasTrue4k = true4kSelector != null &&
-            !true4kSelector.hasAttr("disabled") &&
-            !true4kSelector.classNames().any { it.contains("disabled", ignoreCase = true) } &&
-            !true4kSelector.attr("aria-disabled").equals("true", ignoreCase = true)
-        val qualitySources = yearSources + document.title() + document.selectFirst("meta[property=og:title]")?.attr("content").orEmpty()
-        val explicitPageQuality = qualitySources.firstNotNullOfOrNull { source ->
-            Regex("""(?i)\b(?:in\s+)?(4K|UHD|HD|SD)\b""").find(source)?.groupValues?.getOrNull(1)?.uppercase()
+        fun isWebsiteQualityAvailable(selector: String): Boolean {
+            val option = document.selectFirst(selector) ?: return false
+            val disabledAncestor = option.parents().any { parent ->
+                parent.hasAttr("disabled") ||
+                    parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
+                    parent.attr("aria-disabled").equals("true", ignoreCase = true)
+            }
+            return !option.hasAttr("disabled") &&
+                !option.classNames().any { it.contains("disabled", ignoreCase = true) } &&
+                !option.attr("aria-disabled").equals("true", ignoreCase = true) &&
+                !disabledAncestor
         }
-        // Preserve every available website stream, not just the highest tier.
-        // The Einthusan page can offer true 4K and HD together (and similar combinations).
+        // The watch page's enabled quality controls are the authoritative list of
+        // playable tiers. Keep every tier independently; never infer from the title.
         val availableQualityLabels = buildList {
-            if (hasTrue4k) add("4K_ICON")
-            if (document.selectFirst("#quality_uhd") != null) add("UHD")
-            if (document.selectFirst("#quality_hd") != null) add("HD")
-            if (document.selectFirst("#quality_sd") != null) add("SD")
+            if (isWebsiteQualityAvailable("#quality_true4k")) add("4K_ICON")
+            if (isWebsiteQualityAvailable("#quality_uhd")) add("UHD")
+            if (isWebsiteQualityAvailable("#quality_hd")) add("HD")
+            if (isWebsiteQualityAvailable("#quality_sd")) add("SD")
         }
-        val qualityLabel = when {
-            availableQualityLabels.isNotEmpty() -> availableQualityLabels.joinToString(",")
-            explicitPageQuality == "4K" -> "4K_ICON"
-            explicitPageQuality != null -> explicitPageQuality
-            else -> null
-        }
+        val qualityLabel = availableQualityLabels.takeIf { it.isNotEmpty() }?.joinToString(",")
         val trailerPattern = Regex("""(?i)(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)([A-Za-z0-9_-]{11})""")
         val trailerId = trailerPattern.find(html)?.groupValues?.getOrNull(1)
             ?: document.select("iframe[src], a[href], video[src], source[src]").firstNotNullOfOrNull { element ->
