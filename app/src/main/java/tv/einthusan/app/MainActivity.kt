@@ -448,18 +448,20 @@ private fun EinthusanTvApp() {
     var catalogStatus by remember { mutableStateOf(if (catalogueMovies.isNotEmpty()) "Showing saved catalogue while refreshing…" else "Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
     var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
-    // Restore the last independently verified feature immediately while the live
-    // catalogue and background artwork refresh load. Cache only a real landscape still.
-    var featuredTamilSelection by remember(language) {
+    // Restore the verified feature for the current language and 24-hour rotation slot.
+    // A cached landscape still is shown immediately while the next catalogue loads.
+    var featuredMovieSelection by remember(language) {
         mutableStateOf(runCatching {
             val cached = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                 .getString("verified_feature_cache", "{}") ?: "{}")
             val savedAt = cached.optLong("savedAt", 0L)
+            val rotationSlot = System.currentTimeMillis() / (24L * 60L * 60L * 1000L)
+            val cachedRotationSlot = cached.optLong("rotationSlot", savedAt / (24L * 60L * 60L * 1000L))
             val movieLanguage = cached.optString("movieLanguage")
             val backdrop = cached.optString("backdropUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
             if (cached.optString("language") != language ||
-                !movieLanguage.equals("Tamil", ignoreCase = true) ||
-                System.currentTimeMillis() - savedAt > 7L * 24L * 60L * 60L * 1000L ||
+                cachedRotationSlot != rotationSlot ||
+                System.currentTimeMillis() - savedAt > 24L * 60L * 60L * 1000L ||
                 backdrop == null
             ) return@runCatching null
             val movie = CatalogMovie(
@@ -666,55 +668,82 @@ private fun EinthusanTvApp() {
 
 
     LaunchedEffect(catalogueMovies, language) {
-        // Keep the last verified feature visible while the next candidate batch is checked.
-        // Process small batches and stop as soon as a verified landscape still is found.
-        // The featured shelf is specifically the Tamil film feature. Do not
-        // let the "All" Home filter accidentally promote a Telugu/Hindi board title.
-        val candidates = catalogueMovies
-            .filter { it.language.equals("Tamil", ignoreCase = true) }
-            .take(12)
-        if (candidates.isNotEmpty()) {
-            val selected = withTimeoutOrNull(75_000L) {
-                for (batch in candidates.chunked(3)) {
-                    val results = coroutineScope {
-                        batch.map { movie ->
-                            async {
-                                movie to artworkRepository.lookupVerifiedLanguageBackdrop(
-                                    movie.id, movie.title, movie.year, "Tamil"
-                                )?.second
+        if (catalogueMovies.isEmpty()) return@LaunchedEffect
+
+        val rotationIntervalMs = 24L * 60L * 60L * 1000L
+        while (true) {
+            val now = System.currentTimeMillis()
+            val rotationSlot = now / rotationIntervalMs
+            val cached = runCatching {
+                JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                    .getString("verified_feature_cache", "{}") ?: "{}")
+            }.getOrNull()
+            val cachedSlot = cached?.optLong("rotationSlot", cached.optLong("savedAt", 0L) / rotationIntervalMs)
+            val cachedLanguage = cached?.optString("language")
+            val alreadySelectedForSlot = cachedSlot == rotationSlot && cachedLanguage == language
+
+            if (!alreadySelectedForSlot) {
+                // Follow the Home language filter. "All" can feature any language;
+                // a specific selection only considers titles from that language.
+                val languageCandidates = catalogueMovies.filter { movie ->
+                    language == "All" || movie.language.equals(language, ignoreCase = true)
+                }.take(12)
+
+                if (languageCandidates.isNotEmpty()) {
+                    // Rotate the starting point once per day, preserving the feed's
+                    // ordering while giving each of its first 12 titles a turn.
+                    val startIndex = (rotationSlot % languageCandidates.size).toInt()
+                    val candidates = languageCandidates.drop(startIndex) + languageCandidates.take(startIndex)
+                    val selected = withTimeoutOrNull(75_000L) {
+                        for (batch in candidates.chunked(3)) {
+                            val results = coroutineScope {
+                                batch.map { movie ->
+                                    async {
+                                        movie to artworkRepository.lookupVerifiedLanguageBackdrop(
+                                            movie.id, movie.title, movie.year, movie.language
+                                        )?.second
+                                    }
+                                }.awaitAll()
                             }
-                        }.awaitAll()
+                            val match = results.firstNotNullOfOrNull { (movie, backdrop) ->
+                                backdrop?.let { movie to it }
+                            }
+                            if (match != null) return@withTimeoutOrNull match
+                        }
+                        null
                     }
-                    val match = results.firstNotNullOfOrNull { (movie, backdrop) ->
-                        backdrop?.let { movie to it }
+
+                    if (selected != null) {
+                        featuredMovieSelection = selected
+                        val (movie, backdrop) = selected
+                        val savedAt = System.currentTimeMillis()
+                        val cacheEntry = JSONObject()
+                            .put("language", language)
+                            .put("movieLanguage", movie.language)
+                            .put("rotationSlot", rotationSlot)
+                            .put("id", movie.id)
+                            .put("title", movie.title)
+                            .put("year", movie.year)
+                            .put("genre", movie.genre)
+                            .put("leadActor", movie.leadActor)
+                            .put("director", movie.director)
+                            .put("description", movie.description)
+                            .put("einthusanId", movie.einthusanId ?: "")
+                            .put("posterUrl", movie.posterUrl ?: "")
+                            .put("backdropUrl", backdrop)
+                            .put("rating", movie.rating ?: 0.0)
+                            .put("cast", JSONArray(movie.cast))
+                            .put("trailerId", movie.trailerId ?: "")
+                            .put("savedAt", savedAt)
+                        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("verified_feature_cache", cacheEntry.toString()).apply()
                     }
-                    if (match != null) return@withTimeoutOrNull match
                 }
-                null
             }
-            if (selected != null) {
-                featuredTamilSelection = selected
-                val (movie, backdrop) = selected
-                val cached = JSONObject()
-                    .put("language", language)
-                    .put("movieLanguage", movie.language)
-                    .put("id", movie.id)
-                    .put("title", movie.title)
-                    .put("year", movie.year)
-                    .put("genre", movie.genre)
-                    .put("leadActor", movie.leadActor)
-                    .put("director", movie.director)
-                    .put("description", movie.description)
-                    .put("einthusanId", movie.einthusanId ?: "")
-                    .put("posterUrl", movie.posterUrl ?: "")
-                    .put("backdropUrl", backdrop)
-                    .put("rating", movie.rating ?: 0.0)
-                    .put("cast", JSONArray(movie.cast))
-                    .put("trailerId", movie.trailerId ?: "")
-                    .put("savedAt", System.currentTimeMillis())
-                context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
-                    .edit().putString("verified_feature_cache", cached.toString()).apply()
-            }
+
+            // Keep the feature stable during the day; rotate at the next 24-hour slot.
+            val nextRotation = (rotationSlot + 1L) * rotationIntervalMs
+            delay((nextRotation - System.currentTimeMillis()).coerceAtLeast(1_000L))
         }
     }
 
@@ -1176,7 +1205,7 @@ private fun EinthusanTvApp() {
                                 // Some Fire TV video surfaces render transparent when an ancestor
                                 // applies a rounded clip layer.
                         ) {
-                            val verifiedFeature = featuredTamilSelection
+                            val verifiedFeature = featuredMovieSelection
                             if (verifiedFeature != null) {
                                 // Only show a film independently verified as Tamil and matched
                                 // to a landscape backdrop. Never label an unverified title Tamil.
