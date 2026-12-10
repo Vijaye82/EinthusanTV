@@ -2382,33 +2382,27 @@ private fun SearchPage(
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ChoiceChip("All years", year == "All", {
-                                yearDecade = "2020s"
-                                onAlphabetPage(0)
-                                onQuery("")
-                                onYear("All")
-                            })
-                            FilterChips(
-                                yearDecades,
-                                yearDecade,
-                                onSelect = { decade ->
-                                    yearDecade = decade
-                                    val start = decade.removeSuffix("s").toIntOrNull() ?: 2020
-                                    val validYears = if (decade == "2020s") (2026 downTo 2020).toList()
-                                        else (minOf(start + 9, 2026) downTo start.coerceAtLeast(1950)).toList()
-                                    if (year.toIntOrNull() !in validYears) {
-                                        onAlphabetPage(0)
-                                        onQuery("")
-                                        onYear("All")
-                                    }
+                        ChoiceChip("All years", year == "All", {
+                            yearDecade = "2020s"
+                            onAlphabetPage(0)
+                            onQuery("")
+                            onYear("All")
+                        })
+                        FilterChips(
+                            yearDecades,
+                            yearDecade,
+                            onSelect = { decade ->
+                                yearDecade = decade
+                                val start = decade.removeSuffix("s").toIntOrNull() ?: 2020
+                                val validYears = if (decade == "2020s") (2026 downTo 2020).toList()
+                                    else (minOf(start + 9, 2026) downTo start.coerceAtLeast(1950)).toList()
+                                if (year.toIntOrNull() !in validYears) {
+                                    onAlphabetPage(0)
+                                    onQuery("")
+                                    onYear("All")
                                 }
-                            )
-                        }
+                            }
+                        )
                         Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                         FilterChips(
                             yearsInDecade,
