@@ -2968,7 +2968,13 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
         ) {
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
-            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
+            // Home poster badges must mirror Search Results HTML exactly.
+            // Playback probes can report unrelated/extra renditions; they must not
+            // add or remove the quality markers shown on catalogue posters.
+            val availableQualities = qualityBadgesForMovie(
+                qualityLabel, null, null,
+                guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
+            )
             Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
                 horizontalAlignment = Alignment.End
