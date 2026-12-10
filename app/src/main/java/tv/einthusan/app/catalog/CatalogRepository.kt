@@ -84,7 +84,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v14|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v15|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             val cachedSearchPages = if (isWebsiteQuery) {
                 selectedLanguages.associateWith { language ->
@@ -193,7 +193,7 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v2|" + language.lowercase()
+    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v3|" + language.lowercase()
 
     /** Refresh a complete browse index at most once per day; stale data remains usable offline. */
     private suspend fun loadBrowseIndex(language: String): Map<String, Movie> {
@@ -812,7 +812,8 @@ class EinthusanCatalogRepository(
             }
             val qualityLabels = buildList {
                 if (isEnabledResultMarker("i.hd")) add("HD")
-                if (isEnabledResultMarker("span.badge-4k")) add("4K_ICON")
+                // Do not trust decorative 4K markers on search cards. True 4K
+                // is only accepted from the enabled watch-page #quality_true4k control.
                 if (isEnabledResultMarker("i.ultrahd, i.uhd, span.badge-uhd")) add("UHD")
                 if (isEnabledResultMarker("i.sd, span.badge-sd")) add("SD")
             }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
