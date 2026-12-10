@@ -290,11 +290,12 @@ class EinthusanCatalogRepository(
         // the complete advertised collection has been verified.
         publishPartialResults()
 
-        // Fetch a bounded batch concurrently. Four workers reduce the wall-clock wait
-        // across long alphabet listings without flooding Einthusan with a large burst.
+        // Preload the first six Einthusan pages (36 movies) as the initial app batch.
+        // Six concurrent workers complete that first batch quickly; later pages continue
+        // in bounded batches while the TV grid displays 30 movies per app page.
         val remainingPages = (2..pageCount).toList()
         if (remainingPages.isNotEmpty()) {
-            val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+            val semaphore = kotlinx.coroutines.sync.Semaphore(6)
             // A single failed page must not cancel sibling requests and leave a partial
             // catalogue looking like a complete search. Collect page outcomes individually,
             // then retry any missing pages on a slower fallback path.
@@ -332,6 +333,8 @@ class EinthusanCatalogRepository(
                 }
             }
             val missingPages = mutableListOf<Int>()
+            val initialBatchPages = (2..minOf(6, pageCount)).toMutableSet()
+            var initialBatchPublished = initialBatchPages.isEmpty()
             var pagesSincePublish = 0
             try {
                 repeat(remainingPages.size) {
@@ -341,10 +344,22 @@ class EinthusanCatalogRepository(
                         missingPages += pageNumber
                     } else {
                         pageResult.movies.forEach { found.putIfAbsent(it.id, it) }
-                        pagesSincePublish++
-                        if (pagesSincePublish >= 4) {
-                            publishPartialResults()
-                            pagesSincePublish = 0
+                        if (!initialBatchPublished) {
+                            initialBatchPages.remove(pageNumber)
+                            if (initialBatchPages.isEmpty()) {
+                                // Pages 1–6 are now available together: 36 titles,
+                                // enough to fill the first 30-title app page and start
+                                // the next one without waiting for the full archive.
+                                publishPartialResults()
+                                initialBatchPublished = true
+                                pagesSincePublish = 0
+                            }
+                        } else {
+                            pagesSincePublish++
+                            if (pagesSincePublish >= 4) {
+                                publishPartialResults()
+                                pagesSincePublish = 0
+                            }
                         }
                     }
                 }
@@ -398,8 +413,8 @@ class EinthusanCatalogRepository(
             // Only resolve the 20 titles currently visible in the TV grid. Fetching
             // watch pages for every entry in a long alphabet would be wasteful.
             val visible = filterAndSort(movies, query)
-                .drop(query.resultPage.coerceAtLeast(0) * 20)
-                .take(20)
+                .drop(query.resultPage.coerceAtLeast(0) * 30)
+                .take(30)
             // A result-card thumbnail is not always the film poster: some Einthusan
             // layouts expose a cast/profile image in the card while the watch page
             // publishes the actual title artwork via og:image. Re-check every visible
