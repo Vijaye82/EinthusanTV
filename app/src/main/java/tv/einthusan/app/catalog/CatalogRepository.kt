@@ -491,7 +491,7 @@ class EinthusanCatalogRepository(
                     year = movie.year ?: watchPageMetadata.year,
                     // Refresh stream quality and trailer from the movie's own watch
                     // page; dubbed and CC remain sourced from the results/browse listing.
-                    qualityLabel = watchPageMetadata.qualityLabel ?: movie.qualityLabel,
+                    qualityLabel = watchPageMetadata.qualityLabel,
                     trailerId = watchPageMetadata.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
