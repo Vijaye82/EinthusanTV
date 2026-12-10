@@ -62,6 +62,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -159,6 +160,7 @@ private val SurfaceRaised = Color(0xFF292929)
 private val Purple = Color(0xFFE50914)
 private val Magenta = Color(0xFFE50914)
 private val TextMuted = Color(0xFFBDB5C9)
+private val LocalGuestMode = staticCompositionLocalOf { false }
 
 private data class CatalogMovie(
     val title: String, val language: String, val year: String, val genre: String,
@@ -346,6 +348,7 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
     }
 
     MaterialTheme {
+        CompositionLocalProvider(LocalGuestMode provides guestMode) {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
@@ -426,6 +429,9 @@ private fun EinthusanTvApp() {
     }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
     var accountState by remember { mutableStateOf<AccountState>(AccountState.SignedOut) }
+    var guestMode by remember {
+        mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
+    }
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
@@ -707,6 +713,12 @@ private fun EinthusanTvApp() {
 
     LaunchedEffect(Unit) {
         accountState = accountRepository.currentState()
+        if (accountState is AccountState.SignedIn) {
+            guestMode = false
+            appPreferences.edit().putBoolean("guest_mode", false).apply()
+        } else {
+            guestMode = appPreferences.getBoolean("guest_mode", false)
+        }
 
         suspend fun refreshCatalogue() {
             // Retry short-lived upstream failures instead of leaving a sparse Home
@@ -1043,7 +1055,9 @@ private fun EinthusanTvApp() {
                             scope.launch {
                                 accountRepository.signOut()
                                 accountState = AccountState.SignedOut
-                                page = "HOME"
+                                guestMode = false
+                                appPreferences.edit().putBoolean("guest_mode", false).apply()
+                                page = "SIGN IN"
                             }
                         }) { Text("Sign out") }
                     },
@@ -1062,6 +1076,7 @@ private fun EinthusanTvApp() {
                 PlayerScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
+                    guestMode = guestMode,
                     initialQuality = selectedPlaybackQuality,
                     resumePositionMs = watchProgress.firstOrNull { it.movieId == selectedMovie!!.id }?.positionMs ?: 0L,
                     onProgress = { positionMs, durationMs ->
@@ -1085,8 +1100,8 @@ private fun EinthusanTvApp() {
                     // Keep navigation outside the scrolling content so TV focus and long
                     // shelves can never push the app's primary navigation off-screen.
                     val detailsEntryFocus = if (selectedMovie != null) detailsPlayFocus else null
-                    TopNavigation(page, accountState is AccountState.SignedIn, { destination ->
-                        page = destination
+                    TopNavigation(page, accountState is AccountState.SignedIn, guestMode, { destination ->
+                        page = if (destination == "GUEST") "SETTINGS" else destination
                         selectedMovie = null
                         playerOpen = false
                         // MOVIES is also the way back out of a Search sub-screen.
@@ -1102,7 +1117,7 @@ private fun EinthusanTvApp() {
                         detailsEntryFocus ?: exploreLanguageEntryFocus,
                         detailsEntryFocus ?: searchTitleFocus,
                         detailsEntryFocus ?: myListEntryFocus,
-                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn) settingsEntryFocus else signInEmailFocus)
+                        detailsEntryFocus ?: if (accountState is AccountState.SignedIn || guestMode) settingsEntryFocus else signInEmailFocus)
 
                     // Keep the featured hero outside the vertically scrolling shelf viewport.
                     // Focus changes inside its buttons can no longer move the banner itself.
@@ -1411,9 +1426,21 @@ private fun EinthusanTvApp() {
                             state = accountState,
                             onSignIn = { email, password ->
                                 accountState = AccountState.SigningIn
-                                scope.launch { accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray())); if (accountState is AccountState.SignedIn) page = "SETTINGS" }
+                                scope.launch {
+                                    accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray()))
+                                    if (accountState is AccountState.SignedIn) {
+                                        guestMode = false
+                                        appPreferences.edit().putBoolean("guest_mode", false).apply()
+                                        page = "SETTINGS"
+                                    }
+                                }
                             },
                             onSignOut = { showSignOutConfirmation = true },
+                            onContinueGuest = {
+                                guestMode = true
+                                appPreferences.edit().putBoolean("guest_mode", true).apply()
+                                page = "HOME"
+                            },
                             emailFocus = signInEmailFocus,
                             passwordFocus = signInPasswordFocus,
                             submitFocus = signInSubmitFocus
@@ -1553,6 +1580,7 @@ private fun EinthusanTvApp() {
             }
             }
         }
+        }
     }
 }
 
@@ -1643,13 +1671,13 @@ private fun CinematicIntro(onFinished: () -> Unit) {
 
 @Composable
 private fun TopNavigation(
-    page: String, signedIn: Boolean, onNavigate: (String) -> Unit,
+    page: String, signedIn: Boolean, guestMode: Boolean, onNavigate: (String) -> Unit,
     homeNav: FocusRequester, moviesNav: FocusRequester, searchNav: FocusRequester,
     myListNav: FocusRequester, signInNav: FocusRequester,
     homeEntry: FocusRequester, moviesEntry: FocusRequester, searchEntry: FocusRequester, myListEntry: FocusRequester, signInEntry: FocusRequester,
     onHomeFocused: () -> Unit = {}
 ) {
-    val accountDestination = if (signedIn) "SETTINGS" else "SIGN IN"
+    val accountDestination = when { signedIn -> "SETTINGS"; guestMode -> "GUEST"; else -> "SIGN IN" }
     val items = listOf(
         Triple("HOME", homeNav, homeEntry), Triple("MOVIES", moviesNav, moviesEntry),
         Triple("MY LIST", myListNav, myListEntry),
@@ -1670,6 +1698,10 @@ private fun TopNavigation(
                 modifier = Modifier.width(190.dp).height(64.dp)
             )
             Spacer(Modifier.weight(1f))
+            if (guestMode && !signedIn) {
+                Text("GUEST", color = Color(0xFFB8D7FF), fontSize = 10.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.background(Color(0xFF1D3044), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
+            }
             items.forEachIndexed { index, (item, requester, entry) ->
                 NavButton(item, page == item, { onNavigate(item) }, requester,
                     items.getOrNull(index - 1)?.second, items.getOrNull(index + 1)?.second, entry,
@@ -2300,7 +2332,7 @@ private fun SearchMovieTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
-            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable)
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable == true, fourKAvailable, guestMode = LocalGuestMode.current)
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -2631,7 +2663,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
         ) {
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
-            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable)
+            val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalGuestMode.current)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
@@ -2654,8 +2686,8 @@ private fun websiteQualityLabels(qualityLabel: String?): List<String> {
     }
 }
 
-private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean): List<String> =
-    websiteQualityLabels(qualityLabel)
+private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean, guestMode: Boolean = false): List<String> =
+    websiteQualityLabels(qualityLabel).filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
 
 @Composable
 private fun PosterArtwork(
@@ -3049,9 +3081,9 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = websiteQualityLabels(movie.qualityLabel).map {
-                            if (it == "4K_ICON") "4K" else it
-                        }
+                        val detailQualities = websiteQualityLabels(movie.qualityLabel)
+                            .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+                            .map { if (it == "4K_ICON") "4K" else it }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 detailQualities.forEach { tier ->
@@ -3138,7 +3170,9 @@ private fun MovieDetails(
                     val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
                         // Playback choices mirror the exact quality tiers supplied by
                         // Einthusan's movie metadata; resolver probes never add tiers.
-                        websiteQualityLabels(movie.qualityLabel).forEach { tier ->
+                        websiteQualityLabels(movie.qualityLabel)
+                            .filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+                            .forEach { tier ->
                             when (tier) {
                                 "4K_ICON", "4K" -> add("4K" to PlaybackRequest.Quality.FOUR_K)
                                 "UHD" -> add("UHD" to PlaybackRequest.Quality.UHD)
@@ -3714,6 +3748,7 @@ private fun SignInPage(
     state: AccountState,
     onSignIn: (String, String) -> Unit,
     onSignOut: () -> Unit,
+    onContinueGuest: () -> Unit,
     emailFocus: FocusRequester,
     passwordFocus: FocusRequester,
     submitFocus: FocusRequester
@@ -3788,6 +3823,8 @@ private fun SignInPage(
                             { if (state !is AccountState.SigningIn && email.isNotBlank() && password.isNotBlank()) onSignIn(email.trim(), password) },
                             focusRequester = submitFocus
                         )
+                        SecondaryButton("Continue as Guest", onContinueGuest)
+                        Text("Guest access includes SD and HD where available, local My List and Continue Watching. UHD and 4K are unavailable.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
@@ -3810,6 +3847,7 @@ private fun EmptyState(
 private fun PlayerScreen(
     movie: CatalogMovie,
     accountRepository: EinthusanAccountRepository,
+    guestMode: Boolean,
     initialQuality: PlaybackRequest.Quality = PlaybackRequest.Quality.HD,
     resumePositionMs: Long = 0L,
     onProgress: (Long, Long) -> Unit,
@@ -3848,7 +3886,7 @@ private fun PlayerScreen(
         player.stop()
         playbackStatus = "Checking Einthusan access…"
         when (val result = EinthusanPlaybackRepository(accountRepository)
-            .resolve(PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), quality))) {
+            .resolve(PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), quality, guestMode = guestMode))) {
             is PlaybackResult.Ready -> {
                 val source = result.sources.first()
                 val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
