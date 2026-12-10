@@ -59,7 +59,9 @@ data class CatalogSnapshot(
     val languages: List<String>,
     val genres: List<String>,
     val years: List<Int>,
-    val updatedAtEpochMs: Long? = null
+    val updatedAtEpochMs: Long? = null,
+    /** Total app-level result pages reported by the source, even before later pages are fetched. */
+    val totalPages: Int? = null
 )
 
 data class CatalogQuery(
