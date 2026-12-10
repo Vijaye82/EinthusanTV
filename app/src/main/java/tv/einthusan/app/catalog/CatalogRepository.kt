@@ -398,8 +398,8 @@ class EinthusanCatalogRepository(
 
         // Refresh in two bounded stages. The first 30 are published as soon as their
         // five website pages are ready; only then do we fetch the next 30.
-        val firstBatchPages = (refreshStart..firstWindowEnd).filter { it in pages }
-        val secondBatchPages = ((firstWindowEnd + 1)..targetLastPage).filter { it in pages || it in targetPages }
+        val firstBatchPages = (refreshStart..firstWindowEnd).filter { it in 1..pageCount }
+        val secondBatchPages = ((firstWindowEnd + 1)..targetLastPage).filter { it in 1..pageCount }
 
         suspend fun fetchBatch(pageNumbers: List<Int>) {
             if (pageNumbers.isEmpty()) return
@@ -456,7 +456,7 @@ class EinthusanCatalogRepository(
 
         // Persist the refreshed first page even if the remaining pages fail.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
-        fetchBatch(firstBatchPages)
+        fetchBatch(firstBatchPages.filter { it != 1 })
         publish(firstBatchPages)
 
         // Preload one page ahead, but do not continue crawling the full alphabet.
