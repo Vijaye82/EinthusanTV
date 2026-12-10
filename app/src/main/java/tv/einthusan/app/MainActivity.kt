@@ -726,13 +726,18 @@ private fun EinthusanTvApp() {
                 when (val result = artworkRepository.loadHome()) {
                     is CatalogResult.Success -> {
                         val freshMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                            val known = catalogueMovies.firstOrNull { it.id == movie.id }
                             CatalogMovie(
-                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                title = movie.title, language = movie.language,
+                                year = movie.year?.toString() ?: known?.year?.takeIf { it != "—" } ?: "—",
                                 genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
                                 director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
                                 einthusanId = movie.einthusanId,
-                                posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId, languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                                posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast,
+                                trailerId = movie.trailerId ?: known?.trailerId, languageVerified = movie.languageVerified,
+                                qualityLabel = movie.qualityLabel ?: known?.qualityLabel,
+                                isDubbed = movie.isDubbed || known?.isDubbed == true,
+                                hasSubtitles = movie.hasSubtitles || known?.hasSubtitles == true
                             )
                         }
                         if (freshMovies.size >= 20) {
@@ -2664,9 +2669,9 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             // Show every quality tier known for this title, highest first.
             // Einthusan's true 4K selector is a distinct tier above UHD.
             val availableQualities = qualityBadgesForMovie(qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 availableQualities.forEach { quality ->
-                    QualityIndicator(label = quality, modifier = Modifier.height(20.dp))
+                    QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                 }
             }
         }
@@ -2676,13 +2681,12 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
 private fun websiteQualityLabels(qualityLabel: String?): List<String> {
     val available = qualityLabel.orEmpty().uppercase().split(",", " ", "|")
         .map { it.trim() }.filter { it.isNotBlank() }.toSet()
-    // These are independent website-provided stream tiers. Do not infer,
-    // promote, collapse, or suppress one tier based on another.
+    // Keep UHD and true 4K independent. Prefer HD over SD when both are offered.
     return buildList {
         if ("4K_ICON" in available || "4K" in available) add("4K_ICON")
         if ("UHD" in available) add("UHD")
         if ("HD" in available) add("HD")
-        if ("SD" in available) add("SD")
+        else if ("SD" in available) add("SD")
     }
 }
 
