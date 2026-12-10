@@ -2213,16 +2213,18 @@ private fun SearchPage(
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(
                                         if (focused) 3.dp else 1.dp,
-                                        when {
-                                            focused -> Color(0xFFB8C2CC)
-                                            selected -> Color(0xFFE50914)
-                                            else -> Color(0xFF3B82F6)
-                                        },
+                                        if (focused) Color(0xFF7B8490)
+                                        else if (selected) Color(0xFFE50914)
+                                        else Color(0xFF3B82F6),
                                         RoundedCornerShape(5.dp)
                                     )
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
+                                    // Match the movie-result tile focus treatment exactly:
+                                    // neutral grey 3dp border follows remote focus, while
+                                    // the selected letter keeps its red fill.
+                                    .onFocusChanged { focused = it.isFocused }
                                     .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }
-                                    .onFocusChanged { focused = it.isFocused }.focusable(),
+                                    .focusable(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
