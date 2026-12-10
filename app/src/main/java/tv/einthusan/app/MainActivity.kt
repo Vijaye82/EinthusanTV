@@ -436,6 +436,7 @@ private fun EinthusanTvApp() {
     var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var remoteSearchTotalPages by remember { mutableIntStateOf(1) }
     var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryLoading by remember { mutableStateOf(false) }
@@ -781,6 +782,7 @@ private fun EinthusanTvApp() {
             val criteria = listOf(page, query, language, genre, year, alphabetical).joinToString("|")
             if (lastSearchCriteria != criteria) {
                 remoteSearchMovies = emptyList()
+                remoteSearchTotalPages = 1
                 lastSearchCriteria = criteria
             }
             delay(450)
@@ -800,6 +802,7 @@ private fun EinthusanTvApp() {
                         resultPage = if (alphabetical) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
+                    remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                     remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
                         // A stale/cache partial may arrive after a details lookup has
                         // already recovered this title's year. Never regress verified
@@ -820,6 +823,7 @@ private fun EinthusanTvApp() {
                 }
                 when (result) {
                     is CatalogResult.Success -> {
+                        remoteSearchTotalPages = result.snapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                         remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
                             // The final network snapshot can be older than a year
                             // recovered while the viewer was in the details screen.
@@ -1368,7 +1372,7 @@ private fun EinthusanTvApp() {
                             genre = genre, onGenre = { genre = it },
                             year = year, onYear = { year = it },
                             alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
-                            movies = searchFiltered, favourites = favourites,
+                            movies = searchFiltered, totalPages = remoteSearchTotalPages, favourites = favourites,
                             onSelect = { movie, focusKey ->
                                 returnFocusKey = focusKey
                                 detailReturnScrollPosition = homeContentScrollState.value
@@ -2034,7 +2038,7 @@ private fun SearchPage(
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
-    movies: List<CatalogMovie>, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
+    movies: List<CatalogMovie>, totalPages: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
     gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
@@ -2079,7 +2083,7 @@ private fun SearchPage(
         }
     }
     val alphabetPageSize = 30
-    val alphabetPageCount = ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
+    val alphabetPageCount = totalPages.coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet") displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize) else displayedMovies
     val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|$alphabetPage"
     val gridState = remember(gridStateKey) {
