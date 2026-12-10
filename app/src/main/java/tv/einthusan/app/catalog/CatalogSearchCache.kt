@@ -89,6 +89,24 @@ class CatalogSearchCache(context: Context) {
         }
     }
 
+    fun writeText(key: String, text: String) {
+        runCatching {
+            val target = fileFor(key)
+            val temporary = File(directory, target.name + ".tmp")
+            temporary.writeText(text, Charsets.UTF_8)
+            if (!temporary.renameTo(target)) {
+                target.writeText(text, Charsets.UTF_8)
+                temporary.delete()
+            }
+            trim()
+        }
+    }
+
+    fun readText(key: String): String? = runCatching {
+        val file = fileFor(key)
+        if (file.isFile) file.readText(Charsets.UTF_8) else null
+    }.getOrNull()
+
     fun write(key: String, movies: List<Movie>) {
         if (movies.isEmpty()) return
         runCatching {
