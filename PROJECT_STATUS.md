@@ -1,3 +1,10 @@
+## Search viewport restoration refinement — 10 December 2026
+- Follow-up commit `e5080c2796c88e23049c7572985cc2b7e01f5c16` keeps each Search mode's `LazyGridState` in parent-owned state while Movie Details temporarily replaces SearchPage. Returning from a result scrolls the grid back to the selected movie's index before restoring its focus. Alphabet mode retains its existing outer scroll/page state and now restores the matching card focus.
+- The title/trailer layout and Search focus changes are in commits `18bdefef1d47a5da19897d6df1c8dd55ad7010ed` and `e5080c2796c88e23049c7572985cc2b7e01f5c16`. Latest branch head is the latter.
+- CI run #934 was queued for the earlier layout/focus commit; the newest commit is awaiting its queued branch build. Run #932 (catalogue recovery) was still in progress, with #933/#934 queued behind it. Wait for a successful build of the latest branch head before sharing an APK.
+- No device validation has been performed yet. Test long movie titles with the trailer loading and press Back from both Alphabet and other Search result modes to confirm the same movie card regains focus and viewport position.
+- The app updater, playback resolution, startup intro, Home shelf navigation and `main` are unchanged.
+
 ## Movie details layout and exact Search return focus — 10 December 2026
 - User reported from a TV photo that the Movie Details title for "1 Pandhu 4 Run Wicket" extended behind the trailer preview while it loaded, and Back returned to the top of Search instead of the selected movie.
 - Commit `18bdefef1d47a5da19897d6df1c8dd55ad7010ed` fixes the Movie Details row sizing: the title/metadata column receives a defined weighted slot, is clipped to its bounds, and supports up to three title lines; the trailer preview is clipped inside its own weighted slot and no longer derives a potentially oversized width from its aspect ratio.
