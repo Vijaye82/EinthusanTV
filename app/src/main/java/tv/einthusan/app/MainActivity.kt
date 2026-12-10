@@ -1583,7 +1583,6 @@ private fun EinthusanTvApp() {
         }
         }
     }
-}
 
 @Composable
 private fun BrandMark(size: androidx.compose.ui.unit.Dp) {
