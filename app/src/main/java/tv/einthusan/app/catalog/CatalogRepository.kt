@@ -276,9 +276,12 @@ class EinthusanCatalogRepository(
         movies.map { movie ->
             val indexed = movie.einthusanId?.let { indexes[movie.language.lowercase()]?.get(it) }
             if (indexed == null) movie else movie.copy(
-                qualityLabel = indexed.qualityLabel,
-                isDubbed = indexed.isDubbed,
-                hasSubtitles = indexed.hasSubtitles
+                // Search-page values are fresher than the daily browse-index snapshot.
+                // Never let an older cached quality list replace what the current
+                // Einthusan results page actually advertises.
+                qualityLabel = movie.qualityLabel,
+                isDubbed = movie.isDubbed,
+                hasSubtitles = movie.hasSubtitles
             )
         }
     }
