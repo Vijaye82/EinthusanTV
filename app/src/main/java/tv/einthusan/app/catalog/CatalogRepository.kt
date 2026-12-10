@@ -84,7 +84,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v13|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v14|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             val cachedSearchPages = if (isWebsiteQuery) {
                 selectedLanguages.associateWith { language ->
@@ -193,7 +193,7 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v1|" + language.lowercase()
+    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v2|" + language.lowercase()
 
     /** Refresh a complete browse index at most once per day; stale data remains usable offline. */
     private suspend fun loadBrowseIndex(language: String): Map<String, Movie> {
@@ -242,6 +242,7 @@ class EinthusanCatalogRepository(
                     language = movie.language,
                     year = movie.year,
                     qualityLabel = movie.qualityLabel,
+                    trailerId = movie.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
                 )
@@ -276,12 +277,12 @@ class EinthusanCatalogRepository(
         movies.map { movie ->
             val indexed = movie.einthusanId?.let { indexes[movie.language.lowercase()]?.get(it) }
             if (indexed == null) movie else movie.copy(
-                // Search-page values are fresher than the daily browse-index snapshot.
-                // Never let an older cached quality list replace what the current
-                // Einthusan results page actually advertises.
-                qualityLabel = movie.qualityLabel,
-                isDubbed = movie.isDubbed,
-                hasSubtitles = movie.hasSubtitles
+                // Current results win; fill omitted fields from the complete Einthusan browse index.
+                year = movie.year ?: indexed.year,
+                qualityLabel = movie.qualityLabel ?: indexed.qualityLabel,
+                trailerId = movie.trailerId ?: indexed.trailerId,
+                isDubbed = movie.isDubbed || indexed.isDubbed,
+                hasSubtitles = movie.hasSubtitles || indexed.hasSubtitles
             )
         }
     }
@@ -494,8 +495,8 @@ class EinthusanCatalogRepository(
                     year = movie.year ?: watchPageMetadata.year,
                     // Refresh stream quality and trailer from the movie's own watch
                     // page; dubbed and CC remain sourced from the results/browse listing.
-                    qualityLabel = watchPageMetadata.qualityLabel,
-                    trailerId = watchPageMetadata.trailerId,
+                    qualityLabel = watchPageMetadata.qualityLabel ?: movie.qualityLabel,
+                    trailerId = watchPageMetadata.trailerId ?: movie.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
                 )
@@ -915,8 +916,8 @@ class EinthusanCatalogRepository(
         return movie.copy(
             year = movie.year ?: year,
             posterUrl = poster ?: movie.posterUrl,
-            qualityLabel = qualityLabel,
-            trailerId = trailerId
+            qualityLabel = qualityLabel ?: movie.qualityLabel,
+            trailerId = trailerId ?: movie.trailerId
         )
     }
 
