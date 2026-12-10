@@ -76,6 +76,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.StrokeCap
@@ -3236,11 +3237,11 @@ private fun MovieDetails(
                 // Give the trailer a proper cinematic 16:9 frame with more height.
                 // The frame itself is sized from the available slot, so its outline
                 // always follows the video rather than enclosing spare letterbox space.
-                val trailerBandHeight = 230.dp
+                val trailerBandHeight = 245.dp
                 Row(
                     Modifier.fillMaxWidth().height(trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
                     Column(
                         Modifier.weight(1.12f).fillMaxHeight().clipToBounds(),
@@ -3305,8 +3306,8 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.5f).fillMaxHeight(),
-                            contentAlignment = Alignment.Center
+                            Modifier.weight(1.62f).fillMaxHeight(),
+                            contentAlignment = Alignment.TopCenter
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
                             // and cover share those same bounds, avoiding the old oversized
