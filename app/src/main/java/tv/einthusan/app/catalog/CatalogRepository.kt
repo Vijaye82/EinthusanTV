@@ -241,8 +241,8 @@ class EinthusanCatalogRepository(
                     year = movie.year ?: previous?.year,
                     qualityLabel = movie.qualityLabel,
                     trailerId = movie.trailerId ?: previous?.trailerId,
-                    isDubbed = movie.isDubbed || previous?.isDubbed == true,
-                    hasSubtitles = movie.hasSubtitles || previous?.hasSubtitles == true
+                    isDubbed = movie.isDubbed,
+                    hasSubtitles = movie.hasSubtitles
                 )
             }
             searchCache?.write(key, complete)
@@ -353,8 +353,8 @@ class EinthusanCatalogRepository(
                 year = fresh.year ?: old.year,
                 qualityLabel = fresh.qualityLabel,
                 trailerId = fresh.trailerId ?: old.trailerId,
-                isDubbed = fresh.isDubbed || old.isDubbed,
-                hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
+                isDubbed = fresh.isDubbed,
+                hasSubtitles = fresh.hasSubtitles
             )
         }
         // A single-language search maps five website pages to one 30-title app page.
@@ -443,8 +443,8 @@ class EinthusanCatalogRepository(
                         year = fresh.year ?: old.year,
                         qualityLabel = fresh.qualityLabel,
                         trailerId = fresh.trailerId ?: old.trailerId,
-                        isDubbed = fresh.isDubbed || old.isDubbed,
-                        hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
+                        isDubbed = fresh.isDubbed,
+                        hasSubtitles = fresh.hasSubtitles
                     )
                 }
             }
