@@ -1688,7 +1688,7 @@ private fun EinthusanTvApp() {
                                     firstItemFocusRequester = remember { FocusRequester() },
                                     onUpPressed = {
                                         testPreviewMovie = null
-                                        runCatching { recentEntryFocus.requestFocus() }
+                                        runCatching { recommendationsEntryFocus.requestFocus() }
                                     },
                                     onMovieFocused = {
                                         startUhdCheck(it)
@@ -2822,6 +2822,28 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             .clickable(onClick = onSelect)
     ) {
         PosterArtwork(movie, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (movie.isDubbed || movie.hasSubtitles) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (movie.isDubbed) {
+                    Image(
+                        painter = painterResource(R.drawable.badge_dubbed),
+                        contentDescription = "Dubbed",
+                        modifier = Modifier.width(34.dp).height(13.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                if (movie.hasSubtitles) {
+                    SubtitleBadge(Modifier.width(48.dp).height(13.dp))
+                }
+            }
+        }
         if (onRemoveFromContinue != null) {
             Box(
                 Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp)
@@ -2891,8 +2913,12 @@ private fun websiteQualityLabels(qualityLabel: String?): List<String> {
     }
 }
 
-private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean, guestMode: Boolean = false): List<String> =
-    websiteQualityLabels(qualityLabel).filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean, guestMode: Boolean = false): List<String> {
+    val labels = websiteQualityLabels(qualityLabel).toMutableList()
+    if (uhdAvailable && "UHD" !in labels) labels.add("UHD")
+    if (fourKAvailable && "4K_ICON" !in labels && "4K" !in labels) labels.add(0, "4K_ICON")
+    return labels.filterNot { guestMode && it in setOf("UHD", "4K_ICON", "4K") }
+}
 
 @Composable
 private fun PosterArtwork(
@@ -4376,12 +4402,12 @@ private fun PrimaryButton(
         onClick = onClick,
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .border(
                 width = if (focused) 2.dp else 1.dp,
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(9.dp)
             )
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(containerColor = Magenta, contentColor = Color.White),
         shape = RoundedCornerShape(9.dp),
