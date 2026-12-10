@@ -29,7 +29,7 @@ import java.net.URLEncoder
  */
 private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
 private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
-private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v2"
+private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v3"
 
 class EinthusanCatalogRepository(
     private val baseUrl: String,
@@ -183,63 +183,62 @@ class EinthusanCatalogRepository(
      * interactive Search. A result is accepted only on exact Einthusan ID + language.
      * One consolidated cache file retains markers for the whole Home catalogue.
      */
+    private fun markerIdentityKey(movie: Movie): String? {
+        val year = movie.year ?: return null
+        val title = movie.title.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        if (title.isBlank()) return null
+        return "${movie.language.lowercase()}|$year|$title"
+    }
+
     private suspend fun enrichHomeWithSearchResults(movies: List<Movie>): List<Movie> = coroutineScope {
-        val cachedByWebsiteKey = searchCache
+        val cachedByIdentity = searchCache
             ?.read(HOME_SEARCH_MARKER_CACHE_KEY, HOME_SEARCH_MARKER_CACHE_TTL_MS)
             .orEmpty()
-            .mapNotNull { cached ->
-                cached.einthusanId?.let { "${cached.language.lowercase()}|$it" to cached }
-            }.toMap()
+            .mapNotNull { cached -> markerIdentityKey(cached)?.let { it to cached } }
+            .toMap()
         val semaphore = kotlinx.coroutines.sync.Semaphore(3)
         val results = movies.map { movie ->
             async(Dispatchers.IO) {
-                val websiteId = movie.einthusanId?.trim()?.takeIf { it.isNotBlank() }
-                val language = movie.language.lowercase()
-                if (websiteId == null) {
-                    Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=$language id=<missing> result=SKIPPED reason=missing_einthusan_id labels=[]")
+                val identity = markerIdentityKey(movie)
+                if (identity == null) {
+                    Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=${movie.language} year=${movie.year} id=${movie.einthusanId} result=SKIPPED reason=missing_identity_field labels=[]")
                     return@async movie to null
                 }
-                val key = "$language|$websiteId"
-                val cached = cachedByWebsiteKey[key]
+                val cached = cachedByIdentity[identity]
                 val websiteMovie = if (cached != null) {
-                    Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=$language id=$websiteId result=CACHE_HIT labels=${cached.qualityLabel.orEmpty()} dubbed=${cached.isDubbed} cc=${cached.hasSubtitles}")
+                    Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=${movie.language} year=${movie.year} catalogueId=${movie.einthusanId} result=CACHE_HIT websiteId=${cached.einthusanId} labels=${cached.qualityLabel.orEmpty()}")
                     cached
                 } else {
                     val lookedUp = try {
-                        semaphore.withPermit { lookupWebsiteSearchMarkers(movie) }
+                        semaphore.withPermit { lookupWebsiteSearchMarkersByIdentity(movie) }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=$language id=$websiteId result=ERROR reason=${error.message} labels=[]")
+                        Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=${movie.language} year=${movie.year} catalogueId=${movie.einthusanId} result=ERROR reason=${error.message} labels=[]")
                         null
                     }
                     if (lookedUp == null) {
-                        Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=$language id=$websiteId result=NOT_FOUND labels=[]")
+                        Log.w("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=${movie.language} year=${movie.year} catalogueId=${movie.einthusanId} result=NOT_FOUND labels=[]")
                     } else {
-                        Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=$language id=$websiteId result=MATCH labels=${lookedUp.qualityLabel.orEmpty()} dubbed=${lookedUp.isDubbed} cc=${lookedUp.hasSubtitles}")
+                        Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS title=${movie.title} language=${movie.language} year=${movie.year} catalogueId=${movie.einthusanId} result=MATCH websiteId=${lookedUp.einthusanId} labels=${lookedUp.qualityLabel.orEmpty()} dubbed=${lookedUp.isDubbed} cc=${lookedUp.hasSubtitles}")
                     }
                     lookedUp
                 }
-                val enrichedMovie = if (websiteMovie == null) movie else movie.copy(
+                val enriched = if (websiteMovie == null) movie else movie.copy(
+                    einthusanId = websiteMovie.einthusanId ?: movie.einthusanId,
                     qualityLabel = websiteMovie.qualityLabel,
                     isDubbed = websiteMovie.isDubbed,
                     hasSubtitles = websiteMovie.hasSubtitles
                 )
-                enrichedMovie to websiteMovie
+                enriched to websiteMovie
             }
         }.awaitAll()
 
-        // Cache only exact Search Results matches. Failed/missing lookups must be retried
-        // on the next Home refresh instead of being persisted as empty marker records.
         val enriched = results.map { it.first }
-        val markerRecords = results.mapNotNull { (movie, matchedWebsiteMovie) ->
-            matchedWebsiteMovie?.let { matched ->
-                matched.einthusanId?.let { id -> "${matched.language.lowercase()}|$id" to matched }
-            }
+        val markerRecords = results.mapNotNull { (original, matched) ->
+            matched?.let { markerIdentityKey(original)?.let { key -> key to it } }
         }.toMap()
-        if (markerRecords.isNotEmpty()) {
-            searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
-        }
+        if (markerRecords.isNotEmpty()) searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
         Log.i("EinthusanCatalog", "HOME_SEARCH_MARKERS summary total=${movies.size} matched=${markerRecords.size} missing=${movies.size - markerRecords.size}")
         enriched
     }
@@ -929,24 +928,35 @@ class EinthusanCatalogRepository(
      * exactly matches the supplied Einthusan ID. Quality, dubbed and CC therefore come
      * exclusively from the same result-card parser used by Search.
      */
-    suspend fun lookupWebsiteSearchMarkers(movie: Movie): Movie? = withContext(Dispatchers.IO) {
-        val websiteId = movie.einthusanId?.trim()
-            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) } ?: return@withContext null
-        val language = movie.language.lowercase()
-            .takeIf { it in languages } ?: return@withContext null
+    suspend fun lookupWebsiteSearchMarkers(movie: Movie): Movie? =
+        lookupWebsiteSearchMarkersByIdentity(movie)
+
+    /**
+     * Match the Search Results card by the full human identity: normalized title,
+     * release year and language. The catalogue/feed ID is deliberately not used as
+     * the identity key because upstream catalogues can assign a different ID.
+     */
+    suspend fun lookupWebsiteSearchMarkersByIdentity(movie: Movie): Movie? = withContext(Dispatchers.IO) {
+        val language = movie.language.lowercase().takeIf { it in languages }
+            ?: return@withContext null
+        val year = movie.year ?: return@withContext null
         val title = movie.title.trim().takeIf { it.isNotBlank() } ?: return@withContext null
+        fun normalize(value: String) = value.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val wantedTitle = normalize(title)
         val base = "https://einthusan.tv/movie/results/"
         val query = "lang=${URLEncoder.encode(language, "UTF-8")}&query=${URLEncoder.encode(title, "UTF-8")}"
         val first = fetchWebsitePage(base, query, 1, language)
-        first.movies.firstOrNull { it.einthusanId == websiteId }?.let { return@withContext it }
-        // Search can return multiple pages for common titles. Walk those result pages
-        // until the exact website ID is found; never accept a title-only near match.
+        fun exactIdentityMatch(candidate: Movie): Boolean =
+            candidate.language.equals(language, ignoreCase = true) &&
+                candidate.year == year &&
+                normalize(candidate.title) == wantedTitle
+        first.movies.firstOrNull(::exactIdentityMatch)?.let { return@withContext it }
         for (page in 2..first.pageCount.coerceAtMost(50)) {
-            val match = fetchWebsitePage(base, query, page, language).movies
-                .firstOrNull { it.einthusanId == websiteId }
+            val match = fetchWebsitePage(base, query, page, language).movies.firstOrNull(::exactIdentityMatch)
             if (match != null) return@withContext match
         }
-        Log.w("EinthusanCatalog", "WEBSITE_MARKERS exact ID not found title=$title language=$language id=$websiteId")
+        Log.w("EinthusanCatalog", "WEBSITE_MARKERS identity not found title=$title year=$year language=$language catalogueId=${movie.einthusanId}")
         null
     }
 
