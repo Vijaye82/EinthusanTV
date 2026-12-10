@@ -84,7 +84,7 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v15|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v16|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
 
             val cachedSearchPages = if (isWebsiteQuery) {
                 selectedLanguages.associateWith { language ->
@@ -193,7 +193,7 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v3|" + language.lowercase()
+    private fun browseIndexCacheKey(language: String) = "einthusan-browse-index-v4|" + language.lowercase()
 
     /** Refresh a complete browse index at most once per day; stale data remains usable offline. */
     private suspend fun loadBrowseIndex(language: String): Map<String, Movie> {
@@ -239,7 +239,7 @@ class EinthusanCatalogRepository(
                 val previous = movie.einthusanId?.let(previousByWebsiteId::get)
                 movie.copy(
                     year = movie.year ?: previous?.year,
-                    qualityLabel = movie.qualityLabel ?: previous?.qualityLabel,
+                    qualityLabel = movie.qualityLabel,
                     trailerId = movie.trailerId ?: previous?.trailerId,
                     isDubbed = movie.isDubbed || previous?.isDubbed == true,
                     hasSubtitles = movie.hasSubtitles || previous?.hasSubtitles == true
@@ -277,7 +277,7 @@ class EinthusanCatalogRepository(
             if (indexed == null) movie else movie.copy(
                 // Current results win; fill omitted fields from the complete Einthusan browse index.
                 year = movie.year ?: indexed.year,
-                qualityLabel = movie.qualityLabel ?: indexed.qualityLabel,
+                qualityLabel = movie.qualityLabel,
                 trailerId = movie.trailerId ?: indexed.trailerId,
                 isDubbed = movie.isDubbed || indexed.isDubbed,
                 hasSubtitles = movie.hasSubtitles || indexed.hasSubtitles
@@ -351,7 +351,7 @@ class EinthusanCatalogRepository(
             val old = oldFirstById[fresh.id]
             if (old == null) fresh else fresh.copy(
                 year = fresh.year ?: old.year,
-                qualityLabel = fresh.qualityLabel ?: old.qualityLabel,
+                qualityLabel = fresh.qualityLabel,
                 trailerId = fresh.trailerId ?: old.trailerId,
                 isDubbed = fresh.isDubbed || old.isDubbed,
                 hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
@@ -442,7 +442,7 @@ class EinthusanCatalogRepository(
                     val old = oldById[fresh.id]
                     if (old == null) fresh else fresh.copy(
                         year = fresh.year ?: old.year,
-                        qualityLabel = fresh.qualityLabel ?: old.qualityLabel,
+                        qualityLabel = fresh.qualityLabel,
                         trailerId = fresh.trailerId ?: old.trailerId,
                         isDubbed = fresh.isDubbed || old.isDubbed,
                         hasSubtitles = fresh.hasSubtitles || old.hasSubtitles
@@ -515,7 +515,7 @@ class EinthusanCatalogRepository(
                     year = movie.year ?: watchPageMetadata.year,
                     // Refresh stream quality and trailer from the movie's own watch
                     // page; dubbed and CC remain sourced from the results/browse listing.
-                    qualityLabel = watchPageMetadata.qualityLabel ?: movie.qualityLabel,
+                    qualityLabel = watchPageMetadata.qualityLabel.orEmpty(),
                     trailerId = watchPageMetadata.trailerId ?: movie.trailerId,
                     isDubbed = movie.isDubbed,
                     hasSubtitles = movie.hasSubtitles
@@ -931,15 +931,22 @@ class EinthusanCatalogRepository(
         // Never retain a stale browse-card HD label when the watch page says SD.
         fun isWebsiteQualityAvailable(selector: String): Boolean {
             val option = document.selectFirst(selector) ?: return false
-            val disabledAncestor = option.parents().any { parent ->
-                parent.hasAttr("disabled") ||
-                    parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
-                    parent.attr("aria-disabled").equals("true", ignoreCase = true)
+            fun isHidden(element: org.jsoup.nodes.Element): Boolean {
+                val classes = element.classNames()
+                val style = element.attr("style").lowercase().replace(" ", "")
+                return element.hasAttr("hidden") ||
+                    element.attr("aria-hidden").equals("true", ignoreCase = true) ||
+                    element.hasAttr("disabled") ||
+                    element.attr("aria-disabled").equals("true", ignoreCase = true) ||
+                    classes.any { token ->
+                        token.contains("disabled", ignoreCase = true) ||
+                            token in setOf("hidden", "hide", "inactive", "unavailable")
+                    } ||
+                    style.contains("display:none") ||
+                    style.contains("visibility:hidden") ||
+                    style.contains("opacity:0")
             }
-            return !option.hasAttr("disabled") &&
-                !option.classNames().any { it.contains("disabled", ignoreCase = true) } &&
-                !option.attr("aria-disabled").equals("true", ignoreCase = true) &&
-                !disabledAncestor
+            return (listOf(option) + option.parents().toList()).none(::isHidden)
         }
         // The watch page's enabled quality controls are the authoritative list of
         // playable tiers. Keep every tier independently; never infer from the title.
@@ -960,7 +967,7 @@ class EinthusanCatalogRepository(
         return movie.copy(
             year = movie.year ?: year,
             posterUrl = poster ?: movie.posterUrl,
-            qualityLabel = qualityLabel ?: movie.qualityLabel,
+            qualityLabel = qualityLabel.orEmpty(),
             trailerId = trailerId ?: movie.trailerId
         )
     }
