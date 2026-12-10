@@ -168,65 +168,6 @@ private data class CatalogMovie(
     val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false
 )
 
-@Composable
-private fun MovieFeatureBadges(isDubbed: Boolean, hasSubtitles: Boolean, compact: Boolean) {
-    if (!isDubbed && !hasSubtitles) return
-    val badgeHeight = if (compact) 10.dp else 15.dp
-    val dubbedTextSize = if (compact) 6.sp else 9.sp
-    val subtitleTextSize = if (compact) 7.sp else 10.sp
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
-    ) {
-        if (isDubbed) {
-            Box(
-                modifier = Modifier
-                    .height(badgeHeight)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF4A80CA))
-                    .padding(horizontal = if (compact) 4.dp else 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "DUBBED",
-                    color = Color.White,
-                    fontSize = dubbedTextSize,
-                    lineHeight = dubbedTextSize,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-        if (hasSubtitles) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(width = if (compact) 15.dp else 21.dp, height = badgeHeight)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFFFF8048))
-                        .padding(1.dp)
-                        .background(Color.White, RoundedCornerShape(2.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "CC",
-                        color = Color(0xFFFF8048),
-                        fontSize = if (compact) 6.sp else 9.sp,
-                        lineHeight = if (compact) 6.sp else 9.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-                Text(
-                    "Subtitle",
-                    color = Color(0xFFFF945F),
-                    fontSize = subtitleTextSize,
-                    lineHeight = subtitleTextSize,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
@@ -1947,7 +1888,26 @@ private fun FeaturedHero(
                 Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            MovieFeatureBadges(movie.isDubbed, movie.hasSubtitles, compact = false)
+            if (movie.isDubbed || movie.hasSubtitles) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (movie.isDubbed) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_dubbed),
+                            contentDescription = "Dubbed",
+                            modifier = Modifier.height(15.dp).aspectRatio(2.55f),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (movie.hasSubtitles) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_subtitle),
+                            contentDescription = "Subtitles",
+                            modifier = Modifier.height(15.dp).aspectRatio(5f),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
             if (movie.description.isNotBlank()) {
                 // Compact synopsis fades in after the trailer layout has settled.
                 // Its width stays fixed while visible, avoiding moving/reflowing text.
@@ -2367,7 +2327,26 @@ private fun SearchMovieTile(
         // Keep a fixed badge slot so cards stay aligned when a title has no
         // dubbed/subtitle markers.
         Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
-            MovieFeatureBadges(movie.isDubbed, movie.hasSubtitles, compact = true)
+            if (movie.isDubbed || movie.hasSubtitles) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (movie.isDubbed) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_dubbed),
+                            contentDescription = "Dubbed",
+                            modifier = Modifier.height(10.dp).aspectRatio(2.55f),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (movie.hasSubtitles) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_subtitle),
+                            contentDescription = "Subtitles",
+                            modifier = Modifier.height(10.dp).aspectRatio(5f),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
         }
         Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.CenterStart) {
             movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
