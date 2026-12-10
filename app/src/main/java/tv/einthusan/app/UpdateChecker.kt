@@ -88,38 +88,63 @@ fun AppUpdateChecker() {
 }
 
 private fun findLatestUpdate(installedVersion: Long): AppUpdate? {
-    val connection = (URL("https://api.github.com/repos/Vijaye82/EinthusanTV/releases?per_page=100").openConnection() as HttpURLConnection).apply {
+    // The releases collection can omit newer preview tags from its first page.
+    // Discover preview versions from Git refs, then fetch the exact release by tag.
+    val refsJson = githubGet(
+        "https://api.github.com/repos/Vijaye82/EinthusanTV/git/matching-refs/tags/preview-"
+    )
+    val refs = JSONArray(refsJson)
+    var newestVersion = -1L
+    var newestTag: String? = null
+    val previewTagPattern = Regex("^refs/tags/preview-(\\d+)$")
+
+    for (i in 0 until refs.length()) {
+        val ref = refs.optJSONObject(i) ?: continue
+        val tagName = ref.optString("ref")
+        val versionCode = previewTagPattern.find(tagName)
+            ?.groupValues?.get(1)?.toLongOrNull() ?: continue
+        if (versionCode > newestVersion) {
+            newestVersion = versionCode
+            newestTag = "preview-$versionCode"
+        }
+    }
+
+    if (newestVersion <= installedVersion) return null
+    val tag = newestTag ?: return null
+    val releaseJson = githubGet(
+        "https://api.github.com/repos/Vijaye82/EinthusanTV/releases/tags/$tag"
+    )
+    val release = org.json.JSONObject(releaseJson)
+    if (release.optBoolean("draft", false)) return null
+
+    val assets = release.optJSONArray("assets") ?: return null
+    for (assetIndex in 0 until assets.length()) {
+        val asset = assets.optJSONObject(assetIndex) ?: continue
+        // Keep compatibility with releases made before the universal APK rename.
+        val assetName = asset.optString("name")
+        if (assetName == "EinthusanTV.apk" || assetName == "EinthusanTV-preview.apk") {
+            val apkUrl = asset.optString("browser_download_url")
+            if (apkUrl.startsWith("https://github.com/")) {
+                return AppUpdate(newestVersion, "0.1.$newestVersion", apkUrl)
+            }
+        }
+    }
+    return null
+}
+
+private fun githubGet(url: String): String {
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 12000
-        readTimeout = 12000
+        readTimeout = 15000
         setRequestProperty("Accept", "application/vnd.github+json")
         setRequestProperty("User-Agent", "EinthusanTV-Android")
     }
     try {
-        if (connection.responseCode !in 200..299) return null
-        val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        var newestUpdate: AppUpdate? = null
-        for (i in 0 until releases.length()) {
-            val release = releases.getJSONObject(i)
-            if (release.optBoolean("draft", false)) continue
-            val tag = release.optString("tag_name")
-            val versionCode = Regex("preview-(\\d+)").find(tag)?.groupValues?.get(1)?.toLongOrNull() ?: continue
-            if (versionCode <= installedVersion) continue
-            if (newestUpdate != null && versionCode <= newestUpdate.versionCode) continue
-            val assets = release.optJSONArray("assets") ?: continue
-            for (assetIndex in 0 until assets.length()) {
-                val asset = assets.getJSONObject(assetIndex)
-                // Keep compatibility with releases made before the universal APK rename.
-                val assetName = asset.optString("name")
-                if (assetName == "EinthusanTV.apk" || assetName == "EinthusanTV-preview.apk") {
-                    val apkUrl = asset.optString("browser_download_url")
-                    if (apkUrl.startsWith("https://github.com/")) {
-                        newestUpdate = AppUpdate(versionCode, "0.1.$versionCode", apkUrl)
-                    }
-                    break
-                }
-            }
+        val responseCode = connection.responseCode
+        if (responseCode !in 200..299) {
+            error("GitHub returned HTTP $responseCode")
         }
-        return newestUpdate
+        return connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
     }
