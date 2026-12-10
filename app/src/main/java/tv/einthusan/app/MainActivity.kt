@@ -2641,19 +2641,21 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
     }
 }
 
-private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean): List<String> {
-    val catalogue = qualityLabel.orEmpty().uppercase().split(",", " ", "|")
-        .map { it.trim() }.filter { it.isNotBlank() }
-    val qualities = linkedSetOf<String>()
-    val has4KMarker = "4K_ICON" in catalogue || "4K" in catalogue || fourKAvailable
-    if (has4KMarker) qualities += "4K_ICON"
-    // The listing can contain both a 4K badge and its UHD stream marker.
-    // They refer to one tier for display; don't stack two badges for one stream.
-    else if ("UHD" in catalogue || uhdAvailable) qualities += "UHD"
-    if ("HD" in catalogue) qualities += "HD"
-    if ("SD" in catalogue) qualities += "SD"
-    return qualities.toList()
+private fun websiteQualityLabels(qualityLabel: String?): List<String> {
+    val available = qualityLabel.orEmpty().uppercase().split(",", " ", "|")
+        .map { it.trim() }.filter { it.isNotBlank() }.toSet()
+    // These are independent website-provided stream tiers. Do not infer,
+    // promote, collapse, or suppress one tier based on another.
+    return buildList {
+        if ("4K_ICON" in available || "4K" in available) add("4K_ICON")
+        if ("UHD" in available) add("UHD")
+        if ("HD" in available) add("HD")
+        if ("SD" in available) add("SD")
+    }
 }
+
+private fun qualityBadgesForMovie(qualityLabel: String?, uhdAvailable: Boolean, fourKAvailable: Boolean): List<String> =
+    websiteQualityLabels(qualityLabel)
 
 @Composable
 private fun PosterArtwork(
@@ -3047,17 +3049,9 @@ private fun MovieDetails(
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val detailQualities = buildList {
-                            when {
-                                // Keep the detail panel aligned with the listing badge.
-                                // A site's explicit 4K marker is retained as 4K; the
-                                // resolver's confirmed 4K result can also promote it.
-                                fourKAvailable == true || hasQuality(movie, "4K_ICON", "4K") -> add("4K")
-                                uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) -> add("UHD")
-                            }
-                            if (hasQuality(movie, "HD")) add("HD")
-                            if (hasQuality(movie, "SD")) add("SD")
-                        }.distinct().take(4)
+                        val detailQualities = websiteQualityLabels(movie.qualityLabel).map {
+                            if (it == "4K_ICON") "4K" else it
+                        }
                         if (detailQualities.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 detailQualities.forEach { tier ->
@@ -3142,16 +3136,16 @@ private fun MovieDetails(
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     val playOptions = buildList<Pair<String, PlaybackRequest.Quality>> {
-                        // True 4K is offered only when the playback resolver confirms
-                        // a 4K stream. UHD remains a separate quality choice.
-                        when {
-                            fourKAvailable == true || hasQuality(movie, "4K_ICON", "4K") ->
-                                add("4K" to PlaybackRequest.Quality.FOUR_K)
-                            uhdAvailable == true || (uhdAvailable == null && hasQuality(movie, "UHD")) ->
-                                add("UHD" to PlaybackRequest.Quality.UHD)
+                        // Playback choices mirror the exact quality tiers supplied by
+                        // Einthusan's movie metadata; resolver probes never add tiers.
+                        websiteQualityLabels(movie.qualityLabel).forEach { tier ->
+                            when (tier) {
+                                "4K_ICON", "4K" -> add("4K" to PlaybackRequest.Quality.FOUR_K)
+                                "UHD" -> add("UHD" to PlaybackRequest.Quality.UHD)
+                                "HD" -> add("HD" to PlaybackRequest.Quality.HD)
+                                "SD" -> add("SD" to PlaybackRequest.Quality.SD)
+                            }
                         }
-                        if (hasQuality(movie, "HD")) add("HD" to PlaybackRequest.Quality.HD)
-                        if (hasQuality(movie, "SD")) add("SD" to PlaybackRequest.Quality.SD)
                     }.distinctBy { it.second }
                     val optionsToShow = playOptions.ifEmpty {
                         listOf(
