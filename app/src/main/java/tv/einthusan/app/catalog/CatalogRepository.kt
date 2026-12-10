@@ -94,17 +94,24 @@ class EinthusanCatalogRepository(
             val partialMoviesByLanguage = selectedLanguages.associateWith { language ->
                 cachedSearchPages[language]?.movies.orEmpty()
             }.toMutableMap()
+            val partialPageCounts = selectedLanguages.associateWith { language ->
+                cachedSearchPages[language]?.let { cached ->
+                    if (selectedLanguages.size > 1) ((cached.expectedCount ?: (cached.pageCount * 6)) + 29) / 30
+                    else (cached.pageCount + 4) / 5
+                } ?: 1
+            }.toMutableMap()
             val partialMutex = kotlinx.coroutines.sync.Mutex()
             suspend fun publishLanguagePartial(language: String, snapshot: CatalogSnapshot) {
                 partialMutex.withLock {
                     partialMoviesByLanguage[language] = snapshot.sections.flatMap { it.movies }
+                    snapshot.totalPages?.let { partialPageCounts[language] = it }
                     val combined = selectedLanguages.flatMap { partialMoviesByLanguage[it].orEmpty() }
                         .distinctBy { it.id }
                     // Each language's website request enriches its own bounded 30-title
                     // batches before publishing. Do not run a second, stale global
                     // recovery pass here; it duplicated network work and referenced the
                     // pre-refactor helper that no longer exists.
-                    val combinedSnapshot = filterAndSort(combined, query).toSnapshot()
+                    val combinedSnapshot = filterAndSort(combined, query).toSnapshot(partialPageCounts.values.maxOrNull())
                     withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         onPartialResults(combinedSnapshot)
@@ -116,7 +123,8 @@ class EinthusanCatalogRepository(
                 if (cachedMovies.isNotEmpty()) {
                     // Stale-while-revalidate: show saved pages immediately, then refresh
                     // the active and next app-page windows from Einthusan.
-                    val cachedSnapshot = filterAndSort(cachedMovies, query).toSnapshot()
+                    val cachedTotalPages = partialPageCounts.values.maxOrNull()
+                    val cachedSnapshot = filterAndSort(cachedMovies, query).toSnapshot(cachedTotalPages)
                     withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         onPartialResults(cachedSnapshot)
@@ -149,7 +157,8 @@ class EinthusanCatalogRepository(
             val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
             // Website result batches already carry their watch-page and verified poster
             // enrichment. Home/non-search discovery uses the daily browse index instead.
-            val finalSnapshot = filterAndSort(indexedMovies, query).toSnapshot()
+            val finalTotalPages = partialPageCounts.values.maxOrNull()
+            val finalSnapshot = filterAndSort(indexedMovies, query).toSnapshot(finalTotalPages)
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -360,7 +369,9 @@ class EinthusanCatalogRepository(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
             )
-            val snapshot = filterAndSort(allMovies, query).toSnapshot()
+            val appPageCount = if (pagesPerAppPage > 1) ((pageCount + pagesPerAppPage - 1) / pagesPerAppPage)
+                else ((expectedCount ?: (pageCount * 6)) + 29) / 30
+            val snapshot = filterAndSort(allMovies, query).toSnapshot(appPageCount.coerceAtLeast(1))
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 onPartialResults(snapshot)
@@ -1308,11 +1319,12 @@ class EinthusanCatalogRepository(
         )
     }
 
-    private fun List<Movie>.toSnapshot() = CatalogSnapshot(
+    private fun List<Movie>.toSnapshot(totalPages: Int? = null) = CatalogSnapshot(
         sections = listOf(CatalogSection("all", "All Movies", movies = this)),
         languages = map { it.language }.distinct().sorted(),
         genres = flatMap { it.genres }.distinct().sorted(),
         years = mapNotNull { it.year }.distinct().sortedDescending(),
-        updatedAtEpochMs = System.currentTimeMillis()
+        updatedAtEpochMs = System.currentTimeMillis(),
+        totalPages = totalPages
     )
 }
