@@ -95,32 +95,16 @@ class EinthusanCatalogRepository(
                 cachedSearchPages[language]?.movies.orEmpty()
             }.toMutableMap()
             val partialMutex = kotlinx.coroutines.sync.Mutex()
-            val firstWindowLanguages = mutableSetOf<String>()
-            var globalFirstWindowPrepared = false
-            var globallyPreparedMovies: Map<String, Movie> = emptyMap()
             suspend fun publishLanguagePartial(language: String, snapshot: CatalogSnapshot) {
                 partialMutex.withLock {
-                    firstWindowLanguages.add(language)
                     partialMoviesByLanguage[language] = snapshot.sections.flatMap { it.movies }
                     val combined = selectedLanguages.flatMap { partialMoviesByLanguage[it].orEmpty() }
                         .distinctBy { it.id }
-                    val firstWindowComplete = firstWindowLanguages.size == selectedLanguages.size
-                    val shouldPrepareVisible = firstWindowComplete && !globalFirstWindowPrepared && (alphabet != null || searchTerm.isNotBlank())
-                    if (shouldPrepareVisible) globalFirstWindowPrepared = true
-                    val prepared = if (shouldPrepareVisible) {
-                        recoverVisibleWebsiteMetadata(combined, query).also { recovered ->
-                            globallyPreparedMovies = recovered.associateBy { it.id }
-                            selectedLanguages.forEach { cachedLanguage ->
-                                val key = cacheKey(cachedLanguage)
-                                val cachedEntry = searchCache?.readSearchPages(key) ?: return@forEach
-                                val preparedPages = cachedEntry.pages.mapValues { (_, pageMovies) ->
-                                    pageMovies.map { globallyPreparedMovies[it.id] ?: it }
-                                }
-                                searchCache?.writeSearchPages(key, cachedEntry.copy(pages = preparedPages))
-                            }
-                        }
-                    } else combined
-                    val combinedSnapshot = filterAndSort(prepared, query).toSnapshot()
+                    // Each language's website request enriches its own bounded 30-title
+                    // batches before publishing. Do not run a second, stale global
+                    // recovery pass here; it duplicated network work and referenced the
+                    // pre-refactor helper that no longer exists.
+                    val combinedSnapshot = filterAndSort(combined, query).toSnapshot()
                     withContext(Dispatchers.Main.immediate) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         onPartialResults(combinedSnapshot)
@@ -162,23 +146,10 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            if (globallyPreparedMovies.isNotEmpty()) {
-                selectedLanguages.forEach { cachedLanguage ->
-                    val key = cacheKey(cachedLanguage)
-                    val cachedEntry = searchCache?.readSearchPages(key) ?: return@forEach
-                    val preparedPages = cachedEntry.pages.mapValues { (_, pageMovies) ->
-                        pageMovies.map { globallyPreparedMovies[it.id] ?: it }
-                    }
-                    searchCache?.writeSearchPages(key, cachedEntry.copy(pages = preparedPages))
-                }
-            }
             val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
-            // Preserve the globally recovered visible-page artwork when emitting the
-            // final merged result; do not overwrite it with the pre-recovery page rows.
-            val recoveredMovies = if (isWebsiteQuery && globalFirstWindowPrepared) {
-                indexedMovies.map { globallyPreparedMovies[it.id] ?: it }
-            } else recoverVisibleWebsiteMetadata(indexedMovies, query)
-            val finalSnapshot = filterAndSort(recoveredMovies, query).toSnapshot()
+            // Website result batches already carry their watch-page and verified poster
+            // enrichment. Home/non-search discovery uses the daily browse index instead.
+            val finalSnapshot = filterAndSort(indexedMovies, query).toSnapshot()
             if (isWebsiteQuery) {
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
