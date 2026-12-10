@@ -2090,7 +2090,7 @@ private fun FeaturedHero(
                         )
                     }
                     if (movie.hasSubtitles) {
-                        SubtitleBadge(Modifier.width(75.dp).height(15.dp))
+                        SubtitleBadge(Modifier.width(75.dp))
                     }
                 }
             }
@@ -2614,7 +2614,7 @@ private fun SearchMovieTile(
                         )
                     }
                     if (movie.hasSubtitles) {
-                        SubtitleBadge(Modifier.width(70.dp).height(14.dp))
+                        SubtitleBadge(Modifier.width(70.dp))
                     }
                 }
             }
@@ -2917,7 +2917,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                     )
                 }
                 if (movie.hasSubtitles) {
-                    SubtitleBadge(Modifier.width(34.dp).height(12.dp))
+                    SubtitleBadge(Modifier.width(34.dp))
                 }
             }
         }
@@ -3499,7 +3499,7 @@ private fun MovieDetails(
                                     )
                                 }
                                 if (movie.hasSubtitles) {
-                                    SubtitleBadge(Modifier.width(75.dp).height(15.dp))
+                                    SubtitleBadge(Modifier.width(75.dp))
                                 }
                             }
                         }
@@ -3609,8 +3609,10 @@ private fun SubtitleBadge(modifier: Modifier = Modifier) {
     Image(
         bitmap = bitmap,
         contentDescription = "CC subtitles",
-        modifier = modifier,
-        contentScale = ContentScale.FillBounds,
+        // Keep the source artwork's intrinsic aspect ratio (554:108).
+        // Callers choose the display width; height is derived, never stretched.
+        modifier = modifier.aspectRatio(bitmap.width.toFloat() / bitmap.height.toFloat()),
+        contentScale = ContentScale.Fit,
         filterQuality = FilterQuality.High
     )
 }
