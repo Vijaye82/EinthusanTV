@@ -1053,8 +1053,18 @@ private fun EinthusanTvApp() {
             delay(120)
             homeContentScrollState.scrollTo(0)
         } else if (selectedMovie == null && !playerOpen && detailReturnScrollPosition > 0) {
-            delay(100)
-            homeContentScrollState.scrollTo(detailReturnScrollPosition)
+            // The details screen removes verticalScroll from this container. Wait for
+            // Search to be reattached and measured before restoring; scrolling earlier
+            // can be clamped to zero and strand the viewer at the top of the results.
+            delay(80)
+            var layoutFrames = 0
+            while (homeContentScrollState.maxValue == 0 && layoutFrames < 30) {
+                withFrameNanos { }
+                layoutFrames++
+            }
+            val restorePosition = detailReturnScrollPosition.coerceIn(0, homeContentScrollState.maxValue)
+            homeContentScrollState.scrollTo(restorePosition)
+            withFrameNanos { }
             detailReturnScrollPosition = 0
         }
     }
