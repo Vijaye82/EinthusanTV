@@ -842,7 +842,7 @@ private fun EinthusanTvApp() {
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
-                        resultPage = if (alphabetical) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && searchSelectedOption == "Year")) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -2234,6 +2234,7 @@ private fun SearchPage(
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
+    var yearBrowseMode by remember { mutableStateOf("Decade") }
     val yearDecade = when {
         year.endsWith("s") -> year
         year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
@@ -2277,9 +2278,7 @@ private fun SearchPage(
         }
     }
     val alphabetPageSize = 30
-    val alphabetPageCount = if (selectedOption == "Year") {
-        ((displayedMovies.size + alphabetPageSize - 1) / alphabetPageSize).coerceAtLeast(1)
-    } else totalPages.coerceAtLeast(1)
+    val alphabetPageCount = totalPages.coerceAtLeast(1)
     val visibleMovies = if (selectedOption == "Alphabet" || selectedOption == "Year") {
         displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize)
     } else displayedMovies
@@ -2415,6 +2414,13 @@ private fun SearchPage(
                             color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp
                         )
                     }
+                    if (selectedOption == "Year") {
+                        Spacer(Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ChoiceChip("Decade", yearBrowseMode == "Decade", { yearBrowseMode = "Decade" }, yearDecadeFocusRequester)
+                            ChoiceChip("Years", yearBrowseMode == "Years", { yearBrowseMode = "Years" }, yearFocus)
+                        }
+                    }
                     if (selectedOption == "Alphabet") {
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                             (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { letter ->
@@ -2443,37 +2449,19 @@ private fun SearchPage(
                     }
                 }
                 if (selectedOption == "Year") {
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("DECADE", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        YearFilterRow(
-                            options = listOf("All years") + yearDecades,
-                            selected = if (year == "All") "All years" else yearDecade,
-                            firstChipFocusRequester = yearDecadeFocusRequester,
-                            downEntryFocus = yearFocus,
-                            onSelect = { selection ->
-                                onAlphabetPage(0)
-                                onQuery("")
-                                onAlphabetical(false)
-                                onYear(if (selection == "All years") "All" else selection)
-                            }
-                        )
-                        Text("YEAR", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        YearFilterRow(
-                            options = yearsInDecade,
-                            selected = year.takeIf { it.toIntOrNull() != null } ?: "",
-                            upEntryFocus = yearDecadeFocusRequester,
-                            firstChipFocusRequester = yearFocus,
-                            onSelect = { selectedYear ->
-                                onAlphabetPage(0)
-                                onQuery("")
-                                onAlphabetical(false)
-                                onYear(selectedYear)
-                            }
-                        )
-                    }
+                    YearFilterRow(
+                        options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
+                        selected = if (yearBrowseMode == "Decade") {
+                            if (year == "All") "All years" else yearDecade
+                        } else year.takeIf { it.toIntOrNull() != null } ?: "",
+                        firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearFocus,
+                        onSelect = { selection ->
+                            onAlphabetPage(0)
+                            onQuery("")
+                            onAlphabetical(false)
+                            onYear(if (selection == "All years") "All" else selection)
+                        }
+                    )
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
