@@ -967,13 +967,23 @@ class EinthusanCatalogRepository(
             candidate.language.equals(language, ignoreCase = true) &&
                 candidate.year == year &&
                 normalize(candidate.title) == wantedTitle
-        first.movies.firstOrNull(::exactIdentityMatch)?.let { return@withContext it }
-        for (page in 2..first.pageCount.coerceAtMost(50)) {
-            val match = fetchWebsitePage(base, query, page, language).movies.firstOrNull(::exactIdentityMatch)
-            if (match != null) return@withContext match
+        val matched = first.movies.firstOrNull(::exactIdentityMatch) ?: run {
+            var found: Movie? = null
+            for (page in 2..first.pageCount.coerceAtMost(50)) {
+                found = fetchWebsitePage(base, query, page, language).movies.firstOrNull(::exactIdentityMatch)
+                if (found != null) break
+            }
+            found
         }
-        Log.w("EinthusanCatalog", "WEBSITE_MARKERS identity not found title=$title year=$year language=$language catalogueId=${movie.einthusanId}")
-        null
+        if (matched == null) {
+            Log.w("EinthusanCatalog", "WEBSITE_MARKERS identity not found title=$title year=$year language=$language catalogueId=${movie.einthusanId}")
+            return@withContext null
+        }
+        // Details lookups and Home enrichment share the same identity-keyed marker cache.
+        markerIdentityKey(matched)?.let { identity ->
+            searchCache?.upsertMovie(HOME_SEARCH_MARKER_CACHE_KEY, identity, matched)
+        }
+        matched
     }
 
     /** Recover missing release year and poster metadata from the title's own Einthusan watch page. */
