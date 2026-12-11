@@ -447,6 +447,7 @@ private fun EinthusanTvApp() {
     var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryLoading by remember { mutableStateOf(false) }
+    var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
     var einthusanBrowseData by remember(language) { mutableStateOf<EinthusanBrowseData?>(null) }
     var browseOptionsLoading by remember { mutableStateOf(false) }
     var websiteBrowseQuery by remember { mutableStateOf<String?>(null) }
@@ -456,7 +457,6 @@ private fun EinthusanTvApp() {
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
     var catalogStatus by remember { mutableStateOf(if (catalogueMovies.isNotEmpty()) "Showing saved catalogue while refreshing…" else "Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
-    var language by remember { mutableStateOf(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString("catalogue_language", "All") ?: "All") }
     // Restore the verified feature for the current language and 24-hour rotation slot.
     // A cached landscape still is shown immediately while the next catalogue loads.
     var featuredMovieSelection by remember(language) {
@@ -2734,7 +2734,6 @@ private fun SearchMovieTile(
 }
 
 @Composable
-@Composable
 private fun EinthusanCastShelf(
     people: List<EinthusanBrowsePerson>,
     loading: Boolean,
@@ -2783,6 +2782,7 @@ private fun EinthusanCastShelf(
     }
 }
 
+@Composable
 private fun DiscoveryPeopleShelf(
     title: String,
     people: List<DiscoveryPerson>,
