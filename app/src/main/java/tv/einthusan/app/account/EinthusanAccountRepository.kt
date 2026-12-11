@@ -635,7 +635,44 @@ class EinthusanAccountRepository(
                                   var qualityButton = document.querySelector('#quality_true4k');
                                   if (!qualityButton) {
                                     if (window.__etvTrue4kPollCount >= 10) {
-                                      return JSON.stringify({error:'QUALITY_UNAVAILABLE'});
+                                      var download = document.querySelector('#download-content');
+                                      var downloadHref = download ? (download.href || download.getAttribute('href') || '') : '';
+                                      var controls = Array.from(document.querySelectorAll('button,a,[role="button"],[id],[class]'))
+                                        .filter(function(el) {
+                                          var label = [el.id, el.className, el.getAttribute('aria-label'), el.getAttribute('title'), el.innerText]
+                                            .join(' ');
+                                          return /4k|true.?4k|quality/i.test(label);
+                                        })
+                                        .slice(0, 12)
+                                        .map(function(el) {
+                                          return {
+                                            tag: el.tagName,
+                                            id: el.id || '',
+                                            className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
+                                            text: (el.innerText || '').trim().slice(0, 100),
+                                            ariaLabel: el.getAttribute('aria-label') || '',
+                                            title: el.getAttribute('title') || ''
+                                          };
+                                        });
+                                      return JSON.stringify({
+                                        error:'QUALITY_UNAVAILABLE',
+                                        diagnostics:{
+                                          pageReady: document.readyState,
+                                          urlPath: location.pathname,
+                                          qualitySelector:'#quality_true4k',
+                                          qualityControls:controls,
+                                          downloadElement: download ? {
+                                            tag: download.tagName,
+                                            id: download.id || '',
+                                            className: (typeof download.className === 'string' ? download.className : '').slice(0, 160),
+                                            text: (download.innerText || '').trim().slice(0, 100),
+                                            hrefPresent: !!downloadHref,
+                                            hrefAttributePresent: download.hasAttribute('href'),
+                                            dataHrefPresent: download.hasAttribute('data-href'),
+                                            dataUrlPresent: download.hasAttribute('data-url')
+                                          } : null
+                                        }
+                                      });
                                     }
                                     return JSON.stringify({waiting:true, stage:'waiting_for_selector'});
                                   }
@@ -671,6 +708,9 @@ class EinthusanAccountRepository(
                             when (payload?.optString("error")) {
                                 "PREMIUM" -> finish(BrowserExtraction(error = "PREMIUM"))
                                 "BUSY" -> finish(BrowserExtraction(error = "BUSY"))
+                                "QUALITY_UNAVAILABLE" -> finish(
+                                    BrowserExtraction(error = "4K selector was not found. Diagnostics: ${payload.optJSONObject("diagnostics") ?: payload}")
+                                )
                                 else -> {
                                     val href = payload?.optString("href")?.takeIf { it.isNotBlank() && it != "null" }
                                     if (href != null) finish(BrowserExtraction(url = href))
@@ -687,11 +727,39 @@ class EinthusanAccountRepository(
                             (function() {
                               var button = document.querySelector('#download-content');
                               var href = button ? (button.href || button.getAttribute('href') || button.getAttribute('data-href') || button.getAttribute('data-url') || '') : '';
+                              var controls = Array.from(document.querySelectorAll('button,a,[role="button"],[id],[class]'))
+                                .filter(function(el) {
+                                  var label = [el.id, el.className, el.getAttribute('aria-label'), el.getAttribute('title'), el.innerText].join(' ');
+                                  return /4k|true.?4k|quality/i.test(label);
+                                })
+                                .slice(0, 12)
+                                .map(function(el) {
+                                  return {
+                                    tag: el.tagName,
+                                    id: el.id || '',
+                                    className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
+                                    text: (el.innerText || '').trim().slice(0, 100),
+                                    ariaLabel: el.getAttribute('aria-label') || '',
+                                    title: el.getAttribute('title') || ''
+                                  };
+                                });
                               return JSON.stringify({
                                 selectorFound: !!document.querySelector('#quality_true4k'),
                                 selectorClicked: !!window.__etvTrue4kRequested,
+                                pageReady: document.readyState,
+                                urlPath: location.pathname,
+                                qualityControls: controls,
                                 downloadElementFound: !!button,
-                                hrefPresent: !!href
+                                downloadElement: button ? {
+                                  tag: button.tagName,
+                                  id: button.id || '',
+                                  className: (typeof button.className === 'string' ? button.className : '').slice(0, 160),
+                                  text: (button.innerText || '').trim().slice(0, 100),
+                                  hrefPresent: !!href,
+                                  hrefAttributePresent: button.hasAttribute('href'),
+                                  dataHrefPresent: button.hasAttribute('data-href'),
+                                  dataUrlPresent: button.hasAttribute('data-url')
+                                } : null
                               });
                             })();
                         """.trimIndent()
@@ -705,10 +773,7 @@ class EinthusanAccountRepository(
                                 text?.let(::JSONObject)
                             }.getOrNull()
                             finish(BrowserExtraction(error =
-                                "4K link extraction timed out (selectorFound=${details?.optBoolean("selectorFound")}, " +
-                                    "selectorClicked=${details?.optBoolean("selectorClicked")}, " +
-                                    "downloadElementFound=${details?.optBoolean("downloadElementFound")}, " +
-                                    "hrefPresent=${details?.optBoolean("hrefPresent")})."
+                                "4K link extraction timed out. Diagnostics: ${details ?: "unavailable"}"
                             ))
                         }
                     }
