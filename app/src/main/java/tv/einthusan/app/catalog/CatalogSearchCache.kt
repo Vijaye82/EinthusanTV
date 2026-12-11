@@ -107,6 +107,17 @@ class CatalogSearchCache(context: Context) {
         if (file.isFile) file.readText(Charsets.UTF_8) else null
     }.getOrNull()
 
+    /** Merge one marker record into a cache snapshot without discarding other movie identities. */
+    @Synchronized
+    fun upsertMovie(key: String, identity: String, movie: Movie) {
+        val merged = read(key, Long.MAX_VALUE).orEmpty()
+            .filterNot { existing ->
+                val title = existing.title.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+                "${existing.language.lowercase()}|${existing.year ?: return@filterNot false}|$title" == identity
+            } + movie
+        write(key, merged)
+    }
+
     fun write(key: String, movies: List<Movie>) {
         if (movies.isEmpty()) return
         runCatching {
