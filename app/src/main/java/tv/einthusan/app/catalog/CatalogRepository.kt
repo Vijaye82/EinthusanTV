@@ -398,11 +398,24 @@ class EinthusanCatalogRepository(
                 val href = anchor.attr("href")
                 if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
             }
+            // The browse page's year links are not consistently nested under the
+            // historical _year_* tab siblings. Read the actual Einthusan result URLs
+            // instead, so newly added years and decades are not silently omitted.
+            val decadeLinks = document.select("a[href*=\"find=Decade\"][href*=\"decade=\"]")
+            val yearLinks = document.select("a[href*=\"find=Year\"][href*=\"year=\"]")
             val fresh = EinthusanBrowseData(
                 actors = people("#_cast_top_actor + .innertab a[href]"),
                 actresses = people("#_cast_top_actress + .innertab a[href]"),
-                decades = links("#_year_decade + .innertab a[href]"),
-                years = links("#_year_years + .innertab a[href]")
+                decades = decadeLinks.mapNotNull { anchor ->
+                    val href = anchor.attr("href")
+                    val label = anchor.text().trim()
+                    if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+                },
+                years = yearLinks.mapNotNull { anchor ->
+                    val href = anchor.attr("href")
+                    val label = anchor.text().trim()
+                    if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+                }
             )
             if (fresh.actors.isEmpty() || fresh.actresses.isEmpty() || fresh.years.isEmpty()) {
                 throw IllegalStateException("Einthusan browse page did not contain complete Cast and Year sections")
