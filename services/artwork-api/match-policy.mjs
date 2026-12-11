@@ -24,3 +24,16 @@ export function isConfidentMovieMatch(movie, { similarity, year, language }) {
 
   return true;
 }
+
+// Prefer the requested film's original language before poster availability.
+// This matters for multilingual releases: a dubbed listing with a poster must
+// not outrank the original-language film simply because its artwork is populated.
+export function compareMovieCandidates(a, b, expectedLanguage) {
+  const matchesLanguage = (candidate) =>
+    Boolean(expectedLanguage && candidate.movie?.original_language === expectedLanguage);
+  return (
+    Number(matchesLanguage(b)) - Number(matchesLanguage(a)) ||
+    Number(Boolean(b.movie?.poster_path)) - Number(Boolean(a.movie?.poster_path)) ||
+    (b.similarity - a.similarity)
+  );
+}
