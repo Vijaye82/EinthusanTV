@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { isConfidentMovieMatch } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
@@ -171,6 +171,7 @@ async function searchMovie(item) {
   if (language !== "en-US") results = results.concat(await search("en-US"));
 
   const wantedYear = year ? Number(year) : null;
+  const expectedOriginalLanguage = VIDEO_LANGUAGE_CODES[String(item.language ?? "").toLowerCase()] || null;
   const ranked = results
     .filter((movie) => movie && (movie.poster_path || movie.backdrop_path))
     .map((movie) => {
@@ -185,23 +186,20 @@ async function searchMovie(item) {
       });
       return { movie, similarity, accepted };
     })
-    // Reject uncertain results before ranking. A wrong-language or wrong-year
-    // title collision must never win merely because it has a poster.
+    // Reject uncertain results before ranking. Among confident multilingual
+    // matches, prefer the requested original language before image availability.
     .filter((candidate) => candidate.accepted)
-    .sort((a, b) =>
-      (Number(Boolean(b.movie.poster_path)) - Number(Boolean(a.movie.poster_path))) ||
-      (b.similarity - a.similarity)
-    );
+    .sort((a, b) => compareMovieCandidates(a, b, expectedOriginalLanguage));
 
   const best = ranked[0];
   const match = best?.movie;
   console.info("TMDB artwork search", JSON.stringify({
     title, year: year ?? null, requestedLocale: language, searches: searchDiagnostics,
     imageCandidates: ranked.length,
-    topCandidates: ranked.slice(0, 3).map(({ movie, score, similarity }) => ({
+    topCandidates: ranked.slice(0, 3).map(({ movie, similarity }) => ({
       title: movie.title, originalTitle: movie.original_title,
       releaseDate: movie.release_date, originalLanguage: movie.original_language, titleSimilarity: Number(similarity.toFixed(3)),
-      hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path),
+      hasPoster: Boolean(movie.poster_path), hasBackdrop: Boolean(movie.backdrop_path), originalLanguageMatch: movie.original_language === expectedOriginalLanguage,
     })),
     matched: Boolean(match),
   }));
