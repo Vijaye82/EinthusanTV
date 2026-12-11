@@ -238,7 +238,11 @@ class EinthusanCatalogRepository(
         val markerRecords = results.mapNotNull { (original, matched) ->
             matched?.let { markerIdentityKey(original)?.let { key -> key to it } }
         }.toMap()
-        if (markerRecords.isNotEmpty()) searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, markerRecords.values.toList())
+        if (markerRecords.isNotEmpty()) {
+            // Keep successful detail/search lookups for identities outside the current Home feed.
+            val mergedRecords = cachedByIdentity + markerRecords
+            searchCache?.write(HOME_SEARCH_MARKER_CACHE_KEY, mergedRecords.values.toList())
+        }
         val report = buildString {
             appendLine("EinthusanTV Home marker diagnostics")
             appendLine("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
