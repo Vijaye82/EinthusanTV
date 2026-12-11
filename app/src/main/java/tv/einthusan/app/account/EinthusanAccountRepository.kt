@@ -643,7 +643,7 @@ class EinthusanAccountRepository(
                                             protocol: parsed.protocol,
                                             host: parsed.host,
                                             path: parsed.pathname.slice(0, 180),
-                                            extension: (parsed.pathname.match(/\\.([a-z0-9]{2,5})$/i) || [])[1] || '',
+                                            extension: (parsed.pathname.lastIndexOf('.') > parsed.pathname.lastIndexOf('/') ? parsed.pathname.slice(parsed.pathname.lastIndexOf('.') + 1, parsed.pathname.lastIndexOf('.') + 6) : ''),
                                             queryKeys: Array.from(parsed.searchParams.keys()).slice(0, 12)
                                           };
                                         } catch (e) { return {parseable:false}; }
@@ -707,7 +707,7 @@ class EinthusanAccountRepository(
                                     protocol: parsed.protocol,
                                     host: parsed.host,
                                     path: parsed.pathname.slice(0, 180),
-                                    extension: (parsed.pathname.match(/\\.([a-z0-9]{2,5})$/i) || [])[1] || '',
+                                    extension: (parsed.pathname.lastIndexOf('.') > parsed.pathname.lastIndexOf('/') ? parsed.pathname.slice(parsed.pathname.lastIndexOf('.') + 1, parsed.pathname.lastIndexOf('.') + 6) : ''),
                                     queryKeys: Array.from(parsed.searchParams.keys()).slice(0, 12)
                                   };
                                 } catch (e) { return {parseable:false}; }
