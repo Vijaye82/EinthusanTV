@@ -337,7 +337,7 @@ class EinthusanCatalogRepository(
      * and Year/Decade links. A short disk cache provides last-known-good fallback.
      */
     override suspend fun loadBrowseOptions(language: String): EinthusanBrowseData = withContext(Dispatchers.IO) {
-        val key = "einthusan-browse-v1|" + language.lowercase()
+        val key = "einthusan-browse-v2|" + language.lowercase()
         fun decode(raw: String): EinthusanBrowseData? = runCatching {
             val root = JSONObject(raw)
             fun people(name: String): List<EinthusanBrowsePerson> {
