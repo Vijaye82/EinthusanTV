@@ -630,17 +630,36 @@ class EinthusanAccountRepository(
                               if (/Go Premium/i.test(body)) return JSON.stringify({error:'PREMIUM'});
                               if (/SERVERS ARE ALMOST AT CAPACITY/i.test(body)) return JSON.stringify({error:'BUSY'});
                               if ('${quality.name}' === 'FOUR_K') {
+                                window.__etvTrue4kPollCount = (window.__etvTrue4kPollCount || 0) + 1;
                                 if (!window.__etvTrue4kRequested) {
                                   var qualityButton = document.querySelector('#quality_true4k');
-                                  if (!qualityButton) return JSON.stringify({error:'QUALITY_UNAVAILABLE'});
+                                  if (!qualityButton) {
+                                    if (window.__etvTrue4kPollCount >= 10) {
+                                      return JSON.stringify({error:'QUALITY_UNAVAILABLE'});
+                                    }
+                                    return JSON.stringify({waiting:true, stage:'waiting_for_selector'});
+                                  }
                                   qualityButton.click();
                                   window.__etvTrue4kRequested = true;
-                                  return JSON.stringify({waiting:true});
+                                  return JSON.stringify({waiting:true, stage:'selector_clicked'});
                                 }
                               }
                               var button = document.querySelector('#download-content');
-                              var href = button ? (button.href || button.getAttribute('href') || '') : '';
-                              return JSON.stringify({href: href});
+                              var href = button ? (
+                                button.href ||
+                                button.getAttribute('href') ||
+                                button.getAttribute('data-href') ||
+                                button.getAttribute('data-url') ||
+                                ''
+                              ) : '';
+                              return JSON.stringify({
+                                href: href,
+                                stage: 'checking_download_link',
+                                selectorFound: !!document.querySelector('#quality_true4k'),
+                                selectorClicked: !!window.__etvTrue4kRequested,
+                                downloadElementFound: !!button,
+                                hrefPresent: !!href
+                              });
                             })();
                         """.trimIndent()
                         webView.evaluateJavascript(script) { raw ->
@@ -663,7 +682,36 @@ class EinthusanAccountRepository(
                 }
 
                 timeout = Runnable {
-                    finish(BrowserExtraction(error = "Einthusan's page did not expose a download link after running its player scripts."))
+                    val diagnosticScript = if (quality == PlaybackRequest.Quality.FOUR_K) {
+                        """
+                            (function() {
+                              var button = document.querySelector('#download-content');
+                              var href = button ? (button.href || button.getAttribute('href') || button.getAttribute('data-href') || button.getAttribute('data-url') || '') : '';
+                              return JSON.stringify({
+                                selectorFound: !!document.querySelector('#quality_true4k'),
+                                selectorClicked: !!window.__etvTrue4kRequested,
+                                downloadElementFound: !!button,
+                                hrefPresent: !!href
+                              });
+                            })();
+                        """.trimIndent()
+                    } else null
+                    if (diagnosticScript == null) {
+                        finish(BrowserExtraction(error = "Einthusan's page did not expose a download link after running its player scripts."))
+                    } else {
+                        webView.evaluateJavascript(diagnosticScript) { raw ->
+                            val details = runCatching {
+                                val text = org.json.JSONTokener(raw ?: "null").nextValue() as? String
+                                text?.let(::JSONObject)
+                            }.getOrNull()
+                            finish(BrowserExtraction(error =
+                                "4K link extraction timed out (selectorFound=${details?.optBoolean("selectorFound")}, " +
+                                    "selectorClicked=${details?.optBoolean("selectorClicked")}, " +
+                                    "downloadElementFound=${details?.optBoolean("downloadElementFound")}, " +
+                                    "hrefPresent=${details?.optBoolean("hrefPresent")})."
+                            ))
+                        }
+                    }
                 }
 
                 webView.settings.javaScriptEnabled = true
@@ -780,7 +828,7 @@ class EinthusanAccountRepository(
                 when (browserResult.error) {
                     "PREMIUM" -> return@withContext PlaybackResult.Unavailable("This title or quality requires an eligible Einthusan Premium account.")
                     "BUSY" -> return@withContext PlaybackResult.Unavailable("Einthusan servers are busy. Please try again shortly.")
-                    "QUALITY_UNAVAILABLE" -> return@withContext PlaybackResult.Unavailable("Einthusan does not offer the selected true 4K stream for this title.")
+                    "QUALITY_UNAVAILABLE" -> return@withContext PlaybackResult.Unavailable("Einthusan does not expose the true 4K selector on this title's watch page.")
                 }
                 browserResult.url?.let { rawUrl ->
                     val mediaUrl = if (rawUrl.startsWith("/")) "$baseUrl$rawUrl" else rawUrl
@@ -804,6 +852,15 @@ class EinthusanAccountRepository(
                             )
                         )))
                     }
+                }
+
+                // True 4K is a separate selector/direct-link flow; the legacy AJAX/HLS
+                // handshake does not resolve it. Preserve the WebView failure details instead
+                // of replacing them with a generic "no direct link" message.
+                if (quality == PlaybackRequest.Quality.FOUR_K) {
+                    return@withContext PlaybackResult.Unavailable(
+                        browserResult.error ?: "Einthusan did not expose a usable direct true 4K stream link."
+                    )
                 }
 
                 // Fallback to the legacy AJAX/HLS resolver if the page does not expose a direct link.
