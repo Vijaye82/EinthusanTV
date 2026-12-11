@@ -28,7 +28,7 @@ import java.net.URLEncoder
  * requested by this catalogue client.
  */
 private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
-private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 30L * 60L * 1000L
 private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v3"
 
 class EinthusanCatalogRepository(
