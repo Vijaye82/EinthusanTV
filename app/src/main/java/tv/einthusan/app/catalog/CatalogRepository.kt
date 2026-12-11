@@ -365,6 +365,8 @@ class EinthusanCatalogRepository(
         }.getOrNull()
         val cachedRaw = searchCache?.readText(key)
         val cached = cachedRaw?.let(::decode)
+        if (cached != null) return@withContext cached
+        val lastKnownGood = searchCache?.readTextLastKnown(key)?.let(::decode)
         try {
             val browseUrl = "https://einthusan.tv/movie/browse/?lang=" + URLEncoder.encode(language.lowercase(), "UTF-8")
             val connection = (URL(browseUrl).openConnection() as HttpURLConnection).apply {
@@ -419,7 +421,7 @@ class EinthusanCatalogRepository(
             fresh
         } catch (error: Exception) {
             Log.w("EinthusanCatalog", "BROWSE_OPTIONS refresh failed language=$language: ${error.message}")
-            cached ?: throw error
+            lastKnownGood ?: throw error
         }
     }
 
