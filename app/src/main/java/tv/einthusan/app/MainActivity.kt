@@ -2669,7 +2669,9 @@ private fun SearchMovieTile(
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.CenterStart) {
+        // Keep the rating row when a rating exists, but avoid reserving a full
+        // empty row beneath the Dubbed/CC badges on unrated alphabet results.
+        Box(Modifier.fillMaxWidth().height(if (movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
             movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
         }
     }
