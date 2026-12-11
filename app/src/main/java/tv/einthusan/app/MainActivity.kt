@@ -1368,6 +1368,23 @@ private fun EinthusanTvApp() {
                                 )
                                 artworkRepository.lookupWebsiteSearchMarkersByIdentity(identityMovie)
                             },
+                            onMarkersResolved = { markers ->
+                                fun applyMarkers(item: CatalogMovie): CatalogMovie =
+                                    if (item.id == markers.id ||
+                                        (item.title.equals(markers.title, ignoreCase = true) &&
+                                            item.language.equals(markers.language, ignoreCase = true) &&
+                                            item.year.toIntOrNull() == markers.year)
+                                    ) item.copy(
+                                        einthusanId = markers.einthusanId ?: item.einthusanId,
+                                        year = markers.year?.toString() ?: item.year,
+                                        qualityLabel = markers.qualityLabel,
+                                        isDubbed = markers.isDubbed,
+                                        hasSubtitles = markers.hasSubtitles
+                                    ) else item
+                                catalogueMovies = catalogueMovies.map(::applyMarkers)
+                                remoteSearchMovies = remoteSearchMovies.map(::applyMarkers)
+                                persistHomeCatalogueCache(context, catalogueMovies)
+                            },
                             onLookupYear = { movie ->
                                 val websiteMovie = tv.einthusan.app.catalog.Movie(
                                     id = movie.id,
@@ -3223,6 +3240,7 @@ private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onLookupMarkers: suspend (CatalogMovie) -> tv.einthusan.app.catalog.Movie?,
+    onMarkersResolved: (tv.einthusan.app.catalog.Movie) -> Unit,
     onLookupYear: suspend (CatalogMovie) -> String?,
     onLookupTrailer: suspend (CatalogMovie) -> String?,
     cachedUhdAvailability: Boolean?, onUhdAvailability: (Boolean) -> Unit,
@@ -3287,6 +3305,7 @@ private fun MovieDetails(
         if (identityYear != null) {
             val identityMovie = movie.copy(year = identityYear.toString())
             websiteMarkers = runCatching { onLookupMarkers(identityMovie) }.getOrNull()
+            websiteMarkers?.let(onMarkersResolved)
         }
         websiteMarkersLoaded = true
     }
