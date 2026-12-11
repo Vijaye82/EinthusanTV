@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isConfidentMovieMatch } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates } from "./match-policy.mjs";
 
 const haikuTamil2026 = {
   title: "Haiku",
@@ -53,4 +53,16 @@ test("still allows a strong match when the catalogue has no year", () => {
   assert.equal(isConfidentMovieMatch(haikuTamil2026, {
     similarity: 1, year: null, language: "Tamil",
   }), true);
+});
+
+test("prefers Tamil original-language artwork over a better-populated dubbed match", () => {
+  const tamil = {
+    movie: { original_language: "ta", poster_path: null },
+    similarity: 0.95,
+  };
+  const teluguDub = {
+    movie: { original_language: "te", poster_path: "/wrong-dub-poster.jpg" },
+    similarity: 1,
+  };
+  assert.ok(compareMovieCandidates(tamil, teluguDub, "ta") < 0);
 });
