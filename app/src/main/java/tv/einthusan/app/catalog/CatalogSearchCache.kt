@@ -112,8 +112,9 @@ class CatalogSearchCache(context: Context) {
     fun upsertMovie(key: String, identity: String, movie: Movie) {
         val merged = read(key, Long.MAX_VALUE).orEmpty()
             .filterNot { existing ->
+                val existingYear = existing.year ?: return@filterNot false
                 val title = existing.title.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-                "${existing.language.lowercase()}|${existing.year ?: return@filterNot false}|$title" == identity
+                "${existing.language.lowercase()}|$existingYear|$title" == identity
             } + movie
         write(key, merged)
     }
