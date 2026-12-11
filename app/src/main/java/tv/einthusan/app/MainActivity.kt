@@ -2380,6 +2380,7 @@ private fun SearchPage(
                                     .onFocusChanged { optionFocused = it.isFocused }
                                     .clickable {
                                         onSelectedOption(option)
+                                        onBrowseHref("")
                                         // Each discovery mode starts with its own clean criteria.
                                         // In particular, a previous Year selection must not constrain Alphabet.
                                         onYear("All")
@@ -2733,6 +2734,55 @@ private fun SearchMovieTile(
 }
 
 @Composable
+@Composable
+private fun EinthusanCastShelf(
+    people: List<EinthusanBrowsePerson>,
+    loading: Boolean,
+    onSelect: (EinthusanBrowsePerson) -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Top people on Einthusan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        if (people.isEmpty()) {
+            Text(if (loading) "Loading Einthusan portraits…" else "Cast information is temporarily unavailable.", color = TextMuted, fontSize = 12.sp)
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().height(138.dp).focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+            ) {
+                items(people, key = { it.id }) { person ->
+                    var focused by remember(person.id) { mutableStateOf(false) }
+                    Column(
+                        Modifier.width(92.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                            .clickable { onSelect(person) }.focusable(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AsyncImage(
+                            model = person.imageUrl,
+                            contentDescription = person.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(width = 78.dp, height = 92.dp)
+                                .graphicsLayer { scaleX = if (focused) 1.08f else 1f; scaleY = if (focused) 1.08f else 1f }
+                                .clip(RoundedCornerShape(7.dp))
+                                .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(7.dp))
+                        )
+                        Text(
+                            person.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun DiscoveryPeopleShelf(
     title: String,
     people: List<DiscoveryPerson>,
