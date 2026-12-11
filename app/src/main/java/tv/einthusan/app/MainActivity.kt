@@ -3502,9 +3502,10 @@ private fun MovieDetails(
                 contentScale = ContentScale.Fit
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
-                val effectiveQualityLabel = if (websiteMarkersLoaded) websiteMarkers?.qualityLabel else movie.qualityLabel
-                val effectiveDubbed = if (websiteMarkersLoaded) websiteMarkers?.isDubbed == true else movie.isDubbed
-                val effectiveSubtitles = if (websiteMarkersLoaded) websiteMarkers?.hasSubtitles == true else movie.hasSubtitles
+                // A failed/empty detail lookup must not erase markers already carried by the catalogue card.
+                val effectiveQualityLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
+                val effectiveDubbed = websiteMarkers?.isDubbed ?: movie.isDubbed
+                val effectiveSubtitles = websiteMarkers?.hasSubtitles ?: movie.hasSubtitles
                 val catalogueQualities = websiteQualityLabels(effectiveQualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
