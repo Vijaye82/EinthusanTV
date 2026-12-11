@@ -1333,7 +1333,14 @@ private fun EinthusanTvApp() {
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
                             .onGloballyPositioned { homeContentLaidOut = true }
-                            .then(if (selectedMovie == null && page != "SETTINGS") Modifier.verticalScroll(homeContentScrollState) else Modifier),
+                            .then(
+                                if (
+                                    selectedMovie == null &&
+                                    page != "SETTINGS" &&
+                                    page != "HOME DIAGNOSTICS" &&
+                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Alphabet" && searchSelectedOption != "Year")
+                                ) Modifier.verticalScroll(homeContentScrollState) else Modifier
+                            ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     if (selectedMovie != null) {
