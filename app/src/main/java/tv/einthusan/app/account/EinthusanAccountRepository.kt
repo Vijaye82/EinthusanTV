@@ -635,8 +635,21 @@ class EinthusanAccountRepository(
                                   var qualityButton = document.querySelector('#quality_true4k');
                                   if (!qualityButton) {
                                     if (window.__etvTrue4kPollCount >= 10) {
+                                      function safeUrlInfo(raw) {
+                                        if (!raw) return null;
+                                        try {
+                                          var parsed = new URL(raw, location.href);
+                                          return {
+                                            protocol: parsed.protocol,
+                                            host: parsed.host,
+                                            path: parsed.pathname.slice(0, 180),
+                                            extension: (parsed.pathname.match(/\\.([a-z0-9]{2,5})$/i) || [])[1] || '',
+                                            queryKeys: Array.from(parsed.searchParams.keys()).slice(0, 12)
+                                          };
+                                        } catch (e) { return {parseable:false}; }
+                                      }
                                       var download = document.querySelector('#download-content');
-                                      var downloadHref = download ? (download.href || download.getAttribute('href') || '') : '';
+                                      var downloadHref = download ? (download.href || download.getAttribute('href') || download.getAttribute('data-href') || download.getAttribute('data-url') || '') : '';
                                       var controls = Array.from(document.querySelectorAll('button,a,[role="button"],[id],[class]'))
                                         .filter(function(el) {
                                           var label = [el.id, el.className, el.getAttribute('aria-label'), el.getAttribute('title'), el.innerText]
@@ -651,7 +664,11 @@ class EinthusanAccountRepository(
                                             className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
                                             text: (el.innerText || '').trim().slice(0, 100),
                                             ariaLabel: el.getAttribute('aria-label') || '',
-                                            title: el.getAttribute('title') || ''
+                                            title: el.getAttribute('title') || '',
+                                            hrefPresent: !!(el.href || el.getAttribute('href')),
+                                            hrefInfo: safeUrlInfo(el.href || el.getAttribute('href') || ''),
+                                            onclickPresent: el.hasAttribute('onclick'),
+                                            dataAttributeNames: Array.from(el.attributes).map(function(attr) { return attr.name; }).filter(function(name) { return name.indexOf('data-') === 0; }).slice(0, 12)
                                           };
                                         });
                                       return JSON.stringify({
@@ -667,6 +684,7 @@ class EinthusanAccountRepository(
                                             className: (typeof download.className === 'string' ? download.className : '').slice(0, 160),
                                             text: (download.innerText || '').trim().slice(0, 100),
                                             hrefPresent: !!downloadHref,
+                                            hrefInfo: safeUrlInfo(downloadHref),
                                             hrefAttributePresent: download.hasAttribute('href'),
                                             dataHrefPresent: download.hasAttribute('data-href'),
                                             dataUrlPresent: download.hasAttribute('data-url')
@@ -680,6 +698,19 @@ class EinthusanAccountRepository(
                                   window.__etvTrue4kRequested = true;
                                   return JSON.stringify({waiting:true, stage:'selector_clicked'});
                                 }
+                              }
+                              function safeUrlInfo(raw) {
+                                if (!raw) return null;
+                                try {
+                                  var parsed = new URL(raw, location.href);
+                                  return {
+                                    protocol: parsed.protocol,
+                                    host: parsed.host,
+                                    path: parsed.pathname.slice(0, 180),
+                                    extension: (parsed.pathname.match(/\\.([a-z0-9]{2,5})$/i) || [])[1] || '',
+                                    queryKeys: Array.from(parsed.searchParams.keys()).slice(0, 12)
+                                  };
+                                } catch (e) { return {parseable:false}; }
                               }
                               var button = document.querySelector('#download-content');
                               var href = button ? (
@@ -740,7 +771,11 @@ class EinthusanAccountRepository(
                                     className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
                                     text: (el.innerText || '').trim().slice(0, 100),
                                     ariaLabel: el.getAttribute('aria-label') || '',
-                                    title: el.getAttribute('title') || ''
+                                    title: el.getAttribute('title') || '',
+                                    hrefPresent: !!(el.href || el.getAttribute('href')),
+                                    hrefInfo: safeUrlInfo(el.href || el.getAttribute('href') || ''),
+                                    onclickPresent: el.hasAttribute('onclick'),
+                                    dataAttributeNames: Array.from(el.attributes).map(function(attr) { return attr.name; }).filter(function(name) { return name.indexOf('data-') === 0; }).slice(0, 12)
                                   };
                                 });
                               return JSON.stringify({
@@ -756,6 +791,7 @@ class EinthusanAccountRepository(
                                   className: (typeof button.className === 'string' ? button.className : '').slice(0, 160),
                                   text: (button.innerText || '').trim().slice(0, 100),
                                   hrefPresent: !!href,
+                                  hrefInfo: safeUrlInfo(href),
                                   hrefAttributePresent: button.hasAttribute('href'),
                                   dataHrefPresent: button.hasAttribute('data-href'),
                                   dataUrlPresent: button.hasAttribute('data-url')
