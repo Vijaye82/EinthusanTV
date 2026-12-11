@@ -3264,10 +3264,13 @@ private fun MovieDetails(
         }
     }
 
+    var yearLookupComplete by remember(movie.id) { mutableStateOf(false) }
+
     LaunchedEffect(movie.id) {
         if (resolvedYear == null) {
             resolvedYear = runCatching { onLookupYear(movie) }.getOrNull()
         }
+        yearLookupComplete = true
     }
 
     // Resolve quality/dubbed/CC from Search Results HTML using title + year + language.
@@ -3299,10 +3302,12 @@ private fun MovieDetails(
         }
     }
 
-    // Look up this exact title when its details open, even when it falls outside
-    // the small home-page artwork enrichment batch.
-    LaunchedEffect(movie.id) {
-        val artwork = runCatching { onLookupArtwork(movie) }.getOrNull()
+    // Wait for the Einthusan watch-page year recovery before asking TMDB.
+    // Without the year, a same-title film from another release can win the artwork match.
+    LaunchedEffect(movie.id, resolvedYear, yearLookupComplete) {
+        if (!yearLookupComplete) return@LaunchedEffect
+        val artworkQuery = movie.copy(year = resolvedYear ?: movie.year)
+        val artwork = runCatching { onLookupArtwork(artworkQuery) }.getOrNull()
         if (artwork != null && (artwork.first != null || artwork.second != null)) {
             artworkMovie = movie.copy(
                 posterUrl = artwork.first ?: movie.posterUrl,
