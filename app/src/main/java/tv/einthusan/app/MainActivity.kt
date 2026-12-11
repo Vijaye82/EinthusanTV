@@ -110,6 +110,8 @@ import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
 import tv.einthusan.app.catalog.DiscoveryPerson
+import tv.einthusan.app.catalog.EinthusanBrowseData
+import tv.einthusan.app.catalog.EinthusanBrowsePerson
 import tv.einthusan.app.catalog.CatalogueAuditProgress
 import tv.einthusan.app.catalog.CatalogueAuditResult
 import tv.einthusan.app.account.AccountState
@@ -445,6 +447,10 @@ private fun EinthusanTvApp() {
     var discoveryActors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryDirectors by remember { mutableStateOf(emptyList<DiscoveryPerson>()) }
     var discoveryLoading by remember { mutableStateOf(false) }
+    var einthusanBrowseData by remember(language) { mutableStateOf<EinthusanBrowseData?>(null) }
+    var browseOptionsLoading by remember { mutableStateOf(false) }
+    var websiteBrowseQuery by remember { mutableStateOf<String?>(null) }
+    var castBrowseRole by remember { mutableStateOf("Actors") }
     var searchLoading by remember { mutableStateOf(false) }
     var lastSearchCriteria by remember { mutableStateOf<String?>(null) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
@@ -816,11 +822,25 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Cast and Year metadata are loaded from Einthusan's current language browse page.
+    // This is independent of the Alphabet search path and refreshes on entry/language change.
+    LaunchedEffect(page, searchSelectedOption, language) {
+        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year")) {
+            browseOptionsLoading = true
+            runCatching {
+                artworkRepository.loadBrowseOptions(language.takeIf { it != "All" }?.lowercase() ?: "tamil")
+            }.onSuccess { einthusanBrowseData = it }
+                .onFailure { searchStatus = "Could not refresh Einthusan browse options: ${it.message ?: "network error"}" }
+            browseOptionsLoading = false
+        }
+    }
+
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage) {
+    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery) {
         if (page == "SEARCH" || page == "MOVIES") {
-            val criteria = listOf(page, query, language, genre, year, alphabetical).joinToString("|")
+            val browseLanguage = websiteBrowseQuery?.let { Uri.parse("https://einthusan.tv/movie/results/?" + it).getQueryParameter("lang") }
+            val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery).joinToString("|")
             if (lastSearchCriteria != criteria) {
                 remoteSearchMovies = emptyList()
                 remoteSearchTotalPages = 1
@@ -835,10 +855,11 @@ private fun EinthusanTvApp() {
             try {
                 val result = artworkRepository.search(
                     CatalogQuery(
-                        language = language.takeIf { it != "All" },
+                        language = browseLanguage ?: language.takeIf { it != "All" },
                         genre = genre.takeIf { it != "All" },
                         year = year.takeIf { it != "All" && !it.endsWith("s") }?.toIntOrNull(),
                         decade = year.takeIf { it.endsWith("s") },
+                        websiteQuery = websiteBrowseQuery,
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
@@ -1476,6 +1497,9 @@ private fun EinthusanTvApp() {
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
                             uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             onMovieFocused = { startUhdCheck(it, debounceMs = 250L) },
+                            browseData = einthusanBrowseData, browseLoading = browseOptionsLoading,
+                            castRole = castBrowseRole, onCastRole = { castBrowseRole = it },
+                            onBrowseHref = { href -> websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery; searchAlphabetPage = 0; query = ""; alphabetical = false },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
@@ -2226,6 +2250,8 @@ private fun SearchPage(
     uhdAvailability: Map<String, Boolean>, fourKAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     onMovieFocused: (CatalogMovie) -> Unit,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
+    browseData: EinthusanBrowseData?, browseLoading: Boolean, castRole: String, onCastRole: (String) -> Unit,
+    onBrowseHref: (String) -> Unit,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
     onOpenExploreMovies: () -> Unit
 ) {
@@ -2240,9 +2266,8 @@ private fun SearchPage(
         year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
         else -> "2020s"
     }
-    val yearDecades = listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "1960s", "1950s", "1940s", "1930s", "1920s")
-    val decadeStart = yearDecade.removeSuffix("s").toIntOrNull() ?: 2020
-    val yearsInDecade = (minOf(decadeStart + 9, if (decadeStart == 2020) 2026 else decadeStart + 9) downTo decadeStart.coerceAtLeast(1920)).map(Int::toString)
+    val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
+    val yearsInDecade = browseData?.years?.map { it.label }?.filter { it.startsWith(yearDecade.removeSuffix("s")) }.orEmpty()
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
@@ -2484,6 +2509,8 @@ private fun SearchPage(
                             onQuery("")
                             onAlphabetical(false)
                             onYear(if (selection == "All years") "All" else selection)
+                            val link = if (selection == "All years") null else if (yearBrowseMode == "Decade") browseData?.decades?.firstOrNull { it.label == selection } else browseData?.years?.firstOrNull { it.label == selection }
+                            onBrowseHref(link?.href.orEmpty())
                         }
                     )
                 }
@@ -2500,8 +2527,24 @@ private fun SearchPage(
             when (selectedOption) {
                 "Alphabet", "Year" -> { }
                 "Cast" -> {
-                    SearchField("Find an actor", actor, onActor, Modifier.fillMaxWidth(), actorFocus)
-                    DiscoveryPeopleShelf("Choose an actor", actors, discoveryLoading, onActorSelected)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("Actors", "Actresses").forEach { role ->
+                            val selected = castRole == role
+                            var focused by remember(role) { mutableStateOf(false) }
+                            Box(
+                                Modifier.widthIn(min = 86.dp).height(34.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                    .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                                    .onFocusChanged { focused = it.isFocused }.clickable { onCastRole(role) }.focusable(),
+                                contentAlignment = Alignment.Center
+                            ) { Text("Top $role", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
+                        }
+                    }
+                    EinthusanCastShelf(
+                        people = if (castRole == "Actors") browseData?.actors.orEmpty() else browseData?.actresses.orEmpty(),
+                        loading = browseLoading,
+                        onSelect = { person -> onBrowseHref(person.href) }
+                    )
                 }
                 "Director" -> {
                     SearchField("Find a director", director, onDirector, Modifier.fillMaxWidth(), directorFocus)
