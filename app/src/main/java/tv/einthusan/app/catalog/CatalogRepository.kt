@@ -83,9 +83,10 @@ class EinthusanCatalogRepository(
             val selectedLanguages = query.language?.let { listOf(it.lowercase()) } ?: languages
             val searchTerm = query.search?.trim().orEmpty()
             val alphabet = query.alphabet?.trim()?.uppercase()
-            val isWebsiteQuery = searchTerm.isNotBlank() || alphabet != null
+            val websiteQuery = query.websiteQuery?.trim()?.trimStart('?')
+            val isWebsiteQuery = !websiteQuery.isNullOrBlank() || searchTerm.isNotBlank() || alphabet != null
             fun cacheKey(language: String) =
-                "website-v16|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase()
+                "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty()
 
             val cachedSearchPages = if (isWebsiteQuery) {
                 selectedLanguages.associateWith { language ->
@@ -330,6 +331,98 @@ class EinthusanCatalogRepository(
     }
 
     /** Join Home, Search and Alphabet records using exact language + Einthusan ID. */
+
+    /**
+     * Fetch the language-specific Einthusan browse page and parse its own Cast portraits
+     * and Year/Decade links. A short disk cache provides last-known-good fallback.
+     */
+    override suspend fun loadBrowseOptions(language: String): EinthusanBrowseData = withContext(Dispatchers.IO) {
+        val key = "einthusan-browse-v1|" + language.lowercase()
+        fun decode(raw: String): EinthusanBrowseData? = runCatching {
+            val root = JSONObject(raw)
+            fun people(name: String): List<EinthusanBrowsePerson> {
+                val array = root.optJSONArray(name) ?: JSONArray()
+                return (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val id = item.optString("id")
+                    val label = item.optString("name")
+                    val image = item.optString("image")
+                    val href = item.optString("href")
+                    if (id.isBlank() || label.isBlank() || href.isBlank()) null
+                    else EinthusanBrowsePerson(id, label, image, href)
+                }
+            }
+            fun links(name: String): List<EinthusanBrowseLink> {
+                val array = root.optJSONArray(name) ?: JSONArray()
+                return (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val label = item.optString("label")
+                    val href = item.optString("href")
+                    if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+                }
+            }
+            EinthusanBrowseData(people("actors"), people("actresses"), links("decades"), links("years"))
+        }.getOrNull()
+        val cachedRaw = searchCache?.readText(key)
+        val cached = cachedRaw?.let(::decode)
+        try {
+            val browseUrl = "https://einthusan.tv/movie/browse/?lang=" + URLEncoder.encode(language.lowercase(), "UTF-8")
+            val connection = (URL(browseUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            }
+            val html = try {
+                val status = connection.responseCode
+                if (status !in 200..299) throw IllegalStateException("Einthusan browse HTTP $status")
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+            val document = Jsoup.parse(html, browseUrl)
+            fun people(selector: String): List<EinthusanBrowsePerson> = document.select(selector).mapNotNull { anchor ->
+                val href = anchor.attr("href")
+                val id = Regex("[?&]id=([^&]+)").find(href)?.groupValues?.getOrNull(1).orEmpty()
+                val label = anchor.selectFirst("label")?.text()?.trim().orEmpty()
+                val image = anchor.selectFirst("img")?.absUrl("src").orEmpty()
+                if (id.isBlank() || label.isBlank() || href.isBlank()) null
+                else EinthusanBrowsePerson(id, label, image, href)
+            }
+            fun links(selector: String): List<EinthusanBrowseLink> = document.select(selector).mapNotNull { anchor ->
+                val label = anchor.text().trim()
+                val href = anchor.attr("href")
+                if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+            }
+            val fresh = EinthusanBrowseData(
+                actors = people("#_cast_top_actor + .innertab a[href]"),
+                actresses = people("#_cast_top_actress + .innertab a[href]"),
+                decades = links("#_year_decade + .innertab a[href]"),
+                years = links("#_year_years + .innertab a[href]")
+            )
+            if (fresh.actors.isEmpty() || fresh.actresses.isEmpty() || fresh.years.isEmpty()) {
+                throw IllegalStateException("Einthusan browse page did not contain complete Cast and Year sections")
+            }
+            fun peopleJson(items: List<EinthusanBrowsePerson>) = JSONArray().also { array ->
+                items.forEach { item -> array.put(JSONObject().put("id", item.id).put("name", item.name).put("image", item.imageUrl).put("href", item.href)) }
+            }
+            fun linksJson(items: List<EinthusanBrowseLink>) = JSONArray().also { array ->
+                items.forEach { item -> array.put(JSONObject().put("label", item.label).put("href", item.href)) }
+            }
+            val raw = JSONObject().put("actors", peopleJson(fresh.actors))
+                .put("actresses", peopleJson(fresh.actresses))
+                .put("decades", linksJson(fresh.decades))
+                .put("years", linksJson(fresh.years)).toString()
+            searchCache?.writeText(key, raw)
+            fresh
+        } catch (error: Exception) {
+            Log.w("EinthusanCatalog", "BROWSE_OPTIONS refresh failed language=$language: ${error.message}")
+            cached ?: throw error
+        }
+    }
+
     private suspend fun enrichWithBrowseIndex(movies: List<Movie>): List<Movie> = coroutineScope {
         val requestedLanguages = movies.map { it.language.lowercase() }.distinct()
         val languageSemaphore = kotlinx.coroutines.sync.Semaphore(2)
@@ -392,7 +485,7 @@ class EinthusanCatalogRepository(
         onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
-        val firstQuery = buildList {
+        val firstQuery = query.websiteQuery?.trim()?.trimStart('?')?.takeIf { it.isNotBlank() } ?: buildList {
             add("lang=${URLEncoder.encode(language, "UTF-8")}")
             when {
                 alphabet == "#" -> add("find=Numbers")
