@@ -2416,9 +2416,33 @@ private fun SearchPage(
                     }
                     if (selectedOption == "Year") {
                         Spacer(Modifier.weight(1f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ChoiceChip("Decade", yearBrowseMode == "Decade", { yearBrowseMode = "Decade" }, yearDecadeFocusRequester)
-                            ChoiceChip("Years", yearBrowseMode == "Years", { yearBrowseMode = "Years" }, yearFocus)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("Decade", "Years").forEachIndexed { index, mode ->
+                                val selected = yearBrowseMode == mode
+                                var focused by remember(mode) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.widthIn(min = 62.dp).height(34.dp).clip(RoundedCornerShape(5.dp))
+                                        .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                        .border(
+                                            if (focused) 3.dp else 1.dp,
+                                            if (focused) Color(0xFF7B8490)
+                                            else if (selected) Color(0xFFE50914)
+                                            else Color(0xFF3B82F6),
+                                            RoundedCornerShape(5.dp)
+                                        )
+                                        .then(
+                                            if (index == 0) Modifier.focusRequester(yearDecadeFocusRequester)
+                                            else Modifier.focusRequester(yearFocus)
+                                        )
+                                        .onFocusChanged { focused = it.isFocused }
+                                        .clickable { yearBrowseMode = mode }
+                                        .focusable()
+                                        .padding(horizontal = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(mode, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                         }
                     }
                     if (selectedOption == "Alphabet") {
