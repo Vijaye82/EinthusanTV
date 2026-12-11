@@ -74,7 +74,9 @@ data class CatalogQuery(
     val alphabet: String? = null,
     val sort: Sort = Sort.RECENT,
     val resultPage: Int = 0,
-    val decade: String? = null
+    val decade: String? = null,
+    /** Exact query string from an Einthusan browse link (Cast or Year). */
+    val websiteQuery: String? = null
 ) {
     enum class Sort { RECENT, TITLE_ASC, YEAR_DESC, RATING_DESC }
 }
@@ -91,6 +93,7 @@ sealed interface CatalogResult {
 interface CatalogRepository {
     suspend fun loadHome(): CatalogResult
     suspend fun search(query: CatalogQuery, onPartialResults: suspend (CatalogSnapshot) -> Unit = {}): CatalogResult
+    suspend fun loadBrowseOptions(language: String): EinthusanBrowseData
 }
 
 /** A real person portrait returned by the live discovery service. */
@@ -99,4 +102,14 @@ data class DiscoveryPerson(
     val name: String,
     val knownFor: String,
     val profileUrl: String
+)
+
+/** Live Cast and Year links parsed directly from Einthusan's language browse page. */
+data class EinthusanBrowsePerson(val id: String, val name: String, val imageUrl: String, val href: String)
+data class EinthusanBrowseLink(val label: String, val href: String)
+data class EinthusanBrowseData(
+    val actors: List<EinthusanBrowsePerson>,
+    val actresses: List<EinthusanBrowsePerson>,
+    val decades: List<EinthusanBrowseLink>,
+    val years: List<EinthusanBrowseLink>
 )
