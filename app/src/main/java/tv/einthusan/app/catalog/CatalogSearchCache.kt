@@ -135,6 +135,27 @@ class CatalogSearchCache(context: Context) {
         }
     }
 
+    /** Persist compact website metadata separately from movie result pages. */
+    fun readText(key: String, maxAgeMs: Long = 30L * 60L * 1000L): String? = runCatching {
+        val file = fileFor("metadata|" + key)
+        if (!file.isFile || System.currentTimeMillis() - file.lastModified() > maxAgeMs) return null
+        JSONObject(file.readText(Charsets.UTF_8)).optString("payload").takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    /** Keep last-known-good metadata on disk; callers decide whether to refresh it. */
+    fun writeText(key: String, value: String) {
+        runCatching {
+            val target = fileFor("metadata|" + key)
+            val temporary = File(directory, target.name + ".tmp")
+            temporary.writeText(JSONObject().put("payload", value).toString(), Charsets.UTF_8)
+            if (!temporary.renameTo(target)) {
+                target.writeText(temporary.readText(Charsets.UTF_8), Charsets.UTF_8)
+                temporary.delete()
+            }
+            trim()
+        }
+    }
+
     private fun fileFor(key: String): File {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray(Charsets.UTF_8))
