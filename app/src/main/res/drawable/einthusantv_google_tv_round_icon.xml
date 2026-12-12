@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="#FF080615" /></item>
+    <item>
+        <bitmap
+            android:src="@drawable/einthusantv_current_app_icon_foreground"
+            android:gravity="center"
+            android:filter="true" />
+    </item>
+</layer-list>
