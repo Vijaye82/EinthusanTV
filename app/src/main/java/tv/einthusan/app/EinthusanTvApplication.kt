@@ -2,6 +2,7 @@ package tv.einthusan.app
 
 import android.app.Application
 import android.util.Log
+import org.json.JSONObject
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -22,11 +23,18 @@ import tv.einthusan.app.catalogue.GitHubCatalogueStore
 class EinthusanTvApplication : Application(), ImageLoaderFactory {
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Parsed snapshot retained in memory but deliberately not consumed by existing UI/data paths. */
+    @Volatile
+    var approvedCatalogueSnapshot: JSONObject? = null
+        private set
+
     override fun onCreate() {
         super.onCreate()
         backgroundScope.launch {
             runCatching {
-                GitHubCatalogueStore(this@EinthusanTvApplication).refreshAndLoad()
+                val result = GitHubCatalogueStore(this@EinthusanTvApplication).refreshAndLoad()
+                approvedCatalogueSnapshot = result.catalogue
+                Log.i("GitHubCatalogueStore", "Snapshot preload source: ${result.source}")
             }.onFailure { error ->
                 Log.w("GitHubCatalogueStore", "Background snapshot preload failed; current catalogue path is unaffected", error)
             }
