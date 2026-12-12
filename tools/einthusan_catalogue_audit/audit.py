@@ -154,7 +154,7 @@ def main():
         with (out/name).open("w",newline="",encoding="utf-8") as f:
             w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(rows)
     write_csv("language_totals.csv",[dict(language=k,**v) for k,v in per_lang.items()],["language","unique_listings","raw_record_occurrences","pages_succeeded","pages_failed","elapsed_seconds"])
-    write_csv("movie_listings.csv",[dict(language=k[0],**v) for k,v in sorted(movies.items())],["language","movie_id","title","poster_url","year","source_url"])
+    write_csv("movie_listings.csv",[dict(v, language=k[0]) for k,v in sorted(movies.items())],["language","movie_id","title","poster_url","year","source_url"])
     write_csv("page_timings.csv",pages_log,["lang","alpha","page","ok","status","attempts","ms","bytes","url","error"])
     write_csv("filter_totals.csv",filters_log,["language","filter","expected","extracted_unique","raw_records","pages_expected","pages_succeeded","pages_failed","count_match","truncated"])
     (out/"audit.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
