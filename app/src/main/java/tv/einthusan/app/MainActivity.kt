@@ -452,6 +452,7 @@ private fun EinthusanTvApp() {
     var browseOptionsLoading by remember { mutableStateOf(false) }
     var websiteBrowseQuery by remember { mutableStateOf<String?>(null) }
     var castBrowseRole by remember { mutableStateOf("Actors") }
+    var castDefaultMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var searchLoading by remember { mutableStateOf(false) }
     var lastSearchCriteria by remember { mutableStateOf<String?>(null) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
@@ -833,6 +834,50 @@ private fun EinthusanTvApp() {
                 .onFailure { searchStatus = "Could not refresh Einthusan browse options: ${it.message ?: "network error"}" }
             browseOptionsLoading = false
         }
+    }
+
+    // Before a cast member is chosen, show one live film from each person in the
+    // selected Top Actors/Top Actresses list. Each preview comes from that person's
+    // actual Einthusan filmography URL; selecting a person returns to the full list.
+    LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language) {
+        if (page != "MOVIES" || searchSelectedOption != "Cast") {
+            castDefaultMovies = emptyList()
+            return@LaunchedEffect
+        }
+        val people = if (castBrowseRole == "Actors") einthusanBrowseData?.actors.orEmpty() else einthusanBrowseData?.actresses.orEmpty()
+        if (people.isEmpty()) {
+            castDefaultMovies = emptyList()
+            return@LaunchedEffect
+        }
+        castDefaultMovies = emptyList()
+        val previews = coroutineScope {
+            people.map { person ->
+                async {
+                    val queryString = Uri.parse("https://einthusan.tv" + person.href).encodedQuery
+                    val result = artworkRepository.search(
+                        CatalogQuery(
+                            language = language.takeIf { it != "All" },
+                            websiteQuery = queryString,
+                            sort = CatalogQuery.Sort.RECENT,
+                            resultPage = 0
+                        )
+                    ) { }
+                    val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
+                    movie?.let {
+                        CatalogMovie(
+                            title = it.title, language = it.language, year = it.year?.toString() ?: "—",
+                            genre = it.genres.firstOrNull() ?: "Cinema", leadActor = it.cast.firstOrNull() ?: "",
+                            director = it.director.orEmpty(), description = it.synopsis.orEmpty(), id = it.id,
+                            einthusanId = it.einthusanId, posterUrl = it.posterUrl, backgroundUrl = it.backgroundUrl,
+                            rating = it.rating, cast = it.cast, trailerId = it.trailerId,
+                            languageVerified = it.languageVerified, qualityLabel = it.qualityLabel,
+                            isDubbed = it.isDubbed, hasSubtitles = it.hasSubtitles
+                        )
+                    }
+                }
+            }.awaitAll().filterNotNull().distinctBy { it.id }
+        }
+        castDefaultMovies = previews
     }
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
@@ -1498,7 +1543,8 @@ private fun EinthusanTvApp() {
                             uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             onMovieFocused = { startUhdCheck(it, debounceMs = 250L) },
                             browseData = einthusanBrowseData, browseLoading = browseOptionsLoading,
-                            castRole = castBrowseRole, onCastRole = { castBrowseRole = it },
+                            castRole = castBrowseRole, onCastRole = { castBrowseRole = it; castDefaultMovies = emptyList() },
+                            castDefaultMovies = castDefaultMovies,
                             onBrowseHref = { href -> websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery; searchAlphabetPage = 0; query = ""; alphabetical = false },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
@@ -2251,6 +2297,7 @@ private fun SearchPage(
     onMovieFocused: (CatalogMovie) -> Unit,
     actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
     browseData: EinthusanBrowseData?, browseLoading: Boolean, castRole: String, onCastRole: (String) -> Unit,
+    castDefaultMovies: List<CatalogMovie>,
     onBrowseHref: (String) -> Unit,
     onActorSelected: (String) -> Unit, onDirectorSelected: (String) -> Unit,
     onOpenExploreMovies: () -> Unit
@@ -2307,8 +2354,9 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
-    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year) {
-        when (selectedOption) {
+    val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId) {
+        if (selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()) castDefaultMovies else when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
                 when {
                     // Trust the website's Numbers collection rather than inferring it from title characters.
