@@ -2434,7 +2434,7 @@ private fun SearchPage(
                 }
             }
         } else {
-            if (selectedOption == "Alphabet" || selectedOption == "Year") {
+            if (selectedOption == "Alphabet") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (selectedOption == "Alphabet") "Alphabet" else "Year", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -2498,8 +2498,8 @@ private fun SearchPage(
                         }
                         Box(
                             Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(9.dp))
-                                .background(Color(0xFF101827), RoundedCornerShape(9.dp))
-                                .border(2.dp, Color(0xFF3B82F6), RoundedCornerShape(9.dp))
+                                .background(Color(0xFF202326), RoundedCornerShape(9.dp))
+                                .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
                                 .padding(horizontal = 5.dp, vertical = 3.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -2588,7 +2588,7 @@ private fun SearchPage(
                     // nested scroll/focus bring-into-view can make rows jump and clip
                     // the first poster as focus moves between cards.
                     LazyRow(
-                        modifier = Modifier.fillMaxWidth().height(292.dp).focusGroup(),
+                        modifier = Modifier.fillMaxWidth().height(350.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
                     ) {
