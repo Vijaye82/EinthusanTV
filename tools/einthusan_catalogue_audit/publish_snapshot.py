@@ -67,7 +67,7 @@ def main():
     total=int(audit.get("total_language_listings",len(records)))
     by_language=audit.get("languages",{})
     candidate={
-        "schema_version":2,"generated_at_utc":generated,"source":"https://einthusan.tv/",
+        "schema_version":1,"generated_at_utc":generated,"source":"https://einthusan.tv/",
         "record_count":total,"unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
         "languages":by_language,"records":records,
         "field_scope":"Official Einthusan movie results listing-card fields. Availability is recorded as shown on the listing; an unmarked or absent field is not interpreted as proof that the underlying movie lacks that feature."
@@ -99,7 +99,7 @@ def main():
         if any(old.get(field)!=new.get(field) for field in metadata_fields):
             metadata_changed+=1
 
-    old_lang={k:int(v.get("unique_listings",0)) for k,v in previous.get("languages",{}).items()} if previous else {}
+    old_lang={k:int(v.get("unique_listings",0)) for k,v in previous_catalogue.get("languages",{}).items()} if previous else {}
     new_lang={k:int(v.get("unique_listings",0)) for k,v in by_language.items()}
     per_language={}
     for language in sorted(set(old_lang)|set(new_lang)):
@@ -149,7 +149,7 @@ def main():
     HISTORY.mkdir(parents=True,exist_ok=True)
     (CURRENT/"catalogue.json").write_text(json.dumps(candidate,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     manifest={
-        "schema_version":2,"date_utc":today,"generated_at_utc":generated,
+        "schema_version":1,"date_utc":today,"generated_at_utc":generated,
         "record_count":total,"unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
         "catalogue_file":"catalogue.json","decision":decision,"comparison":comparison
     }
