@@ -2434,7 +2434,7 @@ private fun SearchPage(
                 }
             }
         } else {
-            if (selectedOption == "Alphabet") {
+            if (selectedOption == "Alphabet" || selectedOption == "Year") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (selectedOption == "Alphabet") "Alphabet" else "Year", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -2443,6 +2443,37 @@ private fun SearchPage(
                             else "Browse $selectedLanguage movies by decade and year",
                             color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp
                         )
+                    }
+                    if (selectedOption == "Year") {
+                        Spacer(Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("Decade", "Years").forEachIndexed { index, mode ->
+                                val selected = yearBrowseMode == mode
+                                var focused by remember(mode) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.widthIn(min = 62.dp).height(34.dp).clip(RoundedCornerShape(5.dp))
+                                        .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                        .border(
+                                            if (focused) 3.dp else 1.dp,
+                                            if (focused) Color(0xFF7B8490)
+                                            else if (selected) Color(0xFFE50914)
+                                            else Color(0xFF3B82F6),
+                                            RoundedCornerShape(5.dp)
+                                        )
+                                        .then(
+                                            if (index == 0) Modifier.focusRequester(yearDecadeFocusRequester)
+                                            else Modifier.focusRequester(yearFocus)
+                                        )
+                                        .onFocusChanged { focused = it.isFocused }
+                                        .clickable { yearBrowseMode = mode }
+                                        .focusable()
+                                        .padding(horizontal = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(mode, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
                     }
                     if (selectedOption == "Alphabet") {
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2472,53 +2503,23 @@ private fun SearchPage(
                     }
                 }
                 if (selectedOption == "Year") {
-                    Row(
-                        Modifier.fillMaxWidth().height(112.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Year", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Text("Browse ${selectedLanguage} movies by decade and year", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    YearFilterRow(
+                        options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
+                        selected = if (yearBrowseMode == "Decade") {
+                            if (year == "All") "All years" else yearDecade
+                        } else year.takeIf { it.toIntOrNull() != null } ?: "",
+                        firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearFocus,
+                        onSelect = { selection ->
+                            onAlphabetPage(0)
+                            onQuery("")
+                            onAlphabetical(false)
+                            onYear(if (selection == "All years") "All" else selection)
+                            val link = if (selection == "All years") null else if (yearBrowseMode == "Decade") browseData?.decades?.firstOrNull { it.label == selection } else browseData?.years?.firstOrNull { it.label == selection }
+                            onBrowseHref(link?.href.orEmpty())
                         }
-                        Column(Modifier.width(78.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("Decade", "Years").forEachIndexed { index, mode ->
-                                val selected = yearBrowseMode == mode
-                                var focused by remember(mode) { mutableStateOf(false) }
-                                Box(
-                                    Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(5.dp))
-                                        .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
-                                        .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
-                                        .then(if (index == 0) Modifier.focusRequester(yearDecadeFocusRequester) else Modifier.focusRequester(yearFocus))
-                                        .onFocusChanged { focused = it.isFocused }.clickable { yearBrowseMode = mode }.focusable()
-                                        .padding(horizontal = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) { Text(mode, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
-                            }
-                        }
-                        Box(
-                            Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(9.dp))
-                                .background(Color(0xFF202326), RoundedCornerShape(9.dp))
-                                .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
-                                .padding(horizontal = 5.dp, vertical = 3.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            YearFilterRow(
-                                options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
-                                selected = if (yearBrowseMode == "Decade") { if (year == "All") "All years" else yearDecade } else year.takeIf { it.toIntOrNull() != null } ?: "",
-                                firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearFocus,
-                                onSelect = { selection ->
-                                    onAlphabetPage(0)
-                                    onQuery("")
-                                    onAlphabetical(false)
-                                    onYear(if (selection == "All years") "All" else selection)
-                                    val link = if (selection == "All years") null else if (yearBrowseMode == "Decade") browseData?.decades?.firstOrNull { it.label == selection } else browseData?.years?.firstOrNull { it.label == selection }
-                                    onBrowseHref(link?.href.orEmpty())
-                                }
-                            )
-                        }
-                    }
-                }            } else if (selectedOption == "Cast") {
+                    )
+                }
+            } else if (selectedOption == "Cast") {
                 Row(
                     Modifier.fillMaxWidth().height(78.dp),
                     verticalAlignment = Alignment.CenterVertically,
