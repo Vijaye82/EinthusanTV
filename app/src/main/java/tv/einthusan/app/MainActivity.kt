@@ -2615,10 +2615,10 @@ private fun SearchPage(
                 } else {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(5),
+                        columns = GridCells.Fixed(if (selectedOption == "Cast") 6 else 5),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         items(visibleMovies, key = { it.id }) { movie ->
