@@ -2407,7 +2407,7 @@ private fun SearchPage(
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
     LaunchedEffect(selectedOption, alphabetPage, visibleMovies.firstOrNull()?.id) {
-        if (selectedOption == "Alphabet" || selectedOption == "Year") {
+        if (selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
             val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
             delay(280)
             focusRequesters["search|" + firstMovie.id]?.let { requester ->
@@ -2729,7 +2729,7 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(if (selectedOption == "Cast") 6 else 5),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
+                        modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().height(500.dp).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp),
                         contentPadding = PaddingValues(8.dp)
