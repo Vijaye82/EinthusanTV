@@ -85,8 +85,15 @@ class EinthusanCatalogRepository(
             val alphabet = query.alphabet?.trim()?.uppercase()
             val websiteQuery = query.websiteQuery?.trim()?.trimStart('?')
             val isWebsiteQuery = !websiteQuery.isNullOrBlank() || searchTerm.isNotBlank() || alphabet != null
-            fun cacheKey(language: String) =
+            val isYearBrowse = websiteQuery?.contains("find=Year", ignoreCase = true) == true ||
+                websiteQuery?.contains("find=Decade", ignoreCase = true) == true
+            fun cacheKey(language: String) = if (isYearBrowse) {
+                // Keep Year/Decade page membership in its own cache namespace.
+                // Alphabet, text Search and Cast retain their existing website-v17 keys.
+                "website-year-v1|" + language + "|" + websiteQuery.orEmpty()
+            } else {
                 "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty()
+            }
 
             val cachedSearchPages = if (isWebsiteQuery) {
                 selectedLanguages.associateWith { language ->
