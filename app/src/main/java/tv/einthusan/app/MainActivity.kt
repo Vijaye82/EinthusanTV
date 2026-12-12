@@ -2742,9 +2742,13 @@ private fun SearchPage(
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
-                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
+                        itemsIndexed(visibleMovies, key = { index, movie ->
+                            if (castLandingMovies) "cast-preview|$index|${movie.id}" else movie.id
+                        }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-                            val focusKey = "search|${movie.id}"
+                            // The same film can be the first title for more than one actor.
+                            // Keep each actor preview as a distinct shelf item and focus target.
+                            val focusKey = if (castLandingMovies) "cast-preview|$index|${movie.id}" else "search|${movie.id}"
                             val tileFocusRequester = remember(focusKey) {
                                 focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
@@ -2755,7 +2759,7 @@ private fun SearchPage(
                                 uhdAvailable = uhdAvailability[qualityKey],
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
                                 onFocused = { onMovieFocused(movie) },
-                                onOpen = { onSelect(movie, "search|${movie.id}") },
+                                onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (selectedOption == "Cast" && index < 6) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null
                             )
