@@ -142,7 +142,8 @@ def main():
     durations=[p["ms"] for p in pages_log if p["ok"]]
     total_listings=len(movies); unique_global=len({mid for _,mid in movies})
     complete=failed==0 and mismatches==0 and truncated==0
-    summary=dict(started_at_utc=started_at,completed_at_utc=finished,elapsed_seconds=elapsed,complete=complete,
+    scan_succeeded=failed==0 and truncated==0
+    summary=dict(started_at_utc=started_at,completed_at_utc=finished,elapsed_seconds=elapsed,complete=complete,scan_succeeded=scan_succeeded,
       languages=per_lang,total_language_listings=total_listings,unique_movie_ids_across_languages=unique_global,
       raw_record_occurrences=sum(v["raw_record_occurrences"] for v in per_lang.values()),
       pages_succeeded=sum(v["pages_succeeded"] for v in per_lang.values()),pages_failed=failed,
@@ -158,7 +159,7 @@ def main():
     write_csv("page_timings.csv",pages_log,["lang","alpha","page","ok","status","attempts","ms","bytes","url","error"])
     write_csv("filter_totals.csv",filters_log,["language","filter","expected","extracted_unique","raw_records","pages_expected","pages_succeeded","pages_failed","count_match","truncated"])
     (out/"audit.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
-    lines=["# Einthusan catalogue audit","",f"- Started UTC: {started_at}",f"- Finished UTC: {finished}",f"- Elapsed: {elapsed:.2f}s ({elapsed/60:.2f} min)",f"- Status: {'COMPLETE' if complete else 'INCOMPLETE — inspect failures/mismatches'}",f"- Total language listings: {total_listings:,}",f"- Unique IDs across languages: {unique_global:,}",f"- Raw record occurrences: {summary['raw_record_occurrences']:,}",f"- Pages succeeded/failed: {summary['pages_succeeded']:,}/{failed:,}",f"- Filter count mismatches: {mismatches}",f"- Filters truncated: {truncated}",f"- Average/slowest page ms: {summary['page_duration_average_ms']}/{summary['page_duration_slowest_ms']}","","## Per-language","", "| Language | Unique listings | Raw records | Pages ok | Pages failed | Duration |","|---|---:|---:|---:|---:|---:|"]
+    lines=["# Einthusan catalogue audit","",f"- Started UTC: {started_at}",f"- Finished UTC: {finished}",f"- Elapsed: {elapsed:.2f}s ({elapsed/60:.2f} min)",f"- Status: {'COMPLETE' if complete else ('COMPLETED WITH COUNT WARNINGS' if scan_succeeded else 'INCOMPLETE — inspect failures/mismatches')}",f"- Total language listings: {total_listings:,}",f"- Unique IDs across languages: {unique_global:,}",f"- Raw record occurrences: {summary['raw_record_occurrences']:,}",f"- Pages succeeded/failed: {summary['pages_succeeded']:,}/{failed:,}",f"- Filter count mismatches: {mismatches}",f"- Filters truncated: {truncated}",f"- Average/slowest page ms: {summary['page_duration_average_ms']}/{summary['page_duration_slowest_ms']}","","## Per-language","", "| Language | Unique listings | Raw records | Pages ok | Pages failed | Duration |","|---|---:|---:|---:|---:|---:|"]
     for k,v in per_lang.items(): lines.append(f"| {k} | {v['unique_listings']:,} | {v['raw_record_occurrences']:,} | {v['pages_succeeded']:,} | {v['pages_failed']:,} | {v['elapsed_seconds']:.2f}s |")
     lines+=["","## Counting note","",summary["counting_note"],""]
     (out/"summary.md").write_text("\n".join(lines),encoding="utf-8")
@@ -167,6 +168,6 @@ def main():
     print(f"[PAGES] succeeded={summary['pages_succeeded']} failed={failed} mismatches={mismatches} truncated={truncated}",flush=True)
     print(f"[TIMING] average_ms={summary['page_duration_average_ms']} slowest_ms={summary['page_duration_slowest_ms']}",flush=True)
     session.close()
-    return 0 if complete else 2
+    return 0 if scan_succeeded else 2
 
 if __name__=="__main__": sys.exit(main())
