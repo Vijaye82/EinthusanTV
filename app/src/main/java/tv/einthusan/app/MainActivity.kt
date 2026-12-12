@@ -1413,7 +1413,7 @@ private fun EinthusanTvApp() {
                                     selectedMovie == null &&
                                     page != "SETTINGS" &&
                                     page != "HOME DIAGNOSTICS" &&
-                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Alphabet" && searchSelectedOption != "Year")
+                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year")
                                 ) Modifier.verticalScroll(homeContentScrollState) else Modifier
                             ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2425,7 +2425,10 @@ private fun SearchPage(
             focusRequesters[targetKey]?.let { runCatching { it.requestFocus() } }
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp)) {
+    Column(
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp)
+    ) {
         if (selectedOption == null) {
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(14.dp))
@@ -2698,8 +2701,9 @@ private fun SearchPage(
                 if (selectedOption == "Alphabet" || selectedOption == "Year") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
+                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 6 else 5),
+                        modifier = if (selectedOption == "Alphabet") Modifier.fillMaxWidth().weight(1f).focusGroup()
+                            else Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(8.dp)
@@ -2720,7 +2724,7 @@ private fun SearchPage(
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = when {
-                                    index >= 5 -> null
+                                    index >= (if (selectedOption == "Alphabet") 6 else 5) -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
                                     selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
                                     else -> null
