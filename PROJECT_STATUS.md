@@ -3,7 +3,7 @@
 - Implemented a separate GitHub snapshot publisher: `tools/einthusan_catalogue_audit/publish_snapshot.py`.
 - Snapshot space: `catalogue/current/` and `catalogue/history/YYYY-MM-DD/`; rules and data scope are documented in `catalogue/README.md`.
 - First valid scan becomes the baseline if no current snapshot exists. Increases/no change and decreases up to 1% are accepted; a decline greater than 1% is rejected and the previous accepted snapshot is retained. Page failures and truncated scans reject publication; per-filter count discrepancies remain warnings.
-- The current audit exports listing-level fields only. Detail-page fields (quality, dubbed status, CC/subtitles, trailer, cast and related metadata) are not yet collected and are not inferred.
+- The audit now extracts additional fields directly from each official results-page card: dubbed label, visible quality indicator, subtitle marker, synopsis, listed professionals/roles, release timestamp, rating/comment counts, category ratings, Wiki and trailer links. Absent labels are recorded as not marked, not as proof a feature is absent; actual stream quality is not inferred. The enriched catalogue keeps JSON schema version 1 for compatibility and adds fields without changing app consumers. Snapshot comparison reports per-language deltas, added/removed listings and changed core/metadata records.
 - Android now downloads, validates, atomically caches and parses the approved JSON asynchronously into `EinthusanTvApplication.approvedCatalogueSnapshot`. This is intentionally isolated: no existing Home, Alphabet, Year, Cast, search, artwork, playback or catalogue repository path consumes it.
 - If no GitHub snapshot exists and no local cache is present, the current live catalogue path remains unchanged.
 - Workflow is manual-dispatch / feature-branch-triggered. A daily schedule is not active because GitHub scheduled workflows require the workflow file on the default branch. Do not modify `main` without explicit user permission.
@@ -889,3 +889,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Changed Home quality enrichment to parse the public `/movie/browse/` page per language. Existing per-movie 4K detection remains scoped to the individual movie card; UHD is not treated as 4K.
 - Code commit: `e9fce4ff09d020ac0053f0c2232e20284cbc7788` on `feature/live-artwork-service`.
 - Build verification pending. This change affects only the source page used for Home quality metadata; no updater changes and no merge to `main`.
+
+
+## Enriched Einthusan listing metadata — 12 December 2026
+
+- User supplied the saved HTML for the official Tamil Numbers results page, demonstrating that each result card contains much richer data than the original audit extracted.
+- Updated `tools/einthusan_catalogue_audit/audit.py` to parse the card's dubbed marker, visible quality badges, subtitle marker, synopsis, professionals and roles, release timestamp, rating/comment counts, category ratings, Wiki link and trailer URL. The crawl still uses the same eight languages, 27 filters per language, page pagination, pacing and retry policy.
+- Updated `publish_snapshot.py` to write these fields into the existing schema-version-1 catalogue format and compare per-language counts, added/removed listing IDs, changed core fields and changed metadata against the previous snapshot.
+- This is an independent catalogue-only change. No Android source, screen, catalogue repository, search, artwork, playback or cache-loader code was changed. The added fields are not consumed by the app.
+- Run the audit workflow on `feature/live-artwork-service` and inspect the coverage report and snapshot comparison before treating the enriched snapshot as accepted. `main` and the protected backup branch remain untouched.
