@@ -2406,7 +2406,7 @@ private fun SearchPage(
     // When an Alphabet page changes, move TV focus to the first movie on that page.
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
-    LaunchedEffect(selectedOption, alphabetPage, visibleMovies.firstOrNull()?.id) {
+    LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id) {
         if (selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
             val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
             delay(280)
@@ -2644,7 +2644,11 @@ private fun SearchPage(
                                             else -> false
                                         }
                                     }
-                                    .onFocusChanged { focused = it.isFocused }.clickable { onCastRole(role) }.focusable(),
+                                    .onFocusChanged { focused = it.isFocused }.clickable {
+                                        selectedCastPersonId = null
+                                        onAlphabetPage(0)
+                                        onCastRole(role)
+                                    }.focusable(),
                                 contentAlignment = Alignment.Center
                             ) { Text("Top $role", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
                         }
@@ -2658,6 +2662,7 @@ private fun SearchPage(
                         onPersonFocused = { selectedCastPersonId = it.id },
                         onSelect = { person ->
                             selectedCastPersonId = person.id
+                            onAlphabetPage(0)
                             onBrowseHref(person.href)
                         }
                     )
