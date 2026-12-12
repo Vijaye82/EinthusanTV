@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-12",
+  "generated_at_utc": "2026-12-12T17:55:53.131306+00:00",
+  "record_count": 16708,
+  "unique_movie_ids_across_languages": 16703,
+  "catalogue_file": "catalogue.json",
+  "decision": "ACCEPTED_FIRST_SNAPSHOT",
+  "comparison": {
+    "date_utc": "2026-12-12",
+    "generated_at_utc": "2026-12-12T17:55:53.131306+00:00",
+    "decision": "ACCEPTED_FIRST_SNAPSHOT",
+    "reason": "No previous accepted snapshot exists; this is the initial baseline.",
+    "previous_record_count": null,
+    "candidate_record_count": 16708,
+    "delta": null,
+    "decrease_percent": 0.0,
+    "expected_count_mismatches": 4,
+    "page_failures": 0,
+    "truncated_filters": 0,
+    "per_language_counts": {
+      "tamil": 3489,
+      "telugu": 2965,
+      "hindi": 4405,
+      "malayalam": 2705,
+      "kannada": 1528,
+      "bengali": 871,
+      "punjabi": 352,
+      "marathi": 393
+    }
+  }
+}
