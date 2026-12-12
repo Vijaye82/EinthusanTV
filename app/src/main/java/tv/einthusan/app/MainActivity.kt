@@ -3030,7 +3030,13 @@ private fun YearFilterRow(
     firstChipFocusRequester: FocusRequester? = null,
     onSelect: (String) -> Unit
 ) {
+    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val filterListState = rememberLazyListState()
+    LaunchedEffect(selectedIndex, options) {
+        filterListState.animateScrollToItem(selectedIndex)
+    }
     LazyRow(
+        state = filterListState,
         modifier = Modifier.focusGroup().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) {
                 false
@@ -3061,7 +3067,7 @@ private fun YearFilterRow(
                         else Color(0xFF3B82F6),
                         RoundedCornerShape(5.dp)
                     )
-                    .then(if (index == 0 && firstChipFocusRequester != null) Modifier.focusRequester(firstChipFocusRequester) else Modifier)
+                    .then(if (option == selected && firstChipFocusRequester != null) Modifier.focusRequester(firstChipFocusRequester) else Modifier)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onSelect(option) }
                     .focusable()
