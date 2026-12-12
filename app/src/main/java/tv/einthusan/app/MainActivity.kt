@@ -2261,13 +2261,17 @@ private fun SearchPage(
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
     var yearBrowseMode by remember { mutableStateOf("Decade") }
+    val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
+    val latestAvailableDecade = yearDecades.firstOrNull().orEmpty()
     val yearDecade = when {
         year.endsWith("s") -> year
         year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
-        else -> "2020s"
+        latestAvailableDecade.isNotBlank() -> latestAvailableDecade
+        else -> ""
     }
-    val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
-    val yearsInDecade = browseData?.years?.map { it.label }?.filter { it.startsWith(yearDecade.removeSuffix("s")) }.orEmpty()
+    // Keep every source-provided year available in Years mode. The user can scroll
+    // across the complete live list instead of being silently restricted to 2020s.
+    val yearsInDecade = browseData?.years?.map { it.label }.orEmpty()
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
