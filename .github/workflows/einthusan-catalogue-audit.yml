@@ -27,10 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - name: Check out feature branch
+      - name: Check out triggering commit
         uses: actions/checkout@v4
-        with:
-          ref: \${{ github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -42,7 +40,7 @@ jobs:
 
       - name: Run official Einthusan website audit
         env:
-          AUDIT_LANGUAGES: \${{ inputs.languages }}
+          AUDIT_LANGUAGES: ${{ inputs.languages }}
         run: |
           if [ -n "$AUDIT_LANGUAGES" ]; then
             python tools/einthusan_catalogue_audit/audit.py --languages "$AUDIT_LANGUAGES"
@@ -63,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: einthusan-catalogue-audit-\${{ github.run_number }}
+          name: einthusan-catalogue-audit-${{ github.run_number }}
           path: reports/
           if-no-files-found: warn
           retention-days: 30
