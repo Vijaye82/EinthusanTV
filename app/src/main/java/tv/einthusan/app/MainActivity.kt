@@ -93,7 +93,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
@@ -858,7 +857,6 @@ private fun EinthusanTvApp() {
         // sequentially and publish each successful first title immediately, so the
         // landing shelf fills progressively instead of stopping after a few requests.
         for (person in people) {
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val profileUrl = runCatching {
                 java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
             }.getOrNull() ?: continue
