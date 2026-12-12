@@ -2486,7 +2486,7 @@ private fun SearchPage(
                                 val selected = yearBrowseMode == mode
                                 var focused by remember(mode) { mutableStateOf(false) }
                                 Box(
-                                    Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
+                                    Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(5.dp))
                                         .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                         .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
                                         .then(if (index == 0) Modifier.focusRequester(yearDecadeFocusRequester) else Modifier.focusRequester(yearFocus))
@@ -2520,7 +2520,7 @@ private fun SearchPage(
                     }
                 }            } else if (selectedOption == "Cast") {
                 Row(
-                    Modifier.fillMaxWidth().height(96.dp),
+                    Modifier.fillMaxWidth().height(78.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -2529,8 +2529,8 @@ private fun SearchPage(
                         Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                     Column(
-                        Modifier.width(94.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        Modifier.width(82.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         listOf("Actors", "Actresses").forEach { role ->
                             val selected = castRole == role
@@ -2749,7 +2749,7 @@ private fun EinthusanCastShelf(
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
-        modifier = modifier.height(104.dp).clip(RoundedCornerShape(9.dp))
+        modifier = modifier.height(82.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)
@@ -2763,14 +2763,14 @@ private fun EinthusanCastShelf(
             )
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(104.dp),
+                modifier = Modifier.fillMaxWidth().height(82.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     Column(
-                        Modifier.width(66.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                        Modifier.width(56.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
                             .clickable { onSelect(person) }.focusable(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -2779,7 +2779,7 @@ private fun EinthusanCastShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 54.dp, height = 68.dp)
+                            modifier = Modifier.size(width = 44.dp, height = 56.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
