@@ -2756,11 +2756,28 @@ private fun SearchPage(
                 }
                 if ((selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        SecondaryButton("‹ Previous", onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) })
+                        val firstMovieFocus = visibleMovies.firstOrNull()?.let { focusRequesters["search|${it.id}"] }
+                        SecondaryButton(
+                            "‹ Previous",
+                            onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
+                            modifier = Modifier.onPreviewKeyEvent { event ->
+                                if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                    firstMovieFocus?.requestFocus() == true
+                                } else false
+                            }
+                        )
                         Spacer(Modifier.width(18.dp))
                         Text("Page ${alphabetPage + 1} of $alphabetPageCount", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(18.dp))
-                        PrimaryButton("Next ›", onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) })
+                        PrimaryButton(
+                            "Next ›",
+                            onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
+                            modifier = Modifier.onPreviewKeyEvent { event ->
+                                if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                    firstMovieFocus?.requestFocus() == true
+                                } else false
+                            }
+                        )
                     }
                 }
             }
