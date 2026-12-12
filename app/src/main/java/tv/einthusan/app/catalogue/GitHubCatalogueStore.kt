@@ -45,8 +45,8 @@ class GitHubCatalogueStore(context: Context) {
                 require(json.optInt("schema_version") == 1) { "Unsupported catalogue schema" }
                 require(json.optJSONArray("records") != null) { "Catalogue records are missing" }
                 tempFile.writeText(body, Charsets.UTF_8)
-                if (cacheFile.exists() && !cacheFile.delete()) throw IllegalStateException("Could not replace cached catalogue")
-                if (!tempFile.renameTo(cacheFile)) throw IllegalStateException("Could not activate downloaded catalogue")
+                // Same-directory rename atomically replaces the previous cache on Android.
+                android.system.Os.rename(tempFile.absolutePath, cacheFile.absolutePath)
                 json
             } finally {
                 connection.disconnect()
