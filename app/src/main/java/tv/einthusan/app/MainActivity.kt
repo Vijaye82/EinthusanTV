@@ -2427,7 +2427,7 @@ private fun SearchPage(
     }
     Column(
         Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp)
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet") 8.dp else if (selectedOption == "Cast") 6.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2705,8 +2705,8 @@ private fun SearchPage(
                         modifier = if (selectedOption == "Alphabet") Modifier.fillMaxWidth().weight(1f).focusGroup()
                             else Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet") 8.dp else 12.dp),
+                        contentPadding = if (selectedOption == "Alphabet") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -2723,6 +2723,7 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
+                                compact = selectedOption == "Alphabet",
                                 upFocusRequester = when {
                                     index >= (if (selectedOption == "Alphabet") 6 else 5) -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
@@ -2804,7 +2805,8 @@ private fun SearchMovieTile(
     onFocused: () -> Unit,
     onOpen: () -> Unit,
     onSave: () -> Unit,
-    upFocusRequester: FocusRequester? = null
+    upFocusRequester: FocusRequester? = null,
+    compact: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -2822,8 +2824,8 @@ private fun SearchMovieTile(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF17191C))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onOpen).focusable().padding(7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+            .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
