@@ -2319,6 +2319,7 @@ private fun SearchPage(
     var composerQuery by remember { mutableStateOf("") }
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
+    val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
     val yearModeYearsFocusRequester = remember { FocusRequester() }
     val yearDecadeChipFocusRequester = remember { FocusRequester() }
@@ -2522,7 +2523,16 @@ private fun SearchPage(
                         Text("Alphabet", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Browse $selectedLanguage movies by letter", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.weight(1f).focusGroup().onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                homeFocus.requestFocus()
+                                true
+                            } else false
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { letter ->
                             val selected = query.equals(letter, true)
                             var focused by remember(letter) { mutableStateOf(false) }
@@ -2531,6 +2541,7 @@ private fun SearchPage(
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
                                     .then(if (letter == "#") Modifier.focusRequester(numericalFocusRequester) else Modifier)
+                                    .then(if (selected) Modifier.focusRequester(alphabetSelectedChipFocusRequester) else Modifier)
                                     .onFocusChanged { focused = it.isFocused }
                                     .clickable { onAlphabetPage(0); onQuery(letter); onAlphabetical(true) }.focusable(),
                                 contentAlignment = Alignment.Center
@@ -2692,9 +2703,12 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (selectedOption == "Year" && index < 5) {
-                                    if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
-                                } else null
+                                upFocusRequester = when {
+                                    index >= 5 -> null
+                                    selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
+                                    selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
+                                    else -> null
+                                }
                             )
                         }
                     }
