@@ -850,34 +850,42 @@ private fun EinthusanTvApp() {
             return@LaunchedEffect
         }
         castDefaultMovies = emptyList()
-        val previews = coroutineScope {
-            people.map { person ->
-                async {
-                    val queryString = Uri.parse("https://einthusan.tv" + person.href).encodedQuery
-                    val result = artworkRepository.search(
-                        CatalogQuery(
-                            language = language.takeIf { it != "All" },
-                            websiteQuery = queryString,
-                            sort = CatalogQuery.Sort.RECENT,
-                            resultPage = 0
-                        )
-                    ) { }
-                    val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
-                    movie?.let {
-                        CatalogMovie(
-                            title = it.title, language = it.language, year = it.year?.toString() ?: "—",
-                            genre = it.genres.firstOrNull() ?: "Cinema", leadActor = it.cast.firstOrNull() ?: "",
-                            director = it.director.orEmpty(), description = it.synopsis.orEmpty(), id = it.id,
-                            einthusanId = it.einthusanId, posterUrl = it.posterUrl, backgroundUrl = it.backgroundUrl,
-                            rating = it.rating, cast = it.cast, trailerId = it.trailerId,
-                            languageVerified = it.languageVerified, qualityLabel = it.qualityLabel,
-                            isDubbed = it.isDubbed, hasSubtitles = it.hasSubtitles
-                        )
-                    }
-                }
-            }.awaitAll().filterNotNull().distinctBy { it.id }
+        val previews = mutableListOf<CatalogMovie>()
+        // Einthusan can throttle a burst of individual Cast searches. Fetch profiles
+        // sequentially and publish each successful first title immediately, so the
+        // landing shelf fills progressively instead of stopping after a few requests.
+        for (person in people) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val profileUrl = runCatching {
+                java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
+            }.getOrNull() ?: continue
+            val queryString = profileUrl.query ?: continue
+            val profileLanguage = Uri.parse(profileUrl.toString()).getQueryParameter("lang")
+                ?.takeIf { it.isNotBlank() } ?: language.takeIf { it != "All" }?.lowercase()
+            val result = runCatching {
+                artworkRepository.search(
+                    CatalogQuery(
+                        language = profileLanguage,
+                        websiteQuery = queryString,
+                        sort = CatalogQuery.Sort.RECENT,
+                        resultPage = 0
+                    )
+                ) { }
+            }.getOrNull()
+            val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
+                ?: continue
+            previews += CatalogMovie(
+                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+            )
+            castDefaultMovies = previews.toList()
+            delay(120L)
         }
-        castDefaultMovies = previews
     }
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
