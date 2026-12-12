@@ -29,3 +29,10 @@ This preserves the repository source exactly as it existed at commit `1cf82f7cf7
 
 ## Handover reminder
 Always tell the next development session that this backup exists and must be retained as the rollback point. The user specifically requested that this arrangement not be lost between handovers.
+
+
+## Catalogue snapshot pipeline — 12 December 2026
+- Snapshot pipeline handover: [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md).
+- Snapshot storage is in `catalogue/current/` and `catalogue/history/YYYY-MM-DD/`; see [catalogue/README.md](catalogue/README.md) for acceptance rules and current field scope.
+- Android preload is deliberately isolated: it downloads/parses/caches the snapshot but does not feed any existing app screen or repository. Do not connect it to Home, Alphabet, Year, Cast, search, artwork or playback without explicit user approval.
+- Keep working on `feature/live-artwork-service`; never touch `main` unless explicitly asked. Preserve the protected backup branch above unchanged.
