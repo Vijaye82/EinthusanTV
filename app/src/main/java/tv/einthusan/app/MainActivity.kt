@@ -2515,6 +2515,40 @@ private fun SearchPage(
                         }
                     )
                 }
+            } else if (selectedOption == "Cast") {
+                Row(
+                    Modifier.fillMaxWidth().height(112.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ChoiceChip("‹  Back", true, { onSelectedOption(null) })
+                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Cast", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    }
+                    Column(
+                        Modifier.width(94.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf("Actors", "Actresses").forEach { role ->
+                            val selected = castRole == role
+                            var focused by remember(role) { mutableStateOf(false) }
+                            Box(
+                                Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                    .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                                    .onFocusChanged { focused = it.isFocused }.clickable { onCastRole(role) }.focusable(),
+                                contentAlignment = Alignment.Center
+                            ) { Text("Top $role", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                        }
+                    }
+                    EinthusanCastShelf(
+                        modifier = Modifier.weight(1f),
+                        people = if (castRole == "Actors") browseData?.actors.orEmpty() else browseData?.actresses.orEmpty(),
+                        loading = browseLoading,
+                        onSelect = { person -> onBrowseHref(person.href) }
+                    )
+                }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
@@ -2526,27 +2560,7 @@ private fun SearchPage(
                 }
             }
             when (selectedOption) {
-                "Alphabet", "Year" -> { }
-                "Cast" -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("Actors", "Actresses").forEach { role ->
-                            val selected = castRole == role
-                            var focused by remember(role) { mutableStateOf(false) }
-                            Box(
-                                Modifier.widthIn(min = 86.dp).height(34.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
-                                    .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
-                                    .onFocusChanged { focused = it.isFocused }.clickable { onCastRole(role) }.focusable(),
-                                contentAlignment = Alignment.Center
-                            ) { Text("Top $role", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
-                        }
-                    }
-                    EinthusanCastShelf(
-                        people = if (castRole == "Actors") browseData?.actors.orEmpty() else browseData?.actresses.orEmpty(),
-                        loading = browseLoading,
-                        onSelect = { person -> onBrowseHref(person.href) }
-                    )
-                }
+                "Alphabet", "Year", "Cast" -> { }
                 "Director" -> {
                     SearchField("Find a director", director, onDirector, Modifier.fillMaxWidth(), directorFocus)
                     DiscoveryPeopleShelf("Choose a director", directors, discoveryLoading, onDirectorSelected)
@@ -2735,45 +2749,44 @@ private fun SearchMovieTile(
 
 @Composable
 private fun EinthusanCastShelf(
+    modifier: Modifier = Modifier,
     people: List<EinthusanBrowsePerson>,
     loading: Boolean,
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
-    Column(
-        Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(12.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Top people on Einthusan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    Box(modifier = modifier.height(104.dp).focusGroup(), contentAlignment = Alignment.CenterStart) {
         if (people.isEmpty()) {
-            Text(if (loading) "Loading Einthusan portraits…" else "Cast information is temporarily unavailable.", color = TextMuted, fontSize = 12.sp)
+            Text(
+                if (loading) "Loading portraits…" else "Cast information is temporarily unavailable.",
+                color = TextMuted, fontSize = 11.sp
+            )
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(138.dp).focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                modifier = Modifier.fillMaxWidth().height(104.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     Column(
-                        Modifier.width(92.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                        Modifier.width(66.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
                             .clickable { onSelect(person) }.focusable(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         AsyncImage(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 78.dp, height = 92.dp)
-                                .graphicsLayer { scaleX = if (focused) 1.08f else 1f; scaleY = if (focused) 1.08f else 1f }
-                                .clip(RoundedCornerShape(7.dp))
-                                .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(7.dp))
+                            modifier = Modifier.size(width = 54.dp, height = 68.dp)
+                                .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
                         )
                         Text(
-                            person.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                            person.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
                         )
                     }
                 }
