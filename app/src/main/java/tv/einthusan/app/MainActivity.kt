@@ -2260,6 +2260,8 @@ private fun SearchPage(
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
+    val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var yearBrowseMode by remember { mutableStateOf("Decade") }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
     val latestAvailableDecade = yearDecades.firstOrNull().orEmpty()
@@ -2549,7 +2551,13 @@ private fun SearchPage(
                         modifier = Modifier.weight(1f),
                         people = if (castRole == "Actors") browseData?.actors.orEmpty() else browseData?.actresses.orEmpty(),
                         loading = browseLoading,
-                        onSelect = { person -> onBrowseHref(person.href) }
+                        selectedPersonId = selectedCastPersonId,
+                        focusRequesters = castPersonFocusRequesters,
+                        onPersonFocused = { selectedCastPersonId = it.id },
+                        onSelect = { person ->
+                            selectedCastPersonId = person.id
+                            onBrowseHref(person.href)
+                        }
                     )
                 }
             } else {
@@ -2636,7 +2644,8 @@ private fun SearchPage(
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
-                                onSave = { onToggleSaved(movie.id) }
+                                onSave = { onToggleSaved(movie.id) },
+                                upFocusRequester = if (selectedOption == "Cast") selectedCastPersonId?.let { castPersonFocusRequesters[it] } else null
                             )
                         }
                     }
@@ -2664,14 +2673,22 @@ private fun SearchMovieTile(
     fourKAvailable: Boolean?,
     onFocused: () -> Unit,
     onOpen: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    upFocusRequester: FocusRequester? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) onFocused()
-        }
+        Modifier.fillMaxWidth().focusRequester(focusRequester)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && upFocusRequester != null) {
+                    upFocusRequester.requestFocus()
+                    true
+                } else false
+            }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF17191C))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
@@ -2747,6 +2764,9 @@ private fun EinthusanCastShelf(
     modifier: Modifier = Modifier,
     people: List<EinthusanBrowsePerson>,
     loading: Boolean,
+    selectedPersonId: String?,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    onPersonFocused: (EinthusanBrowsePerson) -> Unit,
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
@@ -2771,7 +2791,12 @@ private fun EinthusanCastShelf(
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     Column(
-                        Modifier.width(56.dp).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                        Modifier.width(56.dp).fillMaxHeight()
+                            .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
+                            .onFocusChanged {
+                                focused = it.isFocused
+                                if (it.isFocused) onPersonFocused(person)
+                            }
                             .clickable { onSelect(person) }.focusable(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
