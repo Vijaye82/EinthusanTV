@@ -2667,34 +2667,33 @@ private fun SearchPage(
                 EmptyState("No matching movies", searchStatus)
             } else {
                 if (selectedOption == "Alphabet" || selectedOption == "Year") {
-                    // Alphabet and Year results share the same prepared-card grid and page size. Keep them in the
-                    // page's single verticalScroll container rather than nesting a
-                    // LazyVerticalGrid with its own vertical scroll viewport. On TV,
-                    // nested scroll/focus bring-into-view can make rows jump and clip
-                    // the first poster as focus moves between cards.
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().height(350.dp).focusGroup(),
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(5),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(8.dp)
                     ) {
-                        items(visibleMovies, key = { it.id }) { movie ->
+                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-                            Box(Modifier.width(142.dp)) {
-                                val focusKey = "search|${movie.id}"
-                                val tileFocusRequester = remember(focusKey) {
-                                    focusRequesters.getOrPut(focusKey) { FocusRequester() }
-                                }
-                                SearchMovieTile(
-                                    movie,
-                                    tileFocusRequester,
-                                    favourites.contains(movie.id),
-                                    uhdAvailable = uhdAvailability[qualityKey],
-                                    fourKAvailable = fourKAvailability[qualityKey],
-                                    onFocused = { onMovieFocused(movie) },
-                                    onOpen = { onSelect(movie, "search|${movie.id}") },
-                                    onSave = { onToggleSaved(movie.id) }
-                                )
+                            val focusKey = "search|${movie.id}"
+                            val tileFocusRequester = remember(focusKey) {
+                                focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
+                            SearchMovieTile(
+                                movie,
+                                tileFocusRequester,
+                                favourites.contains(movie.id),
+                                uhdAvailable = uhdAvailability[qualityKey],
+                                fourKAvailable = fourKAvailability[qualityKey],
+                                onFocused = { onMovieFocused(movie) },
+                                onOpen = { onSelect(movie, "search|${movie.id}") },
+                                onSave = { onToggleSaved(movie.id) },
+                                upFocusRequester = if (selectedOption == "Year" && index < 5) {
+                                    if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
+                                } else null
+                            )
                         }
                     }
                 } else {
