@@ -2778,7 +2778,8 @@ private fun SearchPage(
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    firstMovieFocus?.requestFocus() == true
+                                    firstMovieFocus?.requestFocus()
+                                    true
                                 } else false
                             }
                         )
