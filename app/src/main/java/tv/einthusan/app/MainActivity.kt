@@ -2336,6 +2336,7 @@ private fun SearchPage(
     val yearChipFocusRequester = remember { FocusRequester() }
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
+    var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
     var yearBrowseMode by remember { mutableStateOf("Decade") }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
     val latestAvailableDecade = yearDecades.maxByOrNull { it.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }.orEmpty()
@@ -2436,8 +2437,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year") 8.dp else if (selectedOption == "Cast") 6.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2670,7 +2671,7 @@ private fun SearchPage(
                         loading = browseLoading,
                         selectedPersonId = selectedCastPersonId,
                         focusRequesters = castPersonFocusRequesters,
-                        onPersonFocused = { selectedCastPersonId = it.id },
+                        onPersonFocused = { focusedCastPersonId = it.id },
                         onSelect = { person ->
                             selectedCastPersonId = person.id
                             onAlphabetPage(0)
@@ -2747,12 +2748,12 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(if (selectedOption == "Cast") 6 else 5),
-                        modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().height(500.dp).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
+                        modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().weight(1f).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
-                        items(visibleMovies, key = { it.id }) { movie ->
+                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
                             val focusKey = "search|${movie.id}"
                             val tileFocusRequester = remember(focusKey) {
@@ -2767,7 +2768,7 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (selectedOption == "Cast") selectedCastPersonId?.let { castPersonFocusRequesters[it] } else null
+                                upFocusRequester = if (selectedOption == "Cast" && index < 6) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null
                             )
                         }
                     }
