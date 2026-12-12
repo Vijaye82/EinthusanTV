@@ -2339,7 +2339,7 @@ private fun SearchPage(
             focusRequesters[targetKey]?.let { runCatching { it.requestFocus() } }
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp)) {
         if (selectedOption == null) {
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101214), RoundedCornerShape(14.dp))
@@ -2520,7 +2520,7 @@ private fun SearchPage(
                     }
                 }            } else if (selectedOption == "Cast") {
                 Row(
-                    Modifier.fillMaxWidth().height(112.dp),
+                    Modifier.fillMaxWidth().height(96.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -2590,7 +2590,7 @@ private fun SearchPage(
                     LazyRow(
                         modifier = Modifier.fillMaxWidth().height(292.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         items(visibleMovies, key = { it.id }) { movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -2750,8 +2750,8 @@ private fun EinthusanCastShelf(
 ) {
     Box(
         modifier = modifier.height(104.dp).clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF101827), RoundedCornerShape(9.dp))
-            .border(2.dp, Color(0xFF3B82F6), RoundedCornerShape(9.dp))
+            .background(Color(0xFF202326), RoundedCornerShape(9.dp))
+            .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)
             .focusGroup(),
         contentAlignment = Alignment.CenterStart
