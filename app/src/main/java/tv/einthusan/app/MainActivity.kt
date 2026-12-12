@@ -2399,7 +2399,7 @@ private fun SearchPage(
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
     LaunchedEffect(selectedOption, alphabetPage, visibleMovies.firstOrNull()?.id) {
-        if (selectedOption == "Alphabet") {
+        if (selectedOption == "Alphabet" || selectedOption == "Year") {
             val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
             delay(280)
             focusRequesters["search|" + firstMovie.id]?.let { requester ->
@@ -2550,11 +2550,23 @@ private fun SearchPage(
                         listOf("Decade", "Years").forEachIndexed { index, mode ->
                             val selected = yearBrowseMode == mode
                             var focused by remember(mode) { mutableStateOf(false) }
+                            val modeRequester = if (index == 0) yearDecadeFocusRequester else yearModeYearsFocusRequester
                             Box(
                                 Modifier.fillMaxWidth().height(29.dp).clip(RoundedCornerShape(5.dp))
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
-                                    .then(if (index == 0) Modifier.focusRequester(yearDecadeFocusRequester) else Modifier.focusRequester(yearFocus))
+                                    .focusRequester(modeRequester)
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                            Key.DirectionRight -> {
+                                                (if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester).requestFocus()
+                                                true
+                                            }
+                                            Key.DirectionDown -> if (index == 0) { yearModeYearsFocusRequester.requestFocus(); true } else false
+                                            Key.DirectionUp -> if (index == 1) { yearDecadeFocusRequester.requestFocus(); true } else { homeFocus.requestFocus(); true }
+                                            else -> false
+                                        }
+                                    }
                                     .onFocusChanged { focused = it.isFocused }
                                     .clickable { yearBrowseMode = mode }.focusable()
                                     .padding(horizontal = 7.dp),
@@ -2572,7 +2584,8 @@ private fun SearchPage(
                         YearFilterRow(
                             options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
                             selected = if (yearBrowseMode == "Decade") yearDecade else year.takeIf { it.toIntOrNull() != null } ?: "",
-                            firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearFocus,
+                            firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester,
+                            upEntryFocus = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearModeYearsFocusRequester,
                             onSelect = { selection ->
                                 onAlphabetPage(0)
                                 onQuery("")
