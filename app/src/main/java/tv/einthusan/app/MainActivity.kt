@@ -2525,7 +2525,6 @@ private fun SearchPage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Cast", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
@@ -2589,36 +2588,28 @@ private fun SearchPage(
                     // LazyVerticalGrid with its own vertical scroll viewport. On TV,
                     // nested scroll/focus bring-into-view can make rows jump and clip
                     // the first poster as focus moves between cards.
-                    Column(
-                        Modifier.fillMaxWidth().focusGroup().padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(292.dp).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
-                        visibleMovies.chunked(5).forEach { rowMovies ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                rowMovies.forEach { movie ->
-                                    val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
-                                    Box(Modifier.weight(1f)) {
-                                        val focusKey = "search|${movie.id}"
-                                        val tileFocusRequester = remember(focusKey) {
-                                            focusRequesters.getOrPut(focusKey) { FocusRequester() }
-                                        }
-                                        SearchMovieTile(
-                                            movie,
-                                            tileFocusRequester,
-                                            favourites.contains(movie.id),
-                                            uhdAvailable = uhdAvailability[qualityKey],
-                                            fourKAvailable = fourKAvailability[qualityKey],
-                                            onFocused = { onMovieFocused(movie) },
-                                            onOpen = { onSelect(movie, "search|${movie.id}") },
-                                            onSave = { onToggleSaved(movie.id) }
-                                        )
-                                    }
+                        items(visibleMovies, key = { it.id }) { movie ->
+                            val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                            Box(Modifier.width(142.dp)) {
+                                val focusKey = "search|${movie.id}"
+                                val tileFocusRequester = remember(focusKey) {
+                                    focusRequesters.getOrPut(focusKey) { FocusRequester() }
                                 }
-                                repeat(5 - rowMovies.size) { Spacer(Modifier.weight(1f)) }
+                                SearchMovieTile(
+                                    movie,
+                                    tileFocusRequester,
+                                    favourites.contains(movie.id),
+                                    uhdAvailable = uhdAvailability[qualityKey],
+                                    fourKAvailable = fourKAvailability[qualityKey],
+                                    onFocused = { onMovieFocused(movie) },
+                                    onOpen = { onSelect(movie, "search|${movie.id}") },
+                                    onSave = { onToggleSaved(movie.id) }
+                                )
                             }
                         }
                     }
@@ -2758,7 +2749,14 @@ private fun EinthusanCastShelf(
     loading: Boolean,
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
-    Box(modifier = modifier.height(104.dp).focusGroup(), contentAlignment = Alignment.CenterStart) {
+    Box(
+        modifier = modifier.height(104.dp).clip(RoundedCornerShape(9.dp))
+            .background(Color(0xFF101827), RoundedCornerShape(9.dp))
+            .border(2.dp, Color(0xFF3B82F6), RoundedCornerShape(9.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .focusGroup(),
+        contentAlignment = Alignment.CenterStart
+    ) {
         if (people.isEmpty()) {
             Text(
                 if (loading) "Loading portraits…" else "Cast information is temporarily unavailable.",
