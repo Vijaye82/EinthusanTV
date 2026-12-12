@@ -1,3 +1,21 @@
+# Catalogue snapshot pipeline — 12 December 2026
+
+- Implemented a separate GitHub snapshot publisher: `tools/einthusan_catalogue_audit/publish_snapshot.py`.
+- Snapshot space: `catalogue/current/` and `catalogue/history/YYYY-MM-DD/`; rules and data scope are documented in `catalogue/README.md`.
+- First valid scan becomes the baseline if no current snapshot exists. Increases/no change and decreases up to 1% are accepted; a decline greater than 1% is rejected and the previous accepted snapshot is retained. Page failures and truncated scans reject publication; per-filter count discrepancies remain warnings.
+- The current audit exports listing-level fields only. Detail-page fields (quality, dubbed status, CC/subtitles, trailer, cast and related metadata) are not yet collected and are not inferred.
+- Android now downloads, validates, atomically caches and parses the approved JSON asynchronously into `EinthusanTvApplication.approvedCatalogueSnapshot`. This is intentionally isolated: no existing Home, Alphabet, Year, Cast, search, artwork, playback or catalogue repository path consumes it.
+- If no GitHub snapshot exists and no local cache is present, the current live catalogue path remains unchanged.
+- Workflow is manual-dispatch / feature-branch-triggered. A daily schedule is not active because GitHub scheduled workflows require the workflow file on the default branch. Do not modify `main` without explicit user permission.
+- Detailed handover: `CATALOGUE_SNAPSHOT_HANDOVER.md`; protected backup instructions remain in `WORKING_APP_BACKUP_HANDOVER.md`.
+
+## Protected working-app backup — mandatory
+- Backup branch: `backup/nearly-working-app-2026-12-12`
+- Snapshot commit: `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`
+- URL: https://github.com/Vijaye82/EinthusanTV/tree/backup/nearly-working-app-2026-12-12
+- Keep it read-only; never delete, rewrite, force-push or develop on it. For recovery, inspect it and create a fresh working branch from it. Never overwrite the active branch unless the user explicitly chooses rollback.
+- Continue development only on `feature/live-artwork-service`. Never switch to or merge into `main` unless explicitly asked.
+
 ## Working app backup and mandatory handover reminder — 12 December 2026
 
 - A full-repository recovery branch has been created on GitHub: `backup/nearly-working-app-2026-12-12`.
