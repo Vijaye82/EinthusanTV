@@ -1555,17 +1555,7 @@ private fun EinthusanTvApp() {
                             browseData = einthusanBrowseData, browseLoading = browseOptionsLoading,
                             castRole = castBrowseRole, onCastRole = { castBrowseRole = it; castDefaultMovies = emptyList() },
                             castDefaultMovies = castDefaultMovies,
-                            onBrowseHref = { href ->
-                                websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery
-                                searchAlphabetPage = 0
-                                query = ""
-                                alphabetical = false
-                                remoteSearchMovies = emptyList()
-                                remoteSearchTotalPages = 1
-                                remoteSearchTotalResults = 0
-                                searchLoading = true
-                                searchStatus = "Loading selected Einthusan browse filter…"
-                            },
+                            onBrowseHref = { href -> websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery; searchAlphabetPage = 0; query = ""; alphabetical = false },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
@@ -2408,7 +2398,7 @@ private fun SearchPage(
     // The repository already requests the selected server-side page. Do not slice
     // that page a second time: pages after page one would become empty.
     val visibleMovies = displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Year") "$yearBrowseMode|$year" else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2437,8 +2427,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Year" || selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Year" || selectedOption == "Cast") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2712,12 +2702,11 @@ private fun SearchPage(
                 if (selectedOption == "Alphabet" || selectedOption == "Year") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 5 else 6),
-                        modifier = if (selectedOption == "Year") Modifier.fillMaxWidth().weight(1f).focusGroup()
-                            else Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
+                        columns = GridCells.Fixed(if (selectedOption == "Alphabet" || selectedOption == "Year") 5 else 6),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Year") 8.dp else 12.dp),
-                        contentPadding = if (selectedOption == "Year") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -2734,9 +2723,9 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
-                                compact = selectedOption == "Year",
+                                compact = false,
                                 upFocusRequester = when {
-                                    index >= (if (selectedOption == "Alphabet") 5 else 6) -> null
+                                    index >= 5 -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
                                     selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
                                     else -> null
