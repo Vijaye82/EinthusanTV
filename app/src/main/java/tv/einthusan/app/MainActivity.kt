@@ -49,6 +49,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -2386,11 +2387,10 @@ private fun SearchPage(
             else -> movies
         }
     }
-    val alphabetPageSize = 30
     val alphabetPageCount = totalPages.coerceAtLeast(1)
-    val visibleMovies = if (selectedOption == "Alphabet" || selectedOption == "Year") {
-        displayedMovies.drop(alphabetPage * alphabetPageSize).take(alphabetPageSize)
-    } else displayedMovies
+    // The repository already requests the selected server-side page. Do not slice
+    // that page a second time: pages after page one would become empty.
+    val visibleMovies = displayedMovies
     val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
