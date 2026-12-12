@@ -1,3 +1,15 @@
+## Working app backup and mandatory handover reminder — 12 December 2026
+
+- A full-repository recovery branch has been created on GitHub: `backup/nearly-working-app-2026-12-12`.
+- It points to the exact snapshot commit `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`, taken from `feature/live-artwork-service`. This is the saved nearly-working app recovery point.
+- Backup branch: https://github.com/Vijaye82/EinthusanTV/tree/backup/nearly-working-app-2026-12-12
+- Detailed recovery instructions are in [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
+- Treat this branch as read-only: do not develop on it, delete it, rewrite it, or force-push it. If rollback is needed, inspect it and create a fresh working branch from it; do not overwrite the current feature branch without the user's explicit decision.
+- Continue normal work on `feature/live-artwork-service`. Never switch to, modify, or merge into `main` unless the user explicitly asks.
+- The independent catalogue audit remains separate from Android app functionality unless the user explicitly approves integration.
+- **Mandatory chat handover:** whenever a conversation is nearing its limit or a handover is prepared, include the backup branch name, snapshot commit, branch URL, rollback rule, current working branch, and the instruction not to touch `main` without explicit permission. Preserve this reminder in every future handover note so it is not lost.
+- This is a source-code recovery point; it does not claim physical TV testing or guarantee that every feature has been device-verified.
+
 ## Search viewport restoration refinement — 10 December 2026
 - Follow-up commit `e5080c2796c88e23049c7572985cc2b7e01f5c16` keeps each Search mode's `LazyGridState` in parent-owned state while Movie Details temporarily replaces SearchPage. Returning from a result scrolls the grid back to the selected movie's index before restoring its focus. Alphabet mode retains its existing outer scroll/page state and now restores the matching card focus.
 - The title/trailer layout and Search focus changes are in commits `18bdefef1d47a5da19897d6df1c8dd55ad7010ed` and `e5080c2796c88e23049c7572985cc2b7e01f5c16`. Latest branch head is the latter.
