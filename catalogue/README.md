@@ -15,7 +15,7 @@ The total is the sum of distinct movie IDs within each language listing. A movie
 
 ## Current data scope
 
-The first schema is based on official Einthusan result-listing pages: movie ID, title, language, year when present, poster URL when present, and source URL. Detail-page fields (stream quality, dubbed status, subtitle/CC availability, trailer, cast and other metadata) are not yet collected by this listing audit. Those fields are marked as not collected/unavailable rather than guessed.
+The enriched schema remains version 1 for compatibility with the Android cache loader and adds fields parsed directly from each official result-listing card: dubbed label, visible quality indicators (for example HD), subtitle marker, synopsis, listed professionals and roles, release timestamp, rating/comment counts, category ratings, Wiki link and trailer URL. These are listing-page indicators only: an absent label is recorded as not marked, not proof that the underlying movie lacks the feature. Actual playback quality is not inferred from a badge. No individual movie detail-page crawl is required for these fields.
 
 ## Workflow
 
@@ -24,3 +24,8 @@ Run **Einthusan catalogue audit** manually from GitHub Actions on `feature/live-
 ## App integration boundary
 
 The Android app downloads `current/catalogue.json` from the raw GitHub URL into a separate local cache and parses it into an application-level property. No existing screen, catalogue repository, search, browse, artwork or playback code reads this snapshot yet. The live app data paths remain authoritative until the user explicitly approves a later integration stage.
+
+
+## Enriched listing-page audit
+
+The audit writes the structured card metadata into each catalogue record and reports per-field coverage in `audit.json` and the workflow summary. Snapshot comparison includes per-language listing changes, added/removed listing IDs, changed core listing fields and changed metadata. Existing app cache schema version remains `1`; the new fields are additive. The audit remains independent of all app screens and data paths.
