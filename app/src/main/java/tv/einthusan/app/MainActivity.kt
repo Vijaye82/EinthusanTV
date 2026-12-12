@@ -1547,6 +1547,7 @@ private fun EinthusanTvApp() {
                             focusRequesters = movieFocusRequesters, shelfStates = movieShelfStates,
                             gridStates = searchGridStates, restoreFocusKey = returnFocusKey,
                             titleFocus = searchTitleFocus, actorFocus = searchActorFocus, directorFocus = searchDirectorFocus,
+                            homeFocus = homeNavFocus,
                             genreFocus = searchGenreFocus, yearFocus = searchYearFocus, resultsFocus = searchResultsFocus,
                             uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, searchStatus = searchStatus, searchLoading = searchLoading,
                             onMovieFocused = { startUhdCheck(it, debounceMs = 250L) },
@@ -2300,6 +2301,7 @@ private fun SearchPage(
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
     gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
+    homeFocus: FocusRequester,
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, fourKAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     onMovieFocused: (CatalogMovie) -> Unit,
@@ -2315,6 +2317,9 @@ private fun SearchPage(
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
+    val yearModeYearsFocusRequester = remember { FocusRequester() }
+    val yearDecadeChipFocusRequester = remember { FocusRequester() }
+    val yearChipFocusRequester = remember { FocusRequester() }
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var yearBrowseMode by remember { mutableStateOf("Decade") }
@@ -2373,13 +2378,9 @@ private fun SearchPage(
                     else -> movie.title.trimStart().startsWith(query, ignoreCase = true)
                 }
             }.sortedBy { it.title.lowercase() }
-            "Year" -> movies.filter { movie ->
-                when {
-                    year == "All" -> true
-                    year.endsWith("s") -> movie.year.startsWith(year.removeSuffix("s"))
-                    else -> movie.year == year
-                }
-            }
+            // Einthusan already applies the selected decade/year in its browse URL.
+            // Filtering again against parsed poster metadata discards valid titles.
+            "Year" -> movies
             "Popularity" -> movies.sortedByDescending { it.rating ?: 0.0 }
             "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
             else -> movies
