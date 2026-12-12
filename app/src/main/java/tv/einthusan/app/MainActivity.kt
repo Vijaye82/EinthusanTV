@@ -1564,7 +1564,7 @@ private fun EinthusanTvApp() {
                                 remoteSearchTotalPages = 1
                                 remoteSearchTotalResults = 0
                                 searchLoading = true
-                                searchStatus = "Loading selected Einthusan year filter…"
+                                searchStatus = "Loading selected Einthusan browse filter…"
                             },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
@@ -2407,7 +2407,7 @@ private fun SearchPage(
     // The repository already requests the selected server-side page. Do not slice
     // that page a second time: pages after page one would become empty.
     val visibleMovies = displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Year") browseData?.decades?.firstOrNull { it.label == year }?.href.orEmpty() else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Year") "$yearBrowseMode|$year" else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2735,7 +2735,7 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 compact = selectedOption == "Alphabet" || selectedOption == "Year",
                                 upFocusRequester = when {
-                                    index >= (if (selectedOption == "Alphabet") 6 else 5) -> null
+                                    index >= 6 -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
                                     selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
                                     else -> null
