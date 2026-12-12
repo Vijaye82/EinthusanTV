@@ -22,7 +22,7 @@ android {
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         applicationId = "tv.einthusan.app"
         manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
-        manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_current_app_icon"
+        manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_google_tv_round_icon"
         minSdk = 23
         // Keep the established Android TV target for compatibility with older Fire TV
         // and Google TV devices. This app is distributed as a sideloaded APK, not via Play.
