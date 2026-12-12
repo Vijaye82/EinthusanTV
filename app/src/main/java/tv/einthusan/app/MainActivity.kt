@@ -1413,7 +1413,7 @@ private fun EinthusanTvApp() {
                                     selectedMovie == null &&
                                     page != "SETTINGS" &&
                                     page != "HOME DIAGNOSTICS" &&
-                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year" && searchSelectedOption != "Alphabet")
+                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year")
                                 ) Modifier.verticalScroll(homeContentScrollState) else Modifier
                             ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2437,8 +2437,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Year" || selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Year" || selectedOption == "Cast") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2712,12 +2712,12 @@ private fun SearchPage(
                 if (selectedOption == "Alphabet" || selectedOption == "Year") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(6),
-                        modifier = if (selectedOption == "Alphabet" || selectedOption == "Year") Modifier.fillMaxWidth().weight(1f).focusGroup()
+                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 5 else 6),
+                        modifier = if (selectedOption == "Year") Modifier.fillMaxWidth().weight(1f).focusGroup()
                             else Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year") 8.dp else 12.dp),
-                        contentPadding = if (selectedOption == "Alphabet" || selectedOption == "Year") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Year") 8.dp else 12.dp),
+                        contentPadding = if (selectedOption == "Year") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -2734,9 +2734,9 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
-                                compact = selectedOption == "Alphabet" || selectedOption == "Year",
+                                compact = selectedOption == "Year",
                                 upFocusRequester = when {
-                                    index >= 6 -> null
+                                    index >= (if (selectedOption == "Alphabet") 5 else 6) -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
                                     selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
                                     else -> null
