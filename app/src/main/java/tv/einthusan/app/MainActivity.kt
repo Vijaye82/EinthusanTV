@@ -919,7 +919,7 @@ private fun EinthusanTvApp() {
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
-                        resultPage = if (alphabetical || (page == "MOVIES" && searchSelectedOption == "Year")) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -2323,6 +2323,8 @@ private fun SearchPage(
     val yearDecadeFocusRequester = remember { FocusRequester() }
     val yearModeYearsFocusRequester = remember { FocusRequester() }
     val yearDecadeChipFocusRequester = remember { FocusRequester() }
+    val castActorsFocusRequester = remember { FocusRequester() }
+    val castActressesFocusRequester = remember { FocusRequester() }
     val yearChipFocusRequester = remember { FocusRequester() }
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
@@ -2348,6 +2350,9 @@ private fun SearchPage(
         } else if (selectedOption == "Year") {
             delay(100)
             runCatching { yearDecadeFocusRequester.requestFocus() }
+        } else if (selectedOption == "Cast") {
+            delay(100)
+            runCatching { castActorsFocusRequester.requestFocus() }
         }
     }
 
@@ -2631,6 +2636,14 @@ private fun SearchPage(
                                 Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                                    .then(if (role == "Actors") Modifier.focusRequester(castActorsFocusRequester) else Modifier.focusRequester(castActressesFocusRequester))
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                            Key.DirectionUp -> if (role == "Actors") { homeFocus.requestFocus(); true } else { castActorsFocusRequester.requestFocus(); true }
+                                            Key.DirectionRight -> { castPersonFocusRequesters.values.firstOrNull()?.requestFocus(); true }
+                                            else -> false
+                                        }
+                                    }
                                     .onFocusChanged { focused = it.isFocused }.clickable { onCastRole(role) }.focusable(),
                                 contentAlignment = Alignment.Center
                             ) { Text("Top $role", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
@@ -2741,7 +2754,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year") && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         SecondaryButton("‹ Previous", onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) })
                         Spacer(Modifier.width(18.dp))
