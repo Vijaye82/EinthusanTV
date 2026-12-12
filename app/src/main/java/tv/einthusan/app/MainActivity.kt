@@ -2264,7 +2264,7 @@ private fun SearchPage(
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var yearBrowseMode by remember { mutableStateOf("Decade") }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
-    val latestAvailableDecade = yearDecades.firstOrNull().orEmpty()
+    val latestAvailableDecade = yearDecades.maxByOrNull { it.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }.orEmpty()
     val yearDecade = when {
         year.endsWith("s") -> year
         year.toIntOrNull() != null -> "${(year.toInt() / 10) * 10}s"
@@ -2289,7 +2289,7 @@ private fun SearchPage(
 
     LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href) {
         if (selectedOption == "Year" && yearBrowseMode == "Decade") {
-            val latest = browseData?.decades?.firstOrNull() ?: return@LaunchedEffect
+            val latest = browseData?.decades?.maxByOrNull { it.label.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
             onAlphabetPage(0)
             onQuery("")
@@ -2299,7 +2299,7 @@ private fun SearchPage(
     }
     LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href) {
         if (selectedOption == "Year" && yearBrowseMode == "Years") {
-            val latest = browseData?.years?.firstOrNull() ?: return@LaunchedEffect
+            val latest = browseData?.years?.maxByOrNull { it.label.toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
             onAlphabetPage(0)
             onQuery("")
