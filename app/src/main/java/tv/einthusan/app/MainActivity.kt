@@ -1413,7 +1413,7 @@ private fun EinthusanTvApp() {
                                     selectedMovie == null &&
                                     page != "SETTINGS" &&
                                     page != "HOME DIAGNOSTICS" &&
-                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year")
+                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year" && searchSelectedOption != "Alphabet")
                                 ) Modifier.verticalScroll(homeContentScrollState) else Modifier
                             ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1555,7 +1555,17 @@ private fun EinthusanTvApp() {
                             browseData = einthusanBrowseData, browseLoading = browseOptionsLoading,
                             castRole = castBrowseRole, onCastRole = { castBrowseRole = it; castDefaultMovies = emptyList() },
                             castDefaultMovies = castDefaultMovies,
-                            onBrowseHref = { href -> websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery; searchAlphabetPage = 0; query = ""; alphabetical = false },
+                            onBrowseHref = { href ->
+                                websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery
+                                searchAlphabetPage = 0
+                                query = ""
+                                alphabetical = false
+                                remoteSearchMovies = emptyList()
+                                remoteSearchTotalPages = 1
+                                remoteSearchTotalResults = 0
+                                searchLoading = true
+                                searchStatus = "Loading selected Einthusan year filter…"
+                            },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
@@ -2397,7 +2407,7 @@ private fun SearchPage(
     // The repository already requests the selected server-side page. Do not slice
     // that page a second time: pages after page one would become empty.
     val visibleMovies = displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Year") browseData?.decades?.firstOrNull { it.label == year }?.href.orEmpty() else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2426,8 +2436,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet") 8.dp else if (selectedOption == "Cast") 6.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year") 8.dp else if (selectedOption == "Cast") 6.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2701,12 +2711,12 @@ private fun SearchPage(
                 if (selectedOption == "Alphabet" || selectedOption == "Year") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 6 else 5),
-                        modifier = if (selectedOption == "Alphabet") Modifier.fillMaxWidth().weight(1f).focusGroup()
+                        columns = GridCells.Fixed(6),
+                        modifier = if (selectedOption == "Alphabet" || selectedOption == "Year") Modifier.fillMaxWidth().weight(1f).focusGroup()
                             else Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet") 8.dp else 12.dp),
-                        contentPadding = if (selectedOption == "Alphabet") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year") 8.dp else 12.dp),
+                        contentPadding = if (selectedOption == "Alphabet" || selectedOption == "Year") PaddingValues(horizontal = 6.dp, vertical = 4.dp) else PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -2723,7 +2733,7 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, "search|${movie.id}") },
                                 onSave = { onToggleSaved(movie.id) },
-                                compact = selectedOption == "Alphabet",
+                                compact = selectedOption == "Alphabet" || selectedOption == "Year",
                                 upFocusRequester = when {
                                     index >= (if (selectedOption == "Alphabet") 6 else 5) -> null
                                     selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
