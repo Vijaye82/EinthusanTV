@@ -15,7 +15,7 @@ on:
       - ".github/workflows/einthusan-catalogue-audit.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: einthusan-catalogue-audit
@@ -23,12 +23,14 @@ concurrency:
 
 jobs:
   audit:
-    name: Read-only website catalogue scan
+    name: Read-only website scan and approved snapshot publisher
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - name: Check out triggering commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -48,16 +50,36 @@ jobs:
             python tools/einthusan_catalogue_audit/audit.py
           fi
 
-      - name: Publish audit summary
+      - name: Compare with last accepted snapshot and prepare publication
         if: always()
+        run: python tools/einthusan_catalogue_audit/publish_snapshot.py
+
+      - name: Commit accepted current and dated history snapshots
+        if: success()
         run: |
-          if [ -f reports/summary.md ]; then
-            cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -d catalogue/current ] && [ -f catalogue/current/manifest.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add catalogue/current catalogue/history
+            if ! git diff --cached --quiet; then
+              git commit -m "Publish approved Einthusan catalogue snapshot"
+              git push origin HEAD:${{ github.ref_name }}
+            else
+              echo "Snapshot is unchanged; no catalogue commit needed."
+            fi
           else
-            echo "No summary was produced. Check the request logs." >> "$GITHUB_STEP_SUMMARY"
+            echo "No accepted snapshot was produced; previous snapshot retained."
           fi
 
-      - name: Upload CSV and JSON reports
+      - name: Publish audit and comparison summary
+        if: always()
+        run: |
+          for file in reports/summary.md reports/snapshot_comparison.md; do
+            if [ -f "$file" ]; then cat "$file" >> "$GITHUB_STEP_SUMMARY"; echo "" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+          if [ ! -f reports/summary.md ]; then echo "No audit summary was produced. Check the request logs." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload audit and comparison reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
