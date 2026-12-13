@@ -3938,10 +3938,54 @@ private fun MovieDetails(
                                 }
                             }
                         }
+                    } else if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank() || movie.director.isNotBlank()) {
+                        // Reuse the trailer's right-hand space for credits whenever no
+                        // trailer is available, rather than leaving that half of the row empty.
+                        Column(
+                            Modifier.weight(1.25f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
+                                Text(
+                                    "CAST",
+                                    color = TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.3.sp
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    (movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "),
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (movie.director.isNotBlank()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    "DIRECTOR",
+                                    color = TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.3.sp
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    movie.director,
+                                    color = Color(0xFFD0CBD3),
+                                    fontSize = 12.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
-                // Keep the synopsis, but omit cast/director credits from this compact
-                // TV details view so the playback and list controls remain visible.
+                // Keep the synopsis below the title/trailer-or-credits row so the playback controls remain visible.
                 Spacer(Modifier.height(8.dp))
                 if (movie.description.isNotBlank()) {
                     Text(
