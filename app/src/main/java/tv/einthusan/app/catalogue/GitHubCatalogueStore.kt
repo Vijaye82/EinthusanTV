@@ -6,73 +6,129 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /**
- * Downloads the approved GitHub catalogue into an isolated local cache.
+ * Version-aware downloader for the approved catalogue.
  *
- * This store is intentionally not connected to CatalogRepository or any UI screen yet.
- * Existing Home, browse, search, artwork and playback data paths remain authoritative.
+ * The app first fetches the tiny manifest. If the local indexed catalogue already has
+ * the same version and content fingerprint, the large JSON is not downloaded or parsed.
  */
 class GitHubCatalogueStore(context: Context) {
     private val appContext = context.applicationContext
-    private val cacheFile = File(appContext.filesDir, "approved_catalogue.json")
-    private val tempFile = File(appContext.filesDir, "approved_catalogue.json.tmp")
+    private val database = CatalogueDatabase(appContext)
+    private val tempFile = File(appContext.cacheDir, "approved_catalogue.json.tmp")
 
-    data class LoadResult(
-        val catalogue: JSONObject?,
+    data class RefreshResult(
         val source: Source,
+        val version: String? = null,
+        val recordCount: Int = 0,
         val message: String? = null
     )
 
-    enum class Source { DOWNLOADED, CACHED, NO_SNAPSHOT }
+    enum class Source { UNCHANGED, DOWNLOADED, CACHED, NO_SNAPSHOT }
 
-    suspend fun refreshAndLoad(): LoadResult = withContext(Dispatchers.IO) {
-        val downloaded = runCatching {
-            val connection = (URL(CATALOGUE_URL).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 10_000
-                readTimeout = 30_000
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+    suspend fun refreshIfNeeded(): RefreshResult = withContext(Dispatchers.IO) {
+        try {
+            val manifest = fetchManifest()
+            val version = manifest.getInt("catalogue_version").toString()
+            val fingerprint = manifest.getString("content_sha256")
+            val expectedFileHash = manifest.getString("file_sha256")
+            val expectedCount = manifest.getInt("record_count")
+            val currentVersion = database.currentVersion()
+            val currentFingerprint = database.currentFingerprint()
+
+            if (currentVersion == version &&
+                currentFingerprint == fingerprint &&
+                database.recordCount() == expectedCount.toLong()
+            ) {
+                Log.i(TAG, "Catalogue unchanged at version $version; full download skipped")
+                return@withContext RefreshResult(
+                    Source.UNCHANGED, version, expectedCount, "Catalogue is already current"
+                )
             }
-            try {
-                val status = connection.responseCode
-                if (status !in 200..299) throw IllegalStateException("GitHub catalogue HTTP $status")
-                val body = connection.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
-                require(json.optInt("schema_version") == 1) { "Unsupported catalogue schema" }
-                require(json.optJSONArray("records") != null) { "Catalogue records are missing" }
-                tempFile.writeText(body, Charsets.UTF_8)
-                // Same-directory rename atomically replaces the previous cache on Android.
-                android.system.Os.rename(tempFile.absolutePath, cacheFile.absolutePath)
-                json
-            } finally {
-                connection.disconnect()
+
+            downloadCatalogue(manifest.getString("catalogue_file"), expectedFileHash)
+            val parsed = database.replaceFromJson(tempFile, expectedCount, version, fingerprint)
+            tempFile.delete()
+            Log.i(TAG, "Catalogue version $version streamed into local index ($parsed records)")
+            RefreshResult(Source.DOWNLOADED, version, parsed, "Updated catalogue installed")
+        } catch (error: Throwable) {
+            tempFile.delete()
+            val cachedCount = database.recordCount().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            if (cachedCount > 0) {
+                Log.w(TAG, "Catalogue refresh failed; previous indexed catalogue retained", error)
+                RefreshResult(Source.CACHED, database.currentVersion(), cachedCount, error.message)
+            } else {
+                Log.w(TAG, "No usable catalogue snapshot; existing live app path remains available", error)
+                RefreshResult(Source.NO_SNAPSHOT, message = error.message)
             }
         }
-
-        if (downloaded.isSuccess) {
-            Log.i(TAG, "Approved GitHub catalogue downloaded and cached")
-            return@withContext LoadResult(downloaded.getOrThrow(), Source.DOWNLOADED)
-        }
-
-        val cached = runCatching {
-            if (!cacheFile.exists()) null else JSONObject(cacheFile.readText(Charsets.UTF_8))
-        }.getOrNull()
-        if (cached != null) {
-            Log.w(TAG, "GitHub catalogue refresh failed; retaining cached snapshot", downloaded.exceptionOrNull())
-            return@withContext LoadResult(cached, Source.CACHED, downloaded.exceptionOrNull()?.message)
-        }
-
-        Log.i(TAG, "No approved GitHub snapshot available; existing live catalogue path remains in use")
-        LoadResult(null, Source.NO_SNAPSHOT, downloaded.exceptionOrNull()?.message)
     }
+
+    private fun fetchManifest(): JSONObject {
+        val connection = openConnection(MANIFEST_URL)
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) error("Catalogue manifest HTTP $status")
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val manifest = JSONObject(body)
+            require(manifest.getInt("schema_version") == 1) { "Unsupported catalogue manifest schema" }
+            require(manifest.getInt("catalogue_version") > 0) { "Invalid catalogue version" }
+            require(manifest.getString("content_sha256").matches(Regex("[a-fA-F0-9]{64}"))) { "Invalid content fingerprint" }
+            require(manifest.getString("file_sha256").matches(Regex("[a-fA-F0-9]{64}"))) { "Invalid file checksum" }
+            require(manifest.getInt("record_count") > 0) { "Invalid catalogue record count" }
+            return manifest
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun downloadCatalogue(fileName: String, expectedSha256: String) {
+        require(fileName == "catalogue.json") { "Unexpected catalogue filename" }
+        tempFile.parentFile?.mkdirs()
+        val connection = openConnection(CATALOGUE_URL)
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) error("Catalogue download HTTP $status")
+            val digest = MessageDigest.getInstance("SHA-256")
+            connection.inputStream.buffered().use { input ->
+                FileOutputStream(tempFile).buffered().use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            require(actual.equals(expectedSha256, ignoreCase = true)) {
+                "Catalogue file checksum mismatch"
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun openConnection(address: String): HttpURLConnection =
+        (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 60_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+        }
 
     companion object {
         private const val TAG = "GitHubCatalogueStore"
-        private const val CATALOGUE_URL =
-            "https://raw.githubusercontent.com/Vijaye82/EinthusanTV/feature/live-artwork-service/catalogue/current/catalogue.json"
+        private const val BASE_URL =
+            "https://raw.githubusercontent.com/Vijaye82/EinthusanTV/feature/live-artwork-service/catalogue/current/"
+        private const val MANIFEST_URL = BASE_URL + "manifest.json"
+        private const val CATALOGUE_URL = BASE_URL + "catalogue.json"
     }
 }
