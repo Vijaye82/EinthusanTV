@@ -842,7 +842,7 @@ private fun EinthusanTvApp() {
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
     // This is independent of the Alphabet search path and refreshes on entry/language change.
     LaunchedEffect(page, searchSelectedOption, language) {
-        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year")) {
+        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity")) {
             browseOptionsLoading = true
             runCatching {
                 artworkRepository.loadBrowseOptions(language.takeIf { it != "All" }?.lowercase() ?: "tamil")
