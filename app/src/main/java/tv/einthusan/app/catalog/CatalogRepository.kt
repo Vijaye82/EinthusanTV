@@ -381,8 +381,9 @@ class EinthusanCatalogRepository(
         }.getOrNull()
         val cachedRaw = searchCache?.readText(key)
         val cached = cachedRaw?.let(::decode)
-        if (cached != null) return@withContext cached
-        val lastKnownGood = searchCache?.readTextLastKnown(key)?.let(::decode)
+        // A cache is a last-known-good fallback, not a permanent source of filter options.
+        // Always refresh the official browse page so new decades/years appear when Einthusan changes.
+        val lastKnownGood = cached ?: searchCache?.readTextLastKnown(key)?.let(::decode)
         try {
             val browseUrl = "https://einthusan.tv/movie/browse/?lang=" + URLEncoder.encode(language.lowercase(), "UTF-8")
             val connection = (URL(browseUrl).openConnection() as HttpURLConnection).apply {
