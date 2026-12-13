@@ -34,7 +34,7 @@ import tv.einthusan.app.playback.PlaybackSource
 
 /**
  * Einthusan web login adapter based on the site's CSRF-backed AJAX login flow.
- * Session cookies remain in process memory only; passwords are never persisted.
+ * Session cookies are persisted with encrypted preferences; passwords are never persisted.
  */
 class EinthusanAccountRepository(
     context: Context,
@@ -47,6 +47,7 @@ class EinthusanAccountRepository(
 
     private val appContext = context.applicationContext
     private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
+    @Volatile private var lastResponsePath: String? = null
 
     // Diagnostics deliberately record cookie metadata only: never cookie values, passwords or page contents.
     private fun recordSessionDiagnostic(message: String) {
@@ -493,6 +494,14 @@ class EinthusanAccountRepository(
         recordSessionDiagnostic("account check begin path=/account/?lang=tamil activeSid=${hasActiveSessionCookie()} cookieNames=${cookieNames()} cookies=${cookieSummary()}")
         runCatching {
             val accountPage = request("GET", "/account/?lang=tamil", "$baseUrl/")
+            val responsePath = lastResponsePath
+            if (responsePath?.trimEnd('/') == "/login") {
+                recordSessionDiagnostic("account check rejected reason=server_login_redirect finalPath=$responsePath action=retain_saved_cookies")
+                return@withContext AccountState.Error(
+                    "Einthusan no longer accepts this TV's saved session. Sign in again on this TV. Your saved session data has been retained.",
+                    sessionRejected = true
+                )
+            }
             val hasProfile = accountPage.contains("profile", true)
             val hasLogout = accountPage.contains("logout", true)
             val hasSignOut = accountPage.contains("sign out", true)
@@ -1089,6 +1098,7 @@ class EinthusanAccountRepository(
         try {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
+            lastResponsePath = connection.url.path
             val responseHeaders = connection.headerFields
             cookies.put(url.toURI(), responseHeaders)
             val refreshedCookieNames = responseHeaders.entries
