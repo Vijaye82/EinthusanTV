@@ -111,5 +111,8 @@ data class EinthusanBrowseData(
     val actors: List<EinthusanBrowsePerson>,
     val actresses: List<EinthusanBrowsePerson>,
     val decades: List<EinthusanBrowseLink>,
-    val years: List<EinthusanBrowseLink>
+    val years: List<EinthusanBrowseLink>,
+    val popularityViews: List<EinthusanBrowseLink> = emptyList(),
+    val popularityComments: List<EinthusanBrowseLink> = emptyList(),
+    val popularityRates: List<EinthusanBrowseLink> = emptyList()
 )
