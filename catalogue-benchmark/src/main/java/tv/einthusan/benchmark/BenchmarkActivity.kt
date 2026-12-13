@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.Collections
+import java.util.Random
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -84,6 +85,15 @@ class BenchmarkActivity : Activity() {
 
     private data class Sample(val id: String, val language: String, val title: String)
     private data class Legacy(val ms: Double, val ok: Boolean, val year: Boolean, val poster: Boolean, val trailer: Boolean)
+    private data class ScanResult(
+        val schemaVersion: Int,
+        val recordCount: Int,
+        val elapsedMs: Double,
+        val uniquePairCount: Int,
+        val duplicatePairCount: Int,
+        val uniqueMovieIdCount: Int,
+        val perLanguageCounts: Map<String, Int>
+    )
 
     private fun executeBenchmark(): String {
         val snapshotFile = java.io.File(cacheDir, "catalogue-benchmark-snapshot.json")
@@ -103,16 +113,35 @@ class BenchmarkActivity : Activity() {
         val downloadMs = (System.nanoTime() - startSnapshot) / 1_000_000.0
         check(snapshotFile.length() > 0L) { "Downloaded snapshot is empty" }
 
-        // Parse the downloaded file incrementally. Never create a giant String or JSONObject tree.
-        val samples = ArrayList<Sample>()
-        val seen = HashSet<String>()
+        // Parse incrementally and use deterministic reservoir sampling per language.
+        // This avoids the previous first-30 bias (which selected Bengali only).
+        val reservoirs = LinkedHashMap<String, MutableList<Sample>>()
+        val languageSeen = HashMap<String, Int>()
+        val random = Random(SAMPLE_SEED)
         val firstPass = scanRecords(snapshotFile) { id, lang, title ->
-            val key = pairKey(id, lang)
-            if (id.isNotBlank() && lang.isNotBlank() && seen.add(key) && samples.size < SAMPLE_SIZE) {
-                samples += Sample(id, lang, title.ifBlank { id })
+            if (id.isNotBlank() && lang.isNotBlank()) {
+                val bucket = reservoirs.getOrPut(lang.trim().lowercase(Locale.ROOT)) { ArrayList() }
+                val seenInLanguage = (languageSeen[lang.trim().lowercase(Locale.ROOT)] ?: 0) + 1
+                languageSeen[lang.trim().lowercase(Locale.ROOT)] = seenInLanguage
+                val candidate = Sample(id.trim(), lang.trim(), title.ifBlank { id })
+                if (bucket.size < PER_LANGUAGE_RESERVOIR) {
+                    bucket += candidate
+                } else {
+                    val replacement = random.nextInt(seenInLanguage)
+                    if (replacement < PER_LANGUAGE_RESERVOIR) bucket[replacement] = candidate
+                }
             }
         }
         check(firstPass.schemaVersion == 1) { "Unsupported snapshot schema" }
+        val samples = ArrayList<Sample>(SAMPLE_SIZE)
+        val orderedLanguages = reservoirs.keys.sorted()
+        var round = 0
+        while (samples.size < SAMPLE_SIZE && orderedLanguages.any { (reservoirs[it]?.size ?: 0) > round }) {
+            orderedLanguages.forEach { language ->
+                reservoirs[language]?.getOrNull(round)?.let { if (samples.size < SAMPLE_SIZE) samples += it }
+            }
+            round++
+        }
         check(samples.isNotEmpty()) { "No usable movie/language pairs in snapshot" }
 
         // Scan the file once more, retaining only matches for the small sample.
@@ -150,11 +179,17 @@ class BenchmarkActivity : Activity() {
         val oldTimes = samples.mapNotNull { legacy["${it.id}|${it.language}"]?.ms }
         val auditAvg = auditLookupTimes.average()
         val oldAvg = oldTimes.average()
+        val runtime = Runtime.getRuntime()
+        val heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024.0 * 1024.0)
         val lines = mutableListOf<String>()
         lines += "BENCHMARK COMPLETE"
-        lines += "Snapshot file: ${snapshotFile.length() / 1024} KB | records: ${firstPass.recordCount} | sample: ${samples.size} ID/language pairs"
+        lines += "Snapshot file: ${snapshotFile.length() / 1024} KB | records: ${firstPass.recordCount} | unique ID/language pairs: ${firstPass.uniquePairCount}"
+        lines += "Global unique movie IDs: ${firstPass.uniqueMovieIdCount} | repeated ID/language rows: ${firstPass.duplicatePairCount}"
+        lines += "Sample: ${samples.size} pairs across ${samples.map { it.language.lowercase(Locale.ROOT) }.distinct().size} languages (stratified, deterministic)"
+        lines += "Per-language catalogue counts: " + firstPass.perLanguageCounts.toSortedMap().entries.joinToString(" | ") { "${it.key}=${it.value}" }
         lines += "Snapshot download: ${fmt(downloadMs)} ms"
-        lines += "Streaming JSON parse + sample selection: ${fmt(firstPass.elapsedMs)} ms"
+        lines += "Streaming JSON parse + stratified sample selection: ${fmt(firstPass.elapsedMs)} ms"
+        lines += "Approx. heap in use after benchmark: ${fmt(heapUsedMb)} MB (point-in-time JVM reading, not peak)"
         lines += ""
         lines += "AUDIT SNAPSHOT LOOKUP (streaming full-catalogue scan + small in-memory sample index)"
         lines += "Matches: $matched / ${samples.size}"
@@ -189,11 +224,13 @@ class BenchmarkActivity : Activity() {
 
     private fun pairKey(id: String, language: String): String = id.trim() + "|" + language.trim().lowercase(Locale.ROOT)
 
-    private data class ScanResult(val schemaVersion: Int, val recordCount: Int, val elapsedMs: Double)
-
     private fun scanRecords(file: java.io.File, onRecord: (String, String, String) -> Unit): ScanResult {
         var schemaVersion = -1
         var recordCount = 0
+        val uniquePairs = HashSet<String>()
+        val uniqueMovieIds = HashSet<String>()
+        val languageCounts = HashMap<String, Int>()
+        var duplicatePairs = 0
         val started = System.nanoTime()
         java.io.FileInputStream(file).use { stream ->
             android.util.JsonReader(java.io.InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
@@ -219,7 +256,14 @@ class BenchmarkActivity : Activity() {
                                 }
                                 reader.endObject()
                                 recordCount++
-                                if (id.isNotBlank() && language.isNotBlank()) onRecord(id, language, title)
+                                if (id.isNotBlank() && language.isNotBlank()) {
+                                    val normalizedLanguage = language.trim().lowercase(Locale.ROOT)
+                                    val normalizedId = id.trim()
+                                    if (!uniquePairs.add(pairKey(normalizedId, normalizedLanguage))) duplicatePairs++
+                                    uniqueMovieIds.add(normalizedId)
+                                    languageCounts[normalizedLanguage] = (languageCounts[normalizedLanguage] ?: 0) + 1
+                                    onRecord(normalizedId, language.trim(), title)
+                                }
                             }
                             reader.endArray()
                         }
@@ -229,7 +273,10 @@ class BenchmarkActivity : Activity() {
                 reader.endObject()
             }
         }
-        return ScanResult(schemaVersion, recordCount, (System.nanoTime() - started) / 1_000_000.0)
+        return ScanResult(
+            schemaVersion, recordCount, (System.nanoTime() - started) / 1_000_000.0,
+            uniquePairs.size, duplicatePairs, uniqueMovieIds.size, languageCounts.toSortedMap()
+        )
     }
 
     private fun readJsonString(reader: android.util.JsonReader): String {
@@ -259,6 +306,8 @@ class BenchmarkActivity : Activity() {
     private fun fmt(v:Double)=String.format(Locale.US,"%.2f",v)
     companion object {
         private const val SAMPLE_SIZE=30
+        private const val PER_LANGUAGE_RESERVOIR=4
+        private const val SAMPLE_SEED=20261213L
         private const val SNAPSHOT_URL="https://raw.githubusercontent.com/Vijaye82/EinthusanTV/feature/live-artwork-service/catalogue/current/catalogue.json"
     }
 }
