@@ -450,11 +450,19 @@ class EinthusanCatalogRepository(
                 popularityComments = popularityLinks("comment"),
                 popularityRates = popularityLinks("rate")
             )
-            if (fresh.actors.isEmpty() || fresh.actresses.isEmpty() || fresh.years.isEmpty()) {
-                throw IllegalStateException("Einthusan browse page did not contain complete Cast and Year sections")
-            }
-            if (fresh.popularityViews.isEmpty() || fresh.popularityComments.isEmpty() || fresh.popularityRates.isEmpty()) {
-                throw IllegalStateException("Einthusan browse page did not contain all live Popularity filter groups")
+            // Browse sections are independent on the official page. A markup change in
+            // Cast or Year must not suppress valid Popularity filters (or vice versa).
+            // Accept partial data and retain last-known-good only when the entire page
+            // yields no usable filter options.
+            val hasAnyBrowseOptions = fresh.actors.isNotEmpty() ||
+                fresh.actresses.isNotEmpty() ||
+                fresh.decades.isNotEmpty() ||
+                fresh.years.isNotEmpty() ||
+                fresh.popularityViews.isNotEmpty() ||
+                fresh.popularityComments.isNotEmpty() ||
+                fresh.popularityRates.isNotEmpty()
+            if (!hasAnyBrowseOptions) {
+                throw IllegalStateException("Einthusan browse page did not contain usable filter options")
             }
             fun peopleJson(items: List<EinthusanBrowsePerson>) = JSONArray().also { array ->
                 items.forEach { item -> array.put(JSONObject().put("id", item.id).put("name", item.name).put("image", item.imageUrl).put("href", item.href)) }
