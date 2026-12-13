@@ -1668,6 +1668,10 @@ private fun EinthusanTvApp() {
                                 .takeIf { it.exists() }?.readText().orEmpty(),
                             onBack = { page = "SETTINGS" }
                         )
+                        "STARTUP DIAGNOSTICS" -> StartupDiagnosticsPage(
+                            report = StartupDiagnostics.read(context),
+                            onBack = { page = "SETTINGS" }
+                        )
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
                             catalogueMovies = catalogueMovies,
@@ -1688,6 +1692,7 @@ private fun EinthusanTvApp() {
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
                             onShowHomeDiagnostics = { page = "HOME DIAGNOSTICS" },
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
+                            onShowStartupDiagnostics = { page = "STARTUP DIAGNOSTICS" },
                             onRefreshAccount = {
                                 scope.launch { accountState = accountRepository.currentState() }
                             },
@@ -4163,6 +4168,7 @@ private fun SettingsPage(
     onShowTrailerDiagnostics: () -> Unit,
     onShowHomeDiagnostics: () -> Unit,
     onShowAccountDiagnostics: () -> Unit,
+    onShowStartupDiagnostics: () -> Unit,
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
@@ -4330,9 +4336,6 @@ private fun SettingsPage(
                     )
                     if (accountState !is AccountState.SignedIn) SecondaryButton(if (guestMode) "Sign in to Einthusan" else "Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
                     if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    Spacer(Modifier.height(2.dp))
-                    Text("Signed-out troubleshooting report (no passwords or cookie values).", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
-                    SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
                 }
                 "Language" -> {
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -4368,13 +4371,11 @@ private fun SettingsPage(
                     Text("Troubleshoot Home quality badges and trailer playback using reports collected by EinthusanTV.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Show Home page diagnostic", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                     SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
-                    val startupReport = StartupDiagnostics.read(context)
+                    SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
+                    Spacer(Modifier.height(4.dp))
                     Text("Startup and memory diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(startupReport, color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 18, overflow = TextOverflow.Ellipsis)
-                    SecondaryButton("Copy startup diagnostics", onClick = {
-                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("EinthusanTV startup diagnostics", startupReport))
-                    })
+                    Text("Open the full, scrollable startup and memory report. Use the TV remote to move through long diagnostics.", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                    SecondaryButton("View startup diagnostics", onShowStartupDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                     Spacer(Modifier.height(8.dp))
                     Text("Catalogue lookup performance test", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Download the separate benchmark app to compare local catalogue snapshot lookups with official Einthusan watch-page lookups. It does not replace or modify this app.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
@@ -4592,6 +4593,61 @@ private fun SettingsPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val reportFocus = remember { FocusRequester() }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PageHeading("Startup and memory diagnostics", "Full app startup, lifecycle and memory event report")
+        Text(
+            "This report contains technical diagnostics only. It does not include your Einthusan password or cookie values.",
+            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton("Back to Settings", onBack)
+            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
+            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
+            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
+        }
+        Box(
+            Modifier.fillMaxWidth().height(330.dp)
+                .background(Color(0xFF101018), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .focusRequester(reportFocus)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) false
+                    else when (event.key) {
+                        Key.DirectionDown, Key.PageDown -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
+                            true
+                        }
+                        Key.DirectionUp, Key.PageUp -> {
+                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+        ) {
+            Text(
+                report.ifBlank { "No startup or memory diagnostic events have been recorded yet." },
+                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
+                color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
+            )
+        }
+        Text(
+            "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
