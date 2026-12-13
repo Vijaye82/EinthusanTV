@@ -2349,6 +2349,10 @@ private fun SearchPage(
     val castActorsFocusRequester = remember { FocusRequester() }
     val castActressesFocusRequester = remember { FocusRequester() }
     val yearChipFocusRequester = remember { FocusRequester() }
+    // TV key events can arrive while a conditional filter chip is being recomposed.
+    // A not-yet-attached FocusRequester must never be allowed to crash the main thread.
+    fun requestFocusSafely(requester: FocusRequester?): Boolean =
+        requester?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
@@ -2566,8 +2570,7 @@ private fun SearchPage(
                     Row(
                         Modifier.weight(1f).focusGroup().onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                homeFocus.requestFocus()
-                                true
+                                requestFocusSafely(homeFocus)
                             } else false
                         },
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -2612,11 +2615,10 @@ private fun SearchPage(
                                     .onPreviewKeyEvent { event ->
                                         if (event.type != KeyEventType.KeyDown) false else when (event.key) {
                                             Key.DirectionRight -> {
-                                                (if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester).requestFocus()
-                                                true
+                                                requestFocusSafely(if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester)
                                             }
-                                            Key.DirectionDown -> if (index == 0) { yearModeYearsFocusRequester.requestFocus(); true } else false
-                                            Key.DirectionUp -> if (index == 1) { yearDecadeFocusRequester.requestFocus(); true } else { homeFocus.requestFocus(); true }
+                                            Key.DirectionDown -> if (index == 0) requestFocusSafely(yearModeYearsFocusRequester) else false
+                                            Key.DirectionUp -> if (index == 1) requestFocusSafely(yearDecadeFocusRequester) else requestFocusSafely(homeFocus)
                                             else -> false
                                         }
                                     }
@@ -2674,8 +2676,8 @@ private fun SearchPage(
                                     .then(if (role == "Actors") Modifier.focusRequester(castActorsFocusRequester) else Modifier.focusRequester(castActressesFocusRequester))
                                     .onPreviewKeyEvent { event ->
                                         if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-                                            Key.DirectionUp -> if (role == "Actors") { homeFocus.requestFocus(); true } else { castActorsFocusRequester.requestFocus(); true }
-                                            Key.DirectionRight -> { castPersonFocusRequesters.values.firstOrNull()?.requestFocus(); true }
+                                            Key.DirectionUp -> if (role == "Actors") requestFocusSafely(homeFocus) else requestFocusSafely(castActorsFocusRequester)
+                                            Key.DirectionRight -> requestFocusSafely(castPersonFocusRequesters.values.firstOrNull())
                                             else -> false
                                         }
                                     }
@@ -2852,8 +2854,7 @@ private fun SearchPage(
                             onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    firstMovieFocus?.requestFocus()
-                                    true
+                                    requestFocusSafely(firstMovieFocus)
                                 } else false
                             }
                         )
@@ -2865,8 +2866,7 @@ private fun SearchPage(
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    firstMovieFocus?.requestFocus()
-                                    true
+                                    requestFocusSafely(firstMovieFocus)
                                 } else false
                             }
                         )
