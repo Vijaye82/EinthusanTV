@@ -50,7 +50,7 @@ class BenchmarkActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            addView(output, ScrollView.LayoutParams(-1, -2))
+            addView(output, android.view.ViewGroup.LayoutParams(-1, -2))
             setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 val distance = maxOf(120, height / 2)
