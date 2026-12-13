@@ -2450,7 +2450,7 @@ private fun SearchPage(
     // The repository already requests the selected server-side page. Do not slice
     // that page a second time: pages after page one would become empty.
     val visibleMovies = displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") websiteBrowseQuery.orEmpty() else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
