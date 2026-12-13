@@ -28,7 +28,7 @@ class BenchmarkActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 20); gravity = Gravity.CENTER_HORIZONTAL }
         root.addView(TextView(this).apply { text = "Einthusan catalogue lookup benchmark"; textSize = 23f })
         root.addView(TextView(this).apply {
-            text = "Standalone test. Downloads the approved snapshot, checks official result-listing pages across languages, and makes at most 30 official requests total (listing pages plus watch pages). Nothing runs until you press Start."
+            text = "Standalone test. Downloads the approved snapshot, checks a balanced sample against it, then makes up to 30 official Einthusan watch-page requests for comparison. Nothing runs until you press Start."
             textSize = 15f; setPadding(0, 12, 0, 16)
         })
         runButton = Button(this).apply { text = "Start benchmark (up to 30 live requests)"; setOnClickListener { startBenchmark() } }
@@ -85,7 +85,6 @@ class BenchmarkActivity : Activity() {
 
     private data class Sample(val id: String, val language: String, val title: String)
     private data class Legacy(val ms: Double, val ok: Boolean, val year: Boolean, val poster: Boolean, val trailer: Boolean)
-    private data class ListingCheck(val language: String, val alpha: String, val keys: Set<String>, val ms: Double, val ok: Boolean, val error: String)
     private data class ScanResult(
         val schemaVersion: Int,
         val recordCount: Int,
@@ -150,20 +149,14 @@ class BenchmarkActivity : Activity() {
         }
         check(samples.isNotEmpty()) { "No usable movie/language pairs in snapshot" }
 
-        // Independently fetch one official result-listing page per language.
-        // These pages, not the snapshot, supply the records used for this cross-check.
-        val listingChecks = fetchOfficialListingChecks(samples)
-        val officialListingKeys = listingChecks.filter { it.ok }.flatMap { it.keys }.toSet()
-        val listingMatchedKeys = HashSet<String>()
-
-        // Scan the snapshot once, checking both its own sample and independent official listing rows.
+        // Scan the snapshot once more, retaining only matches for the small sample.
+        // The audit pipeline already validates official listing counts and compares snapshots.
         val wantedKeys = samples.map { pairKey(it.id, it.language) }.toHashSet()
         val matchedKeys = HashSet<String>()
         val lookupStart = System.nanoTime()
         val secondPass = scanRecords(snapshotFile) { id, lang, _ ->
             val key = pairKey(id, lang)
             if (wantedKeys.contains(key)) matchedKeys += key
-            if (officialListingKeys.contains(key)) listingMatchedKeys += key
         }
         val auditScanMs = (System.nanoTime() - lookupStart) / 1_000_000.0
         val auditMatchFlags = samples.map { matchedKeys.contains(pairKey(it.id, it.language)) }
@@ -176,7 +169,7 @@ class BenchmarkActivity : Activity() {
 
         // Legacy path: explicit, bounded GET of the official movie watch page.
         val legacy = Collections.synchronizedMap(mutableMapOf<String, Legacy>())
-        val liveSamples = samples.take(LEGACY_REQUEST_LIMIT)
+        val liveSamples = samples
         val pool = Executors.newFixedThreadPool(3)
         try {
             val tasks = liveSamples.map { sample -> pool.submit {
@@ -204,17 +197,7 @@ class BenchmarkActivity : Activity() {
         lines += "Streaming JSON parse + stratified sample selection: ${fmt(firstPass.elapsedMs)} ms"
         lines += "Approx. heap in use after benchmark: ${fmt(heapUsedMb)} MB (point-in-time JVM reading, not peak)"
         lines += ""
-        lines += "OFFICIAL RESULT-LISTING CROSS-CHECK (one first-page request per sampled language)"
-        lines += "Listing pages succeeded: ${listingChecks.count { it.ok }} / ${listingChecks.size} | official listing rows: ${officialListingKeys.size}"
-        lines += "Official listing rows found in snapshot: ${listingMatchedKeys.size} / ${officialListingKeys.size}"
-        listingChecks.forEach { check ->
-            lines += "${check.language} | filter ${check.alpha} | ${if (check.ok) "HTTP OK" else "FAILED"} | rows ${check.keys.size} | ${fmt(check.ms)} ms${if (check.error.isNotBlank()) " | ${check.error}" else ""}"
-        }
-        if (officialListingKeys.isNotEmpty() && listingMatchedKeys.size != officialListingKeys.size) {
-            lines += "OFFICIAL LISTING ROWS MISSING FROM SNAPSHOT:"
-            (officialListingKeys - listingMatchedKeys).sorted().forEach { lines += it }
-        }
-        lines += ""
+
         lines += "AUDIT SNAPSHOT LOOKUP (streaming full-catalogue scan + small in-memory sample index)"
         lines += "Matches: $matched / ${samples.size}"
         lines += "Self-consistency: ${if (matched == samples.size) "PASS" else "CHECK REQUIRED"} (sample records are selected from this same snapshot)"
@@ -226,7 +209,7 @@ class BenchmarkActivity : Activity() {
         lines += "Year found: ${legacy.values.count { it.year }} | poster found: ${legacy.values.count { it.poster }} | trailer found: ${legacy.values.count { it.trailer }}"
         lines += "Average ${fmt(oldAvg)} ms | median ${fmt(pct(oldTimes,.5))} ms | p95 ${fmt(pct(oldTimes,.95))} ms"
         lines += ""
-        lines += "Official requests attempted: ${listingChecks.size + liveSamples.size} total (${listingChecks.size} result-listing + ${liveSamples.size} watch-page; max 30)"
+        lines += "Official watch-page requests attempted: ${liveSamples.size} (official einthusan.tv only; max 30)"
         lines += ""
         lines += "PER MOVIE/LANGUAGE"
         samples.forEachIndexed { index, s ->
@@ -242,7 +225,7 @@ class BenchmarkActivity : Activity() {
             }
         }
         lines += ""
-        lines += "Audit uses a memory-light streaming scan; full scan time is separate from tiny in-memory lookups. Official listing checks compare first-page rows for one selected filter per language; they are independent spot-checks, not proof of full catalogue completeness. Watch-page timing includes network + HTML parsing. Snapshot sample selection is stratified and deterministic. Results depend on network and Einthusan response time."
+        lines += "The separate catalogue audit validates advertised official listing counts, pagination and scrape completeness, then compares each accepted snapshot with the previous one. This app benchmark focuses on snapshot self-consistency and bounded official watch-page comparisons; it deliberately does not repeat the audit's listing-page requests. Full scan time is separate from tiny in-memory lookups. Watch-page timing includes network + HTML parsing. Snapshot sample selection is stratified and deterministic. Results depend on network and Einthusan response time."
         return lines.joinToString("\n")
     }
 
@@ -312,57 +295,6 @@ class BenchmarkActivity : Activity() {
         }
     }
 
-    private fun fetchOfficialListingChecks(samples: List<Sample>): List<ListingCheck> {
-        val byLanguage = samples.groupBy { it.language.lowercase(Locale.ROOT) }
-        val pool = Executors.newFixedThreadPool(3)
-        return try {
-            val tasks = byLanguage.entries.map { (language, entries) ->
-                val title = entries.first().title.trim()
-                val first = title.firstOrNull()?.uppercaseChar()
-                val alpha = if (first != null && first in 'A'..'Z') first.toString() else "#"
-                pool.submit<ListingCheck> { officialListingCheck(language, alpha) }
-            }
-            tasks.map { it.get() }
-        } finally {
-            pool.shutdownNow()
-        }
-    }
-
-    private fun officialListingCheck(language: String, alpha: String): ListingCheck {
-        val encodedLanguage = java.net.URLEncoder.encode(language, "UTF-8")
-        val query = if (alpha == "#") {
-            "lang=$encodedLanguage&find=Numbers"
-        } else {
-            "lang=$encodedLanguage&find=Alphabets&alpha=$alpha"
-        }
-        val url = "https://einthusan.tv/movie/results/?$query"
-        val started = System.nanoTime()
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 20_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
-        }
-        return try {
-            val status = connection.responseCode
-            check(status in 200..299) { "HTTP $status" }
-            val html = connection.inputStream.bufferedReader().use { it.readText() }
-            val document = Jsoup.parse(html, url)
-            val keys = document.select("a[href*='/watch/']").mapNotNull { link ->
-                val href = link.absUrl("href")
-                val id = Regex("/watch/([^/?#]+)/?").find(href)?.groupValues?.getOrNull(1)
-                if (id.isNullOrBlank()) null else pairKey(id, language)
-            }.toSet()
-            check(keys.isNotEmpty()) { "No movie links found on official result page" }
-            ListingCheck(language, alpha, keys, (System.nanoTime() - started) / 1_000_000.0, true, "")
-        } catch (error: Exception) {
-            ListingCheck(language, alpha, emptySet(), (System.nanoTime() - started) / 1_000_000.0, false, "${error.javaClass.simpleName}: ${error.message ?: "request failed"}")
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     private fun legacyFetch(s: Sample): Triple<Boolean,Boolean,Boolean> {
         val url = "https://einthusan.tv/movie/watch/${s.id}/?lang=${s.language}"
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -383,7 +315,6 @@ class BenchmarkActivity : Activity() {
     companion object {
         private const val SAMPLE_SIZE=30
         private const val PER_LANGUAGE_RESERVOIR=4
-        private const val LEGACY_REQUEST_LIMIT=22
         private const val SAMPLE_SEED=20261213L
         private const val SNAPSHOT_URL="https://raw.githubusercontent.com/Vijaye82/EinthusanTV/feature/live-artwork-service/catalogue/current/catalogue.json"
     }
