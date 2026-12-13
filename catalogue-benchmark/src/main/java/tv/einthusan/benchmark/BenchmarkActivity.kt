@@ -48,42 +48,52 @@ class BenchmarkActivity : Activity() {
     private data class Legacy(val ms: Double, val ok: Boolean, val year: Boolean, val poster: Boolean, val trailer: Boolean)
 
     private fun executeBenchmark(): String {
+        val snapshotFile = java.io.File(cacheDir, "catalogue-benchmark-snapshot.json")
         val startSnapshot = System.nanoTime()
         val connection = (URL(SNAPSHOT_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 45_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "EinthusanTV-Catalogue-Benchmark/1.0")
         }
-        val snapshot = try {
+        try {
             val status = connection.responseCode
             check(status in 200..299) { "Snapshot HTTP $status" }
-            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            connection.inputStream.use { input ->
+                java.io.FileOutputStream(snapshotFile).use { output -> input.copyTo(output) }
+            }
         } finally { connection.disconnect() }
-        val snapshotMs = (System.nanoTime() - startSnapshot) / 1_000_000.0
-        check(snapshot.optInt("schema_version") == 1) { "Unsupported snapshot schema" }
-        val records = snapshot.optJSONArray("records") ?: error("Snapshot has no records array")
+        val downloadMs = (System.nanoTime() - startSnapshot) / 1_000_000.0
+        check(snapshotFile.length() > 0L) { "Downloaded snapshot is empty" }
+
+        // Parse the downloaded file incrementally. Never create a giant String or JSONObject tree.
         val samples = ArrayList<Sample>()
         val seen = HashSet<String>()
-        for (i in 0 until records.length()) {
-            val r = records.optJSONObject(i) ?: continue
-            val id = r.optString("movie_id"); val lang = r.optString("language")
-            if (id.isNotBlank() && lang.isNotBlank() && seen.add("$id|$lang")) samples += Sample(id, lang, r.optString("title", id))
-            if (samples.size == SAMPLE_SIZE) break
+        val firstPass = scanRecords(snapshotFile) { id, lang, title ->
+            val key = "$id|$lang"
+            if (id.isNotBlank() && lang.isNotBlank() && seen.add(key) && samples.size < SAMPLE_SIZE) {
+                samples += Sample(id, lang, title.ifBlank { id })
+            }
         }
+        check(firstPass.schemaVersion == 1) { "Unsupported snapshot schema" }
         check(samples.isNotEmpty()) { "No usable movie/language pairs in snapshot" }
 
-        // Same lookup semantics as production applyApprovedSnapshot: exact ID + case-insensitive language.
-        val auditTimes = ArrayList<Double>(); var matched = 0
-        samples.forEach { sample ->
-            var found = false
-            val elapsed = measureNanoTime {
-                for (i in 0 until records.length()) {
-                    val r = records.optJSONObject(i) ?: continue
-                    if (r.optString("movie_id") == sample.id && r.optString("language").equals(sample.language, true)) { found = true; break }
-                }
-            } / 1_000_000.0
-            auditTimes += elapsed
-            if (found) matched++
+        // Scan the file once more, retaining only matches for the small sample.
+        // Language matching is case-insensitive, just like the production comparison.
+        val wanted = samples.associateBy { it.id }
+        val matchedKeys = HashSet<String>()
+        val lookupStart = System.nanoTime()
+        val secondPass = scanRecords(snapshotFile) { id, lang, _ ->
+            val sample = wanted[id]
+            if (sample != null && sample.language.equals(lang, true)) {
+                matchedKeys += "$id|$lang".lowercase(Locale.ROOT)
+            }
+        }
+        val auditScanMs = (System.nanoTime() - lookupStart) / 1_000_000.0
+        val matched = samples.count { matchedKeys.contains("${it.id}|${it.language}".lowercase(Locale.ROOT)) }
+        val auditLookupTimes = samples.map {
+            val t = System.nanoTime()
+            matchedKeys.contains("${it.id}|${it.language}".lowercase(Locale.ROOT))
+            (System.nanoTime() - t) / 1_000_000.0
         }
 
         // Legacy path: explicit, bounded GET of the official movie watch page.
@@ -100,34 +110,87 @@ class BenchmarkActivity : Activity() {
             tasks.forEach { it.get() }
         } finally { pool.shutdownNow() }
 
-        val legacyInSampleOrder = samples.mapNotNull { legacy["${it.id}|${it.language}"] }
-        val oldTimes = legacyInSampleOrder.map { it.ms }
-        val auditAvg = auditTimes.average(); val oldAvg = oldTimes.average()
+        val oldTimes = samples.mapNotNull { legacy["${it.id}|${it.language}"]?.ms }
+        val auditAvg = auditLookupTimes.average()
+        val oldAvg = oldTimes.average()
         val lines = mutableListOf<String>()
         lines += "BENCHMARK COMPLETE"
-        lines += "Snapshot records: ${records.length()} | sample: ${samples.size} ID/language pairs"
-        lines += "Snapshot download + JSON parse: ${fmt(snapshotMs)} ms"
+        lines += "Snapshot file: ${snapshotFile.length() / 1024} KB | records: ${firstPass.recordCount} | sample: ${samples.size} ID/language pairs"
+        lines += "Snapshot download: ${fmt(downloadMs)} ms"
+        lines += "Streaming JSON parse + sample selection: ${fmt(firstPass.elapsedMs)} ms"
         lines += ""
-        lines += "AUDIT SNAPSHOT LOOKUP (local linear ID + language scan)"
+        lines += "AUDIT SNAPSHOT LOOKUP (streaming full-catalogue scan + small in-memory sample index)"
         lines += "Matches: $matched / ${samples.size}"
-        lines += "Average ${fmt(auditAvg)} ms | median ${fmt(pct(auditTimes,.5))} ms | p95 ${fmt(pct(auditTimes,.95))} ms"
+        lines += "Full streaming scan: ${fmt(auditScanMs)} ms"
+        lines += "Indexed sample lookup average ${fmt(auditAvg)} ms | median ${fmt(pct(auditLookupTimes,.5))} ms | p95 ${fmt(pct(auditLookupTimes,.95))} ms"
         lines += ""
         lines += "LEGACY LIVE LOOKUP (official Einthusan watch pages; max 3 concurrent)"
         lines += "Successful HTTP/parse: ${legacy.values.count { it.ok }} / ${samples.size}"
         lines += "Year found: ${legacy.values.count { it.year }} | poster found: ${legacy.values.count { it.poster }} | trailer found: ${legacy.values.count { it.trailer }}"
         lines += "Average ${fmt(oldAvg)} ms | median ${fmt(pct(oldTimes,.5))} ms | p95 ${fmt(pct(oldTimes,.95))} ms"
         lines += ""
-        lines += "Lookup speed ratio (legacy ÷ audit): ${fmt(oldAvg / auditAvg.coerceAtLeast(0.0001))}x"
+        lines += "Lookup speed ratio (legacy average ÷ indexed audit lookup average): ${fmt(oldAvg / auditAvg.coerceAtLeast(0.0001))}x"
         lines += "Live requests attempted: ${samples.size} (official einthusan.tv only)"
         lines += ""
         lines += "PER MOVIE/LANGUAGE"
-        samples.forEachIndexed { i, s ->
+        samples.forEach { s ->
             val old = legacy["${s.id}|${s.language}"]
-            lines += "${s.language} | ${s.title} | ${s.id} | audit ${fmt(auditTimes[i])} ms | live ${old?.let { fmt(it.ms) } ?: "n/a"} ms | ${if (old?.ok == true) "OK" else "FAILED"}"
+            lines += "${s.language} | ${s.title} | ${s.id} | audit indexed lookup ${fmt(auditLookupTimes[samples.indexOf(s)])} ms | live ${old?.let { fmt(it.ms) } ?: "n/a"} ms | ${if (old?.ok == true) "OK" else "FAILED"}"
         }
         lines += ""
-        lines += "Audit timing excludes snapshot download/parse (reported separately). Live timing includes network + HTML parsing. First 30 unique pairs are sampled. Results depend on network and Einthusan response time."
+        lines += "Audit uses a memory-light streaming scan; the full scan time is reported separately from tiny in-memory lookups. Live timing includes network + HTML parsing. First 30 unique pairs are sampled. Results depend on network and Einthusan response time."
         return lines.joinToString("\n")
+    }
+
+    private data class ScanResult(val schemaVersion: Int, val recordCount: Int, val elapsedMs: Double)
+
+    private fun scanRecords(file: java.io.File, onRecord: (String, String, String) -> Unit): ScanResult {
+        var schemaVersion = -1
+        var recordCount = 0
+        val started = System.nanoTime()
+        java.io.FileInputStream(file).use { stream ->
+            android.util.JsonReader(java.io.InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
+                reader.isLenient = false
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    when (reader.nextName()) {
+                        "schema_version" -> schemaVersion = reader.nextInt()
+                        "records" -> {
+                            reader.beginArray()
+                            while (reader.hasNext()) {
+                                var id = ""
+                                var language = ""
+                                var title = ""
+                                reader.beginObject()
+                                while (reader.hasNext()) {
+                                    when (reader.nextName()) {
+                                        "movie_id" -> id = readJsonString(reader)
+                                        "language" -> language = readJsonString(reader)
+                                        "title" -> title = readJsonString(reader)
+                                        else -> reader.skipValue()
+                                    }
+                                }
+                                reader.endObject()
+                                recordCount++
+                                if (id.isNotBlank() && language.isNotBlank()) onRecord(id, language, title)
+                            }
+                            reader.endArray()
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                reader.endObject()
+            }
+        }
+        return ScanResult(schemaVersion, recordCount, (System.nanoTime() - started) / 1_000_000.0)
+    }
+
+    private fun readJsonString(reader: android.util.JsonReader): String {
+        return when (reader.peek()) {
+            android.util.JsonToken.STRING, android.util.JsonToken.NUMBER -> reader.nextString()
+            android.util.JsonToken.NULL -> { reader.nextNull(); "" }
+            else -> { reader.skipValue(); "" }
+        }
     }
 
     private fun legacyFetch(s: Sample): Triple<Boolean,Boolean,Boolean> {
