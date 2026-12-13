@@ -242,7 +242,7 @@ class BenchmarkActivity : Activity() {
             }
         }
         lines += ""
-        lines += "Audit uses a memory-light streaming scan; the full scan time is reported separately from tiny in-memory lookups. Official watch-page checks validate sampled IDs independently of the snapshot, but do not prove full result-listing completeness. Live timing includes network + HTML parsing. Sample selection is stratified and deterministic. Results depend on network and Einthusan response time."
+        lines += "Audit uses a memory-light streaming scan; full scan time is separate from tiny in-memory lookups. Official listing checks compare first-page rows for one selected filter per language; they are independent spot-checks, not proof of full catalogue completeness. Watch-page timing includes network + HTML parsing. Snapshot sample selection is stratified and deterministic. Results depend on network and Einthusan response time."
         return lines.joinToString("\n")
     }
 
@@ -349,11 +349,12 @@ class BenchmarkActivity : Activity() {
             check(status in 200..299) { "HTTP $status" }
             val html = connection.inputStream.bufferedReader().use { it.readText() }
             val document = Jsoup.parse(html, url)
-            val keys = document.select("a[href*=/watch/]").mapNotNull { link ->
+            val keys = document.select("a[href*='/watch/']").mapNotNull { link ->
                 val href = link.absUrl("href")
                 val id = Regex("/watch/([^/?#]+)/?").find(href)?.groupValues?.getOrNull(1)
                 if (id.isNullOrBlank()) null else pairKey(id, language)
             }.toSet()
+            check(keys.isNotEmpty()) { "No movie links found on official result page" }
             ListingCheck(language, alpha, keys, (System.nanoTime() - started) / 1_000_000.0, true, "")
         } catch (error: Exception) {
             ListingCheck(language, alpha, emptySet(), (System.nanoTime() - started) / 1_000_000.0, false, "${error.javaClass.simpleName}: ${error.message ?: "request failed"}")
