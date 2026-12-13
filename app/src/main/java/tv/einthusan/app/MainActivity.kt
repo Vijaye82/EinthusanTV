@@ -2233,8 +2233,10 @@ private fun FeaturedHero(
                 Text(movie.language.uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("•", color = TextMuted)
                 Text(movie.year, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
-                Text("•", color = TextMuted)
-                Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
+                if (movie.genre.isNotBlank() && !movie.genre.equals("Cinema", ignoreCase = true)) {
+                    Text("•", color = TextMuted)
+                    Text(movie.genre, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
+                }
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
             if (movie.isDubbed || movie.hasSubtitles) {
