@@ -233,6 +233,7 @@ def main():
     movies = {}
     pages_log = []
     filters_log = []
+    duplicate_log = []
     failed = mismatches = truncated = 0
     metadata_counts = {key:0 for key in ["dubbed","hd_indicator","subtitle_available","synopsis","professionals","release_date","trailer_url","wiki_url","genre_ratings"]}
     print(f"[START] {started_at} languages={','.join(langs)} filters={len(FILTERS)}",flush=True)
@@ -251,7 +252,7 @@ def main():
                     failed += 1
                     bad_pages += 1
                     print(f"[PAGE FAILED] {lang}/{alpha}/1 {first['error']}",flush=True)
-                    filters_log.append(dict(language=lang,filter=alpha,expected="",extracted_unique="",raw_records=0,pages_expected="",pages_succeeded=0,pages_failed=1,count_match=False,truncated=False))
+                    filters_log.append(dict(language=lang,filter=alpha,expected="",extracted_unique="",raw_records=0,pagination_duplicate_ids=0,unique_count_match=False,raw_count_match=False,pages_expected="",pages_succeeded=0,pages_failed=1,count_match=False,truncated=False))
                     continue
                 page_count = first["pages"]
                 was_truncated = page_count > MAX_PAGES
@@ -261,6 +262,8 @@ def main():
                 ids = {record["movie_id"] for record in first["records"]}
                 raw = len(first["records"])
                 ok_pages += 1
+                first_page_by_id = {record["movie_id"]: 1 for record in first["records"]}
+                filter_duplicates = []
                 for record in first["records"]:
                     language_movies[record["movie_id"]] = record
                 futures = [pool.submit(fetch_one,lang,alpha,page,session) for page in range(2,page_count+1)]
@@ -277,13 +280,21 @@ def main():
                     ok_pages += 1
                     raw += len(result["records"])
                     for record in result["records"]:
-                        ids.add(record["movie_id"])
-                        language_movies[record["movie_id"]] = record
+                        movie_id = record["movie_id"]
+                        if movie_id in first_page_by_id:
+                            duplicate = dict(language=lang,filter=alpha,movie_id=movie_id,title=record["title"],first_page=first_page_by_id[movie_id],duplicate_page=result["page"],source_url=record["source_url"])
+                            filter_duplicates.append(duplicate)
+                            duplicate_log.append(duplicate)
+                        else:
+                            first_page_by_id[movie_id] = result["page"]
+                        ids.add(movie_id)
+                        language_movies[movie_id] = record
                 expected = first["expected"]
-                match = expected is None or expected == len(ids)
-                if not match:
+                raw_match = expected is None or expected == raw
+                unique_match = expected is None or expected == len(ids)
+                if not raw_match:
                     mismatches += 1
-                filters_log.append(dict(language=lang,filter=alpha,expected=expected if expected is not None else "",extracted_unique=len(ids),raw_records=raw,pages_expected=page_count,pages_succeeded=succeeded,pages_failed=page_count-succeeded,count_match=match,truncated=was_truncated))
+                filters_log.append(dict(language=lang,filter=alpha,expected=expected if expected is not None else "",extracted_unique=len(ids),raw_records=raw,pagination_duplicate_ids=len(filter_duplicates),unique_count_match=unique_match,raw_count_match=raw_match,pages_expected=page_count,pages_succeeded=succeeded,pages_failed=page_count-succeeded,count_match=raw_match,truncated=was_truncated))
                 raw_total += raw
                 print(f"[BOARD] {lang}/{alpha} pages={succeeded}/{page_count} unique={len(ids)} expected={expected if expected is not None else 'n/a'} first_ms={first['ms']}",flush=True)
             for movie_id,record in language_movies.items():
@@ -308,7 +319,7 @@ def main():
       languages=per_lang,total_language_listings=total_listings,unique_movie_ids_across_languages=unique_global,
       raw_record_occurrences=sum(value["raw_record_occurrences"] for value in per_lang.values()),
       pages_succeeded=sum(value["pages_succeeded"] for value in per_lang.values()),pages_failed=failed,
-      expected_count_mismatches=mismatches,filters_truncated_at_page_limit=truncated,
+      expected_count_mismatches=mismatches,filters_with_pagination_duplicates=sum(1 for row in filters_log if row.get("pagination_duplicate_ids",0)),pagination_duplicate_occurrences=len(duplicate_log),filters_truncated_at_page_limit=truncated,
       metadata_records_with_field=metadata_counts,
       page_duration_average_ms=round(sum(durations)/len(durations),1) if durations else None,
       page_duration_slowest_ms=max(durations) if durations else None,
@@ -322,19 +333,21 @@ def main():
     write_csv("language_totals.csv",[dict(language=key,**value) for key,value in per_lang.items()],["language","unique_listings","raw_record_occurrences","pages_succeeded","pages_failed","elapsed_seconds"])
     write_csv("movie_listings.csv",listing_rows,["language","movie_id","title","poster_url","year","source_url","metadata_json"])
     write_csv("page_timings.csv",pages_log,["lang","alpha","page","ok","status","attempts","ms","bytes","url","error"])
-    write_csv("filter_totals.csv",filters_log,["language","filter","expected","extracted_unique","raw_records","pages_expected","pages_succeeded","pages_failed","count_match","truncated"])
+    write_csv("filter_totals.csv",filters_log,["language","filter","expected","extracted_unique","raw_records","pagination_duplicate_ids","unique_count_match","raw_count_match","pages_expected","pages_succeeded","pages_failed","count_match","truncated"])
+    write_csv("pagination_duplicates.csv",duplicate_log,["language","filter","movie_id","title","first_page","duplicate_page","source_url"])
     (out/"audit.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
-    lines=["# Einthusan catalogue audit","",f"- Started UTC: {started_at}",f"- Finished UTC: {finished}",f"- Elapsed: {elapsed:.2f}s ({elapsed/60:.2f} min)",f"- Status: {'COMPLETE' if complete else ('COMPLETED WITH COUNT WARNINGS' if scan_succeeded else 'INCOMPLETE — inspect failures/mismatches')}",f"- Total language listings: {total_listings:,}",f"- Unique IDs across languages: {unique_global:,}",f"- Raw record occurrences: {summary['raw_record_occurrences']:,}",f"- Pages succeeded/failed: {summary['pages_succeeded']:,}/{failed:,}",f"- Filter count mismatches: {mismatches}",f"- Filters truncated: {truncated}","","## Metadata coverage","", "| Field | Records with value |","|---|---:|"]
+    lines=["# Einthusan catalogue audit","",f"- Started UTC: {started_at}",f"- Finished UTC: {finished}",f"- Elapsed: {elapsed:.2f}s ({elapsed/60:.2f} min)",f"- Status: {'COMPLETE' if complete else ('COMPLETED WITH COUNT WARNINGS' if scan_succeeded else 'INCOMPLETE — inspect failures/mismatches')}",f"- Total language listings: {total_listings:,}",f"- Unique IDs across languages: {unique_global:,}",f"- Raw record occurrences: {summary['raw_record_occurrences']:,}",f"- Pages succeeded/failed: {summary['pages_succeeded']:,}/{failed:,}",f"- Raw listing-count mismatches: {mismatches}",f"- Filters with pagination duplicates: {summary['filters_with_pagination_duplicates']}",f"- Duplicate ID occurrences across pages: {summary['pagination_duplicate_occurrences']}",f"- Filters truncated: {truncated}","","## Metadata coverage","", "| Field | Records with value |","|---|---:|"]
     for field,count in metadata_counts.items():
         lines.append(f"| {field} | {count:,} |")
     lines += ["","## Per-language","","| Language | Unique listings | Raw records | Pages ok | Pages failed | Duration |","|---|---:|---:|---:|---:|---:|"]
     for key,value in per_lang.items():
         lines.append(f"| {key} | {value['unique_listings']:,} | {value['raw_record_occurrences']:,} | {value['pages_succeeded']:,} | {value['pages_failed']:,} | {value['elapsed_seconds']:.2f}s |")
-    lines += ["","## Counting note","",summary["counting_note"],""]
+    lines += ["","## Counting note","",summary["counting_note"],"","Pagination duplicates are reported separately in pagination_duplicates.csv. Advertised result counts are compared with scraped listing rows, while unique movie IDs remain a separate deduplicated metric. Duplicate IDs are visible warnings, not silently discarded or treated as a failed page scan.",""]
     (out/"summary.md").write_text("\n".join(lines),encoding="utf-8")
     print(f"[DONE] {finished} elapsed={elapsed}s complete={complete}",flush=True)
     print(f"[TOTAL] language_listings={total_listings} unique_global_ids={unique_global} raw_records={summary['raw_record_occurrences']}",flush=True)
-    print(f"[PAGES] succeeded={summary['pages_succeeded']} failed={failed} mismatches={mismatches} truncated={truncated}",flush=True)
+    print(f"[PAGES] succeeded={summary['pages_succeeded']} failed={failed} raw_count_mismatches={mismatches} truncated={truncated}",flush=True)
+    print(f"[DUPLICATES] filters={summary['filters_with_pagination_duplicates']} occurrences={summary['pagination_duplicate_occurrences']} report=pagination_duplicates.csv",flush=True)
     print(f"[METADATA] "+json.dumps(metadata_counts,sort_keys=True),flush=True)
     print(f"[TIMING] average_ms={summary['page_duration_average_ms']} slowest_ms={summary['page_duration_slowest_ms']}",flush=True)
     session.close()
