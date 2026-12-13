@@ -186,8 +186,9 @@ def main():
     CURRENT.mkdir(parents=True,exist_ok=True)
     HISTORY.mkdir(parents=True,exist_ok=True)
     (CURRENT/"catalogue.json").write_text(json.dumps(candidate,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    file_sha256=hashlib.sha256((CURRENT/"catalogue.json").read_bytes()).hexdigest()
     manifest={
-        "schema_version":1,"catalogue_version":catalogue_version,"content_sha256":content_sha256,\n        "fingerprint_algorithm":"sha256-canonical-json-v1","date_utc":today,"generated_at_utc":generated,
+        "schema_version":1,"catalogue_version":catalogue_version,"content_sha256":content_sha256,\n        "fingerprint_algorithm":"sha256-canonical-json-v1","file_sha256":file_sha256,"date_utc":today,"generated_at_utc":generated,
         "record_count":total,"unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
         "catalogue_file":"catalogue.json","decision":decision,"comparison":comparison
     }
