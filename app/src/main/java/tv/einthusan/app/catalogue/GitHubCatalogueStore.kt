@@ -34,7 +34,6 @@ class GitHubCatalogueStore(context: Context) {
     suspend fun refreshIfNeeded(): RefreshResult = withContext(Dispatchers.IO) {
         try {
             val manifest = fetchManifest()
-            persistHealthManifest(manifest)
             val version = manifest.getInt("catalogue_version").toString()
             val fingerprint = manifest.getString("content_sha256")
             val expectedFileHash = manifest.getString("file_sha256")
@@ -46,6 +45,7 @@ class GitHubCatalogueStore(context: Context) {
                 currentFingerprint == fingerprint &&
                 database.recordCount() == expectedCount.toLong()
             ) {
+                persistHealthManifest(manifest)
                 Log.i(TAG, "Catalogue unchanged at version $version; full download skipped")
                 return@withContext RefreshResult(
                     Source.UNCHANGED, version, expectedCount, "Catalogue is already current"
@@ -54,6 +54,7 @@ class GitHubCatalogueStore(context: Context) {
 
             downloadCatalogue(manifest.getString("catalogue_file"), expectedFileHash)
             val parsed = database.replaceFromJson(tempFile, expectedCount, version, fingerprint)
+            persistHealthManifest(manifest)
             tempFile.delete()
             Log.i(TAG, "Catalogue version $version streamed into local index ($parsed records)")
             RefreshResult(Source.DOWNLOADED, version, parsed, "Updated catalogue installed")
@@ -69,6 +70,10 @@ class GitHubCatalogueStore(context: Context) {
             }
         }
     }
+
+    fun installedVersion(): String? = database.currentVersion()
+
+    fun installedRecordCount(): Long = database.recordCount()
 
     /** Latest accepted audit manifest saved alongside the downloaded catalogue. */
     fun readHealthManifest(): JSONObject? = runCatching {
