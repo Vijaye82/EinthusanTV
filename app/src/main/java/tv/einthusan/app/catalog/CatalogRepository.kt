@@ -37,7 +37,8 @@ class EinthusanCatalogRepository(
     private val languages: List<String> = listOf(
         "tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"
     ),
-    private val searchCache: CatalogSearchCache? = null
+    private val searchCache: CatalogSearchCache? = null,
+    private val approvedCatalogueProvider: () -> JSONObject? = { null }
 ) : CatalogRepository {
     override suspend fun loadHome(): CatalogResult = withContext(Dispatchers.IO) {
         try {
@@ -677,16 +678,55 @@ class EinthusanCatalogRepository(
         allMovies
     }
 
+    private fun applyApprovedSnapshot(movie: Movie): Movie? {
+        val records = approvedCatalogueProvider()?.optJSONArray("records") ?: return null
+        val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+        val record = (0 until records.length()).asSequence()
+            .mapNotNull { records.optJSONObject(it) }
+            .firstOrNull {
+                it.optString("movie_id") == movieId &&
+                    it.optString("language").equals(movie.language, ignoreCase = true)
+            } ?: return null
+        val quality = record.optJSONArray("quality_indicators")
+        val qualityLabels = (0 until (quality?.length() ?: 0)).mapNotNull { quality?.optString(it) }
+            .filter { it.isNotBlank() }.map { it.uppercase() }.distinct()
+        val professionals = record.optJSONArray("professionals")
+        val people = (0 until (professionals?.length() ?: 0)).mapNotNull { professionals?.optJSONObject(it) }
+        val cast = people.filter { it.optString("role").lowercase() in setOf("lead", "supporting") }
+            .map { it.optString("name") }.filter { it.isNotBlank() }
+        val director = people.firstOrNull { it.optString("role").equals("Director", true) }
+            ?.optString("name")?.takeIf { it.isNotBlank() }
+        val year = record.optInt("year", 0).takeIf { it > 0 }
+        val synopsis = record.optString("synopsis").takeIf { it.isNotBlank() }
+        val poster = record.optString("poster_url").takeIf { it.startsWith("http") }
+        val trailer = record.optString("trailer_url").takeIf { it.isNotBlank() }?.let(::extractYouTubeId)
+        Log.i("EinthusanCatalog", "POPULARITY snapshot match title=" + movie.title + " language=" + movie.language + " id=" + record.optString("movie_id"))
+        return movie.copy(
+            posterUrl = poster ?: movie.posterUrl,
+            year = year ?: movie.year,
+            synopsis = synopsis ?: movie.synopsis,
+            cast = cast.ifEmpty { movie.cast },
+            director = director ?: movie.director,
+            qualityLabel = qualityLabels.joinToString(",").ifBlank { movie.qualityLabel },
+            isDubbed = record.optBoolean("dubbed", movie.isDubbed),
+            hasSubtitles = record.optBoolean("subtitle_available", movie.hasSubtitles),
+            trailerId = trailer ?: movie.trailerId
+        )
+    }
+
     private suspend fun enrichWebsiteBatch(movies: List<Movie>): List<Movie> =
         coroutineScope {
-            // Enrich all titles in this fetched 30-film window, including text searches
-            // and the second batch; do not restrict recovery to the first visible page.
-            val visible = movies.distinctBy { it.id }.take(30)
+            // The approved audit snapshot is the first metadata source. Only unmatched
+            // movie-ID/language pairs use the existing Alphabet watch-page recovery.
+            val snapshotPairs = movies.map { it to applyApprovedSnapshot(it) }
+            val snapshotEnriched = snapshotPairs.map { (original, matched) -> matched ?: original }
+            val unmatchedIds = snapshotPairs.filter { it.second == null }.map { it.first.id }.toSet()
+            val visible = snapshotEnriched.filter { it.id in unmatchedIds }.distinctBy { it.id }.take(30)
             // A result-card thumbnail is not always the film poster: some Einthusan
             // layouts expose a cast/profile image in the card while the watch page
             // publishes the actual title artwork via og:image. Re-check every visible
             // A–Z title against its own watch page and prefer that page's artwork.
-            if (visible.isEmpty()) return@coroutineScope movies
+            if (visible.isEmpty()) return@coroutineScope snapshotEnriched
             val semaphore = kotlinx.coroutines.sync.Semaphore(4)
             val recovered = visible.map { movie ->
                 async(Dispatchers.IO) {
@@ -710,7 +750,7 @@ class EinthusanCatalogRepository(
             }.awaitAll().toMap()
             // Watch-page recovery is retained for poster/year only. Browse-index
             // metadata is the single source of truth for quality, dubbed and CC.
-            val withWebsiteMetadata = movies.map { movie ->
+            val withWebsiteMetadata = snapshotEnriched.map { movie ->
                 val watchPageMetadata = recovered[movie.id]
                 if (watchPageMetadata == null) movie else movie.copy(
                     // The results card is the authoritative source for its own poster
