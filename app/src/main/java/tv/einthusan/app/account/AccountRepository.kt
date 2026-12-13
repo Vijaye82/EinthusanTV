@@ -7,7 +7,7 @@ sealed interface AccountState {
     data object SignedOut : AccountState
     data object SigningIn : AccountState
     data class SignedIn(val displayName: String? = null, val expiresAtEpochMs: Long? = null, val membershipExpiresAtEpochMs: Long? = null, val membershipSubscriptionLabel: String? = null, val membershipExpiryLabel: String? = null, val registrationLabel: String? = null) : AccountState
-    data class Error(val message: String) : AccountState
+    data class Error(val message: String, val sessionRejected: Boolean = false) : AccountState
 }
 
 data class SignInRequest(val usernameOrEmail: String, val password: CharArray)
