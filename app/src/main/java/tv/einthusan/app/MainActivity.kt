@@ -439,7 +439,8 @@ private fun EinthusanTvApp() {
             baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
             artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL,
             searchCache = catalogueSearchCache,
-            approvedCatalogueProvider = { (context.applicationContext as? EinthusanTvApplication)?.approvedCatalogueSnapshot }
+            // Audit snapshot loading is intentionally disabled for the older Fire TV startup test.
+            approvedCatalogueProvider = { null }
         )
     }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
