@@ -79,14 +79,12 @@ class BenchmarkActivity : Activity() {
 
         // Scan the file once more, retaining only matches for the small sample.
         // Language matching is case-insensitive, just like the production comparison.
-        val wanted = samples.associateBy { it.id }
+        val wantedKeys = samples.map { it.id + "|" + it.language.lowercase(Locale.ROOT) }.toHashSet()
         val matchedKeys = HashSet<String>()
         val lookupStart = System.nanoTime()
         val secondPass = scanRecords(snapshotFile) { id, lang, _ ->
-            val sample = wanted[id]
-            if (sample != null && sample.language.equals(lang, true)) {
-                matchedKeys += "$id|$lang".lowercase(Locale.ROOT)
-            }
+            val key = id + "|" + lang.lowercase(Locale.ROOT)
+            if (wantedKeys.contains(key)) matchedKeys += key
         }
         val auditScanMs = (System.nanoTime() - lookupStart) / 1_000_000.0
         val matched = samples.count { matchedKeys.contains("${it.id}|${it.language}".lowercase(Locale.ROOT)) }
@@ -129,7 +127,6 @@ class BenchmarkActivity : Activity() {
         lines += "Year found: ${legacy.values.count { it.year }} | poster found: ${legacy.values.count { it.poster }} | trailer found: ${legacy.values.count { it.trailer }}"
         lines += "Average ${fmt(oldAvg)} ms | median ${fmt(pct(oldTimes,.5))} ms | p95 ${fmt(pct(oldTimes,.95))} ms"
         lines += ""
-        lines += "Lookup speed ratio (legacy average ÷ indexed audit lookup average): ${fmt(oldAvg / auditAvg.coerceAtLeast(0.0001))}x"
         lines += "Live requests attempted: ${samples.size} (official einthusan.tv only)"
         lines += ""
         lines += "PER MOVIE/LANGUAGE"
