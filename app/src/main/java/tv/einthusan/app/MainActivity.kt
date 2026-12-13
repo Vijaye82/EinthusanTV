@@ -917,7 +917,7 @@ private fun EinthusanTvApp() {
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -2315,6 +2315,8 @@ private fun SearchPage(
 ) {
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
     var composerQuery by remember { mutableStateOf("") }
+    var popularityType by remember { mutableStateOf("view") }
+    var popularityPeriod by remember { mutableStateOf("alltime") }
     val numericalFocusRequester = remember { FocusRequester() }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
@@ -2339,6 +2341,13 @@ private fun SearchPage(
     // Keep every source-provided year available in Years mode. The user can scroll
     // across the complete live list instead of being silently restricted to 2020s.
     val yearsInDecade = browseData?.years?.map { it.label }.orEmpty()
+    LaunchedEffect(selectedOption, selectedLanguage, popularityType, popularityPeriod) {
+        if (selectedOption == "Popularity") {
+            val popularityLanguage = selectedLanguage.lowercase().takeIf { it != "all" } ?: "tamil"
+            onAlphabetPage(0)
+            onBrowseHref("find=Popularity&lang=$popularityLanguage&ptype=$popularityType&tp=$popularityPeriod")
+        }
+    }
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
@@ -2389,7 +2398,8 @@ private fun SearchPage(
             // Einthusan already applies the selected decade/year in its browse URL.
             // Filtering again against parsed poster metadata discards valid titles.
             "Year" -> movies
-            "Popularity" -> movies.sortedByDescending { it.rating ?: 0.0 }
+            // Popularity order is supplied by Einthusan. Never re-sort it using local ratings.
+            "Popularity" -> movies
             "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
             else -> movies
         }
@@ -2686,10 +2696,38 @@ private fun SearchPage(
                     DiscoveryPeopleShelf("Choose a director", directors, discoveryLoading, onDirectorSelected)
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
-                "Popularity", "Rating" -> Text(
-                    if (selectedOption == "Popularity") "Most popular titles first" else "Highest rated titles first",
-                    color = TextMuted, fontSize = 12.sp
-                )
+                "Popularity" -> {
+                    Text("RANK BY", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf("Views" to "view", "Comments" to "comment", "Rates" to "rate").forEach { (label, value) ->
+                            ChoiceChip(label, popularityType == value, {
+                                popularityType = value
+                                onAlphabetPage(0)
+                            })
+                        }
+                    }
+                    Text("TIME PERIOD", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf(
+                            "All Time" to "alltime", "Today" to "today", "Yesterday" to "yesterday",
+                            "This Week" to "thisweek", "This Month" to "thismonth", "This Year" to "thisyear",
+                            "Last Week" to "lastweek", "Last Month" to "lastmonth", "Last Year" to "lastyear",
+                            "Last 10 Days" to "last10days", "Last 30 Days" to "last30days"
+                        ).forEach { (label, value) ->
+                            ChoiceChip(label, popularityPeriod == value, {
+                                popularityPeriod = value
+                                onAlphabetPage(0)
+                            })
+                        }
+                    }
+                }
+                "Rating" -> Text("Highest rated titles first", color = TextMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("RESULTS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
@@ -2699,7 +2737,7 @@ private fun SearchPage(
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
-                if (selectedOption == "Alphabet" || selectedOption == "Year") {
+                if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity") {
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(if (selectedOption == "Alphabet" || selectedOption == "Year") 5 else 6),
@@ -2766,7 +2804,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         val firstMovieFocus = visibleMovies.firstOrNull()?.let { focusRequesters["search|${it.id}"] }
                         SecondaryButton(
