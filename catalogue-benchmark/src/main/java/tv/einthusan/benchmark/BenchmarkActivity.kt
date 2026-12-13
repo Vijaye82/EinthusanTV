@@ -100,7 +100,8 @@ class BenchmarkActivity : Activity() {
             tasks.forEach { it.get() }
         } finally { pool.shutdownNow() }
 
-        val legacyInSampleOrder = samples.mapNotNull { legacy["${it.id}|${it.language}"] }\n        val oldTimes = legacyInSampleOrder.map { it.ms }
+        val legacyInSampleOrder = samples.mapNotNull { legacy["${it.id}|${it.language}"] }
+        val oldTimes = legacyInSampleOrder.map { it.ms }
         val auditAvg = auditTimes.average(); val oldAvg = oldTimes.average()
         val lines = mutableListOf<String>()
         lines += "BENCHMARK COMPLETE"
