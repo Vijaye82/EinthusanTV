@@ -3942,25 +3942,21 @@ private fun MovieDetails(
                         }
                     }
                 }
-                // Add a deliberate two-line breathing gap below the trailer/title row
-                // so the synopsis sits lower and the preview has more visual presence.
-                Spacer(Modifier.height(14.dp))
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (movie.description.isNotBlank()) {
-                        Text(movie.description, color = Color(0xFFE0DCE2), fontSize = 14.sp, lineHeight = 20.sp)
-                    }
-                    if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) {
-                        Text("CAST", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                        Text((movie.cast.ifEmpty { listOf(movie.leadActor) }).take(4).joinToString("  •  "), color = Color.White, fontSize = 12.sp)
-                    }
-                    if (movie.director.isNotBlank()) {
-                        Text("DIRECTOR  •  ${movie.director}", color = Color(0xFFD0CBD3), fontSize = 12.sp)
-                    }
-                }
+                // Keep the synopsis, but omit cast/director credits from this compact
+                // TV details view so the playback and list controls remain visible.
                 Spacer(Modifier.height(8.dp))
+                if (movie.description.isNotBlank()) {
+                    Text(
+                        movie.description,
+                        color = Color(0xFFE0DCE2),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
                     SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     // Play choices mirror the exact quality tiers extracted from
