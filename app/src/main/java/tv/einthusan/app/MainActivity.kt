@@ -122,6 +122,7 @@ import tv.einthusan.app.account.EinthusanAccountRepository
 import tv.einthusan.app.playback.EinthusanPlaybackRepository
 import tv.einthusan.app.playback.PlaybackRequest
 import tv.einthusan.app.playback.PlaybackResult
+import tv.einthusan.app.catalogue.GitHubCatalogueStore
 
 private fun classifyFourKAvailability(result: PlaybackResult?): Boolean? = when (result) {
     is PlaybackResult.Ready -> result.sources.any { it.label.equals("4K", true) }
@@ -4526,128 +4527,128 @@ private fun SettingsPage(
                 "Catalogue Health" -> {
                     val context = LocalContext.current
                     val healthScope = rememberCoroutineScope()
-                    val preferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
-                    var scanning by remember { mutableStateOf(false) }
-                    var currentLanguage by remember { mutableStateOf(preferences.getString("catalogue_health_language", "") ?: "") }
-                    var languageIndex by remember { mutableIntStateOf(preferences.getInt("catalogue_health_language_index", 0)) }
-                    var languageCount by remember { mutableIntStateOf(8) }
-                    var pagesCompleted by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_completed", 0)) }
-                    var pagesTotal by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_total", 0)) }
-                    var pagesFailed by remember { mutableIntStateOf(preferences.getInt("catalogue_health_pages_failed", 0)) }
-                    var moviesDiscovered by remember { mutableIntStateOf(preferences.getInt("catalogue_health_movies", 0)) }
-                    var missingPosters by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_posters", 0)) }
-                    var missingYears by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_years", 0)) }
-                    var missingTrailers by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_trailers", 0)) }
-                    var missingQuality by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_quality", 0)) }
-                    var missingFromLocal by remember { mutableIntStateOf(preferences.getInt("catalogue_health_missing_local", 0)) }
-                    var localCacheCount by remember { mutableIntStateOf(catalogueMovies.size) }
-                    var posterTitles by remember { mutableStateOf(emptyList<String>()) }
-                    var yearTitles by remember { mutableStateOf(emptyList<String>()) }
-                    var trailerTitles by remember { mutableStateOf(emptyList<String>()) }
-                    var qualityTitles by remember { mutableStateOf(emptyList<String>()) }
-                    var lastScan by remember { mutableStateOf(preferences.getString("catalogue_health_last_scan", "") ?: "") }
-                    val scanComplete = preferences.getBoolean("catalogue_health_complete", false)
+                    val store = remember(context) { GitHubCatalogueStore(context) }
+                    var manifest by remember(context) { mutableStateOf(store.readHealthManifest()) }
+                    var refreshing by remember { mutableStateOf(false) }
+                    var refreshMessage by remember { mutableStateOf("") }
+
+                    val comparison = manifest?.optJSONObject("comparison")
+                    val metadata = comparison?.optJSONObject("metadata_records_with_field")
+                    val languages = comparison?.optJSONObject("per_language")
+                    val recordCount = manifest?.optInt("record_count", 0) ?: 0
+                    val uniqueIds = manifest?.optInt("unique_movie_ids_across_languages", 0) ?: 0
+                    val catalogueVersion = manifest?.optInt("catalogue_version", 0) ?: 0
+                    val decision = manifest?.optString("decision", "Unknown") ?: "No accepted snapshot"
+                    val generatedAt = manifest?.optString("generated_at_utc", "") ?: ""
+                    val installedVersion = store.installedVersion()
+                    val installedCount = store.installedRecordCount()
+                    val hasSnapshot = manifest != null && installedCount > 0L
+                    val metadataFields = listOf(
+                        "HD / UHD indicator" to "hd_indicator",
+                        "Subtitles listed" to "subtitle_available",
+                        "Synopsis" to "synopsis",
+                        "Cast and crew" to "professionals",
+                        "Trailer links" to "trailer_url",
+                        "Wiki links" to "wiki_url",
+                        "Genre ratings" to "genre_ratings",
+                        "Dubbed marker" to "dubbed"
+                    )
 
                     Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Compares all website A–Z and number listings with the movie IDs currently in this device's Home catalogue cache.", color = TextMuted, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HealthMetric("WEBSITE MOVIES", moviesDiscovered.toString(), Modifier.weight(1f))
-                        HealthMetric("LOCAL CACHE", localCacheCount.toString(), Modifier.weight(1f))
-                        HealthMetric("MISSING IN APP", missingFromLocal.toString(), Modifier.weight(1f))
-                        HealthMetric("NO POSTER", missingPosters.toString(), Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HealthMetric("NO YEAR", missingYears.toString(), Modifier.weight(1f))
-                        HealthMetric("NO TRAILER", missingTrailers.toString(), Modifier.weight(1f))
-                        HealthMetric("NO QUALITY", missingQuality.toString(), Modifier.weight(1f))
-                        HealthMetric("FAILED PAGES", pagesFailed.toString(), Modifier.weight(1f))
-                    }
-                    if (scanning) {
-                        Text("Scanning $currentLanguage • Board $languageIndex of $languageCount", color = Color(0xFFFFD54F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        LinearProgressIndicator(
-                            progress = { if (languageCount > 0) languageIndex.toFloat() / languageCount.toFloat() else 0f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFFE50914)
+                    Text(
+                        "Health and coverage from the accepted Einthusan audit snapshot installed on this device. This page no longer launches a second full website crawl.",
+                        color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp
+                    )
+
+                    if (hasSnapshot) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            HealthMetric("LISTINGS", recordCount.toString(), Modifier.weight(1f))
+                            HealthMetric("UNIQUE IDs", uniqueIds.toString(), Modifier.weight(1f))
+                            HealthMetric("LANGUAGES", (languages?.length() ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("INSTALLED", installedCount.toString(), Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            HealthMetric("NEW", (comparison?.optInt("new_listings", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("REMOVED", (comparison?.optInt("removed_listings", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("CORE CHANGES", (comparison?.optInt("core_listing_records_changed", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("METADATA CHANGES", (comparison?.optInt("metadata_records_changed", 0) ?: 0).toString(), Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            HealthMetric("PAGE FAILURES", (comparison?.optInt("page_failures", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("TRUNCATED", (comparison?.optInt("truncated_filters", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("COUNT WARNINGS", (comparison?.optInt("expected_count_mismatches", 0) ?: 0).toString(), Modifier.weight(1f))
+                            HealthMetric("VERSION", if (catalogueVersion > 0) catalogueVersion.toString() else (installedVersion ?: "—"), Modifier.weight(1f))
+                        }
+
+                        Text(
+                            "AUDIT STATUS  •  $decision",
+                            color = if (decision.startsWith("ACCEPTED") || decision == "UNCHANGED") Color(0xFF7ED6A5) else Color(0xFFFFD166),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
                         )
-                        Text("Pages checked: $pagesCompleted • Unique movies: $moviesDiscovered • Failed pages: $pagesFailed", color = TextMuted, fontSize = 10.sp, maxLines = 1)
-                    } else if (lastScan.isNotBlank()) {
-                        Text("Last scan: $lastScan • " + if (scanComplete) "All language pages completed" else "Incomplete — some pages failed", color = TextMuted, fontSize = 11.sp)
+                        Text("Snapshot generated: " + generatedAt.ifBlank { "Date not supplied" }, color = TextMuted, fontSize = 10.sp)
+                        Text("Installed index: version " + (installedVersion ?: "unknown") + " • " + installedCount + " records", color = TextMuted, fontSize = 10.sp)
+
+                        Text("METADATA COVERAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        metadataFields.forEach { (label, key) ->
+                            val count = metadata?.optInt(key, 0) ?: 0
+                            val fraction = if (recordCount > 0) (count.toFloat() / recordCount.toFloat()).coerceIn(0f, 1f) else 0f
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(label, color = TextMuted, fontSize = 10.sp)
+                                    Text(count.toString() + " / " + recordCount, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)),
+                                    color = Color(0xFFE50914),
+                                    trackColor = Color.White.copy(alpha = 0.12f)
+                                )
+                            }
+                        }
+
+                        Text("LISTINGS BY LANGUAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        languages?.keys()?.asSequence()?.toList()?.sorted()?.forEach { language ->
+                            val entry = languages.optJSONObject(language)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(language.replaceFirstChar { it.uppercase() }, color = TextMuted, fontSize = 11.sp)
+                                Text(
+                                    (entry?.optInt("current", 0) ?: 0).toString() + " listings • change " + (entry?.optInt("delta", 0) ?: 0),
+                                    color = Color.White, fontSize = 11.sp
+                                )
+                            }
+                        }
                     } else {
-                        Text("No website-wide scan has been completed yet.", color = TextMuted, fontSize = 11.sp)
+                        Text(
+                            "No accepted audit snapshot is installed yet. Once the publisher provides a valid manifest and catalogue file, the downloaded snapshot will appear here.",
+                            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
+                        )
+                        Text("Installed catalogue index: $installedCount records", color = Color.White, fontSize = 12.sp)
                     }
-                    if (!scanning) {
+
+                    if (refreshMessage.isNotBlank()) Text(refreshMessage, color = TextMuted, fontSize = 10.sp)
+                    if (!refreshing) {
                         PrimaryButton(
-                            "Scan full website catalogue",
+                            "Check for latest audit snapshot",
                             onClick = {
-                                scanning = true
-                                currentLanguage = "Starting…"
-                                languageIndex = 0
-                                pagesCompleted = 0
-                                pagesTotal = 0
-                                pagesFailed = 0
-                                moviesDiscovered = 0
-                                preferences.edit().putBoolean("catalogue_health_complete", false).apply()
+                                refreshing = true
+                                refreshMessage = "Checking the published audit manifest…"
                                 healthScope.launch {
-                                    try {
-                                        val localMovieIds = catalogueMovies.mapNotNull { it.einthusanId }.toSet()
-                                        val result = onRunCatalogueAudit(localMovieIds) { update ->
-                                            currentLanguage = update.language.replaceFirstChar { it.uppercase() }
-                                            languageIndex = update.languageIndex
-                                            languageCount = update.languageCount
-                                            pagesCompleted = update.totalPagesChecked
-                                            pagesTotal = maxOf(pagesTotal, update.pagesTotal)
-                                            pagesFailed = update.pagesFailed
-                                            moviesDiscovered = update.moviesDiscovered
-                                            preferences.edit()
-                                                .putString("catalogue_health_language", currentLanguage)
-                                                .putInt("catalogue_health_language_index", languageIndex)
-                                                .putInt("catalogue_health_pages_completed", pagesCompleted)
-                                                .putInt("catalogue_health_pages_total", pagesTotal)
-                                                .putInt("catalogue_health_pages_failed", pagesFailed)
-                                                .putInt("catalogue_health_movies", moviesDiscovered)
-                                                .apply()
-                                        }
-                                        moviesDiscovered = result.moviesDiscovered
-                                        pagesCompleted = result.pagesChecked
-                                        pagesFailed = result.pagesFailed
-                                        missingPosters = result.missingPosters.size
-                                        missingYears = result.missingYears.size
-                                        missingTrailers = result.missingTrailers.size
-                                        missingQuality = result.missingQuality.size
-                                        missingFromLocal = result.missingFromLocal.size
-                                        posterTitles = result.missingPosters
-                                        yearTitles = result.missingYears
-                                        trailerTitles = result.missingTrailers
-                                        qualityTitles = result.missingQuality
-                                        lastScan = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
-                                        preferences.edit()
-                                            .putString("catalogue_health_last_scan", lastScan)
-                                            .putInt("catalogue_health_pages_completed", pagesCompleted)
-                                            .putInt("catalogue_health_pages_failed", pagesFailed)
-                                            .putInt("catalogue_health_movies", moviesDiscovered)
-                                            .putInt("catalogue_health_missing_posters", missingPosters)
-                                            .putInt("catalogue_health_missing_years", missingYears)
-                                            .putInt("catalogue_health_missing_trailers", missingTrailers)
-                                            .putInt("catalogue_health_missing_quality", missingQuality)
-                                            .putInt("catalogue_health_missing_local", missingFromLocal)
-                                            .putBoolean("catalogue_health_complete", pagesFailed == 0)
-                                            .apply()
-                                    } catch (error: Exception) {
-                                        currentLanguage = "Scan stopped: " + (error.message ?: "network error")
-                                        preferences.edit().putBoolean("catalogue_health_complete", false).apply()
-                                    } finally {
-                                        scanning = false
+                                    val result = store.refreshIfNeeded()
+                                    manifest = store.readHealthManifest()
+                                    refreshMessage = when (result.source) {
+                                        GitHubCatalogueStore.Source.UNCHANGED -> "Already up to date • version " + result.version
+                                        GitHubCatalogueStore.Source.DOWNLOADED -> "Downloaded and indexed " + result.recordCount + " listings • version " + result.version
+                                        GitHubCatalogueStore.Source.CACHED -> "Update unavailable; keeping the previous installed snapshot."
+                                        GitHubCatalogueStore.Source.NO_SNAPSHOT -> "No usable published snapshot: " + (result.message ?: "not available")
                                     }
+                                    refreshing = false
                                 }
                             },
                             focusRequester = rightSectionFocus.getValue(selectedSection)
                         )
                     } else {
-                        Text("Please keep the app open while the website audit runs.", color = TextMuted, fontSize = 11.sp)
-                    }
-                    if (!scanning && lastScan.isNotBlank()) {
-                        Text("GAPS  •  Posters: $missingPosters   Years: $missingYears   Trailer links: $missingTrailers   Quality: $missingQuality   Missing from app: $missingFromLocal", color = TextMuted, fontSize = 10.sp, maxLines = 2, lineHeight = 12.sp)
-                        Text("Trailer count means no direct link was found on the listing page. Missing from app compares website movie IDs with the current local Home cache.", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                        Text("Checking the audit snapshot…", color = Color(0xFFFFD54F), fontSize = 11.sp)
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(0xFFE50914))
                     }
                 }
                 "Storage" -> {
