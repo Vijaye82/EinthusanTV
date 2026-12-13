@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-13",
+  "generated_at_utc": "2026-12-13T11:17:13.350207+00:00",
+  "record_count": 16708,
+  "unique_movie_ids_across_languages": 16703,
+  "catalogue_file": "catalogue.json",
+  "decision": "ACCEPTED",
+  "comparison": {
+    "date_utc": "2026-12-13",
+    "generated_at_utc": "2026-12-13T11:17:13.350207+00:00",
+    "decision": "ACCEPTED",
+    "reason": "Listing count is higher or has not fallen by more than 1%.",
+    "previous_record_count": 16708,
+    "candidate_record_count": 16708,
+    "delta": 0,
+    "decrease_percent": 0.0,
+    "expected_count_mismatches": 0,
+    "page_failures": 0,
+    "truncated_filters": 0,
+    "per_language": {
+      "bengali": {
+        "previous": 871,
+        "current": 871,
+        "delta": 0
+      },
+      "hindi": {
+        "previous": 4405,
+        "current": 4405,
+        "delta": 0
+      },
+      "kannada": {
+        "previous": 1528,
+        "current": 1528,
+        "delta": 0
+      },
+      "malayalam": {
+        "previous": 2705,
+        "current": 2705,
+        "delta": 0
+      },
+      "marathi": {
+        "previous": 393,
+        "current": 393,
+        "delta": 0
+      },
+      "punjabi": {
+        "previous": 352,
+        "current": 352,
+        "delta": 0
+      },
+      "tamil": {
+        "previous": 3489,
+        "current": 3489,
+        "delta": 0
+      },
+      "telugu": {
+        "previous": 2965,
+        "current": 2965,
+        "delta": 0
+      }
+    },
+    "new_listings": 0,
+    "removed_listings": 0,
+    "core_listing_records_changed": 0,
+    "metadata_records_changed": 62,
+    "metadata_records_with_field": {
+      "dubbed": 3308,
+      "hd_indicator": 14925,
+      "subtitle_available": 13353,
+      "synopsis": 16504,
+      "professionals": 16551,
+      "release_date": 16708,
+      "trailer_url": 8907,
+      "wiki_url": 16156,
+      "genre_ratings": 10195
+    }
+  }
+}

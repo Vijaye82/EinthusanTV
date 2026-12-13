@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "date_utc": "2026-12-12",
-  "generated_at_utc": "2026-12-12T23:48:38.446645+00:00",
+  "date_utc": "2026-12-13",
+  "generated_at_utc": "2026-12-13T11:17:13.350207+00:00",
   "record_count": 16708,
   "unique_movie_ids_across_languages": 16703,
   "catalogue_file": "catalogue.json",
   "decision": "ACCEPTED",
   "comparison": {
-    "date_utc": "2026-12-12",
-    "generated_at_utc": "2026-12-12T23:48:38.446645+00:00",
+    "date_utc": "2026-12-13",
+    "generated_at_utc": "2026-12-13T11:17:13.350207+00:00",
     "decision": "ACCEPTED",
     "reason": "Listing count is higher or has not fallen by more than 1%.",
     "previous_record_count": 16708,
     "candidate_record_count": 16708,
     "delta": 0,
     "decrease_percent": 0.0,
-    "expected_count_mismatches": 4,
+    "expected_count_mismatches": 0,
     "page_failures": 0,
     "truncated_filters": 0,
     "per_language": {
@@ -63,7 +63,7 @@
     "new_listings": 0,
     "removed_listings": 0,
     "core_listing_records_changed": 0,
-    "metadata_records_changed": 16708,
+    "metadata_records_changed": 62,
     "metadata_records_with_field": {
       "dubbed": 3308,
       "hd_indicator": 14925,
@@ -73,7 +73,7 @@
       "release_date": 16708,
       "trailer_url": 8907,
       "wiki_url": 16156,
-      "genre_ratings": 10194
+      "genre_ratings": 10195
     }
   }
 }
