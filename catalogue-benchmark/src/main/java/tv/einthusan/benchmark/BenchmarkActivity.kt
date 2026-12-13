@@ -3,6 +3,7 @@ package tv.einthusan.benchmark
 import android.app.Activity
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.widget.*
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -19,6 +20,7 @@ import kotlin.system.measureNanoTime
 class BenchmarkActivity : Activity() {
     private lateinit var output: TextView
     private lateinit var runButton: Button
+    private lateinit var reportScroll: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,8 +32,40 @@ class BenchmarkActivity : Activity() {
         })
         runButton = Button(this).apply { text = "Start benchmark (up to 30 live requests)"; setOnClickListener { startBenchmark() } }
         root.addView(runButton)
-        output = TextView(this).apply { textSize = 14f; setTextIsSelectable(true); text = "Ready. Connect the TV to the internet, then start the test." }
-        root.addView(ScrollView(this).apply { addView(output) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(TextView(this).apply {
+            text = "Results: use the remote's UP/DOWN arrows to scroll."
+            textSize = 12f
+            setPadding(0, 4, 0, 6)
+        })
+        output = TextView(this).apply {
+            textSize = 14f
+            setTextIsSelectable(false)
+            isFocusable = false
+            text = "Ready. Connect the TV to the internet, then start the test."
+            setPadding(4, 4, 12, 16)
+        }
+        reportScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            addView(output, ScrollView.LayoutParams(-1, -2))
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val distance = maxOf(120, height / 2)
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { smoothScrollBy(0, 90); true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { smoothScrollBy(0, -90); true }
+                    KeyEvent.KEYCODE_PAGE_DOWN -> { smoothScrollBy(0, distance); true }
+                    KeyEvent.KEYCODE_PAGE_UP -> { smoothScrollBy(0, -distance); true }
+                    KeyEvent.KEYCODE_MOVE_HOME -> { smoothScrollTo(0, 0); true }
+                    KeyEvent.KEYCODE_MOVE_END -> { smoothScrollTo(0, output.bottom); true }
+                    else -> false
+                }
+            }
+        }
+        root.addView(reportScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
@@ -40,7 +74,11 @@ class BenchmarkActivity : Activity() {
         output.text = "Downloading audit snapshot…"
         thread(name = "catalogue-benchmark") {
             val report = runCatching { executeBenchmark() }.getOrElse { "Benchmark failed: ${it.javaClass.simpleName}: ${it.message}" }
-            runOnUiThread { output.text = report; runButton.isEnabled = true }
+            runOnUiThread {
+                output.text = report
+                runButton.isEnabled = true
+                reportScroll.post { reportScroll.scrollTo(0, 0); reportScroll.requestFocus() }
+            }
         }
     }
 
