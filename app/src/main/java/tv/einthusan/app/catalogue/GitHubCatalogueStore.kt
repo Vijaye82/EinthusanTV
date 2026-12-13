@@ -34,6 +34,7 @@ class GitHubCatalogueStore(context: Context) {
     suspend fun refreshIfNeeded(): RefreshResult = withContext(Dispatchers.IO) {
         try {
             val manifest = fetchManifest()
+            persistHealthManifest(manifest)
             val version = manifest.getInt("catalogue_version").toString()
             val fingerprint = manifest.getString("content_sha256")
             val expectedFileHash = manifest.getString("file_sha256")
@@ -66,6 +67,22 @@ class GitHubCatalogueStore(context: Context) {
                 Log.w(TAG, "No usable catalogue snapshot; existing live app path remains available", error)
                 RefreshResult(Source.NO_SNAPSHOT, message = error.message)
             }
+        }
+    }
+
+    /** Latest accepted audit manifest saved alongside the downloaded catalogue. */
+    fun readHealthManifest(): JSONObject? = runCatching {
+        val file = File(appContext.filesDir, "approved_catalogue_manifest.json")
+        if (file.isFile) JSONObject(file.readText(Charsets.UTF_8)) else null
+    }.getOrNull()
+
+    private fun persistHealthManifest(manifest: JSONObject) {
+        val target = File(appContext.filesDir, "approved_catalogue_manifest.json")
+        val temporary = File(appContext.filesDir, "approved_catalogue_manifest.json.tmp")
+        temporary.writeText(manifest.toString(), Charsets.UTF_8)
+        if (!temporary.renameTo(target)) {
+            target.writeText(manifest.toString(), Charsets.UTF_8)
+            temporary.delete()
         }
     }
 
