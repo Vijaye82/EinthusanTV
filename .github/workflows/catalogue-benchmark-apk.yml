@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-benchmark:
@@ -31,3 +31,15 @@ jobs:
           name: Einthusan-Catalogue-Benchmark-APK
           path: release/Einthusan-Catalogue-Benchmark.apk
           retention-days: 30
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: catalogue-benchmark-latest
+          name: Einthusan Catalogue Benchmark (Latest)
+          body: Standalone diagnostic benchmark APK. This does not replace the main EinthusanTV app.
+          prerelease: true
+          draft: false
+          files: release/Einthusan-Catalogue-Benchmark.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
