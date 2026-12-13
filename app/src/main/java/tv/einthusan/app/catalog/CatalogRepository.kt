@@ -405,8 +405,13 @@ class EinthusanCatalogRepository(
             fun people(selector: String): List<EinthusanBrowsePerson> = document.select(selector).mapNotNull { anchor ->
                 val href = anchor.attr("href")
                 val id = Regex("[?&]id=([^&]+)").find(href)?.groupValues?.getOrNull(1).orEmpty()
-                val label = anchor.selectFirst("label")?.text()?.trim().orEmpty()
-                val image = anchor.selectFirst("img")?.absUrl("src").orEmpty()
+                // Einthusan may render the visible person name as a label or as plain anchor text.
+                // Keep valid browse entries when the optional label element is absent.
+                val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() }
+                    ?: anchor.text().trim()
+                val image = anchor.selectFirst("img")?.let { image ->
+                    image.absUrl("src").ifBlank { image.absUrl("data-src") }
+                }.orEmpty()
                 if (id.isBlank() || label.isBlank() || href.isBlank()) null
                 else EinthusanBrowsePerson(id, label, image, href)
             }
