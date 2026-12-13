@@ -2349,7 +2349,12 @@ private fun SearchPage(
     var popularityPeriod by remember { mutableStateOf("alltime") }
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
+    val yearPaginationFocusRequester = remember { FocusRequester() }
     val castGridScope = rememberCoroutineScope()
+    val yearListStateKey = "year-search|$selectedLanguage|$year|$alphabetPage"
+    val yearListState = remember(yearListStateKey) {
+        shelfStates.getOrPut(yearListStateKey) { LazyListState() }
+    }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
@@ -2365,7 +2370,7 @@ private fun SearchPage(
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
-    var yearBrowseMode by remember { mutableStateOf("Decade") }
+    var yearBrowseMode by remember { mutableStateOf("Years") }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
     val latestAvailableDecade = yearDecades.maxByOrNull { it.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }.orEmpty()
     val yearDecade = when {
@@ -2400,8 +2405,8 @@ private fun SearchPage(
         }
     }
 
-    LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href) {
-        if (selectedOption == "Year" && yearBrowseMode == "Decade") {
+    LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href, year) {
+        if (selectedOption == "Year" && yearBrowseMode == "Decade" && year !in listOf("", "All")) {
             val latest = browseData?.decades?.maxByOrNull { it.label.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
             onAlphabetPage(0)
@@ -2410,7 +2415,8 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
-    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href) {
+    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href, year) {
+        if (selectedOption == "Year" && yearBrowseMode == "Years" && year !in listOf("", "All")) return@LaunchedEffect
         if (selectedOption == "Year" && yearBrowseMode == "Years") {
             val latest = browseData?.years?.maxByOrNull { it.label.toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
@@ -2451,12 +2457,26 @@ private fun SearchPage(
     // When an Alphabet page changes, move TV focus to the first movie on that page.
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
-    LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id) {
+    LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id, restoreFocusKey, year) {
         if (selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
-            val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
-            delay(280)
-            focusRequesters["search|" + firstMovie.id]?.let { requester ->
-                runCatching { requester.requestFocus() }
+            if (selectedOption == "Year") {
+                val restoredIndex = restoreFocusKey?.takeIf { it.startsWith("search|") }
+                    ?.let { key -> visibleMovies.indexOfFirst { "search|${it.id}" == key } } ?: -1
+                val targetIndex = if (restoredIndex >= 0) restoredIndex else 0
+                if (visibleMovies.isNotEmpty()) {
+                    yearListState.scrollToItem(targetIndex)
+                    delay(280)
+                    val targetMovie = visibleMovies.getOrNull(targetIndex)
+                    targetMovie?.let { focusRequesters["search|${it.id}"] }?.let { requester ->
+                        runCatching { requester.requestFocus() }
+                    }
+                }
+            } else {
+                val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
+                delay(280)
+                focusRequesters["search|" + firstMovie.id]?.let { requester ->
+                    runCatching { requester.requestFocus() }
+                }
             }
         }
     }
@@ -2786,10 +2806,38 @@ private fun SearchPage(
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
-                if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity") {
+                if (selectedOption == "Year") {
+                    LazyRow(
+                        state = yearListState,
+                        modifier = Modifier.fillMaxWidth().height(360.dp).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { _, movie ->
+                            val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
+                            val focusKey = "search|${movie.id}"
+                            val tileFocusRequester = remember(focusKey) {
+                                focusRequesters.getOrPut(focusKey) { FocusRequester() }
+                            }
+                            SearchMovieTile(
+                                movie,
+                                tileFocusRequester,
+                                favourites.contains(movie.id),
+                                uhdAvailable = uhdAvailability[qualityKey],
+                                fourKAvailable = fourKAvailability[qualityKey],
+                                onFocused = { onMovieFocused(movie) },
+                                onOpen = { onSelect(movie, focusKey) },
+                                onSave = { onToggleSaved(movie.id) },
+                                upFocusRequester = yearChipFocusRequester,
+                                downFocusRequester = yearPaginationFocusRequester,
+                                compact = false,
+                            )
+                        }
+                    }
+                } else if (selectedOption == "Alphabet" || selectedOption == "Popularity") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (selectedOption == "Alphabet" || selectedOption == "Year") 5 else 6),
+                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 5 else 6),
                         modifier = Modifier.fillMaxWidth()
                             .then(if (selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
@@ -2810,15 +2858,10 @@ private fun SearchPage(
                                 uhdAvailable = uhdAvailability[qualityKey],
                                 fourKAvailable = fourKAvailability[qualityKey],
                                 onFocused = { onMovieFocused(movie) },
-                                onOpen = { onSelect(movie, "search|${movie.id}") },
+                                onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 compact = false,
-                                upFocusRequester = when {
-                                    index >= 5 -> null
-                                    selectedOption == "Year" -> if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester
-                                    selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
-                                    else -> null
-                                }
+                                upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null
                             )
                         }
                     }
@@ -2880,7 +2923,11 @@ private fun SearchPage(
                         SecondaryButton(
                             "‹ Previous",
                             onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
-                            focusRequester = if (selectedOption == "Cast" && selectedCastPersonId != null) castPaginationFocusRequester else null,
+                            focusRequester = when {
+                                selectedOption == "Cast" && selectedCastPersonId != null -> castPaginationFocusRequester
+                                selectedOption == "Year" -> yearPaginationFocusRequester
+                                else -> null
+                            },
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
