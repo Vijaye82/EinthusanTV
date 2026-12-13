@@ -3769,7 +3769,7 @@ private fun MovieDetails(
     // estimating from character count or truncating the synopsis to a fixed number.
     var synopsisLineCount by remember(movie.id) { mutableIntStateOf(1) }
     val detailContentHeight = (180 + 8 + synopsisLineCount * 20 + 6 + 44)
-        .coerceIn(405, 850)
+        .coerceAtLeast(405)
 
     Box(
         Modifier.fillMaxWidth()
