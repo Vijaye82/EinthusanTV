@@ -159,7 +159,7 @@ internal class CatalogueDatabase(context: Context) :
             "catalogue_records", arrayOf("movie_id", "language", "title", "year", "poster_url", "source_url"),
             "language=? AND title_folded LIKE ?",
             arrayOf(language.lowercase(), "$prefix%"),
-            null, null, "title_folded ASC", limit.coerceIn(1, 100)
+            null, null, "title_folded ASC", limit.coerceIn(1, 100).toString()
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(ContentValues().apply {
