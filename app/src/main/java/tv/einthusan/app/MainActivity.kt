@@ -431,7 +431,8 @@ private fun EinthusanTvApp() {
         EinthusanCatalogRepository(
             baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
             artworkServiceBaseUrl = tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL,
-            searchCache = catalogueSearchCache
+            searchCache = catalogueSearchCache,
+            approvedCatalogueProvider = { (context.applicationContext as? EinthusanTvApplication)?.approvedCatalogueSnapshot }
         )
     }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
