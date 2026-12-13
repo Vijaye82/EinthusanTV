@@ -576,14 +576,16 @@ class EinthusanCatalogRepository(
             batchPageNumbers.forEach { pageNumber ->
                 pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
             }
-            val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
+            val requestedPageMovies = (targetFirstPage..firstWindowEnd)
+                .flatMap { pages[it].orEmpty() }
+                .distinctBy { it.id }
             searchCache?.writeSearchPages(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
             )
             val appPageCount = if (pagesPerAppPage > 1) ((pageCount + pagesPerAppPage - 1) / pagesPerAppPage)
                 else ((expectedCount ?: (pageCount * 6)) + 29) / 30
-            val snapshot = filterAndSort(allMovies, query).toSnapshot(appPageCount.coerceAtLeast(1), expectedCount)
+            val snapshot = filterAndSort(requestedPageMovies, query).toSnapshot(appPageCount.coerceAtLeast(1), expectedCount)
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 onPartialResults(snapshot)
@@ -664,6 +666,9 @@ class EinthusanCatalogRepository(
 
         val completeCachedPrefix = (1..pageCount).all { pages.containsKey(it) }
         val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
+        val requestedPageMovies = (targetFirstPage..firstWindowEnd)
+            .flatMap { pages[it].orEmpty() }
+            .distinctBy { it.id }
         if (completeCachedPrefix && expectedCount != null && allMovies.size != expectedCount) {
             Log.w(
                 "EinthusanCatalog",
@@ -675,7 +680,7 @@ class EinthusanCatalogRepository(
             "SEARCH staged complete language=$language alphabet=$alphabet cachedPages=${pages.size}/$pageCount " +
                 "cachedMovies=${allMovies.size} expectedCount=$expectedCount"
         )
-        allMovies
+        requestedPageMovies
     }
 
     private fun applyApprovedSnapshot(movie: Movie): Movie? {
