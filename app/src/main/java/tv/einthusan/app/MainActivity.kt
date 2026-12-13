@@ -2348,6 +2348,8 @@ private fun SearchPage(
     var popularityType by remember { mutableStateOf("view") }
     var popularityPeriod by remember { mutableStateOf("alltime") }
     val numericalFocusRequester = remember { FocusRequester() }
+    val castPaginationFocusRequester = remember { FocusRequester() }
+    val castGridScope = rememberCoroutineScope()
     val alphabetOptionFocusRequester = remember { FocusRequester() }
     val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
@@ -2839,29 +2841,50 @@ private fun SearchPage(
                             val tileFocusRequester = remember(focusKey) {
                                 focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
+                            val castColumns = 6
+                            val lastCastRowStart = ((visibleMovies.lastIndex.coerceAtLeast(0) / castColumns) * castColumns)
+                            val isLastCastRow = selectedOption == "Cast" && selectedCastPersonId != null && index >= lastCastRowStart
                             SearchMovieTile(
                                 movie,
                                 tileFocusRequester,
                                 favourites.contains(movie.id),
                                 uhdAvailable = uhdAvailability[qualityKey],
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
-                                onFocused = { onMovieFocused(movie) },
+                                onFocused = {
+                                    onMovieFocused(movie)
+                                    if (selectedOption == "Cast" && selectedCastPersonId != null) {
+                                        // Align the focused row to the top so tall posters are fully visible.
+                                        castGridScope.launch { gridState.animateScrollToItem((index / castColumns) * castColumns) }
+                                    }
+                                },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (selectedOption == "Cast" && index < 6) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null
+                                upFocusRequester = if (selectedOption == "Cast" && index < 6) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
+                                downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null
                             )
                         }
                     }
                 }
                 if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        val firstMovieFocus = visibleMovies.firstOrNull()?.let { focusRequesters["search|${it.id}"] }
+                        val lastCastRowStart = if (selectedOption == "Cast") ((visibleMovies.lastIndex.coerceAtLeast(0) / 6) * 6) else 0
+                        val lastCastRowFirstFocus = visibleMovies.getOrNull(lastCastRowStart)
+                            ?.let { focusRequesters["search|${it.id}"] }
+                        val returnToLastCastRow: () -> Unit = {
+                            castGridScope.launch {
+                                gridState.animateScrollToItem(lastCastRowStart)
+                                delay(100)
+                                requestFocusSafely(lastCastRowFirstFocus)
+                            }
+                        }
                         SecondaryButton(
                             "‹ Previous",
                             onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
+                            focusRequester = if (selectedOption == "Cast" && selectedCastPersonId != null) castPaginationFocusRequester else null,
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    requestFocusSafely(firstMovieFocus)
+                                    returnToLastCastRow()
+                                    true
                                 } else false
                             }
                         )
@@ -2873,7 +2896,8 @@ private fun SearchPage(
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    requestFocusSafely(firstMovieFocus)
+                                    returnToLastCastRow()
+                                    true
                                 } else false
                             }
                         )
@@ -2895,16 +2919,19 @@ private fun SearchMovieTile(
     onOpen: () -> Unit,
     onSave: () -> Unit,
     upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
     compact: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && upFocusRequester != null) {
-                    upFocusRequester.requestFocus()
-                    true
-                } else false
+                if (event.type != KeyEventType.KeyDown) false
+                else when (event.key) {
+                    Key.DirectionUp -> upFocusRequester?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
+                    Key.DirectionDown -> downFocusRequester?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
+                    else -> false
+                }
             }
             .onFocusChanged {
                 focused = it.isFocused
@@ -3011,8 +3038,16 @@ private fun EinthusanCastShelf(
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
+                    val selected = selectedPersonId == person.id
                     Column(
                         Modifier.width(56.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
+                            .border(
+                                width = if (focused || selected) 2.dp else 1.dp,
+                                color = when { focused -> Color.White; selected -> Color(0xFFE50914); else -> Color.Transparent },
+                                shape = RoundedCornerShape(7.dp)
+                            )
                             .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
                             .onFocusChanged {
                                 focused = it.isFocused
@@ -3029,10 +3064,14 @@ private fun EinthusanCastShelf(
                             modifier = Modifier.size(width = 44.dp, height = 56.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
-                                .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
+                                .border(
+                                    if (focused || selected) 3.dp else 1.dp,
+                                    when { focused -> Color.White; selected -> Color(0xFFFF5962); else -> Color(0xFF3B82F6) },
+                                    RoundedCornerShape(6.dp)
+                                )
                         )
                         Text(
-                            person.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold,
+                            person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White, fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
                         )
