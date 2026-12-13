@@ -2872,7 +2872,7 @@ private fun SearchPage(
                         columns = GridCells.Fixed(if (selectedOption == "Cast") 6 else 5),
                         modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().weight(1f).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { index, movie ->
@@ -2909,7 +2909,11 @@ private fun SearchPage(
                     }
                 }
                 if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 4.dp else 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         val lastCastRowStart = if (selectedOption == "Cast") ((visibleMovies.lastIndex.coerceAtLeast(0) / 6) * 6) else 0
                         val lastCastRowFirstFocus = visibleMovies.getOrNull(lastCastRowStart)
                             ?.let { focusRequesters["search|${it.id}"] }
@@ -2928,6 +2932,8 @@ private fun SearchPage(
                                 selectedOption == "Year" -> yearPaginationFocusRequester
                                 else -> null
                             },
+                            compact = selectedOption == "Cast",
+                            compact = selectedOption == "Cast",
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
@@ -2935,9 +2941,9 @@ private fun SearchPage(
                                 } else false
                             }
                         )
-                        Spacer(Modifier.width(18.dp))
+                        Spacer(Modifier.width(if (selectedOption == "Cast") 10.dp else 18.dp))
                         Text("Page ${alphabetPage + 1} of $alphabetPageCount", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(18.dp))
+                        Spacer(Modifier.width(if (selectedOption == "Cast") 10.dp else 18.dp))
                         PrimaryButton(
                             "Next ›",
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
