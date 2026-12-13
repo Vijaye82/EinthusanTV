@@ -350,7 +350,7 @@ class EinthusanCatalogRepository(
      * and Year/Decade links. A short disk cache provides last-known-good fallback.
      */
     override suspend fun loadBrowseOptions(language: String): EinthusanBrowseData = withContext(Dispatchers.IO) {
-        val key = "einthusan-browse-v2|" + language.lowercase()
+        val key = "einthusan-browse-v3|" + language.lowercase()
         fun decode(raw: String): EinthusanBrowseData? = runCatching {
             val root = JSONObject(raw)
             fun people(name: String): List<EinthusanBrowsePerson> {
@@ -374,7 +374,10 @@ class EinthusanCatalogRepository(
                     if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
                 }
             }
-            EinthusanBrowseData(people("actors"), people("actresses"), links("decades"), links("years"))
+            EinthusanBrowseData(
+                people("actors"), people("actresses"), links("decades"), links("years"),
+                links("popularityViews"), links("popularityComments"), links("popularityRates")
+            )
         }.getOrNull()
         val cachedRaw = searchCache?.readText(key)
         val cached = cachedRaw?.let(::decode)
@@ -416,6 +419,14 @@ class EinthusanCatalogRepository(
             // instead, so newly added years and decades are not silently omitted.
             val decadeLinks = document.select("a[href*=\"find=Decade\"][href*=\"decade=\"]")
             val yearLinks = document.select("a[href*=\"find=Year\"][href*=\"year=\"]")
+            fun popularityLinks(type: String): List<EinthusanBrowseLink> =
+                document.select("a[href*=\"find=Popularity\"][href*=\"ptype=$type\"]")
+                    .mapNotNull { anchor ->
+                        val href = anchor.attr("href")
+                        val label = anchor.text().trim()
+                        if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+                    }.distinctBy { it.href }
+
             val fresh = EinthusanBrowseData(
                 actors = people("#_cast_top_actor + .innertab a[href]"),
                 actresses = people("#_cast_top_actress + .innertab a[href]"),
@@ -428,10 +439,16 @@ class EinthusanCatalogRepository(
                     val href = anchor.attr("href")
                     val label = anchor.text().trim()
                     if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
-                }
+                },
+                popularityViews = popularityLinks("view"),
+                popularityComments = popularityLinks("comment"),
+                popularityRates = popularityLinks("rate")
             )
             if (fresh.actors.isEmpty() || fresh.actresses.isEmpty() || fresh.years.isEmpty()) {
                 throw IllegalStateException("Einthusan browse page did not contain complete Cast and Year sections")
+            }
+            if (fresh.popularityViews.isEmpty() || fresh.popularityComments.isEmpty() || fresh.popularityRates.isEmpty()) {
+                throw IllegalStateException("Einthusan browse page did not contain all live Popularity filter groups")
             }
             fun peopleJson(items: List<EinthusanBrowsePerson>) = JSONArray().also { array ->
                 items.forEach { item -> array.put(JSONObject().put("id", item.id).put("name", item.name).put("image", item.imageUrl).put("href", item.href)) }
@@ -442,7 +459,10 @@ class EinthusanCatalogRepository(
             val raw = JSONObject().put("actors", peopleJson(fresh.actors))
                 .put("actresses", peopleJson(fresh.actresses))
                 .put("decades", linksJson(fresh.decades))
-                .put("years", linksJson(fresh.years)).toString()
+                .put("years", linksJson(fresh.years))
+                .put("popularityViews", linksJson(fresh.popularityViews))
+                .put("popularityComments", linksJson(fresh.popularityComments))
+                .put("popularityRates", linksJson(fresh.popularityRates)).toString()
             searchCache?.writeText(key, raw)
             fresh
         } catch (error: Exception) {
