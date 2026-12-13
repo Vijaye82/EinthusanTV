@@ -2831,6 +2831,7 @@ private fun SearchPage(
                                 upFocusRequester = yearChipFocusRequester,
                                 downFocusRequester = yearPaginationFocusRequester,
                                 compact = false,
+                                modifier = Modifier.width(145.dp)
                             )
                         }
                     }
@@ -2967,11 +2968,12 @@ private fun SearchMovieTile(
     onSave: () -> Unit,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
-    compact: Boolean = false
+    compact: Boolean = false,
+    modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().focusRequester(focusRequester)
+        modifier.focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false
                 else when (event.key) {
