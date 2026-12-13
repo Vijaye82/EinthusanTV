@@ -4350,10 +4350,19 @@ private fun SettingsPage(
                     SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Diagnostics" -> {
+                    val context = LocalContext.current
                     Text("Diagnostics", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Troubleshoot Home quality badges and trailer playback using reports collected by EinthusanTV.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Show Home page diagnostic", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                     SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Catalogue lookup performance test", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Download the separate benchmark app to compare local catalogue snapshot lookups with official Einthusan watch-page lookups. It does not replace or modify this app.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    SecondaryButton("Download Catalogue Benchmark APK", onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vijaye82/EinthusanTV/releases/download/catalogue-benchmark-latest/Einthusan-Catalogue-Benchmark.apk")))
+                        }
+                    })
                 }
                 "Catalogue Health" -> {
                     val context = LocalContext.current
