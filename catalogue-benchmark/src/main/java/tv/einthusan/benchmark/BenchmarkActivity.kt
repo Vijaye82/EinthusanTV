@@ -28,7 +28,7 @@ class BenchmarkActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 20); gravity = Gravity.CENTER_HORIZONTAL }
         root.addView(TextView(this).apply { text = "Einthusan catalogue lookup benchmark"; textSize = 23f })
         root.addView(TextView(this).apply {
-            text = "Standalone test. Downloads the approved snapshot, then checks up to 30 movie-ID/language pairs against it and makes at most 30 official Einthusan watch-page requests for the legacy comparison. Nothing runs until you press Start."
+            text = "Standalone test. Downloads the approved snapshot, selects a balanced sample across languages, checks it against the snapshot, then independently requests up to 30 official Einthusan watch pages. Nothing runs until you press Start."
             textSize = 15f; setPadding(0, 12, 0, 16)
         })
         runButton = Button(this).apply { text = "Start benchmark (up to 30 live requests)"; setOnClickListener { startBenchmark() } }
@@ -202,7 +202,7 @@ class BenchmarkActivity : Activity() {
         lines += "Full streaming scan: ${fmt(auditScanMs)} ms"
         lines += "Indexed sample lookup average ${fmt(auditAvg)} ms | median ${fmt(pct(auditLookupTimes,.5))} ms | p95 ${fmt(pct(auditLookupTimes,.95))} ms"
         lines += ""
-        lines += "LEGACY LIVE LOOKUP (official Einthusan watch pages; max 3 concurrent)"
+        lines += "INDEPENDENT OFFICIAL WATCH-PAGE CROSS-CHECK (max 3 concurrent)"
         lines += "Successful HTTP/parse: ${legacy.values.count { it.ok }} / ${samples.size}"
         lines += "Year found: ${legacy.values.count { it.year }} | poster found: ${legacy.values.count { it.poster }} | trailer found: ${legacy.values.count { it.trailer }}"
         lines += "Average ${fmt(oldAvg)} ms | median ${fmt(pct(oldTimes,.5))} ms | p95 ${fmt(pct(oldTimes,.95))} ms"
@@ -223,7 +223,7 @@ class BenchmarkActivity : Activity() {
             }
         }
         lines += ""
-        lines += "Audit uses a memory-light streaming scan; the full scan time is reported separately from tiny in-memory lookups. Live timing includes network + HTML parsing. First 30 unique pairs are sampled. Results depend on network and Einthusan response time."
+        lines += "Audit uses a memory-light streaming scan; the full scan time is reported separately from tiny in-memory lookups. Official watch-page checks validate sampled IDs independently of the snapshot, but do not prove full result-listing completeness. Live timing includes network + HTML parsing. Sample selection is stratified and deterministic. Results depend on network and Einthusan response time."
         return lines.joinToString("\n")
     }
 
