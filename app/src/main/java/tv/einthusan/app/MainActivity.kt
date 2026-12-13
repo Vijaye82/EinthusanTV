@@ -3291,8 +3291,10 @@ private fun YearFilterRow(
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val filterListState = rememberLazyListState()
-    LaunchedEffect(selectedIndex, options) {
-        filterListState.animateScrollToItem(selectedIndex)
+    // Keep the filter strip anchored while a year/decade is selected. Only reposition
+    // when Einthusan supplies a different option set, not on every selection.
+    LaunchedEffect(options) {
+        if (options.isNotEmpty()) filterListState.scrollToItem(selectedIndex.coerceAtMost(options.lastIndex))
     }
     LazyRow(
         state = filterListState,
