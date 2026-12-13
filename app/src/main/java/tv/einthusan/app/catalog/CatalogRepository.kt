@@ -101,8 +101,13 @@ class EinthusanCatalogRepository(
                     searchCache?.readSearchPages(cacheKey(language))
                 }
             } else emptyMap()
+            val cachedWebsitePageSize = if (selectedLanguages.size > 1) 1 else 5
+            val requestedWebsiteFirstPage = query.resultPage.coerceAtLeast(0) * cachedWebsitePageSize + 1
+            val requestedWebsiteLastPage = requestedWebsiteFirstPage + cachedWebsitePageSize - 1
             val partialMoviesByLanguage = selectedLanguages.associateWith { language ->
-                cachedSearchPages[language]?.movies.orEmpty()
+                cachedSearchPages[language]?.pages.orEmpty()
+                    .filterKeys { it in requestedWebsiteFirstPage..requestedWebsiteLastPage }
+                    .toSortedMap().values.flatten()
             }.toMutableMap()
             val partialResultCounts = selectedLanguages.associateWith { language ->
                 cachedSearchPages[language]?.expectedCount ?: 0
