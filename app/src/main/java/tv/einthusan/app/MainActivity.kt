@@ -2953,7 +2953,6 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = selectedOption == "Cast",
-                            compact = selectedOption == "Cast",
                             modifier = Modifier.onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
