@@ -87,20 +87,20 @@ class BenchmarkActivity : Activity() {
         }
 
         // Legacy path: explicit, bounded GET of the official movie watch page.
-        val legacy = Collections.synchronizedList(mutableListOf<Legacy>())
+        val legacy = Collections.synchronizedMap(mutableMapOf<String, Legacy>())
         val pool = Executors.newFixedThreadPool(3)
         try {
             val tasks = samples.map { sample -> pool.submit {
                 val started = System.nanoTime()
                 runCatching { legacyFetch(sample) }.fold(
-                    { parsed -> legacy += Legacy((System.nanoTime()-started)/1_000_000.0, true, parsed.first, parsed.second, parsed.third) },
-                    { legacy += Legacy((System.nanoTime()-started)/1_000_000.0, false, false, false, false) }
+                    { parsed -> legacy["${sample.id}|${sample.language}"] = Legacy((System.nanoTime()-started)/1_000_000.0, true, parsed.first, parsed.second, parsed.third) },
+                    { legacy["${sample.id}|${sample.language}"] = Legacy((System.nanoTime()-started)/1_000_000.0, false, false, false, false) }
                 )
             } }
             tasks.forEach { it.get() }
         } finally { pool.shutdownNow() }
 
-        val oldTimes = legacy.map { it.ms }
+        val legacyInSampleOrder = samples.mapNotNull { legacy["${it.id}|${it.language}"] }\n        val oldTimes = legacyInSampleOrder.map { it.ms }
         val auditAvg = auditTimes.average(); val oldAvg = oldTimes.average()
         val lines = mutableListOf<String>()
         lines += "BENCHMARK COMPLETE"
@@ -112,8 +112,8 @@ class BenchmarkActivity : Activity() {
         lines += "Average ${fmt(auditAvg)} ms | median ${fmt(pct(auditTimes,.5))} ms | p95 ${fmt(pct(auditTimes,.95))} ms"
         lines += ""
         lines += "LEGACY LIVE LOOKUP (official Einthusan watch pages; max 3 concurrent)"
-        lines += "Successful HTTP/parse: ${legacy.count { it.ok }} / ${samples.size}"
-        lines += "Year found: ${legacy.count { it.year }} | poster found: ${legacy.count { it.poster }} | trailer found: ${legacy.count { it.trailer }}"
+        lines += "Successful HTTP/parse: ${legacy.values.count { it.ok }} / ${samples.size}"
+        lines += "Year found: ${legacy.values.count { it.year }} | poster found: ${legacy.values.count { it.poster }} | trailer found: ${legacy.values.count { it.trailer }}"
         lines += "Average ${fmt(oldAvg)} ms | median ${fmt(pct(oldTimes,.5))} ms | p95 ${fmt(pct(oldTimes,.95))} ms"
         lines += ""
         lines += "Lookup speed ratio (legacy ÷ audit): ${fmt(oldAvg / auditAvg.coerceAtLeast(0.0001))}x"
@@ -121,7 +121,7 @@ class BenchmarkActivity : Activity() {
         lines += ""
         lines += "PER MOVIE/LANGUAGE"
         samples.forEachIndexed { i, s ->
-            val old = legacy.getOrNull(i)
+            val old = legacy["${s.id}|${s.language}"]
             lines += "${s.language} | ${s.title} | ${s.id} | audit ${fmt(auditTimes[i])} ms | live ${old?.let { fmt(it.ms) } ?: "n/a"} ms | ${if (old?.ok == true) "OK" else "FAILED"}"
         }
         lines += ""
