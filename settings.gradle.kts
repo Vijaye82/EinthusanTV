@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "EinthusanTV"
-include(":app")
+include(":app", ":catalogue-benchmark")
