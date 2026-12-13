@@ -4231,6 +4231,30 @@ private fun formatStorageBytes(bytes: Long): String {
     }
 }
 
+private data class CacheCategory(val label: String, val bytes: Long)
+
+private fun getCacheBreakdown(cacheDirectory: java.io.File): List<CacheCategory> {
+    var artworkBytes = 0L
+    var catalogueBytes = 0L
+    var otherBytes = 0L
+
+    cacheDirectory.walkTopDown().forEach { file ->
+        if (!file.isFile) return@forEach
+        val relativePath = runCatching { file.relativeTo(cacheDirectory).invariantSeparatorsPath }.getOrDefault("")
+        when {
+            relativePath.startsWith("coil_artwork_cache/") -> artworkBytes += file.length()
+            relativePath.contains("approved_catalogue", ignoreCase = true) -> catalogueBytes += file.length()
+            else -> otherBytes += file.length()
+        }
+    }
+
+    return listOf(
+        CacheCategory("Artwork images", artworkBytes),
+        CacheCategory("Catalogue downloads", catalogueBytes),
+        CacheCategory("Other temporary files", otherBytes)
+    )
+}
+
 @Composable
 private fun HealthMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
@@ -4633,14 +4657,13 @@ private fun SettingsPage(
                         val dataStats = android.os.StatFs(android.os.Environment.getDataDirectory().path)
                         val total = dataStats.totalBytes.coerceAtLeast(0L)
                         val available = dataStats.availableBytes.coerceAtLeast(0L)
-                        val cacheBytes = context.cacheDir.walkTopDown()
-                            .filter { it.isFile }
-                            .sumOf { it.length() }
-                        Triple(total, available, cacheBytes)
+                        val cacheBreakdown = getCacheBreakdown(context.cacheDir)
+                        Triple(total, available, cacheBreakdown)
                     }
                     val totalBytes = storageSnapshot.first
                     val availableBytes = storageSnapshot.second
-                    val cacheBytes = storageSnapshot.third
+                    val cacheBreakdown = storageSnapshot.third
+                    val cacheBytes = cacheBreakdown.sumOf { it.bytes }
                     val usedFraction = if (totalBytes > 0L) {
                         ((totalBytes - availableBytes).toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                     } else 0f
@@ -4693,8 +4716,34 @@ private fun SettingsPage(
                             )
                         }
                     }
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF202020), RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("TEMPORARY CACHE BREAKDOWN", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        cacheBreakdown.forEach { category ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(category.label, color = TextMuted, fontSize = 11.sp)
+                                Text(formatStorageBytes(category.bytes), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            LinearProgressIndicator(
+                                progress = { if (cacheBytes > 0L) (category.bytes.toFloat() / cacheBytes.toFloat()).coerceIn(0f, 1f) else 0f },
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)),
+                                color = Color(0xFFE50914),
+                                trackColor = Color.White.copy(alpha = 0.12f)
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Total temporary cache", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(formatStorageBytes(cacheBytes), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Text(
-                        "Your Einthusan sign-in, My List and settings are safe. Other apps' private caches cannot be cleared here. Freeing space may help a nearly full device, but does not guarantee a fix for Wi-Fi or streaming-server buffering.",
+                        "Artwork is Coil's on-disk image cache. Catalogue downloads are temporary snapshot files. Anything not recognised is listed as other. Cleaning removes these temporary files; your sign-in, My List and settings are kept.",
                         color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp
                     )
                 }
