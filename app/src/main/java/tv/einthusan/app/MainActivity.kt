@@ -285,11 +285,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        StartupDiagnostics.record(this, "MainActivity onResume")
         if (!crashFile.exists()) resumePendingApkInstall(this)
+    }
+
+    override fun onDestroy() {
+        StartupDiagnostics.endLaunch(this)
+        super.onDestroy()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        StartupDiagnostics.record(this, "MainActivity onCreate device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} sdk=${android.os.Build.VERSION.SDK_INT}")
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
@@ -779,7 +786,10 @@ private fun EinthusanTvApp() {
         suspend fun refreshCatalogue() {
             // Retry short-lived upstream failures instead of leaving a sparse Home
             // shelf on screen until the next scheduled refresh.
+            StartupDiagnostics.record(context, "Home catalogue refresh started")
             repeat(3) { attempt ->
+                val attemptStartedAt = android.os.SystemClock.elapsedRealtime()
+                StartupDiagnostics.record(context, "Home catalogue attempt ${attempt + 1} started")
                 when (val result = artworkRepository.loadHome()) {
                     is CatalogResult.Success -> {
                         val freshMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
@@ -803,6 +813,7 @@ private fun EinthusanTvApp() {
                             catalogueMovies = freshMovies
                             persistHomeCatalogueCache(context, freshMovies)
                             catalogStatus = "${freshMovies.size} movies loaded"
+                            StartupDiagnostics.record(context, "Home catalogue success movies=${freshMovies.size} attemptMs=${android.os.SystemClock.elapsedRealtime() - attemptStartedAt}")
                             return
                         }
                         if (catalogueMovies.isEmpty()) {
@@ -810,6 +821,7 @@ private fun EinthusanTvApp() {
                         }
                     }
                     is CatalogResult.Failure -> {
+                        StartupDiagnostics.record(context, "Home catalogue failure attempt=${attempt + 1} attemptMs=${android.os.SystemClock.elapsedRealtime() - attemptStartedAt} message=${result.message.take(220)}")
                         if (catalogueMovies.isEmpty()) catalogStatus = result.message
                     }
                 }
@@ -4355,6 +4367,13 @@ private fun SettingsPage(
                     Text("Troubleshoot Home quality badges and trailer playback using reports collected by EinthusanTV.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     SecondaryButton("Show Home page diagnostic", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                     SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
+                    val startupReport = StartupDiagnostics.read(context)
+                    Text("Startup and memory diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(startupReport, color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 18, overflow = TextOverflow.Ellipsis)
+                    SecondaryButton("Copy startup diagnostics", onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("EinthusanTV startup diagnostics", startupReport))
+                    })
                     Spacer(Modifier.height(8.dp))
                     Text("Catalogue lookup performance test", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Download the separate benchmark app to compare local catalogue snapshot lookups with official Einthusan watch-page lookups. It does not replace or modify this app.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
