@@ -1246,7 +1246,7 @@ private fun EinthusanTvApp() {
                     // Keep navigation outside the scrolling content so TV focus and long
                     // shelves can never push the app's primary navigation off-screen.
                     val detailsEntryFocus = if (selectedMovie != null) detailsPlayFocus else null
-                    TopNavigation(page, accountState is AccountState.SignedIn, guestMode, { destination ->
+                    TopNavigation(page, accountState is AccountState.SignedIn || accountState is AccountState.Error, guestMode, { destination ->
                         page = if (destination == "GUEST" || destination == "PROFILE" || destination == "SETTINGS") "SETTINGS" else destination
                         selectedMovie = null
                         playerOpen = false
@@ -4208,7 +4208,7 @@ private fun SettingsPage(
                     Text(
                         when {
                             accountState is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
-                            accountState is AccountState.Error -> "Session needs attention"
+                            accountState is AccountState.Error -> if (accountState.sessionRejected) "TV session rejected by Einthusan" else "Session needs attention"
                             guestMode -> "Guest mode"
                             else -> "Not signed in"
                         },
@@ -4239,7 +4239,7 @@ private fun SettingsPage(
                     }
                     Text(
                         when {
-                            accountState is AccountState.SignedIn -> "Your Einthusan account is connected for this app session."
+                            accountState is AccountState.SignedIn -> "Your Einthusan account is connected on this TV."
                             accountState is AccountState.Error -> accountState.message
                             guestMode -> "Guest access: SD and HD where available, ad-supported playback, and local My List and Continue Watching. UHD and 4K are unavailable."
                             else -> "Sign in to access playback features available to your account, or choose Guest Mode."
@@ -4629,7 +4629,7 @@ private fun SignInPage(
                     is AccountState.SignedIn -> {
                         Text("ACCOUNT", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("You’re signed in" + (state.displayName?.let { " as $it" } ?: ""), color = Color(0xFF8DE6B2), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Your account session is held in memory for this app session.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Your account session is stored securely on this device.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                         SecondaryButton("Sign out", onSignOut, focusRequester = emailFocus)
                     }
                     else -> {
