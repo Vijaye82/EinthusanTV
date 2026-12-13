@@ -2734,13 +2734,25 @@ private fun SearchPage(
                     )
                 }
             } else if (selectedOption == "Popularity") {
+                val livePeriods = when (popularityType) {
+                    "comment" -> browseData?.popularityComments.orEmpty()
+                    "rate" -> browseData?.popularityRates.orEmpty()
+                    else -> browseData?.popularityViews.orEmpty()
+                }
+                val periodRows = if (livePeriods.isEmpty()) emptyList() else {
+                    val firstRowSize = (livePeriods.size + 1) / 2
+                    listOf(livePeriods.take(firstRowSize), livePeriods.drop(firstRowSize))
+                }
                 Row(
-                    Modifier.fillMaxWidth().height(78.dp),
+                    Modifier.fillMaxWidth().height(94.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Popularity", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Column(Modifier.width(116.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "Popularity", color = Color.White, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false
+                        )
                         Text("Browse $selectedLanguage top movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                     Column(Modifier.width(82.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2757,24 +2769,32 @@ private fun SearchPage(
                             ) { Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
                         }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TIME PERIOD", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(
-                                "All Time" to "alltime", "Today" to "today", "Yesterday" to "yesterday",
-                                "This Week" to "thisweek", "This Month" to "thismonth", "This Year" to "thisyear",
-                                "Last Week" to "lastweek", "Last Month" to "lastmonth", "Last Year" to "lastyear",
-                                "Last 10 Days" to "last10days", "Last 30 Days" to "last30days"
-                            ).forEach { (label, value) ->
-                                ChoiceChip(label, popularityPeriod == value, {
-                                    popularityPeriod = value
-                                    onAlphabetPage(0)
-                                })
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        periodRows.forEach { rowPeriods ->
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                rowPeriods.forEach { period ->
+                                    val periodValue = Uri.parse(
+                                        if (period.href.startsWith("/")) "https://einthusan.tv${period.href}"
+                                        else "https://einthusan.tv/movie/results/?${period.href}"
+                                    ).getQueryParameter("tp").orEmpty()
+                                    ChoiceChip(period.label, popularityPeriod == periodValue, {
+                                        if (periodValue.isNotBlank()) {
+                                            popularityPeriod = periodValue
+                                            onAlphabetPage(0)
+                                        }
+                                    })
+                                }
                             }
+                        }
+                        if (livePeriods.isEmpty()) {
+                            Text("Loading live filters from Einthusan…", color = TextMuted, fontSize = 10.sp)
                         }
                     }
                 }
