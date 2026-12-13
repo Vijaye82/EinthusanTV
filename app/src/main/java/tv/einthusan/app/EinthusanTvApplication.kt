@@ -1,6 +1,17 @@
 package tv.einthusan.app
 
 import android.app.Application
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import tv.einthusan.app.catalogue.GitHubCatalogueStore
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -17,6 +28,34 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
     override fun onCreate() {
         super.onCreate()
         StartupDiagnostics.beginLaunch(this)
+        scheduleCatalogueVersionCheck()
+    }
+
+    /**
+     * Check the small catalogue manifest once per UK day, after the 03:00 audit window.
+     * This is delayed and background-only: it never blocks the first screen or startup.
+     */
+    private fun scheduleCatalogueVersionCheck() {
+        catalogueScope.launch {
+            delay(30_000L)
+            val ukTime = TimeZone.getTimeZone("Europe/London")
+            val calendar = Calendar.getInstance(ukTime)
+            if (calendar.get(Calendar.HOUR_OF_DAY) < 3) return@launch
+
+            val day = SimpleDateFormat("yyyy-MM-dd", Locale.UK).apply {
+                timeZone = ukTime
+            }.format(calendar.time)
+            val preferences = getSharedPreferences("catalogue_refresh", MODE_PRIVATE)
+            if (preferences.getString("last_manifest_check_uk_day", null) == day) return@launch
+
+            val result = GitHubCatalogueStore(this@EinthusanTvApplication).refreshIfNeeded()
+            preferences.edit().putString("last_manifest_check_uk_day", day).apply()
+            Log.i("EinthusanCatalogue", "Daily catalogue check: ${result.source}, version=${result.version}, records=${result.recordCount}")
+        }
+    }
+
+    private companion object {
+        val catalogueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
     override fun onTrimMemory(level: Int) {
