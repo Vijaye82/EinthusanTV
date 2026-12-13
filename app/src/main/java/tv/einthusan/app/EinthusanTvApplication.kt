@@ -20,13 +20,15 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
     }
 
     override fun onTrimMemory(level: Int) {
+        // Deliberately keep this callback allocation-free. Android can invoke it
+        // while the process is already critically low on memory; do not format
+        // strings, query PSS, access services, or write diagnostic files here.
         super.onTrimMemory(level)
-        StartupDiagnostics.recordMemory(this, "onTrimMemory level=$level")
     }
 
     override fun onLowMemory() {
+        // Do not perform diagnostic I/O or allocate report strings during OOM pressure.
         super.onLowMemory()
-        StartupDiagnostics.recordMemory(this, "onLowMemory")
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
