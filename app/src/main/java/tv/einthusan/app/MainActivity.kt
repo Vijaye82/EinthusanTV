@@ -2450,7 +2450,7 @@ private fun SearchPage(
     // The repository already requests the selected server-side page. Do not slice
     // that page a second time: pages after page one would become empty.
     val visibleMovies = displayedMovies
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") websiteBrowseQuery.orEmpty() else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2896,10 +2896,9 @@ private fun SearchPage(
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
                                 onFocused = {
                                     onMovieFocused(movie)
-                                    if (selectedOption == "Cast" && selectedCastPersonId != null) {
-                                        // Align the focused row to the top so tall posters are fully visible.
-                                        castGridScope.launch { gridState.animateScrollToItem((index / castColumns) * castColumns) }
-                                    }
+                                    // Let LazyVerticalGrid keep the focused card visible naturally.
+                                    // Forcing every focus change to the row start clipped the
+                                    // neighbouring poster rows on TV screens.
                                 },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
