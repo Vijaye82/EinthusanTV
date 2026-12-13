@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate, compare and publish enriched official Einthusan listing snapshots."""
-import csv, json, sys
+import csv, hashlib, json, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,6 +73,17 @@ def main():
         "field_scope":"Official Einthusan movie results listing-card fields. Availability is recorded as shown on the listing; an unmarked or absent field is not interpreted as proof that the underlying movie lacks that feature."
     }
 
+    # Hash stable catalogue content only; timestamps and publication metadata are excluded.
+    fingerprint_payload={
+        "schema_version":1,
+        "record_count":total,
+        "unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
+        "languages":by_language,
+        "records":sorted(records,key=lambda row:(row.get("language",""),row.get("movie_id","")))
+    }
+    canonical=json.dumps(fingerprint_payload,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+    content_sha256=hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
     old_manifest_path=CURRENT/"manifest.json"
     old_catalogue_path=CURRENT/"catalogue.json"
     previous=None
@@ -82,6 +93,18 @@ def main():
     previous_total=int(previous.get("record_count",0)) if previous else None
     delta=None if previous_total is None else total-previous_total
     decrease_pct=0.0 if previous_total in (None,0) or delta is None or delta>=0 else (-delta/previous_total)*100.0
+
+    previous_fingerprint=previous.get("content_sha256") if previous else None
+    if previous and not previous_fingerprint:
+        old_payload={
+            "schema_version":previous_catalogue.get("schema_version",1),
+            "record_count":previous_catalogue.get("record_count",0),
+            "unique_movie_ids_across_languages":previous_catalogue.get("unique_movie_ids_across_languages"),
+            "languages":previous_catalogue.get("languages",{}),
+            "records":sorted(previous_catalogue.get("records",[]),key=lambda row:(row.get("language",""),row.get("movie_id","")))
+        }
+        old_canonical=json.dumps(old_payload,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+        previous_fingerprint=hashlib.sha256(old_canonical.encode("utf-8")).hexdigest()
 
     old_records=previous_catalogue.get("records",[])
     old_by_key={(r.get("language",""),r.get("movie_id","")):r for r in old_records}
@@ -145,11 +168,26 @@ def main():
     if decision=="REJECTED_COUNT_DROP":
         return 0
 
+    if previous is not None and previous_fingerprint==content_sha256:
+        reason="Candidate content fingerprint matches the last accepted snapshot; no catalogue or history files rewritten."
+        comparison["decision"]="UNCHANGED"
+        comparison["reason"]=reason
+        (REPORTS/"snapshot_comparison.json").write_text(json.dumps(comparison,indent=2),encoding="utf-8")
+        lines[2]="- Decision: **UNCHANGED**"
+        lines[3]=f"- Reason: {reason}"
+        (REPORTS/"snapshot_comparison.md").write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+        print(f"[SNAPSHOT] UNCHANGED: SHA-256 {content_sha256}; retaining version {previous.get('catalogue_version',1)}.",flush=True)
+        return 0
+
+    catalogue_version=(int(previous.get("catalogue_version",1))+1) if previous else 1
+    candidate["catalogue_version"]=catalogue_version
+    candidate["content_sha256"]=content_sha256
+
     CURRENT.mkdir(parents=True,exist_ok=True)
     HISTORY.mkdir(parents=True,exist_ok=True)
     (CURRENT/"catalogue.json").write_text(json.dumps(candidate,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     manifest={
-        "schema_version":1,"date_utc":today,"generated_at_utc":generated,
+        "schema_version":1,"catalogue_version":catalogue_version,"content_sha256":content_sha256,\n        "fingerprint_algorithm":"sha256-canonical-json-v1","date_utc":today,"generated_at_utc":generated,
         "record_count":total,"unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
         "catalogue_file":"catalogue.json","decision":decision,"comparison":comparison
     }
