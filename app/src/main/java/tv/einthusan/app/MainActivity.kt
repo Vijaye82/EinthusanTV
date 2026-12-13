@@ -3764,14 +3764,12 @@ private fun MovieDetails(
         }
     }
 
-    // Size the details surface to the synopsis instead of squeezing long text
-    // into the fixed trailer band. Estimate wrapped lines conservatively for TV width.
-    val synopsisLines = ((movie.description.length + 54) / 55).coerceAtLeast(1)
-    val detailContentHeight = (
-        180 + 14 + synopsisLines * 20 +
-            (if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank()) 34 else 0) +
-            (if (movie.director.isNotBlank()) 20 else 0) + 66
-        ).coerceIn(405, 650)
+    // The synopsis reports its real wrapped line count from Text.onTextLayout.
+    // Recalculate the details panel height from those measured lines, rather than
+    // estimating from character count or truncating the synopsis to a fixed number.
+    var synopsisLineCount by remember(movie.id) { mutableIntStateOf(1) }
+    val detailContentHeight = (180 + 8 + synopsisLineCount * 20 + 6 + 44)
+        .coerceIn(405, 850)
 
     Box(
         Modifier.fillMaxWidth()
@@ -3951,9 +3949,14 @@ private fun MovieDetails(
                         color = Color(0xFFE0DCE2),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
+                        softWrap = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onTextLayout = { layout ->
+                            val measuredLines = layout.lineCount.coerceAtLeast(1)
+                            if (synopsisLineCount != measuredLines) {
+                                synopsisLineCount = measuredLines
+                            }
+                        }
                     )
                 }
                 Spacer(Modifier.height(6.dp))
