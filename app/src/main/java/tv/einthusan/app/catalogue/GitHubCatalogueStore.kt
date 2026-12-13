@@ -69,6 +69,14 @@ class GitHubCatalogueStore(context: Context) {
         }
     }
 
+    /** Indexed exact lookup for a movie/language pair. */
+    fun findByMovieId(movieId: String, language: String) =
+        database.findByMovieId(movieId, language)
+
+    /** Indexed title-prefix lookup; results are bounded to at most 100 rows. */
+    fun searchTitles(prefix: String, language: String, limit: Int = 50) =
+        database.searchTitles(prefix, language, limit)
+
     private fun fetchManifest(): JSONObject {
         val connection = openConnection(MANIFEST_URL)
         try {
