@@ -107,7 +107,7 @@ class BenchmarkActivity : Activity() {
         val samples = ArrayList<Sample>()
         val seen = HashSet<String>()
         val firstPass = scanRecords(snapshotFile) { id, lang, title ->
-            val key = "$id|$lang"
+            val key = pairKey(id, lang)
             if (id.isNotBlank() && lang.isNotBlank() && seen.add(key) && samples.size < SAMPLE_SIZE) {
                 samples += Sample(id, lang, title.ifBlank { id })
             }
@@ -117,18 +117,19 @@ class BenchmarkActivity : Activity() {
 
         // Scan the file once more, retaining only matches for the small sample.
         // Language matching is case-insensitive, just like the production comparison.
-        val wantedKeys = samples.map { it.id + "|" + it.language.lowercase(Locale.ROOT) }.toHashSet()
+        val wantedKeys = samples.map { pairKey(it.id, it.language) }.toHashSet()
         val matchedKeys = HashSet<String>()
         val lookupStart = System.nanoTime()
         val secondPass = scanRecords(snapshotFile) { id, lang, _ ->
-            val key = id + "|" + lang.lowercase(Locale.ROOT)
+            val key = pairKey(id, lang)
             if (wantedKeys.contains(key)) matchedKeys += key
         }
         val auditScanMs = (System.nanoTime() - lookupStart) / 1_000_000.0
-        val matched = samples.count { matchedKeys.contains("${it.id}|${it.language}".lowercase(Locale.ROOT)) }
+        val auditMatchFlags = samples.map { matchedKeys.contains(pairKey(it.id, it.language)) }
+        val matched = auditMatchFlags.count { it }
         val auditLookupTimes = samples.map {
             val t = System.nanoTime()
-            matchedKeys.contains("${it.id}|${it.language}".lowercase(Locale.ROOT))
+            matchedKeys.contains(pairKey(it.id, it.language))
             (System.nanoTime() - t) / 1_000_000.0
         }
 
@@ -157,6 +158,7 @@ class BenchmarkActivity : Activity() {
         lines += ""
         lines += "AUDIT SNAPSHOT LOOKUP (streaming full-catalogue scan + small in-memory sample index)"
         lines += "Matches: $matched / ${samples.size}"
+        lines += "Self-consistency: ${if (matched == samples.size) "PASS" else "CHECK REQUIRED"} (sample records are selected from this same snapshot)"
         lines += "Full streaming scan: ${fmt(auditScanMs)} ms"
         lines += "Indexed sample lookup average ${fmt(auditAvg)} ms | median ${fmt(pct(auditLookupTimes,.5))} ms | p95 ${fmt(pct(auditLookupTimes,.95))} ms"
         lines += ""
@@ -168,14 +170,24 @@ class BenchmarkActivity : Activity() {
         lines += "Live requests attempted: ${samples.size} (official einthusan.tv only)"
         lines += ""
         lines += "PER MOVIE/LANGUAGE"
-        samples.forEach { s ->
+        samples.forEachIndexed { index, s ->
             val old = legacy["${s.id}|${s.language}"]
-            lines += "${s.language} | ${s.title} | ${s.id} | audit indexed lookup ${fmt(auditLookupTimes[samples.indexOf(s)])} ms | live ${old?.let { fmt(it.ms) } ?: "n/a"} ms | ${if (old?.ok == true) "OK" else "FAILED"}"
+            val auditStatus = if (auditMatchFlags[index]) "AUDIT MATCH" else "AUDIT NO MATCH"
+            lines += "${s.language} | ${s.title} | ${s.id} | $auditStatus | audit lookup ${fmt(auditLookupTimes[index])} ms | live ${old?.let { fmt(it.ms) } ?: "n/a"} ms | ${if (old?.ok == true) "OK" else "FAILED"}"
+        }
+        if (matched != samples.size) {
+            lines += ""
+            lines += "UNMATCHED SAMPLE KEYS (ID case preserved; language comparison case-insensitive)"
+            samples.filterIndexed { index, _ -> !auditMatchFlags[index] }.forEach { s ->
+                lines += "ID=${s.id} | language=${s.language} | title=${s.title}"
+            }
         }
         lines += ""
         lines += "Audit uses a memory-light streaming scan; the full scan time is reported separately from tiny in-memory lookups. Live timing includes network + HTML parsing. First 30 unique pairs are sampled. Results depend on network and Einthusan response time."
         return lines.joinToString("\n")
     }
+
+    private fun pairKey(id: String, language: String): String = id.trim() + "|" + language.trim().lowercase(Locale.ROOT)
 
     private data class ScanResult(val schemaVersion: Int, val recordCount: Int, val elapsedMs: Double)
 
