@@ -117,18 +117,23 @@ class BenchmarkActivity : Activity() {
         // This avoids the previous first-30 bias (which selected Bengali only).
         val reservoirs = LinkedHashMap<String, MutableList<Sample>>()
         val languageSeen = HashMap<String, Int>()
+        val sampledPairs = HashSet<String>()
         val random = Random(SAMPLE_SEED)
         val firstPass = scanRecords(snapshotFile) { id, lang, title ->
             if (id.isNotBlank() && lang.isNotBlank()) {
-                val bucket = reservoirs.getOrPut(lang.trim().lowercase(Locale.ROOT)) { ArrayList() }
-                val seenInLanguage = (languageSeen[lang.trim().lowercase(Locale.ROOT)] ?: 0) + 1
-                languageSeen[lang.trim().lowercase(Locale.ROOT)] = seenInLanguage
-                val candidate = Sample(id.trim(), lang.trim(), title.ifBlank { id })
-                if (bucket.size < PER_LANGUAGE_RESERVOIR) {
-                    bucket += candidate
-                } else {
-                    val replacement = random.nextInt(seenInLanguage)
-                    if (replacement < PER_LANGUAGE_RESERVOIR) bucket[replacement] = candidate
+                val normalizedLanguage = lang.trim().lowercase(Locale.ROOT)
+                val key = pairKey(id, normalizedLanguage)
+                if (sampledPairs.add(key)) {
+                    val bucket = reservoirs.getOrPut(normalizedLanguage) { ArrayList() }
+                    val seenInLanguage = (languageSeen[normalizedLanguage] ?: 0) + 1
+                    languageSeen[normalizedLanguage] = seenInLanguage
+                    val candidate = Sample(id.trim(), lang.trim(), title.ifBlank { id })
+                    if (bucket.size < PER_LANGUAGE_RESERVOIR) {
+                        bucket += candidate
+                    } else {
+                        val replacement = random.nextInt(seenInLanguage)
+                        if (replacement < PER_LANGUAGE_RESERVOIR) bucket[replacement] = candidate
+                    }
                 }
             }
         }
@@ -259,9 +264,10 @@ class BenchmarkActivity : Activity() {
                                 if (id.isNotBlank() && language.isNotBlank()) {
                                     val normalizedLanguage = language.trim().lowercase(Locale.ROOT)
                                     val normalizedId = id.trim()
-                                    if (!uniquePairs.add(pairKey(normalizedId, normalizedLanguage))) duplicatePairs++
+                                    val isNewPair = uniquePairs.add(pairKey(normalizedId, normalizedLanguage))
+                                    if (!isNewPair) duplicatePairs++
                                     uniqueMovieIds.add(normalizedId)
-                                    languageCounts[normalizedLanguage] = (languageCounts[normalizedLanguage] ?: 0) + 1
+                                    if (isNewPair) languageCounts[normalizedLanguage] = (languageCounts[normalizedLanguage] ?: 0) + 1
                                     onRecord(normalizedId, language.trim(), title)
                                 }
                             }
