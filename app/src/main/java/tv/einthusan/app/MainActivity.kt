@@ -1556,7 +1556,16 @@ private fun EinthusanTvApp() {
                             browseData = einthusanBrowseData, browseLoading = browseOptionsLoading,
                             castRole = castBrowseRole, onCastRole = { castBrowseRole = it; castDefaultMovies = emptyList() },
                             castDefaultMovies = castDefaultMovies,
-                            onBrowseHref = { href -> websiteBrowseQuery = Uri.parse("https://einthusan.tv" + href).encodedQuery; searchAlphabetPage = 0; query = ""; alphabetical = false },
+                            onBrowseHref = { href ->
+                                websiteBrowseQuery = when {
+                                    href.isBlank() -> null
+                                    href.startsWith("/") -> Uri.parse("https://einthusan.tv" + href).encodedQuery
+                                    else -> Uri.parse("https://einthusan.tv/movie/results/?$href").encodedQuery
+                                }
+                                searchAlphabetPage = 0
+                                query = ""
+                                alphabetical = false
+                            },
                             actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
@@ -2438,8 +2447,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Cast") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2680,6 +2689,51 @@ private fun SearchPage(
                         }
                     )
                 }
+            } else if (selectedOption == "Popularity") {
+                Row(
+                    Modifier.fillMaxWidth().height(78.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Popularity", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse $selectedLanguage top movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    }
+                    Column(Modifier.width(82.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf("Views" to "view", "Comments" to "comment", "Rates" to "rate").forEach { (label, value) ->
+                            var focused by remember(value) { mutableStateOf(false) }
+                            Box(
+                                Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (popularityType == value) Color(0xFFE50914) else Color(0xFF171B22))
+                                    .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (popularityType == value) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .clickable { popularityType = value; onAlphabetPage(0) }
+                                    .focusable(),
+                                contentAlignment = Alignment.Center
+                            ) { Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("TIME PERIOD", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                "All Time" to "alltime", "Today" to "today", "Yesterday" to "yesterday",
+                                "This Week" to "thisweek", "This Month" to "thismonth", "This Year" to "thisyear",
+                                "Last Week" to "lastweek", "Last Month" to "lastmonth", "Last Year" to "lastyear",
+                                "Last 10 Days" to "last10days", "Last 30 Days" to "last30days"
+                            ).forEach { (label, value) ->
+                                ChoiceChip(label, popularityPeriod == value, {
+                                    popularityPeriod = value
+                                    onAlphabetPage(0)
+                                })
+                            }
+                        }
+                    }
+                }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
@@ -2691,43 +2745,13 @@ private fun SearchPage(
                 }
             }
             when (selectedOption) {
-                "Alphabet", "Year", "Cast" -> { }
+                "Alphabet", "Year", "Cast", "Popularity" -> { }
                 "Director" -> {
                     SearchField("Find a director", director, onDirector, Modifier.fillMaxWidth(), directorFocus)
                     DiscoveryPeopleShelf("Choose a director", directors, discoveryLoading, onDirectorSelected)
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
-                "Popularity" -> {
-                    Text("RANK BY", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        listOf("Views" to "view", "Comments" to "comment", "Rates" to "rate").forEach { (label, value) ->
-                            ChoiceChip(label, popularityType == value, {
-                                popularityType = value
-                                onAlphabetPage(0)
-                            })
-                        }
-                    }
-                    Text("TIME PERIOD", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        listOf(
-                            "All Time" to "alltime", "Today" to "today", "Yesterday" to "yesterday",
-                            "This Week" to "thisweek", "This Month" to "thismonth", "This Year" to "thisyear",
-                            "Last Week" to "lastweek", "Last Month" to "lastmonth", "Last Year" to "lastyear",
-                            "Last 10 Days" to "last10days", "Last 30 Days" to "last30days"
-                        ).forEach { (label, value) ->
-                            ChoiceChip(label, popularityPeriod == value, {
-                                popularityPeriod = value
-                                onAlphabetPage(0)
-                            })
-                        }
-                    }
-                }
+                "Popularity" -> { }
                 "Rating" -> Text("Highest rated titles first", color = TextMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2742,9 +2766,11 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(if (selectedOption == "Alphabet" || selectedOption == "Year") 5 else 6),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
+                            .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 8.dp else 12.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
