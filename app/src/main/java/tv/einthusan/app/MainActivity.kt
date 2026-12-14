@@ -363,7 +363,12 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, title)
-                    putExtra(Intent.EXTRA_TEXT, body + "\\n\\nFull local report remains saved in the app.")
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        body.substringBefore("## Full diagnostic") +
+                            "## Full diagnostic\\n" + report.take(18000) +
+                            "\\n\\nFull local report remains saved in the app."
+                    )
                 }
                 context.startActivity(Intent.createChooser(share, "Share EinthusanTV crash report"))
                 submissionMessage = "Choose an app to share the diagnostic. The original report remains saved on this TV."
