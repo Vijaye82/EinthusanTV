@@ -2430,6 +2430,7 @@ private fun SearchPage(
         shelfStates.getOrPut(yearListStateKey) { LazyListState() }
     }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
+    val alphabetPaginationFocusRequester = remember { FocusRequester() }
     val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
     val yearModeYearsFocusRequester = remember { FocusRequester() }
@@ -2567,8 +2568,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2952,7 +2953,7 @@ private fun SearchPage(
                         state = gridState,
                         columns = GridCells.Fixed(if (selectedOption == "Alphabet") 5 else 6),
                         modifier = Modifier.fillMaxWidth()
-                            .then(if (selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
+                            .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 8.dp else 12.dp),
@@ -2974,7 +2975,8 @@ private fun SearchPage(
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 compact = false,
-                                upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null
+                                upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
+                                downFocusRequester = if (selectedOption == "Alphabet" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
                             )
                         }
                     }
@@ -3042,6 +3044,7 @@ private fun SearchPage(
                             focusRequester = when {
                                 selectedOption == "Cast" && selectedCastPersonId != null -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
+                                selectedOption == "Alphabet" -> alphabetPaginationFocusRequester
                                 else -> null
                             },
                             compact = selectedOption == "Cast",
