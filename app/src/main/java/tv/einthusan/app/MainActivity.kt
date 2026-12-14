@@ -219,7 +219,8 @@ private data class CatalogMovie(
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
     val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false,
-    val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0
+    val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0,
+    val directPlaybackUrl: String? = null, val directPlaybackMimeType: String? = null, val directPlaybackLabel: String? = null
 )
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
@@ -2072,29 +2073,33 @@ private fun EinthusanTvApp() {
                                 }
                                 MovieShelf(
                                     movies = listOf(
-                                        tv.einthusan.app.catalog.Movie(
+                                        CatalogMovie(
                                             id = "test-scene-mp4",
                                             title = "Scene · MP4",
                                             language = "tamil",
-                                            year = 2026,
-                                            synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
+                                            year = "2026",
+                                            genre = "Cinema",
+                                            leadActor = "Suriya",
+                                            director = "Jithu Madhavan",
+                                            description = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
                                             posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
                                             cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
-                                            director = "Jithu Madhavan",
                                             qualityLabel = "MP4",
                                             directPlaybackUrl = "https://246.121.216.85/d/etv/content/D9toC.mp4?e=1797309862&md5=wCPvOsf4FRJXGoXwa7YsWg",
                                             directPlaybackMimeType = "video/mp4",
                                             directPlaybackLabel = "MP4 stream"
                                         ),
-                                        tv.einthusan.app.catalog.Movie(
+                                        CatalogMovie(
                                             id = "test-scene-hls",
                                             title = "Scene · HLS",
                                             language = "tamil",
-                                            year = 2026,
-                                            synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
+                                            year = "2026",
+                                            genre = "Cinema",
+                                            leadActor = "Suriya",
+                                            director = "Jithu Madhavan",
+                                            description = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
                                             posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
                                             cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
-                                            director = "Jithu Madhavan",
                                             qualityLabel = "HLS",
                                             directPlaybackUrl = "https://201.141.54.189/h/PhLXJDrMf_dsVZBDwvsjLQ/1797309862/n/etv/content/D9toC.mp4/index.m3u8",
                                             directPlaybackMimeType = "application/x-mpegURL",
