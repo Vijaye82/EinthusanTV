@@ -1,0 +1,163 @@
+# EinthusanTV — Persistent Project Reference
+
+_Last consolidated: 14 December 2026. Source branch: `feature/live-artwork-service`._
+
+This is the durable product and engineering reference for future development sessions. Use it with the concise live checkpoint in [PROJECT_STATUS.md](PROJECT_STATUS.md). Verify the repository and Actions before treating any status below as current.
+
+## 1. App blueprint
+
+### Purpose
+EinthusanTV is a native, TV-first application for browsing the official Einthusan catalogue and accessing playback through the user's own authorised Einthusan account/session. The intended experience is a polished, Netflix-inspired interface that retains Einthusan branding and works naturally with a television remote.
+
+### Target platforms
+- Amazon Fire TV / Fire OS, including older Fire TV Stick hardware.
+- Android TV / Google TV devices, including the Thomson Google TV Stick.
+- Keep the app independent of Google Play Services so sideloaded Fire TV builds remain viable.
+- Do not claim support or testing for other TV platforms unless separately verified.
+
+### Product principles
+- Remote-first navigation: clear focus, predictable Back behaviour, accessible shelf/grid movement.
+- Preserve existing functionality while improving presentation and reliability.
+- The official Einthusan website is the source for Einthusan catalogue/account/watch-page data. Do not substitute third-party movie sites as an Einthusan data source.
+- Respect the user's own authorised account access. Do not expose cookies, session tokens or private account values.
+- Distinguish website quality labels (such as 4K) from stream availability/resolution checks. Never infer one from the other.
+- Catalogue metadata and artwork enrichment must not silently change movie IDs, ordering, counts or pagination.
+- A successful CI build proves compilation/package creation, not real-device behaviour or successful live sign-in/playback.
+
+## 2. Current architecture
+
+### Android application
+- Native Android application written in Kotlin.
+- UI: Jetpack Compose / Material 3, designed for Android TV and Fire TV remote interaction.
+- Application namespace and package: `tv.einthusan.app`.
+- App entry points: `.EinthusanTvApplication` and `.MainActivity` (see `app/src/main/AndroidManifest.xml`).
+- Android SDK: compile SDK 35, minimum SDK 23, target SDK 28. The lower target is an intentional compatibility choice for sideloaded TV distribution; review before changing.
+- Java/JVM target: 17.
+- Android Gradle Plugin: 8.7.3.
+- Kotlin and Compose compiler plugin: 2.0.21.
+- Gradle wrapper properties were not available at the path checked during this consolidation; verify the actual wrapper version from the repository before documenting it.
+
+### Main libraries observed in `app/build.gradle.kts`
+- Jetpack Compose BOM 2024.12.01; Activity Compose 1.10.0; Core KTX 1.15.0.
+- AndroidX Security Crypto 1.1.0-alpha07.
+- Lifecycle Runtime KTX 2.8.7.
+- AndroidX Media3 ExoPlayer/UI 1.5.1.
+- Coil Compose 2.7.0 for image loading.
+- Jsoup 1.14.3 for HTML parsing, selected with older Fire OS runtime compatibility in mind.
+- Android YouTube Player core 13.1.0 for the isolated Home trailer-preview experiment.
+
+### Data and integrations
+- Official Einthusan website: catalogue/browse/search and public movie watch-page metadata; no official API is assumed.
+- Artwork service: configured through `ARTWORK_SERVICE_BASE_URL`, defaulting to `https://einthusantv-live-artwork.onrender.com`.
+- Catalogue service base URL: Gradle property `einthusanCatalogBaseUrl`, defaulting to `https://einthusantv-k9mh.onrender.com`.
+- Crash report endpoint: Gradle property/environment override, defaulting to `https://einthusantv-crashreporter.onrender.com/crash-report`.
+- GitHub-hosted catalogue snapshot: `catalogue/current/catalogue.json`, with dated history under `catalogue/history/YYYY-MM-DD/`.
+- Local persistence includes account/session handling, catalogue/cache state, My List/watch progress and other app preferences; confirm exact storage classes before changing.
+- Do not put secrets, cookies, passwords, private session values or account identifiers in project documentation or diagnostics.
+
+### Catalogue snapshot boundary
+The audit/publisher is a separate tooling pipeline. The Android app has a snapshot download/validation/cache preload path, but the current status file says the parsed snapshot is isolated and is not consumed by Home, Alphabet, Year, Cast, Search, artwork, playback or the existing catalogue repository. Keep that boundary until the user explicitly approves integration.
+
+### Repository layout confirmed
+- `app/`: Android application.
+- `tools/einthusan_catalogue_audit/`: independent official-site catalogue audit and snapshot publisher.
+- `catalogue/current/`, `catalogue/history/`: accepted snapshot data and history.
+- `catalogue/README.md`: snapshot acceptance rules and data scope.
+- `.github/workflows/`: CI/build and audit workflows.
+- `PROJECT_STATUS.md`: concise live checkpoint plus dated implementation history.
+- `CATALOGUE_SNAPSHOT_HANDOVER.md`: detailed snapshot pipeline notes.
+- `WORKING_APP_BACKUP_HANDOVER.md`: recovery branch rules.
+
+## 3. Feature tracker
+
+Status meanings: **Implemented** means documented as present in the source/status notes; it does not automatically mean device-verified. **Verify** means inspect current code/build/device before calling it complete.
+
+### Implemented areas (verify current branch/build before relying on them)
+- TV-first Compose interface, Einthusan branding and Netflix-inspired dark presentation.
+- Home catalogue shelves, featured hero artwork, poster cards and remote navigation.
+- Browse/discovery modes including Alphabet, Year, Cast, Popularity, Rating, Director and Composer; Search and filters.
+- Movie Details screen with synopsis/credits and trailer-preview integration.
+- Media3/ExoPlayer playback screen and Einthusan watch-route resolution.
+- Einthusan account sign-in/session handling and sign-out confirmation.
+- My List and Continue Watching/watch-progress persistence.
+- App update UI/download-install flow.
+- Account/session and startup/player diagnostics with privacy restrictions.
+- Artwork recovery and metadata enrichment for visible search results.
+- Independent official-site catalogue audit, validation, comparison and snapshot publishing.
+- Android-side asynchronous snapshot download/validation/cache preload, isolated from existing app data flows.
+
+### In progress / needs verification
+- Verify the current head commit's Android Actions build and identify the latest distributable APK before sharing one.
+- Verify current Fire TV and Google TV behaviour for remote focus, Back navigation, Home shelves, long movie titles, poster/trailer rendering and playback.
+- Recheck account subscription/expiry parsing against current official account-page structure; never document private payment/account values.
+- Confirm the featured artwork/trailer fallback chain behaves on actual devices and does not substitute posters for required landscape artwork.
+- Confirm the latest enriched audit snapshot's coverage and acceptance report; keep absent labels distinct from proof that a feature is absent.
+- Decide, only with explicit user approval, whether and how the isolated catalogue snapshot should later be integrated into app data flows.
+
+### Outstanding validation
+- Physical testing on actual Fire TV Stick and Thomson Google TV Stick hardware.
+- Live authorised sign-in and playback validation.
+- D-pad/Back/focus regression pass across Home, discovery, result grids, Movie Details and Settings.
+- Startup reliability/memory behaviour on older Fire TV hardware.
+- Verify app update installation and signing continuity on devices.
+- Capture real device screenshots/videos for visual regressions.
+- Reconcile any stale build numbers and queued/pending notes in the dated history against current GitHub Actions.
+
+## 4. Technical decisions and guardrails
+
+| Decision | Rationale / constraint |
+|---|---|
+| Kotlin + Jetpack Compose | Native Android TV UI with maintainable declarative screens and remote focus handling. |
+| Minimum SDK 23 / target SDK 28 | Compatibility choice for older Fire TV and sideloaded distribution; don't change casually. |
+| Avoid Google Play Services dependency | Keep Fire TV support viable. |
+| Official Einthusan source for Einthusan data | Avoid third-party catalogue substitution and mismatched IDs/metadata. |
+| Separate Einthusan source IDs from IMDb/catalogue IDs | Prevent identity collisions and incorrect watch-page resolution. |
+| Listing counts are language-specific | The same film in two language listings counts twice; global unique movie IDs are tracked separately. |
+| Snapshot publisher validates before replacing current | Prevent partial/truncated scans or large unexplained drops from replacing accepted data. |
+| Snapshot preload stays isolated | Avoid changing production catalogue/search/playback behaviour without explicit approval. |
+| Website quality marker differs from playback availability | A 4K website badge must not be inferred from UHD stream availability, or vice versa. |
+| Preserve result IDs/order/counts/pagination during enrichment | Metadata/artwork improvements must not remove or reorder catalogue results. |
+| Keep updater and stream-quality logic out of unrelated changes | These are sensitive existing flows; inspect and obtain approval before changing. |
+| CI is not device testing | Build success only confirms the CI build/package stage. |
+
+### Protected branch rules
+- Active Android development branch: `feature/live-artwork-service`.
+- Do not switch to, modify or merge into `main` unless the user explicitly instructs it.
+- Protected recovery branch: `backup/nearly-working-app-2026-12-12`.
+- Recovery commit: `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+- Recovery URL: https://github.com/Vijaye82/EinthusanTV/tree/backup/nearly-working-app-2026-12-12
+- Treat the recovery branch as read-only forever: do not develop on it, delete it, rewrite it or force-push it.
+- For recovery, inspect the backup and create a new working branch from it. Never overwrite the active branch without the user's explicit rollback decision.
+- Keep catalogue audit/benchmark tooling separate from the production app unless explicitly approved.
+
+## 5. Current working state
+
+### Last documented state
+The active feature-branch `PROJECT_STATUS.md` contains entries through 12 December 2026. It records:
+- A separate official-site catalogue snapshot publisher and acceptance rules.
+- Enriched listing-card metadata extraction.
+- Android snapshot download/validation/cache preload, explicitly not consumed by existing app features.
+- A protected recovery branch and strict branch rules.
+
+### Verification caveat
+The feature-branch status file contains dated historical build references, including old queued/pending runs. Those are not reliable proof of the current branch-head build. The latest branch head, current Actions status, and APK artifact must be checked at the start of the next coding session. No current physical device verification is asserted by this reference.
+
+### Immediate next task
+1. Read this reference and the top/current checkpoint in `PROJECT_STATUS.md`.
+2. Inspect the actual `feature/live-artwork-service` head and latest Actions run.
+3. Reconcile stale pending build notes and feature statuses against source and CI.
+4. Update `PROJECT_STATUS.md` with a concise, accurate live checkpoint and link back here.
+5. Continue only with the next user-approved feature/bugfix, on the active branch.
+
+## 6. Session handover checklist
+Before ending a development session, update:
+- Current branch and exact commit SHA.
+- Latest relevant build run, result and artifact link (if successful).
+- Files changed and concise explanation.
+- Tests/builds actually run.
+- Device tests actually performed by the user (or explicitly state none).
+- Known bugs and unresolved questions.
+- Immediate next task.
+- Protected recovery branch name/commit/URL and the no-main-without-permission rule.
+
+Do not copy the entire chat into this file. Record durable decisions, verified state and actionable next steps only.
