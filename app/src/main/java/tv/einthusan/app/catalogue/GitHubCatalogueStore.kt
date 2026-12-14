@@ -43,7 +43,8 @@ class GitHubCatalogueStore(context: Context) {
 
             if (currentVersion == version &&
                 currentFingerprint == fingerprint &&
-                database.recordCount() == expectedCount.toLong()
+                database.recordCount() == expectedCount.toLong() &&
+                database.professionalCreditCount() > 0L
             ) {
                 persistHealthManifest(manifest)
                 Log.i(TAG, "Catalogue unchanged at version $version; full download skipped")
