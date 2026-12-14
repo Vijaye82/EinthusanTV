@@ -378,6 +378,29 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
         }
     }
 
+    fun shareFullDiagnostic() {
+        val title = "[Crash] EinthusanTV ${BuildConfig.VERSION_NAME}: ${headline.take(100)}"
+        val fullText = buildString {
+            appendLine(title)
+            appendLine()
+            appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+            appendLine()
+            appendLine(report.take(18000))
+        }
+        try {
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TEXT, fullText)
+            }
+            context.startActivity(Intent.createChooser(share, "Share full EinthusanTV diagnostic"))
+            submissionMessage = "Choose an app to share the full report. The report remains saved on this TV."
+        } catch (_: Exception) {
+            submissionMessage = "No share app is available on this TV. The report remains saved locally."
+        }
+    }
+
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Column(
@@ -410,6 +433,11 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                         )
                     ) { Text("Clear report and retry", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 }
+                OutlinedButton(
+                    onClick = { shareFullDiagnostic() },
+                    modifier = Modifier.height(42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) { Text("Share full diagnostic", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 submissionMessage?.let { Text(it, color = Color(0xFFB8D7FF), fontSize = 12.sp, lineHeight = 16.sp) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("FULL DIAGNOSTIC", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
