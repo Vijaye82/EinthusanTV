@@ -322,88 +322,17 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reportScrollState = rememberScrollState()
     var submissionMessage by remember { mutableStateOf<String?>(null) }
     var showUploadConfirmation by remember { mutableStateOf(false) }
     var uploadInProgress by remember { mutableStateOf(false) }
-    var shareFocused by remember { mutableStateOf(false) }
-    var clearFocused by remember { mutableStateOf(false) }
     var topFocused by remember { mutableStateOf(false) }
     var downFocused by remember { mutableStateOf(false) }
     val headline = report.lineSequence().firstOrNull {
         it.contains("FATAL EXCEPTION", true) || it.contains("Caused by:", true) ||
             it.contains("Exception", true) || it.contains("Error:", true)
     }?.trim()?.take(240) ?: "The app stopped unexpectedly. Full diagnostic details are below."
-
-    fun openGitHubIssueForm() {
-        val title = "[Crash] EinthusanTV ${BuildConfig.VERSION_NAME}: ${headline.take(100)}"
-        // Keep the prefilled URL compact enough for TV browsers and Android intent handlers.
-        val body = buildString {
-            appendLine("## Crash summary")
-            appendLine(headline)
-            appendLine()
-            appendLine("## App and device")
-            appendLine("- App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("- Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-            appendLine("- Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
-            appendLine()
-            appendLine("## Full diagnostic (truncated to fit the GitHub form URL)")
-            appendLine(report.take(2200))
-            appendLine()
-            appendLine("_Please review this report before submitting. Remove any personal information you do not wish to share._")
-        }
-        val issueUrl = "https://github.com/Vijaye82/EinthusanTV/issues/new" +
-            "?title=" + Uri.encode(title) +
-            "&labels=" + Uri.encode("bug,crash-report") +
-            "&body=" + Uri.encode(body)
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            submissionMessage = "GitHub form opened. Review the details and select Submit new issue. Your local report is kept until you clear it."
-        } catch (_: Exception) {
-            // A TV may not have a browser. Offer the full text to any installed share target.
-            try {
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, title)
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        body.substringBefore("## Full diagnostic") +
-                            "## Full diagnostic\\n" + report.take(18000) +
-                            "\\n\\nFull local report remains saved in the app."
-                    )
-                }
-                context.startActivity(Intent.createChooser(share, "Share EinthusanTV crash report"))
-                submissionMessage = "Choose an app to share the diagnostic. The original report remains saved on this TV."
-            } catch (_: Exception) {
-                submissionMessage = "Could not open GitHub or a share app. The report is still saved on this TV. Open the issue form on another device and attach the diagnostic."
-            }
-        }
-    }
-
-    fun shareFullDiagnostic() {
-        val title = "[Crash] EinthusanTV ${BuildConfig.VERSION_NAME}: ${headline.take(100)}"
-        val fullText = buildString {
-            appendLine(title)
-            appendLine()
-            appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-            appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
-            appendLine()
-            appendLine(report.take(18000))
-        }
-        try {
-            val share = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, title)
-                putExtra(Intent.EXTRA_TEXT, fullText)
-            }
-            context.startActivity(Intent.createChooser(share, "Share full EinthusanTV diagnostic"))
-            submissionMessage = "Choose an app to share the full report. The report remains saved on this TV."
-        } catch (_: Exception) {
-            submissionMessage = "No share app is available on this TV. The report remains saved locally."
-        }
-    }
 
     if (showUploadConfirmation) {
         AlertDialog(
@@ -465,44 +394,28 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                 Text("Review the details below. Nothing is sent until you choose an option and confirm submission.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
                 Text("CRASH SUMMARY", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                 Text(headline, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = { openGitHubIssueForm() },
-                        modifier = Modifier.weight(1f).height(54.dp)
-                            .border(if (shareFocused) 3.dp else 1.dp, if (shareFocused) Color.White else Color(0xFFFF6B9D), RoundedCornerShape(12.dp))
-                            .onFocusChanged { shareFocused = it.isFocused },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (shareFocused) Color(0xFFFF3D83) else Color(0xFF8B35D8),
-                            contentColor = Color.White
-                        )
-                    ) { Text("Open GitHub report form", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-                    Button(
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        enabled = BuildConfig.CRASH_REPORT_URL.startsWith("https://") && !uploadInProgress,
+                        onClick = { showUploadConfirmation = true },
+                        modifier = Modifier.weight(1f).height(38.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Text(if (uploadInProgress) "Submitting…" else "Submit crash report online", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                    }
+                    OutlinedButton(
                         onClick = onClear,
-                        modifier = Modifier.weight(1f).height(54.dp)
-                            .border(if (clearFocused) 3.dp else 1.dp, if (clearFocused) Color.White else Color(0xFFFF6972), RoundedCornerShape(12.dp))
-                            .onFocusChanged { clearFocused = it.isFocused },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (clearFocused) Color(0xFFFF5962) else Color(0xFF3A2025),
-                            contentColor = Color.White
-                        )
-                    ) { Text("Clear report and retry", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        modifier = Modifier.weight(1f).height(38.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Text("Clear report and retry", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                    }
                 }
-                OutlinedButton(
-                    enabled = BuildConfig.CRASH_REPORT_URL.startsWith("https://") && !uploadInProgress,
-                    onClick = { showUploadConfirmation = true },
-                    modifier = Modifier.height(42.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) {
-                    Text(if (uploadInProgress) "Submitting…" else "Submit crash report online", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (!BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
+                    Text("Online submission is unavailable in this build.", color = TextMuted, fontSize = 11.sp)
                 }
-                if (BuildConfig.CRASH_REPORT_URL.isBlank()) {
-                    Text("Online submission is not configured in this build. Use the GitHub form or share option for now.", color = TextMuted, fontSize = 11.sp)
-                }
-                OutlinedButton(
-                    onClick = { shareFullDiagnostic() },
-                    modifier = Modifier.height(42.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) { Text("Share full diagnostic", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 submissionMessage?.let { Text(it, color = Color(0xFFB8D7FF), fontSize = 12.sp, lineHeight = 16.sp) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("FULL DIAGNOSTIC", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
@@ -531,7 +444,6 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                 ) {
                     Text(report, Modifier.fillMaxWidth().verticalScroll(reportScrollState).padding(14.dp), color = Color(0xFFECEAF4), fontSize = 12.sp, lineHeight = 17.sp)
                 }
-                Text("Use ↑ Top and More ↓ to move through the report. The two main buttons stay visible above.", color = TextMuted, fontSize = 11.sp)
             }
         }
     }
