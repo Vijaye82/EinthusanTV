@@ -22,7 +22,11 @@ data class Movie(
     val languageVerified: Boolean = false,
     val qualityLabel: String? = null,
     val isDubbed: Boolean = false,
-    val hasSubtitles: Boolean = false
+    val hasSubtitles: Boolean = false,
+    /** Temporary, explicitly supplied test stream. Never use as a catalogue identity. */
+    val directPlaybackUrl: String? = null,
+    val directPlaybackMimeType: String? = null,
+    val directPlaybackLabel: String? = null
 )
 
 data class CatalogueAuditProgress(
