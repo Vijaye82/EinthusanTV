@@ -2721,7 +2721,15 @@ private fun SearchPage(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Text(icon, color = Color(0xFFFF6972), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                if (option == "Composer") {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_composer_guitar),
+                                        contentDescription = "Composer",
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                } else {
+                                    Text(icon, color = Color(0xFFFF6972), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 Text(option, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
