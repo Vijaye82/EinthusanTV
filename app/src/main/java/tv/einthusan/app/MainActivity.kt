@@ -1138,7 +1138,7 @@ private fun EinthusanTvApp() {
                         genre = "Cinema", leadActor = "", director = "",
                         description = audit.getAsString("synopsis").orEmpty(),
                         id = "einthusan_$movieId", einthusanId = movieId,
-                        posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://")" },
+                        posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
                         backgroundUrl = null, rating = average,
                         trailerId = audit.getAsString("trailer_url")?.let { url ->
                             Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.getOrNull(1)
@@ -3076,7 +3076,7 @@ private fun SearchPage(
                         }
                     }
                 }
-            } else {
+            } else if (selectedOption != "Rating") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Spacer(Modifier.width(12.dp))
