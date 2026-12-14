@@ -299,6 +299,29 @@ internal class CatalogueDatabase(context: Context) :
         )
     }
 
+    /**
+     * Returns the approved audit records for one language. Rating discovery uses the
+     * audited category scores rather than the live website search ordering.
+     * The caller performs threshold filtering and paging after this bounded language read.
+     */
+    fun findAllByLanguage(language: String): List<ContentValues> {
+        val foldedLanguage = language.trim().lowercase()
+        if (foldedLanguage.isBlank()) return emptyList()
+        return readableDatabase.query(
+            "catalogue_records", null, "language=?",
+            arrayOf(foldedLanguage), null, null, "title_folded ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    cursor.columnNames.forEach { name ->
+                        val index = cursor.getColumnIndex(name)
+                        if (index >= 0 && !cursor.isNull(index)) put(name, cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
+
     fun findByMovieId(movieId: String, language: String): ContentValues? =
         readableDatabase.query(
             "catalogue_records", null, "movie_id=? AND language=?",
