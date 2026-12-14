@@ -1403,7 +1403,7 @@ private fun EinthusanTvApp() {
         when {
             playerOpen -> {
                 playerOpen = false
-                if (selectedMovie?.directPlaybackUrl != null) selectedMovie = null
+                if (selectedMovie?.id in setOf("test-scene-mp4", "test-scene-hls")) selectedMovie = null
             }
             selectedMovie != null -> selectedMovie = null
             // Alphabet/Year/Cast/etc. are sub-pages of the Movies discovery menu.
@@ -1483,7 +1483,7 @@ private fun EinthusanTvApp() {
                     },
                     onBack = {
                         playerOpen = false
-                        if (selectedMovie?.directPlaybackUrl != null) selectedMovie = null
+                        if (selectedMovie?.id in setOf("test-scene-mp4", "test-scene-hls")) selectedMovie = null
                     }
                 )
             } else {
@@ -2122,7 +2122,7 @@ private fun EinthusanTvApp() {
                                         selectedMovie = movie
                                         // The two isolated Scene test cards are direct-stream
                                         // launchers: skip the normal movie details page.
-                                        if (movie.directPlaybackUrl != null) playerOpen = true
+                                        if (movie.id in setOf("test-scene-mp4", "test-scene-hls")) playerOpen = true
                                     },
                                     onToggleSaved = { title ->
                                         favourites = if (title in favourites) favourites - title else favourites + title
