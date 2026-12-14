@@ -86,6 +86,10 @@ internal class CatalogueDatabase(context: Context) :
         "SELECT COUNT(*) FROM catalogue_records", null
     ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
 
+    fun professionalCreditCount(): Long = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM catalogue_professionals", null
+    ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+
     /** Replaces the index atomically. A parse/count failure rolls back to the old catalogue. */
     fun replaceFromJson(file: File, expectedCount: Int, version: String, fingerprint: String): Int {
         val db = writableDatabase
