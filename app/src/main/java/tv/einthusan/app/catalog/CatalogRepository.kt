@@ -426,11 +426,25 @@ class EinthusanCatalogRepository(
             val decadeLinks = document.select("a[href*=\"find=Decade\"][href*=\"decade=\"]")
             val yearLinks = document.select("a[href*=\"find=Year\"][href*=\"year=\"]")
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
-                document.select("a[href*=\"find=Popularity\"][href*=\"ptype=$type\"]")
+                document.select("a[href*=\"find=Popularity\"]")
                     .mapNotNull { anchor ->
-                        val href = anchor.attr("href")
+                        val href = anchor.attr("href").trim()
                         val label = anchor.text().trim()
-                        if (label.isBlank() || href.isBlank()) null else EinthusanBrowseLink(label, href)
+                        if (label.isBlank() || href.isBlank()) return@mapNotNull null
+                        // Do not depend on query-parameter order or letter casing in
+                        // Einthusan's browse links. Extract ptype from the actual URL.
+                        val query = href.substringAfter('?', "")
+                        val params = query.split('&').mapNotNull { part ->
+                            val key = part.substringBefore('=', "").let {
+                                runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                            }
+                            val value = part.substringAfter('=', "").let {
+                                runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                            }
+                            if (key.equals("ptype", ignoreCase = true)) value else null
+                        }
+                        if (params.none { it.equals(type, ignoreCase = true) }) null
+                        else EinthusanBrowseLink(label, href)
                     }.distinctBy { it.href }
 
             val fresh = EinthusanBrowseData(
@@ -451,9 +465,7 @@ class EinthusanCatalogRepository(
                 popularityRates = popularityLinks("rate")
             )
             // Browse sections are independent on the official page. A markup change in
-            // Cast or Year must not suppress valid Popularity filters (or vice versa).
-            // Accept partial data and retain last-known-good only when the entire page
-            // yields no usable filter options.
+            // one section must not erase valid options cached for another section.
             val hasAnyBrowseOptions = fresh.actors.isNotEmpty() ||
                 fresh.actresses.isNotEmpty() ||
                 fresh.decades.isNotEmpty() ||
@@ -464,21 +476,30 @@ class EinthusanCatalogRepository(
             if (!hasAnyBrowseOptions) {
                 throw IllegalStateException("Einthusan browse page did not contain usable filter options")
             }
+            val resolved = fresh.copy(
+                actors = fresh.actors.ifEmpty { lastKnownGood?.actors.orEmpty() },
+                actresses = fresh.actresses.ifEmpty { lastKnownGood?.actresses.orEmpty() },
+                decades = fresh.decades.ifEmpty { lastKnownGood?.decades.orEmpty() },
+                years = fresh.years.ifEmpty { lastKnownGood?.years.orEmpty() },
+                popularityViews = fresh.popularityViews.ifEmpty { lastKnownGood?.popularityViews.orEmpty() },
+                popularityComments = fresh.popularityComments.ifEmpty { lastKnownGood?.popularityComments.orEmpty() },
+                popularityRates = fresh.popularityRates.ifEmpty { lastKnownGood?.popularityRates.orEmpty() }
+            )
             fun peopleJson(items: List<EinthusanBrowsePerson>) = JSONArray().also { array ->
                 items.forEach { item -> array.put(JSONObject().put("id", item.id).put("name", item.name).put("image", item.imageUrl).put("href", item.href)) }
             }
             fun linksJson(items: List<EinthusanBrowseLink>) = JSONArray().also { array ->
                 items.forEach { item -> array.put(JSONObject().put("label", item.label).put("href", item.href)) }
             }
-            val raw = JSONObject().put("actors", peopleJson(fresh.actors))
-                .put("actresses", peopleJson(fresh.actresses))
-                .put("decades", linksJson(fresh.decades))
-                .put("years", linksJson(fresh.years))
-                .put("popularityViews", linksJson(fresh.popularityViews))
-                .put("popularityComments", linksJson(fresh.popularityComments))
-                .put("popularityRates", linksJson(fresh.popularityRates)).toString()
+            val raw = JSONObject().put("actors", peopleJson(resolved.actors))
+                .put("actresses", peopleJson(resolved.actresses))
+                .put("decades", linksJson(resolved.decades))
+                .put("years", linksJson(resolved.years))
+                .put("popularityViews", linksJson(resolved.popularityViews))
+                .put("popularityComments", linksJson(resolved.popularityComments))
+                .put("popularityRates", linksJson(resolved.popularityRates)).toString()
             searchCache?.writeText(key, raw)
-            fresh
+            resolved
         } catch (error: Exception) {
             Log.w("EinthusanCatalog", "BROWSE_OPTIONS refresh failed language=$language: ${error.message}")
             lastKnownGood ?: throw error
