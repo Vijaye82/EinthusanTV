@@ -5007,6 +5007,15 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
             SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
             SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
         }
+        if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
+            SecondaryButton(
+                if (submitting) "Submitting diagnostics…" else "Submit diagnostics online",
+                onClick = { if (!submitting) showSubmitConfirmation = true }
+            )
+        }
+        submissionMessage?.let {
+            Text(it, color = if (it.startsWith("Could not")) Color(0xFFFFA0A0) else Color(0xFFB8E6C1), fontSize = 12.sp, lineHeight = 17.sp)
+        }
         Box(
             Modifier.fillMaxWidth().height(330.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
@@ -5039,15 +5048,6 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
             "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
             color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
         )
-        if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
-            SecondaryButton(
-                if (submitting) "Submitting diagnostics…" else "Submit diagnostics online",
-                onClick = { if (!submitting) showSubmitConfirmation = true }
-            )
-        }
-        submissionMessage?.let {
-            Text(it, color = if (it.startsWith("Could not")) Color(0xFFFFA0A0) else Color(0xFFB8E6C1), fontSize = 12.sp, lineHeight = 17.sp)
-        }
     }
 }
 
