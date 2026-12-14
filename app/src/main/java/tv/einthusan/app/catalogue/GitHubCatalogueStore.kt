@@ -99,6 +99,10 @@ class GitHubCatalogueStore(context: Context) {
     fun searchTitles(prefix: String, language: String, limit: Int = 50) =
         database.searchTitles(prefix, language, limit)
 
+    /** Local audit-backed Cast preview lookup; returns only Lead/Supporting film credits. */
+    fun findMoviesByProfessional(name: String, language: String, limit: Int = 1) =
+        database.findMoviesByProfessional(name, language, limit)
+
     private fun fetchManifest(): JSONObject {
         val connection = openConnection(MANIFEST_URL)
         try {
