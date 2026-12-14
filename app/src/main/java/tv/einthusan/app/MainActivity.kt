@@ -1267,7 +1267,7 @@ private fun EinthusanTvApp() {
     var testSceneQualityMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     LaunchedEffect(catalogueMovies, accountState) {
         testSceneQualityMovies = emptyList()
-        if (accountState !is AccountState.SignedIn) return@LaunchedEffect
+        if (accountState !is AccountState.SignedIn && !guestMode) return@LaunchedEffect
 
         val scene = catalogueMovies.firstOrNull {
             it.title.trim().equals("Scene", ignoreCase = true) &&
@@ -1296,7 +1296,8 @@ private fun EinthusanTvApp() {
                     PlaybackRequest(
                         movieId = scene.einthusanId.orEmpty(),
                         language = scene.language.lowercase(),
-                        preferredQuality = quality
+                        preferredQuality = quality,
+                        guestMode = guestMode
                     )
                 )
             }
@@ -1560,7 +1561,7 @@ private fun EinthusanTvApp() {
                     },
                     onBack = {
                         playerOpen = false
-                        if (selectedMovie?.id in setOf("test-scene-mp4", "test-scene-hls")) selectedMovie = null
+                        if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
                     }
                 )
             } else {
