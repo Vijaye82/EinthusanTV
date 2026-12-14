@@ -4935,6 +4935,7 @@ private fun SettingsPage(
 @Composable
 private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
     val scrollState = rememberScrollState()
+    val pageScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
     var showSubmitConfirmation by remember { mutableStateOf(false) }
@@ -4992,7 +4993,7 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        Modifier.fillMaxWidth().verticalScroll(pageScrollState).padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PageHeading("Startup and memory diagnostics", "Full app startup, lifecycle and memory event report")
@@ -5029,7 +5030,7 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
                 }
         ) {
             Text(
-                report.ifBlank { "No startup or memory diagnostic events have been recorded yet." },
+                report.replace("\\n", "\n").ifBlank { "No startup or memory diagnostic events have been recorded yet." },
                 Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
                 color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
             )
