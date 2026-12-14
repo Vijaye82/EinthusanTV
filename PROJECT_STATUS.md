@@ -12,15 +12,16 @@ _Last documentation consolidation: 14 December 2026._
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active development branch: `feature/live-artwork-service`.
-- Current branch-head SHA (14 December 2026): `48f30e9c7e76a63bfd543ca8f47b1ac75fed4578` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/48f30e9c7e76a63bfd543ca8f47b1ac75fed4578), message: “Improve Popularity filter contrast and poster fit”.
-- Latest successful Android APK build checked: [run #1218](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402170443), source commit `4fe7994883fb8cdab29dda353600501cb349feab` (not the current branch head). Build job, APK artifact upload and preview release all succeeded. Artifact: `EinthusanTV-universal-apk`, ID `16813294352`, SHA-256 `e191a4757546f9ee76057df7fca9adabfd92433ea7ea3c1c6ed705a46eeaaa29`.
-- Newer builds are not successful checkpoints: [run #1219](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402881273) is `in_progress` for commit `6de653d1888950911fa793fd74284a093d2101fd`; [run #1220](https://github.com/Vijaye82/EinthusanTV/actions/runs/49403080151) is `pending` for current HEAD `48f30e9c7e76a63bfd543ca8f47b1ac75fed4578`. Do not describe either as built or distribute an APK as coming from HEAD until its run succeeds and its artifact is checked.
+- Current branch-head SHA (14 December 2026): `1e5727c21b6fb85e2807dcaaeea7c7209b961e0f` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/1e5727c21b6fb85e2807dcaaeea7c7209b961e0f), message: “Record deferred account migration development item”. This commit changes `PROJECT_REFERENCE.md` only; no Android application source was changed by that commit.
+- Latest successful Android APK build: [run #1221](https://github.com/Vijaye82/EinthusanTV/actions/runs/49408982678), source commit `1e5727c21b6fb85e2807dcaaeea7c7209b961e0f`. The build job, APK artifact upload and preview release all succeeded. Workflow artifact: `EinthusanTV-universal-apk`, ID `16817032629`, SHA-256 `8fd42df6c3471a522f1f9ff40be04921900eac90278b40e2dd3a52ccc89af488`. Preview release: [preview-1221](https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-1221); APK asset SHA-256 `a79aa355ac4bb227117929b71167146c019af2373945fe0640dc0dc1f260e6fb`.
+- The formerly pending [run #1219](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402881273) and [run #1220](https://github.com/Vijaye82/EinthusanTV/actions/runs/49403080151) have both completed successfully. They are superseded by #1221; there are no pending builds among the latest checked Android APK runs.
+- CI success confirms compilation and packaging only; it does not establish physical-device, sign-in or playback validation. No physical TV verification is asserted here.
 - App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
 - Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
 - Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
 - Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
 - Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
-- Immediate next engineering task: inspect current feature-branch head and latest Actions result, reconcile stale pending build notes, then proceed with the next user-approved app task.
+- Immediate next engineering task: awaiting the user's next explicitly prioritised app task. Account session recovery/device migration is recorded as deferred and is not authorised for implementation by that backlog note. Continue only on `feature/live-artwork-service`; do not infer a new task from historical entries.
 
 ## Branch and recovery rules — mandatory
 
