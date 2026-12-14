@@ -335,30 +335,41 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
 
     fun openGitHubIssueForm() {
         val title = "[Crash] EinthusanTV ${BuildConfig.VERSION_NAME}: ${headline.take(100)}"
+        // Keep the prefilled URL compact enough for TV browsers and Android intent handlers.
         val body = buildString {
             appendLine("## Crash summary")
             appendLine(headline)
             appendLine()
             appendLine("## App and device")
-            appendLine("- App version: ${BuildConfig.VERSION_NAME}")
-            appendLine("- Build: ${BuildConfig.VERSION_CODE}")
+            appendLine("- App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("- Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("- Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
             appendLine()
-            appendLine("## Full diagnostic")
-            appendLine(report.take(6000))
+            appendLine("## Full diagnostic (truncated to fit the GitHub form URL)")
+            appendLine(report.take(2200))
             appendLine()
-            appendLine("_Submitted by the EinthusanTV in-app crash reporter. Please remove any personal information before submitting._")
+            appendLine("_Please review this report before submitting. Remove any personal information you do not wish to share._")
         }
         val issueUrl = "https://github.com/Vijaye82/EinthusanTV/issues/new" +
             "?title=" + Uri.encode(title) +
             "&labels=" + Uri.encode("bug,crash-report") +
             "&body=" + Uri.encode(body)
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)))
-            submissionMessage = "GitHub issue form opened. Review the report and select Submit new issue."
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            submissionMessage = "GitHub form opened. Review the details and select Submit new issue. Your local report is kept until you clear it."
         } catch (_: Exception) {
-            submissionMessage = "No browser is available. Open github.com/Vijaye82/EinthusanTV/issues/new on another device and paste the diagnostic."
+            // A TV may not have a browser. Offer the full text to any installed share target.
+            try {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    putExtra(Intent.EXTRA_TEXT, body + "\\n\\nFull local report remains saved in the app.")
+                }
+                context.startActivity(Intent.createChooser(share, "Share EinthusanTV crash report"))
+                submissionMessage = "Choose an app to share the diagnostic. The original report remains saved on this TV."
+            } catch (_: Exception) {
+                submissionMessage = "Could not open GitHub or a share app. The report is still saved on this TV. Open the issue form on another device and attach the diagnostic."
+            }
         }
     }
 
@@ -382,7 +393,7 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                             containerColor = if (shareFocused) Color(0xFFFF3D83) else Color(0xFF8B35D8),
                             contentColor = Color.White
                         )
-                    ) { Text("Send crash report to GitHub", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    ) { Text("Open GitHub report form", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                     Button(
                         onClick = onClear,
                         modifier = Modifier.weight(1f).height(54.dp)
@@ -990,14 +1001,66 @@ private fun EinthusanTvApp() {
     LaunchedEffect(page, language) {
         if (page == "MOVIES") {
             discoveryLoading = true
-            val results = kotlinx.coroutines.coroutineScope {
-                val actors = async { artworkRepository.loadDiscoveryPeople("actors", language) }
-                val directors = async { artworkRepository.loadDiscoveryPeople("directors", language) }
-                actors.await() to directors.await()
+            val discoveryPrefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            val cacheKey = "discovery_people_v1_${language.lowercase()}"
+            // Restore the last good result immediately; live refresh is optional.
+            fun readCachedPeople(role: String): List<DiscoveryPerson> = runCatching {
+                val root = JSONObject(discoveryPrefs.getString(cacheKey, "{}") ?: "{}")
+                val array = root.optJSONArray(role) ?: return@runCatching emptyList()
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val image = item.optString("profileUrl")
+                    if (!image.startsWith("https://")) return@mapNotNull null
+                    DiscoveryPerson(
+                        id = item.optString("id"),
+                        name = item.optString("name"),
+                        knownFor = item.optString("knownFor"),
+                        profileUrl = image
+                    )
+                }
+            }.getOrDefault(emptyList())
+            val cachedActors = readCachedPeople("actors")
+            val cachedDirectors = readCachedPeople("directors")
+            if (discoveryActors.isEmpty()) discoveryActors = cachedActors
+            if (discoveryDirectors.isEmpty()) discoveryDirectors = cachedDirectors
+            try {
+                val results = kotlinx.coroutines.coroutineScope {
+                    val actors = async {
+                        kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                            artworkRepository.loadDiscoveryPeople("actors", language)
+                        } ?: emptyList()
+                    }
+                    val directors = async {
+                        kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                            artworkRepository.loadDiscoveryPeople("directors", language)
+                        } ?: emptyList()
+                    }
+                    actors.await() to directors.await()
+                }
+                if (results.first.isNotEmpty() || results.second.isNotEmpty()) {
+                    discoveryActors = results.first.ifEmpty { cachedActors }
+                    discoveryDirectors = results.second.ifEmpty { cachedDirectors }
+                    val root = JSONObject()
+                    fun peopleArray(people: List<DiscoveryPerson>) = JSONArray().apply {
+                        people.forEach { person ->
+                            put(JSONObject().put("id", person.id).put("name", person.name)
+                                .put("knownFor", person.knownFor).put("profileUrl", person.profileUrl))
+                        }
+                    }
+                    root.put("actors", peopleArray(discoveryActors))
+                    root.put("directors", peopleArray(discoveryDirectors))
+                    discoveryPrefs.edit().putString(cacheKey, root.toString()).apply()
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Optional discovery content must never take down the Movies page.
+                android.util.Log.w("EinthusanDiscovery", "Could not refresh discovery people", error)
+                discoveryActors = cachedActors.ifEmpty { discoveryActors }
+                discoveryDirectors = cachedDirectors.ifEmpty { discoveryDirectors }
+            } finally {
+                discoveryLoading = false
             }
-            discoveryActors = results.first
-            discoveryDirectors = results.second
-            discoveryLoading = false
         }
     }
 
