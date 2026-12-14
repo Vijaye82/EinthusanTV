@@ -2539,7 +2539,7 @@ private fun SearchPage(
                     ?.let { key -> visibleMovies.indexOfFirst { "search|${it.id}" == key } } ?: -1
                 val targetIndex = if (restoredIndex >= 0) restoredIndex else 0
                 if (visibleMovies.isNotEmpty()) {
-                    yearListState.scrollToItem(targetIndex)
+                    gridState.scrollToItem(targetIndex)
                     delay(280)
                     val targetMovie = visibleMovies.getOrNull(targetIndex)
                     targetMovie?.let { focusRequesters["search|${it.id}"] }?.let { requester ->
@@ -2568,8 +2568,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2920,18 +2920,21 @@ private fun SearchPage(
                 EmptyState("No matching movies", searchStatus)
             } else {
                 if (selectedOption == "Year") {
-                    LazyRow(
-                        state = yearListState,
-                        modifier = Modifier.fillMaxWidth().height(360.dp).focusGroup(),
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(5),
+                        modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { _, movie ->
+                        itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
                             val focusKey = "search|${movie.id}"
                             val tileFocusRequester = remember(focusKey) {
                                 focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
+                            val lastRowStart = (visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5
                             SearchMovieTile(
                                 movie,
                                 tileFocusRequester,
@@ -2941,10 +2944,9 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = yearChipFocusRequester,
-                                downFocusRequester = yearPaginationFocusRequester,
-                                compact = false,
-                                modifier = Modifier.width(145.dp)
+                                upFocusRequester = if (index < 5) yearChipFocusRequester else null,
+                                downFocusRequester = if (index >= lastRowStart) yearPaginationFocusRequester else null,
+                                compact = false
                             )
                         }
                     }
