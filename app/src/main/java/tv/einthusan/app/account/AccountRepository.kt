@@ -3,10 +3,35 @@ package tv.einthusan.app.account
 /**
  * Authentication state exposed to the UI. Never store a raw password in preferences or logs.
  */
+data class AccountPayment(
+    val status: String = "",
+    val date: String = "",
+    val amount: String = "",
+    val purchaserId: String = "",
+    val subscription: String = "",
+    val expiry: String = ""
+)
+
+data class AccountProfile(
+    val email: String? = null,
+    val active: String? = null,
+    val location: String? = null,
+    val registration: String? = null,
+    val payments: List<AccountPayment> = emptyList()
+)
+
 sealed interface AccountState {
     data object SignedOut : AccountState
     data object SigningIn : AccountState
-    data class SignedIn(val displayName: String? = null, val expiresAtEpochMs: Long? = null, val membershipExpiresAtEpochMs: Long? = null, val membershipSubscriptionLabel: String? = null, val membershipExpiryLabel: String? = null, val registrationLabel: String? = null) : AccountState
+    data class SignedIn(
+        val displayName: String? = null,
+        val expiresAtEpochMs: Long? = null,
+        val membershipExpiresAtEpochMs: Long? = null,
+        val membershipSubscriptionLabel: String? = null,
+        val membershipExpiryLabel: String? = null,
+        val registrationLabel: String? = null,
+        val profile: AccountProfile = AccountProfile()
+    ) : AccountState
     data class Error(val message: String, val sessionRejected: Boolean = false) : AccountState
 }
 
