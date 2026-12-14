@@ -462,7 +462,7 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("EinthusanTV crash report", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Review the details below. The report is only shared when you choose the GitHub button.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("Review the details below. Nothing is sent until you choose an option and confirm submission.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
                 Text("CRASH SUMMARY", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                 Text(headline, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
