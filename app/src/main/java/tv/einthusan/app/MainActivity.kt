@@ -3167,7 +3167,7 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = true,
-                            modifier = Modifier.height(32.dp).onPreviewKeyEvent { event ->
+                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp).onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
                                     true
@@ -3181,7 +3181,7 @@ private fun SearchPage(
                             "Next ›",
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
-                            modifier = Modifier.height(32.dp).onPreviewKeyEvent { event ->
+                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp).onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
                                     true
@@ -3232,7 +3232,7 @@ private fun SearchMovieTile(
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
         // A slightly shorter viewport preserves the complete poster while leaving room for card metadata.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2.2f / 3f else 0.72f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2f / 3f else 0.72f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
@@ -5663,6 +5663,7 @@ private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> 
         Text(
             label,
             modifier = Modifier.padding(horizontal = 9.dp),
+            color = Color.White,
             fontSize = 9.sp,
             fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold,
             maxLines = 1
