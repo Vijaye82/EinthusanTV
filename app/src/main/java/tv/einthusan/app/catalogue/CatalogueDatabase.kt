@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
  * is never materialised as a String, JSONObject, or in-memory collection.
  */
 internal class CatalogueDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -34,6 +34,18 @@ internal class CatalogueDatabase(context: Context) :
         db.execSQL("CREATE INDEX catalogue_movie_language_idx ON catalogue_records(movie_id, language)")
         db.execSQL("CREATE INDEX catalogue_title_idx ON catalogue_records(language, title_folded)")
         db.execSQL("""
+            CREATE TABLE catalogue_professionals (
+                movie_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                name TEXT NOT NULL,
+                name_folded TEXT NOT NULL,
+                role TEXT NOT NULL,
+                image_url TEXT,
+                PRIMARY KEY(movie_id, language, name_folded, role)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX catalogue_professional_lookup_idx ON catalogue_professionals(language, name_folded, role)")
+        db.execSQL("""
             CREATE TABLE catalogue_meta (
                 key TEXT PRIMARY KEY NOT NULL,
                 value TEXT NOT NULL
@@ -42,7 +54,24 @@ internal class CatalogueDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Versioned migrations will be added here; never drop a valid catalogue implicitly.
+        // Additive migration: preserve the existing listing index and populate credits
+        // on the next verified snapshot refresh.
+        if (oldVersion < 2) createProfessionalTable(db)
+    }
+
+    private fun createProfessionalTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS catalogue_professionals (
+                movie_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                name TEXT NOT NULL,
+                name_folded TEXT NOT NULL,
+                role TEXT NOT NULL,
+                image_url TEXT,
+                PRIMARY KEY(movie_id, language, name_folded, role)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS catalogue_professional_lookup_idx ON catalogue_professionals(language, name_folded, role)")
     }
 
     fun currentVersion(): String? = readableDatabase.rawQuery(
@@ -63,6 +92,7 @@ internal class CatalogueDatabase(context: Context) :
         var inserted = 0
         db.beginTransaction()
         try {
+            db.delete("catalogue_professionals", null, null)
             db.delete("catalogue_records", null, null)
             JsonReader(InputStreamReader(FileInputStream(file), StandardCharsets.UTF_8)).use { reader ->
                 reader.beginObject()
@@ -71,8 +101,14 @@ internal class CatalogueDatabase(context: Context) :
                         "records" -> {
                             reader.beginArray()
                             while (reader.hasNext()) {
-                                val values = readRecord(reader) ?: continue
-                                db.insertOrThrow("catalogue_records", null, values)
+                                val parsed = readRecord(reader) ?: continue
+                                db.insertOrThrow("catalogue_records", null, parsed.movie)
+                                parsed.professionals.forEach { credit ->
+                                    db.insertWithOnConflict(
+                                        "catalogue_professionals", null, credit,
+                                        SQLiteDatabase.CONFLICT_IGNORE
+                                    )
+                                }
                                 inserted++
                             }
                             reader.endArray()
@@ -95,13 +131,19 @@ internal class CatalogueDatabase(context: Context) :
         return inserted
     }
 
-    private fun readRecord(reader: JsonReader): ContentValues? {
+    private data class ParsedRecord(
+        val movie: ContentValues,
+        val professionals: List<ContentValues>
+    )
+
+    private fun readRecord(reader: JsonReader): ParsedRecord? {
         var id = ""
         var language = ""
         var title = ""
         var year: Long? = null
         var poster: String? = null
         var source: String? = null
+        val professionals = mutableListOf<ContentValues>()
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
@@ -111,12 +153,23 @@ internal class CatalogueDatabase(context: Context) :
                 "year" -> year = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); null } else reader.nextLong()
                 "poster_url" -> poster = readNullableString(reader)
                 "source_url" -> source = readNullableString(reader)
+                "professionals" -> {
+                    if (reader.peek() == JsonToken.NULL) {
+                        reader.nextNull()
+                    } else {
+                        reader.beginArray()
+                        while (reader.hasNext()) {
+                            readProfessional(reader)?.let { professionals += it }
+                        }
+                        reader.endArray()
+                    }
+                }
                 else -> reader.skipValue()
             }
         }
         reader.endObject()
         if (id.isBlank() || language.isBlank()) return null
-        return ContentValues().apply {
+        val movie = ContentValues().apply {
             put("movie_id", id)
             put("language", language)
             put("title", title)
@@ -124,6 +177,36 @@ internal class CatalogueDatabase(context: Context) :
             if (year == null) putNull("year") else put("year", year)
             if (poster == null) putNull("poster_url") else put("poster_url", poster)
             if (source == null) putNull("source_url") else put("source_url", source)
+        }
+        return ParsedRecord(movie, professionals.map { credit ->
+            ContentValues(credit).apply {
+                put("movie_id", id)
+                put("language", language.lowercase())
+            }
+        })
+    }
+
+    private fun readProfessional(reader: JsonReader): ContentValues? {
+        var name = ""
+        var role = ""
+        var imageUrl: String? = null
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "name" -> name = readNullableString(reader).orEmpty()
+                "role" -> role = readNullableString(reader).orEmpty()
+                "image_url" -> imageUrl = readNullableString(reader)
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        val normalizedRole = role.trim().lowercase()
+        if (name.isBlank() || normalizedRole !in setOf("lead", "supporting")) return null
+        return ContentValues().apply {
+            put("name", name.trim())
+            put("name_folded", name.trim().lowercase())
+            put("role", if (normalizedRole == "lead") "Lead" else "Supporting")
+            if (imageUrl == null) putNull("image_url") else put("image_url", imageUrl)
         }
     }
 
@@ -150,6 +233,37 @@ internal class CatalogueDatabase(context: Context) :
                 }
             }
         }
+
+    /**
+     * Finds a person's Lead/Supporting film credits from the local audit index.
+     * The indexed lookup returns a small, newest-first page without scanning JSON in memory.
+     */
+    fun findMoviesByProfessional(name: String, language: String, limit: Int = 1): List<ContentValues> {
+        val foldedName = name.trim().lowercase()
+        val foldedLanguage = language.trim().lowercase()
+        if (foldedName.isEmpty() || foldedLanguage.isEmpty()) return emptyList()
+        return readableDatabase.rawQuery(
+            """
+                SELECT DISTINCT m.movie_id, m.language, m.title, m.year, m.poster_url, m.source_url
+                FROM catalogue_records m
+                INNER JOIN catalogue_professionals p
+                    ON p.movie_id = m.movie_id AND p.language = m.language
+                WHERE p.language = ? AND p.name_folded = ?
+                    AND p.role IN ('Lead', 'Supporting')
+                ORDER BY COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(foldedLanguage, foldedName, limit.coerceIn(1, 20).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    for (index in cursor.columnNames.indices) {
+                        if (!cursor.isNull(index)) put(cursor.getColumnName(index), cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
 
     /** Prefix search uses the language/title index and returns only the requested page. */
     fun searchTitles(query: String, language: String, limit: Int = 50): List<ContentValues> {
