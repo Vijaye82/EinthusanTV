@@ -1401,7 +1401,10 @@ private fun EinthusanTvApp() {
 
     BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {
         when {
-            playerOpen -> playerOpen = false
+            playerOpen -> {
+                playerOpen = false
+                if (selectedMovie?.directPlaybackUrl != null) selectedMovie = null
+            }
             selectedMovie != null -> selectedMovie = null
             // Alphabet/Year/Cast/etc. are sub-pages of the Movies discovery menu.
             // Back must return to that menu, not eject the viewer to Home.
@@ -1478,7 +1481,10 @@ private fun EinthusanTvApp() {
                             }
                         }
                     },
-                    onBack = { playerOpen = false }
+                    onBack = {
+                        playerOpen = false
+                        if (selectedMovie?.directPlaybackUrl != null) selectedMovie = null
+                    }
                 )
             } else {
                 Column(
@@ -2114,6 +2120,9 @@ private fun EinthusanTvApp() {
                                     onSelect = { movie, focusKey ->
                                         returnFocusKey = focusKey
                                         selectedMovie = movie
+                                        // The two isolated Scene test cards are direct-stream
+                                        // launchers: skip the normal movie details page.
+                                        if (movie.directPlaybackUrl != null) playerOpen = true
                                     },
                                     onToggleSaved = { title ->
                                         favourites = if (title in favourites) favourites - title else favourites + title
