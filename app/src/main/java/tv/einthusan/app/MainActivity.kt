@@ -967,10 +967,10 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption) {
+    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating") {
         if (page == "SEARCH" || page == "MOVIES") {
             val browseLanguage = websiteBrowseQuery?.let { Uri.parse("https://einthusan.tv/movie/results/?" + it).getQueryParameter("lang") }
-            val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery, searchSelectedOption).joinToString("|")
+            val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery, searchSelectedOption == "Rating").joinToString("|")
             if (lastSearchCriteria != criteria) {
                 remoteSearchMovies = emptyList()
                 remoteSearchTotalPages = 1
