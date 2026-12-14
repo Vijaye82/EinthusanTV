@@ -220,7 +220,7 @@ private data class CatalogMovie(
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
     val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false,
     val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0,
-    val directPlaybackUrl: String? = null, val directPlaybackMimeType: String? = null, val directPlaybackLabel: String? = null
+    val directPlaybackUrl: String? = null, val directPlaybackMimeType: String? = null, val directPlaybackLabel: String? = null, val directPlaybackHeaders: Map<String, String> = emptyMap()
 )
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
@@ -1262,6 +1262,83 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Isolated TEST-shelf probes: ask Einthusan for every supported quality.
+    // This intentionally bypasses poster badges and does not alter the Home badge scan.
+    var testSceneQualityMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    LaunchedEffect(catalogueMovies, accountState) {
+        testSceneQualityMovies = emptyList()
+        if (accountState !is AccountState.SignedIn) return@LaunchedEffect
+
+        val scene = catalogueMovies.firstOrNull {
+            it.title.trim().equals("Scene", ignoreCase = true) &&
+                it.year == "2026" &&
+                it.language.equals("tamil", ignoreCase = true) &&
+                !it.einthusanId.isNullOrBlank()
+        } ?: catalogueMovies.firstOrNull {
+            it.title.trim().equals("Scene", ignoreCase = true) &&
+                it.year == "2026" &&
+                !it.einthusanId.isNullOrBlank()
+        } ?: catalogueMovies.firstOrNull {
+            it.posterUrl?.contains("9toC-d222", ignoreCase = true) == true &&
+                !it.einthusanId.isNullOrBlank()
+        } ?: return@LaunchedEffect
+
+        val resolver = EinthusanPlaybackRepository(accountRepository)
+        val qualities = listOf(
+            PlaybackRequest.Quality.SD,
+            PlaybackRequest.Quality.HD,
+            PlaybackRequest.Quality.UHD,
+            PlaybackRequest.Quality.FOUR_K
+        )
+        for (quality in qualities) {
+            val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
+                resolver.resolve(
+                    PlaybackRequest(
+                        movieId = scene.einthusanId.orEmpty(),
+                        language = scene.language.lowercase(),
+                        preferredQuality = quality
+                    )
+                )
+            }
+            val ready = result as? PlaybackResult.Ready ?: continue
+            val cards = ready.sources.mapIndexedNotNull { index, source ->
+                if (source.url.isBlank()) return@mapIndexedNotNull null
+                val label = source.label.ifBlank {
+                    when (quality) {
+                        PlaybackRequest.Quality.FOUR_K -> "4K"
+                        PlaybackRequest.Quality.UHD -> "UHD"
+                        PlaybackRequest.Quality.HD -> "HD"
+                        PlaybackRequest.Quality.SD -> "SD"
+                        PlaybackRequest.Quality.AUTO -> "Auto"
+                    }
+                }
+                CatalogMovie(
+                    title = "Scene · $label",
+                    language = scene.language,
+                    year = scene.year,
+                    genre = scene.genre,
+                    leadActor = scene.leadActor,
+                    director = scene.director,
+                    description = scene.description,
+                    id = "test-scene-${quality.name.lowercase()}-$index",
+                    einthusanId = scene.einthusanId,
+                    posterUrl = scene.posterUrl ?: "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
+                    backgroundUrl = scene.backgroundUrl,
+                    rating = scene.rating,
+                    cast = scene.cast,
+                    trailerId = scene.trailerId,
+                    languageVerified = scene.languageVerified,
+                    qualityLabel = label,
+                    directPlaybackUrl = source.url,
+                    directPlaybackMimeType = source.mimeType,
+                    directPlaybackLabel = label,
+                    directPlaybackHeaders = source.headers
+                )
+            }
+            if (cards.isNotEmpty()) testSceneQualityMovies = testSceneQualityMovies + cards
+        }
+    }
+
     // Keep the saved UHD index aligned with the full live catalogue, then scan every
     // title in the selected Home language. Results for other languages remain cached.
     LaunchedEffect(catalogueMovies) {
@@ -1403,7 +1480,7 @@ private fun EinthusanTvApp() {
         when {
             playerOpen -> {
                 playerOpen = false
-                if (selectedMovie?.id in setOf("test-scene-mp4", "test-scene-hls")) selectedMovie = null
+                if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
             }
             selectedMovie != null -> selectedMovie = null
             // Alphabet/Year/Cast/etc. are sub-pages of the Movies discovery menu.
@@ -2029,7 +2106,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 // Isolated experiment: this duplicate shelf owns its own preview state.
-                                ShelfHeading("TEST", "Scene (2026) — two posters, two separate stream sources")
+                                ShelfHeading("TEST", "Scene (2026) — live-resolved available qualities")
                                 testPreviewMovie?.let { previewMovie ->
                                     FeaturedHero(
                                         movie = previewMovie,
@@ -2078,40 +2155,7 @@ private fun EinthusanTvApp() {
                                     )
                                 }
                                 MovieShelf(
-                                    movies = listOf(
-                                        CatalogMovie(
-                                            id = "test-scene-mp4",
-                                            title = "Scene · MP4",
-                                            language = "tamil",
-                                            year = "2026",
-                                            genre = "Cinema",
-                                            leadActor = "Suriya",
-                                            director = "Jithu Madhavan",
-                                            description = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
-                                            posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
-                                            cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
-                                            qualityLabel = "MP4",
-                                            directPlaybackUrl = "https://246.121.216.85/d/etv/content/D9toC.mp4?e=1797309862&md5=wCPvOsf4FRJXGoXwa7YsWg",
-                                            directPlaybackMimeType = "video/mp4",
-                                            directPlaybackLabel = "MP4 stream"
-                                        ),
-                                        CatalogMovie(
-                                            id = "test-scene-hls",
-                                            title = "Scene · HLS",
-                                            language = "tamil",
-                                            year = "2026",
-                                            genre = "Cinema",
-                                            leadActor = "Suriya",
-                                            director = "Jithu Madhavan",
-                                            description = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
-                                            posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
-                                            cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
-                                            qualityLabel = "HLS",
-                                            directPlaybackUrl = "https://201.141.54.189/h/PhLXJDrMf_dsVZBDwvsjLQ/1797309862/n/etv/content/D9toC.mp4/index.m3u8",
-                                            directPlaybackMimeType = "application/x-mpegURL",
-                                            directPlaybackLabel = "HLS stream"
-                                        )
-                                    ),
+                                    movies = testSceneQualityMovies,
                                     favourites = favourites,
                                     shelfId = "home-test-preview",
                                     focusRequesters = movieFocusRequesters,
@@ -2122,7 +2166,7 @@ private fun EinthusanTvApp() {
                                         selectedMovie = movie
                                         // The two isolated Scene test cards are direct-stream
                                         // launchers: skip the normal movie details page.
-                                        if (movie.id in setOf("test-scene-mp4", "test-scene-hls")) playerOpen = true
+                                        if (movie.id.startsWith("test-scene-")) playerOpen = true
                                     },
                                     onToggleSaved = { title ->
                                         favourites = if (title in favourites) favourites - title else favourites + title
@@ -5580,7 +5624,8 @@ private fun PlayerScreen(
                     PlaybackSource(
                         url = url,
                         label = movie.directPlaybackLabel ?: "Test stream",
-                        mimeType = movie.directPlaybackMimeType
+                        mimeType = movie.directPlaybackMimeType,
+                        headers = movie.directPlaybackHeaders
                     )
                 )
             )
