@@ -1262,7 +1262,7 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // Isolated TEST-shelf probes: ask Einthusan for every supported quality.
+    // Isolated Jailer 2 TEST-shelf probes: ask Einthusan for every supported quality.
     // This intentionally bypasses poster badges and does not alter the Home badge scan.
     var testSceneQualityMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     LaunchedEffect(catalogueMovies, accountState) {
@@ -1321,7 +1321,7 @@ private fun EinthusanTvApp() {
                     description = jailer2.description,
                     id = "test-jailer-2-${quality.name.lowercase()}-$index",
                     einthusanId = jailer2.einthusanId,
-                    posterUrl = jailer2.posterUrl ?: "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
+                    posterUrl = jailer2.posterUrl,
                     backgroundUrl = jailer2.backgroundUrl,
                     rating = jailer2.rating,
                     cast = jailer2.cast,
