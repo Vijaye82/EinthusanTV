@@ -510,11 +510,20 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> =
-        movies.filter { movie ->
+    private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> {
+        // Einthusan's Year/Decade results URL already defines which titles belong in
+        // the result set. Do not discard valid website results when a movie's parsed
+        // release year is missing or formatted differently.
+        val trustWebsiteYearMembership = query.websiteQuery?.let { websiteQuery ->
+            websiteQuery.contains("find=Year", ignoreCase = true) ||
+                websiteQuery.contains("find=Decade", ignoreCase = true)
+        } == true
+
+        return movies.filter { movie ->
             (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
-                (query.year == null || movie.year == query.year) &&
-                (query.decade == null || movie.year?.toString()?.startsWith(query.decade.removeSuffix("s")) == true)
+                (trustWebsiteYearMembership || query.year == null || movie.year == query.year) &&
+                (trustWebsiteYearMembership || query.decade == null ||
+                    movie.year?.toString()?.startsWith(query.decade.removeSuffix("s")) == true)
         }.let { list ->
             when (query.sort) {
                 CatalogQuery.Sort.TITLE_ASC -> list.sortedBy { it.title.lowercase() }
@@ -523,6 +532,7 @@ class EinthusanCatalogRepository(
                 CatalogQuery.Sort.RECENT -> list
             }
         }
+    }
 
     /**
      * Search and A–Z browsing follow the same public results pages as the Einthusan Kodi
