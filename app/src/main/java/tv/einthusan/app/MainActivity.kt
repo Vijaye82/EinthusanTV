@@ -2955,7 +2955,7 @@ private fun SearchPage(
                 } else if (selectedOption == "Alphabet" || selectedOption == "Popularity") {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (selectedOption == "Alphabet") 5 else 6),
+                        columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth()
                             .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
@@ -2987,7 +2987,7 @@ private fun SearchPage(
                 } else {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (selectedOption == "Cast") 6 else 5),
+                        columns = GridCells.Fixed(5),
                         modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().weight(1f).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp),
@@ -3003,7 +3003,7 @@ private fun SearchPage(
                             val tileFocusRequester = remember(focusKey) {
                                 focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
-                            val castColumns = 6
+                            val castColumns = 5
                             val lastCastRowStart = ((visibleMovies.lastIndex.coerceAtLeast(0) / castColumns) * castColumns)
                             val isLastCastRow = selectedOption == "Cast" && selectedCastPersonId != null && index >= lastCastRowStart
                             SearchMovieTile(
@@ -3025,7 +3025,7 @@ private fun SearchPage(
                                 },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (selectedOption == "Cast" && index < 6) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
+                                upFocusRequester = if (selectedOption == "Cast" && index < 5) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
                                 downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null
                             )
                         }
@@ -3120,7 +3120,7 @@ private fun SearchMovieTile(
             .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.68f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
