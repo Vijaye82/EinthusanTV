@@ -2831,11 +2831,12 @@ private fun SearchPage(
                     "comment" -> browseData?.popularityComments.orEmpty()
                     "rate" -> browseData?.popularityRates.orEmpty()
                     else -> browseData?.popularityViews.orEmpty()
-                }
+                }.filterNot { it.label.trim().startsWith("view more", ignoreCase = true) }
                 val periodRows = if (livePeriods.isEmpty()) emptyList() else {
-                    val firstRowSize = (livePeriods.size + 1) / 2
-                    listOf(livePeriods.take(firstRowSize), livePeriods.drop(firstRowSize))
+                    val rowSize = (livePeriods.size + 2) / 3
+                    (0 until 3).map { row -> livePeriods.drop(row * rowSize).take(rowSize) }
                 }
+                val periodScrollState = rememberScrollState()
                 Row(
                     Modifier.fillMaxWidth().height(94.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2863,12 +2864,11 @@ private fun SearchPage(
                         }
                     }
                     Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Modifier.weight(1f).horizontalScroll(periodScrollState),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         periodRows.forEach { rowPeriods ->
                             Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
