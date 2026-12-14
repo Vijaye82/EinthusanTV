@@ -23,7 +23,7 @@ android {
             ?.takeIf { it.isNotBlank() }
             ?: providers.environmentVariable("EINTHUSAN_CRASH_REPORT_URL").orNull
                 ?.takeIf { it.isNotBlank() }
-            ?: ""
+            ?: "https://einthusantv-crashreporter.onrender.com/crash-report"
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         buildConfigField("String", "CRASH_REPORT_URL", "\"$crashReportUrl\"")
         applicationId = "tv.einthusan.app"
