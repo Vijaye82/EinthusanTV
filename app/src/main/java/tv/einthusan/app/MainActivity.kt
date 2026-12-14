@@ -126,6 +126,7 @@ import tv.einthusan.app.account.EinthusanAccountRepository
 import tv.einthusan.app.playback.EinthusanPlaybackRepository
 import tv.einthusan.app.playback.PlaybackRequest
 import tv.einthusan.app.playback.PlaybackResult
+import tv.einthusan.app.playback.PlaybackSource
 import tv.einthusan.app.catalogue.GitHubCatalogueStore
 
 private fun classifyFourKAvailability(result: PlaybackResult?): Boolean? = when (result) {
@@ -2021,7 +2022,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 // Isolated experiment: this duplicate shelf owns its own preview state.
-                                ShelfHeading("TEST", "Experimental focus-to-trailer preview — Recently Added remains unchanged")
+                                ShelfHeading("TEST", "Scene (2026) — two posters, two separate stream sources")
                                 testPreviewMovie?.let { previewMovie ->
                                     FeaturedHero(
                                         movie = previewMovie,
@@ -2070,7 +2071,36 @@ private fun EinthusanTvApp() {
                                     )
                                 }
                                 MovieShelf(
-                                    movies = filtered.sortedByDescending { it.year }.take(18),
+                                    movies = listOf(
+                                        tv.einthusan.app.catalog.Movie(
+                                            id = "test-scene-mp4",
+                                            title = "Scene",
+                                            language = "tamil",
+                                            year = 2026,
+                                            synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
+                                            posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
+                                            cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
+                                            director = "Jithu Madhavan",
+                                            qualityLabel = "MP4",
+                                            directPlaybackUrl = "https://246.121.216.85/d/etv/content/D9toC.mp4?e=1797309862&md5=wCPvOsf4FRJXGoXwa7YsWg",
+                                            directPlaybackMimeType = "video/mp4",
+                                            directPlaybackLabel = "MP4 stream"
+                                        ),
+                                        tv.einthusan.app.catalog.Movie(
+                                            id = "test-scene-hls",
+                                            title = "Scene",
+                                            language = "tamil",
+                                            year = 2026,
+                                            synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
+                                            posterUrl = "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
+                                            cast = listOf("Suriya", "Nazriya Nazim", "Naslen K Gafoor"),
+                                            director = "Jithu Madhavan",
+                                            qualityLabel = "HLS",
+                                            directPlaybackUrl = "https://201.141.54.189/h/PhLXJDrMf_dsVZBDwvsjLQ/1797309862/n/etv/content/D9toC.mp4/index.m3u8",
+                                            directPlaybackMimeType = "application/x-mpegURL",
+                                            directPlaybackLabel = "HLS stream"
+                                        )
+                                    ),
                                     favourites = favourites,
                                     shelfId = "home-test-preview",
                                     focusRequesters = movieFocusRequesters,
@@ -5530,8 +5560,19 @@ private fun PlayerScreen(
     LaunchedEffect(movie.id, quality) {
         player.stop()
         playbackStatus = "Checking Einthusan access…"
-        when (val result = EinthusanPlaybackRepository(accountRepository)
-            .resolve(PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), quality, guestMode = guestMode))) {
+        val playbackResult = movie.directPlaybackUrl?.let { url ->
+            PlaybackResult.Ready(
+                listOf(
+                    PlaybackSource(
+                        url = url,
+                        label = movie.directPlaybackLabel ?: "Test stream",
+                        mimeType = movie.directPlaybackMimeType
+                    )
+                )
+            )
+        } ?: EinthusanPlaybackRepository(accountRepository)
+            .resolve(PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), quality, guestMode = guestMode))
+        when (val result = playbackResult) {
             is PlaybackResult.Ready -> {
                 val source = result.sources.first()
                 val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
