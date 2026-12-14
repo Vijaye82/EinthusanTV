@@ -2667,7 +2667,8 @@ private fun SearchPage(
     }
     Column(
         Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 8.dp else 14.dp)
+        // Keep the discovery header compact so the poster grid and its controls fit on a TV screen.
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 5.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -3060,8 +3061,8 @@ private fun SearchPage(
                             .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 8.dp else 12.dp),
-                        contentPadding = PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 6.dp else 8.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
@@ -3133,7 +3134,7 @@ private fun SearchPage(
                 }
                 if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(
-                        Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 4.dp else 8.dp),
+                        Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 2.dp else 3.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3156,21 +3157,22 @@ private fun SearchPage(
                                 selectedOption == "Alphabet" -> alphabetPaginationFocusRequester
                                 else -> null
                             },
-                            compact = selectedOption == "Cast",
-                            modifier = Modifier.onPreviewKeyEvent { event ->
+                            compact = true,
+                            modifier = Modifier.height(32.dp).onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
                                     true
                                 } else false
                             }
                         )
-                        Spacer(Modifier.width(if (selectedOption == "Cast") 10.dp else 18.dp))
-                        Text("Page ${alphabetPage + 1} of $alphabetPageCount", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(if (selectedOption == "Cast") 10.dp else 18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("${alphabetPage + 1} / $alphabetPageCount", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
                         PrimaryButton(
                             "Next ›",
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
-                            modifier = Modifier.onPreviewKeyEvent { event ->
+                            compact = true,
+                            modifier = Modifier.height(32.dp).onPreviewKeyEvent { event ->
                                 if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
                                     returnToLastCastRow()
                                     true
@@ -3220,7 +3222,8 @@ private fun SearchMovieTile(
             .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2.2f / 3f else 2f / 3f)) {
+        // A slightly shorter viewport preserves the complete poster while leaving room for card metadata.
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2.2f / 3f else 0.72f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
