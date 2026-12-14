@@ -94,6 +94,11 @@ Status meanings: **Implemented** means documented as present in the source/statu
 - Confirm the latest enriched audit snapshot's coverage and acceptance report; keep absent labels distinct from proof that a feature is absent.
 - Decide, only with explicit user approval, whether and how the isolated catalogue snapshot should later be integrated into app data flows.
 
+### Future developments — deferred by user
+- **Account session recovery and device migration:** revisit when prioritised. Investigate why a saved Einthusan session is rejected after moving to a replacement Fire TV; improve the distinction between rejected sessions and transient verification/network failures; make re-authentication transactional so an unsuccessful login cannot overwrite a previously saved session; and investigate official Einthusan-supported renewable authentication or device pairing.
+- Do not transfer or copy session cookies between devices, assume token renewal is supported, or implement unofficial account/session sharing. Any migration design must use an authentication mechanism explicitly supported by Einthusan and protect credentials/session values.
+- No implementation is authorised by this backlog entry. Reopen only when the user asks to prioritise this work.
+
 ### Outstanding validation
 - Physical testing on actual Fire TV Stick and Thomson Google TV Stick hardware.
 - Live authorised sign-in and playback validation.
