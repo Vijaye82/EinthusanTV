@@ -2873,7 +2873,10 @@ private fun SearchPage(
                     val rowSize = (livePeriods.size + 2) / 3
                     (0 until 3).map { row -> livePeriods.drop(row * rowSize).take(rowSize) }
                 }
-                val periodScrollState = rememberScrollState()
+                val periodRowScrollStates = List(3) { rememberScrollState() }
+                LaunchedEffect(popularityType) {
+                    periodRowScrollStates.forEach { it.scrollTo(0) }
+                }
                 Row(
                     Modifier.fillMaxWidth().height(94.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2901,11 +2904,12 @@ private fun SearchPage(
                         }
                     }
                     Column(
-                        Modifier.weight(1f).horizontalScroll(periodScrollState),
+                        Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        periodRows.forEach { rowPeriods ->
+                        periodRows.forEachIndexed { rowIndex, rowPeriods ->
                             Row(
+                                Modifier.fillMaxWidth().horizontalScroll(periodRowScrollStates[rowIndex]),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -3013,7 +3017,7 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                compact = false,
+                                compact = selectedOption == "Popularity",
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
                                 downFocusRequester = if (selectedOption == "Alphabet" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
                             )
@@ -3155,7 +3159,7 @@ private fun SearchMovieTile(
             .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2.2f / 3f else 2f / 3f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
@@ -4550,6 +4554,8 @@ private fun SettingsPage(
     val backHomeFocus = remember { FocusRequester() }
     val menuFocus = remember { menuItems.associateWith { item -> if (item == "Back to Home") backHomeFocus else leftSectionFocus.getValue(item) } }
     val rightSectionFocus = remember { sections.associateWith { FocusRequester() } }
+    fun requestSettingsFocus(requester: FocusRequester?): Boolean =
+        requester?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
     val settingsDetailScrollState = rememberScrollState()
     LaunchedEffect(entryFocus) {
         // When Settings opens from the top-right account/settings icon, land on
@@ -4597,7 +4603,7 @@ private fun SettingsPage(
                                 when (event.key) {
                                     Key.DirectionUp -> {
                                         if (index > 0) {
-                                            menuFocus.getValue(menuItems[index - 1]).requestFocus()
+                                            requestSettingsFocus(menuFocus.getValue(menuItems[index - 1]))
                                         } else {
                                             // Account is the first left-menu row: Up must
                                             // leave Settings and move to the primary Home tab.
@@ -4606,11 +4612,11 @@ private fun SettingsPage(
                                         true
                                     }
                                     Key.DirectionDown -> {
-                                        if (index < menuItems.lastIndex) menuFocus.getValue(menuItems[index + 1]).requestFocus()
+                                        if (index < menuItems.lastIndex) requestSettingsFocus(menuFocus.getValue(menuItems[index + 1]))
                                         true
                                     }
                                     Key.DirectionRight, Key.Enter, Key.DirectionCenter -> {
-                                        if (isHome) onHome() else rightSectionFocus.getValue(item).requestFocus()
+                                        if (isHome) onHome() else requestSettingsFocus(rightSectionFocus.getValue(item))
                                         true
                                     }
                                     else -> false
@@ -4640,7 +4646,7 @@ private fun SettingsPage(
                     if (event.type != KeyEventType.KeyDown) false
                     else when (event.key) {
                         Key.DirectionLeft -> {
-                            leftSectionFocus.getValue(selectedSection).requestFocus()
+                            requestSettingsFocus(leftSectionFocus.getValue(selectedSection))
                             true
                         }
                         Key.DirectionUp -> {
@@ -4727,7 +4733,7 @@ private fun SettingsPage(
                     Text("Playback quality", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Quality options", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Choose Auto, HD or UHD in the video player. Actual quality depends on the title and your Einthusan account.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Back to Settings menu", onClick = { leftSectionFocus.getValue("Playback").requestFocus() }, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    SecondaryButton("Back to Settings menu", onClick = { requestSettingsFocus(leftSectionFocus.getValue("Playback")) }, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Diagnostics" -> {
                     val context = LocalContext.current
