@@ -2617,6 +2617,8 @@ private fun SearchPage(
             onBrowseHref("find=Popularity&lang=$popularityLanguage&ptype=$popularityType&tp=$popularityPeriod")
         }
     }
+    // Declared before the selection effect so Rating's initial focus target is in scope.
+    val ratingActionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(selectedOption) {
         if (selectedOption == null) {
             delay(150)
@@ -2659,7 +2661,6 @@ private fun SearchPage(
     }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
-    val ratingActionFocusRequester = remember { FocusRequester() }
     var ratingFilters by remember(selectedOption) {
         mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
     }
