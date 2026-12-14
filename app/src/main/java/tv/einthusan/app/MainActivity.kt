@@ -2877,12 +2877,12 @@ private fun SearchPage(
                                         if (period.href.startsWith("/")) "https://einthusan.tv${period.href}"
                                         else "https://einthusan.tv/movie/results/?${period.href}"
                                     ).getQueryParameter("tp").orEmpty()
-                                    ChoiceChip(period.label, popularityPeriod == periodValue, {
+                                    PopularityPeriodChip(period.label, popularityPeriod == periodValue) {
                                         if (periodValue.isNotBlank()) {
                                             popularityPeriod = periodValue
                                             onAlphabetPage(0)
                                         }
-                                    })
+                                    }
                                 }
                             }
                         }
@@ -5429,6 +5429,38 @@ private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focu
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
     ) { Text(label, fontSize = 11.sp, fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold) }
 }
+@Composable
+private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> Unit) {
+    var focused by remember(label) { mutableStateOf(false) }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(22.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = when {
+                    focused -> Color.White
+                    active -> Color(0xFFFF5962)
+                    else -> Color.White.copy(alpha = 0.08f)
+                },
+                shape = RoundedCornerShape(5.dp)
+            ),
+        shape = RoundedCornerShape(5.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = when {
+                active && focused -> Color(0xFFFF303B)
+                active -> Purple
+                focused -> Color(0xFF484848)
+                else -> SurfaceRaised
+            },
+            contentColor = Color.White
+        ),
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp)
+    ) {
+        Text(label, fontSize = 9.sp, fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
 @Composable
 private fun PrimaryButton(
     label: String, onClick: () -> Unit, compact: Boolean = false,
