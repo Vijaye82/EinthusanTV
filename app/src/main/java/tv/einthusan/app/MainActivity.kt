@@ -1269,17 +1269,15 @@ private fun EinthusanTvApp() {
         testSceneQualityMovies = emptyList()
         if (accountState !is AccountState.SignedIn && !guestMode) return@LaunchedEffect
 
-        val scene = catalogueMovies.firstOrNull {
-            it.title.trim().equals("Scene", ignoreCase = true) &&
-                it.year == "2026" &&
+        val jailer2 = catalogueMovies.firstOrNull {
+            it.title.trim().equals("Jailer 2", ignoreCase = true) &&
                 it.language.equals("tamil", ignoreCase = true) &&
                 !it.einthusanId.isNullOrBlank()
         } ?: catalogueMovies.firstOrNull {
-            it.title.trim().equals("Scene", ignoreCase = true) &&
-                it.year == "2026" &&
+            it.title.trim().equals("Jailer 2", ignoreCase = true) &&
                 !it.einthusanId.isNullOrBlank()
         } ?: catalogueMovies.firstOrNull {
-            it.posterUrl?.contains("9toC-d222", ignoreCase = true) == true &&
+            it.title.trim().startsWith("Jailer 2", ignoreCase = true) &&
                 !it.einthusanId.isNullOrBlank()
         } ?: return@LaunchedEffect
 
@@ -1294,8 +1292,8 @@ private fun EinthusanTvApp() {
             val result = kotlinx.coroutines.withTimeoutOrNull(40_000L) {
                 resolver.resolve(
                     PlaybackRequest(
-                        movieId = scene.einthusanId.orEmpty(),
-                        language = scene.language.lowercase(),
+                        movieId = jailer2.einthusanId.orEmpty(),
+                        language = jailer2.language.lowercase(),
                         preferredQuality = quality,
                         guestMode = guestMode
                     )
@@ -1314,21 +1312,21 @@ private fun EinthusanTvApp() {
                     }
                 }
                 CatalogMovie(
-                    title = "Scene · $label",
-                    language = scene.language,
-                    year = scene.year,
-                    genre = scene.genre,
-                    leadActor = scene.leadActor,
-                    director = scene.director,
-                    description = scene.description,
-                    id = "test-scene-${quality.name.lowercase()}-$index",
-                    einthusanId = scene.einthusanId,
-                    posterUrl = scene.posterUrl ?: "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
-                    backgroundUrl = scene.backgroundUrl,
-                    rating = scene.rating,
-                    cast = scene.cast,
-                    trailerId = scene.trailerId,
-                    languageVerified = scene.languageVerified,
+                    title = "Jailer 2 · $label",
+                    language = jailer2.language,
+                    year = jailer2.year,
+                    genre = jailer2.genre,
+                    leadActor = jailer2.leadActor,
+                    director = jailer2.director,
+                    description = jailer2.description,
+                    id = "test-jailer-2-${quality.name.lowercase()}-$index",
+                    einthusanId = jailer2.einthusanId,
+                    posterUrl = jailer2.posterUrl ?: "https://cdn2.einthusan.io/etv/s3/moviecovers/9toC-d222.jpg",
+                    backgroundUrl = jailer2.backgroundUrl,
+                    rating = jailer2.rating,
+                    cast = jailer2.cast,
+                    trailerId = jailer2.trailerId,
+                    languageVerified = jailer2.languageVerified,
                     qualityLabel = label,
                     directPlaybackUrl = source.url,
                     directPlaybackMimeType = source.mimeType,
@@ -2107,7 +2105,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 // Isolated experiment: this duplicate shelf owns its own preview state.
-                                ShelfHeading("TEST", "Scene (2026) — live-resolved available qualities")
+                                ShelfHeading("TEST", "Jailer 2 — live-resolved available qualities")
                                 testPreviewMovie?.let { previewMovie ->
                                     FeaturedHero(
                                         movie = previewMovie,
