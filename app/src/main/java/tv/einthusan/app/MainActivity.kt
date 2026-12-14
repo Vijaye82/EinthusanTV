@@ -173,12 +173,50 @@ private val Magenta = Color(0xFFE50914)
 private val TextMuted = Color(0xFFBDB5C9)
 private val LocalGuestMode = staticCompositionLocalOf { false }
 
+@Composable
+private fun RatingFilterDropdown(
+    label: String,
+    value: Double,
+    modifier: Modifier = Modifier,
+    onSelect: (Double) -> Unit
+) {
+    var expanded by remember(label) { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val options = listOf(4.0 to "4+ stars", 3.0 to "3+ stars", 2.0 to "2+ stars", 1.0 to "1+ stars", 0.0 to "ANY")
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        Row(
+            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF171B22))
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                .onFocusChanged { focused = it.isFocused }
+                .clickable { expanded = true }
+                .focusable()
+                .padding(horizontal = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = TextMuted, fontSize = 9.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(options.firstOrNull { it.first == value }?.second ?: "ANY", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(" ▾", color = Color.White, fontSize = 9.sp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (score, title) ->
+                DropdownMenuItem(
+                    text = { Text(title, color = Color.White, fontSize = 14.sp) },
+                    onClick = { expanded = false; onSelect(score) },
+                    modifier = Modifier.height(38.dp)
+                )
+            }
+        }
+    }
+}
+
 private data class CatalogMovie(
     val title: String, val language: String, val year: String, val genre: String,
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
-    val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false
+    val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false,
+    val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0
 )
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
@@ -968,6 +1006,13 @@ private fun EinthusanTvApp() {
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
     LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating") {
+        if (page == "MOVIES" && searchSelectedOption == "Rating") {
+            remoteSearchMovies = emptyList()
+            remoteSearchTotalPages = 1
+            remoteSearchTotalResults = 0
+            searchLoading = false
+            return@LaunchedEffect
+        }
         if (page == "SEARCH" || page == "MOVIES") {
             val browseLanguage = websiteBrowseQuery?.let { Uri.parse("https://einthusan.tv/movie/results/?" + it).getQueryParameter("lang") }
             val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery, searchSelectedOption == "Rating").joinToString("|")
@@ -1053,8 +1098,9 @@ private fun EinthusanTvApp() {
     }
 
 
-    // Rating is the first screen to consume the approved daily audit snapshot.
-    // Website results decide membership/order; the audit supplies all displayed movie data.
+    // Rating discovery reads the approved daily audit snapshot directly. The
+    // website's paged search is intentionally bypassed for this mode; all filtering
+    // is driven by the five audited category scores and their overall average.
     LaunchedEffect(page, searchSelectedOption, language) {
         if (page != "MOVIES" || searchSelectedOption != "Rating") {
             ratingAuditReady = false
@@ -1062,49 +1108,57 @@ private fun EinthusanTvApp() {
             return@LaunchedEffect
         }
         ratingAuditReady = false
+        searchLoading = true
         searchStatus = "Updating the daily audit catalogue…"
         val refresh = withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() }
-        ratingAuditReady = refresh.recordCount > 0
-        if (!ratingAuditReady) searchStatus = "The daily audit catalogue is not available yet. " + refresh.message.orEmpty()
-    }
-
-    // Only website movie IDs/languages cross the boundary into the audit lookup.
-    LaunchedEffect(page, searchSelectedOption, remoteSearchMovies, language, ratingAuditReady) {
-        if (page != "MOVIES" || searchSelectedOption != "Rating" || !ratingAuditReady) return@LaunchedEffect
-        val websiteResults = remoteSearchMovies.toList()
-        if (websiteResults.isEmpty()) { ratingAuditMovies = emptyList(); return@LaunchedEffect }
-        searchStatus = "Matching ${websiteResults.size} website movie IDs to the daily audit…"
-        val joined = withContext(Dispatchers.IO) {
-            websiteResults.mapNotNull { websiteMovie ->
-                val movieId = (websiteMovie.einthusanId ?: websiteMovie.id.removePrefix("einthusan_")).trim()
-                    .takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                val movieLanguage = websiteMovie.language.trim().lowercase().ifBlank { language.lowercase() }
-                val audit = castSnapshotStore.findByMovieId(movieId, movieLanguage) ?: return@mapNotNull null
-                val auditTitle = audit.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                CatalogMovie(
-                    title = auditTitle,
-                    language = audit.getAsString("language") ?: movieLanguage,
-                    year = audit.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: "—",
-                    genre = "Cinema", leadActor = "", director = "",
-                    description = audit.getAsString("synopsis").orEmpty(),
-                    id = "einthusan_$movieId", einthusanId = movieId,
-                    posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
-                    backgroundUrl = null, rating = null, cast = emptyList(),
-                    trailerId = audit.getAsString("trailer_url")?.let { url ->
-                        Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.getOrNull(1)
-                            ?: url.substringAfterLast("/").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                    },
-                    languageVerified = true, qualityLabel = audit.getAsString("quality_label"),
-                    isDubbed = audit.getAsInteger("is_dubbed") == 1,
-                    hasSubtitles = audit.getAsInteger("has_subtitles") == 1
-                )
+        if (refresh.recordCount <= 0) {
+            ratingAuditMovies = emptyList()
+            searchStatus = "The daily audit catalogue is not available. " + refresh.message.orEmpty()
+            searchLoading = false
+            return@LaunchedEffect
+        }
+        val languages = if (language.equals("All", true)) {
+            listOf("tamil", "hindi", "telugu", "malayalam", "kannada", "bengali", "punjabi", "marathi")
+        } else listOf(language.lowercase())
+        val auditedMovies = withContext(Dispatchers.IO) {
+            languages.flatMap { selected ->
+                castSnapshotStore.findAllByLanguage(selected).mapNotNull { audit ->
+                    val movieId = audit.getAsString("movie_id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val title = audit.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val ratingsJson = runCatching { JSONObject(audit.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
+                    val categoryRatings = listOf("Action", "Comedy", "Romance", "Storyline", "Performance").mapNotNull { key ->
+                        val value = ratingsJson?.optDouble(key, Double.NaN) ?: Double.NaN
+                        if (value.isFinite() && value > 0.0) key to value else null
+                    }.toMap()
+                    val average = categoryRatings.values.takeIf { it.isNotEmpty() }?.average()
+                    CatalogMovie(
+                        title = title,
+                        language = audit.getAsString("language") ?: selected,
+                        year = audit.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: "—",
+                        genre = "Cinema", leadActor = "", director = "",
+                        description = audit.getAsString("synopsis").orEmpty(),
+                        id = "einthusan_$movieId", einthusanId = movieId,
+                        posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://")" },
+                        backgroundUrl = null, rating = average,
+                        trailerId = audit.getAsString("trailer_url")?.let { url ->
+                            Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.getOrNull(1)
+                                ?: url.substringAfterLast("/").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                        },
+                        languageVerified = true, qualityLabel = audit.getAsString("quality_label"),
+                        isDubbed = audit.getAsInteger("is_dubbed") == 1,
+                        hasSubtitles = audit.getAsInteger("has_subtitles") == 1,
+                        genreRatings = categoryRatings,
+                        ratingCount = audit.getAsString("rating_count")?.toIntOrNull() ?: 0
+                    )
+                }
             }
         }
-        ratingAuditMovies = joined
-        val missing = websiteResults.size - joined.size
-        searchStatus = if (missing == 0) "Daily audit match complete • ${joined.size}/${websiteResults.size} movies"
-            else "Daily audit match • ${joined.size}/${websiteResults.size} movies • $missing IDs not in this snapshot"
+        ratingAuditMovies = auditedMovies
+        ratingAuditReady = true
+        searchStatus = "Daily audit catalogue ready • ${auditedMovies.size} movies"
+        searchLoading = false
     }
+
     LaunchedEffect(page, language) {
         if (page == "MOVIES") {
             discoveryLoading = true
@@ -2599,7 +2653,11 @@ private fun SearchPage(
         }
     }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
-    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingAuditMovies) {
+    val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
+    var ratingFilters by remember(selectedOption) {
+        mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
+    }
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingAuditMovies, ratingFilters) {
         if (selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()) castDefaultMovies else when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
                 when {
@@ -2614,8 +2672,17 @@ private fun SearchPage(
             "Year" -> movies
             // Popularity order is supplied by Einthusan. Never re-sort it using local ratings.
             "Popularity" -> movies
-            // Keep website order; the audit join enriches each ID without changing membership.
-            "Rating" -> ratingAuditMovies
+            // The audit snapshot is the source of membership and category scores for Rating.
+            "Rating" -> ratingAuditMovies.filter { movie ->
+                ratingFilters.all { (category, minimum) ->
+                    if (minimum <= 0.0) true
+                    else {
+                        val score = if (category == "Atleast") movie.rating
+                            else movie.genreRatings[category]
+                        score != null && score >= minimum
+                    }
+                }
+            }.sortedWith(compareByDescending<CatalogMovie> { it.rating ?: 0.0 }.thenByDescending { it.ratingCount }.thenBy { it.title.lowercase() })
             else -> movies
         }
     }
@@ -2623,12 +2690,20 @@ private fun SearchPage(
     // Give it the same 30-card page size as the website-backed Alphabet results.
     val castLandingPageSize = 30
     val castLandingPageCount = ((displayedMovies.size + castLandingPageSize - 1) / castLandingPageSize).coerceAtLeast(1)
-    val alphabetPageCount = if (castLandingMovies) castLandingPageCount else totalPages.coerceAtLeast(1)
-    // The repository already requests server-side pages for website searches. Only the
-    // locally assembled Cast landing previews need an in-memory page slice.
-    val visibleMovies = if (castLandingMovies) {
-        displayedMovies.drop(alphabetPage * castLandingPageSize).take(castLandingPageSize)
-    } else displayedMovies
+    val ratingPageSize = 30
+    val ratingPageCount = ((displayedMovies.size + ratingPageSize - 1) / ratingPageSize).coerceAtLeast(1)
+    val alphabetPageCount = when {
+        castLandingMovies -> castLandingPageCount
+        selectedOption == "Rating" -> ratingPageCount
+        else -> totalPages.coerceAtLeast(1)
+    }
+    // The repository requests server-side pages for website searches. Rating and
+    // Cast landing results are paged locally from the approved audit index.
+    val visibleMovies = when {
+        castLandingMovies -> displayedMovies.drop(alphabetPage * castLandingPageSize).take(castLandingPageSize)
+        selectedOption == "Rating" -> displayedMovies.drop(alphabetPage * ratingPageSize).take(ratingPageSize)
+        else -> displayedMovies
+    }
     val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
@@ -3013,13 +3088,39 @@ private fun SearchPage(
             }
             when (selectedOption) {
                 "Alphabet", "Year", "Cast", "Popularity" -> { }
+                "Rating" -> {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            ChoiceChip("‹  Back", true, { onSelectedOption(null) })
+                            Spacer(Modifier.width(12.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Rating", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Filter audited category scores for $selectedLanguage movies", color = TextMuted, fontSize = 10.sp)
+                            }
+                        }
+                        ratingFilterChoices.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { category ->
+                                    RatingFilterDropdown(
+                                        label = category,
+                                        value = ratingFilters[category] ?: 0.0,
+                                        modifier = Modifier.weight(1f),
+                                        onSelect = { score ->
+                                            ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
+                                            onAlphabetPage(0)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 "Director" -> {
                     SearchField("Find a director", director, onDirector, Modifier.fillMaxWidth(), directorFocus)
                     DiscoveryPeopleShelf("Choose a director", directors, discoveryLoading, onDirectorSelected)
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
                 "Popularity" -> { }
-                "Rating" -> Text("Website results matched to the daily audit catalogue", color = TextMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("RESULTS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
