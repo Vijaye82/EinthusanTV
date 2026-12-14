@@ -119,6 +119,8 @@ import tv.einthusan.app.catalog.EinthusanBrowsePerson
 import tv.einthusan.app.catalog.CatalogueAuditProgress
 import tv.einthusan.app.catalog.CatalogueAuditResult
 import tv.einthusan.app.account.AccountState
+import tv.einthusan.app.account.AccountProfile
+import tv.einthusan.app.account.AccountPayment
 import tv.einthusan.app.account.SignInRequest
 import tv.einthusan.app.account.EinthusanAccountRepository
 import tv.einthusan.app.playback.EinthusanPlaybackRepository
@@ -4393,6 +4395,98 @@ private fun HomeMarkerDiagnosticsPage(report: String, onBack: () -> Unit) {
 }
 
 @Composable
+private fun AccountProfilePanel(
+    displayName: String?,
+    profile: AccountProfile,
+    subscription: String?,
+    expiry: String?
+) {
+    val initials = displayName.orEmpty().trim().split(Regex("\\s+"))
+        .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("").ifBlank { "?" }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(14.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(Modifier.size(66.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
+                Text(initials, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 12.sp)
+                Text("SIGNED IN", color = Color(0xFF63D69A), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccountDetailCard("ACTIVE", profile.active ?: "Not available", Modifier.weight(1f))
+            AccountDetailCard("LOCATION", profile.location ?: "Not available", Modifier.weight(1f))
+            AccountDetailCard("REGISTRATION", profile.registration ?: "Not available", Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccountDetailCard("CURRENT SUBSCRIPTION", subscription ?: "Not shown by Einthusan", Modifier.weight(1f))
+            AccountDetailCard("EXPIRY", expiry ?: "Not shown by Einthusan", Modifier.weight(1f))
+        }
+        Text("Payment History", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (profile.payments.isEmpty()) {
+            Text("Einthusan did not return any payment-history entries.", color = TextMuted, fontSize = 12.sp)
+        } else {
+            profile.payments.forEachIndexed { index, payment ->
+                AccountPaymentCard(index + 1, payment)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountDetailCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(Color(0xFF20242D), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(label, color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+private fun AccountPaymentCard(index: Int, payment: AccountPayment) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("PAYMENT $index", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+            Spacer(Modifier.weight(1f))
+            Text(payment.status.ifBlank { "Status unavailable" }, color = if (payment.status.equals("Completed", true)) Color(0xFF63D69A) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccountPaymentValue("DATE", payment.date, Modifier.weight(1f))
+            AccountPaymentValue("AMOUNT", payment.amount, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccountPaymentValue("SUBSCRIPTION", payment.subscription, Modifier.weight(1f))
+            AccountPaymentValue("EXPIRY", payment.expiry, Modifier.weight(1f))
+        }
+        if (payment.purchaserId.isNotBlank()) {
+            AccountPaymentValue("PURCHASER", payment.purchaserId, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun AccountPaymentValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+        Text(value.ifBlank { "—" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
 private fun SettingsPage(
     versionName: String,
     catalogueMovies: List<CatalogMovie>,
@@ -4534,50 +4628,42 @@ private fun SettingsPage(
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
             when (selectedSection) {
                 "Account" -> {
-                    Text("Your account", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        when {
-                            accountState is AccountState.SignedIn -> "Signed in" + (accountState.displayName?.let { " as $it" } ?: "")
-                            accountState is AccountState.Error -> if (accountState.sessionRejected) "TV session rejected by Einthusan" else "Session needs attention"
-                            guestMode -> "Guest mode"
-                            else -> "Not signed in"
-                        },
-                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                    )
-                    if (accountState is AccountState.SignedIn) {
-                        Text(
-                            "Subscription: " + (accountState.membershipSubscriptionLabel ?: "Not shown by Einthusan"),
-                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
-                        )
-                        val expiryValue = accountState.membershipExpiresAtEpochMs?.let { expiry ->
-                            SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(expiry))
-                        } ?: accountState.membershipExpiryLabel?.let { label ->
-                            label.removePrefix("Membership expires ")
-                                .removePrefix("Membership expired ")
-                                .removePrefix("Membership ")
-                        } ?: "Not shown by Einthusan"
-                        Text(
-                            "Expiry: $expiryValue",
-                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
-                        )
-                        accountState.registrationLabel?.let { registration ->
-                            Text(
-                                registration,
-                                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                    Text("Your account", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    when (val state = accountState) {
+                        is AccountState.SignedIn -> {
+                            AccountProfilePanel(
+                                displayName = state.displayName,
+                                profile = state.profile,
+                                subscription = state.membershipSubscriptionLabel,
+                                expiry = state.membershipExpiresAtEpochMs?.let { value ->
+                                    SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(value))
+                                } ?: state.membershipExpiryLabel?.removePrefix("Membership expires ")
+                                    ?.removePrefix("Membership expired ")
+                                    ?.removePrefix("Membership ")
                             )
+                            Text("Your Einthusan account is connected on this TV.", color = TextMuted, fontSize = 11.sp)
+                            SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
+                        }
+                        is AccountState.Error -> {
+                            Text(
+                                if (state.sessionRejected) "TV session rejected by Einthusan" else "Session needs attention",
+                                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            Text(state.message, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                            SecondaryButton("Refresh account", onRefreshAccount, focusRequester = rightSectionFocus.getValue(selectedSection))
+                            SecondaryButton("Sign in again", onSignIn)
+                        }
+                        AccountState.SigningIn -> Text("Signing in…", color = TextMuted, fontSize = 13.sp)
+                        AccountState.SignedOut -> {
+                            Text(if (guestMode) "Guest mode" else "Not signed in", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (guestMode) "Guest access is active on this TV. Sign in to see your Einthusan profile and payment history."
+                                else "Sign in to view your Einthusan profile, subscription and payment history.",
+                                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
+                            )
+                            SecondaryButton("Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
                         }
                     }
-                    Text(
-                        when {
-                            accountState is AccountState.SignedIn -> "Your Einthusan account is connected on this TV."
-                            accountState is AccountState.Error -> accountState.message
-                            guestMode -> "Guest access: SD and HD where available, ad-supported playback, and local My List and Continue Watching. UHD and 4K are unavailable."
-                            else -> "Sign in to access playback features available to your account, or choose Guest Mode."
-                        },
-                        color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
-                    )
-                    if (accountState !is AccountState.SignedIn) SecondaryButton(if (guestMode) "Sign in to Einthusan" else "Sign in to Einthusan", onSignIn, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    if (accountState is AccountState.SignedIn) SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
                 }
                 "Language" -> {
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
