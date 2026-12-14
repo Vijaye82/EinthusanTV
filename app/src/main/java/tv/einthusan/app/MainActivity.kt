@@ -4944,7 +4944,6 @@ private fun SettingsPage(
 
 @Composable
 private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
-    val scrollState = rememberScrollState()
     val pageScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
@@ -5013,9 +5012,9 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton("Back to Settings", onBack)
-            SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
-            SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
-            SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
+            SecondaryButton("↑ Top", onClick = { scope.launch { pageScrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
+            SecondaryButton("More ↓", onClick = { scope.launch { pageScrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
+            SecondaryButton("↓ Bottom", onClick = { scope.launch { pageScrollState.animateScrollTo(pageScrollState.maxValue) }; reportFocus.requestFocus() })
         }
         if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
             SecondaryButton(
@@ -5027,7 +5026,7 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
             Text(it, color = if (it.startsWith("Could not")) Color(0xFFFFA0A0) else Color(0xFFB8E6C1), fontSize = 12.sp, lineHeight = 17.sp)
         }
         Box(
-            Modifier.fillMaxWidth().height(330.dp)
+            Modifier.fillMaxWidth()
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
@@ -5037,11 +5036,11 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
                     if (event.type != KeyEventType.KeyDown) false
                     else when (event.key) {
                         Key.DirectionDown, Key.PageDown -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
+                            scope.launch { pageScrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
                             true
                         }
                         Key.DirectionUp, Key.PageUp -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
+                            scope.launch { pageScrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
                             true
                         }
                         else -> false
@@ -5050,7 +5049,7 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
         ) {
             Text(
                 report.replace("\\n", "\n").ifBlank { "No startup or memory diagnostic events have been recorded yet." },
-                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
+                Modifier.fillMaxWidth().padding(16.dp),
                 color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
             )
         }
