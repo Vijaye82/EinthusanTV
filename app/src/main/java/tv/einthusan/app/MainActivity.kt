@@ -4494,6 +4494,7 @@ private fun SettingsPage(
                 }
                 "App update" -> {
                     Text("Keep EinthusanTV up to date", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Installed version: ${BuildConfig.VERSION_NAME}", color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("Check for the latest release whenever you want. If a newer version is available, you can download it and open Android's installer from here.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     AppUpdateSettingsControls(
                         focusRequester = rightSectionFocus.getValue(selectedSection),
