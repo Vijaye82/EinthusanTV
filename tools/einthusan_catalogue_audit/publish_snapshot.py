@@ -168,8 +168,16 @@ def main():
     if decision=="REJECTED_COUNT_DROP":
         return 0
 
-    if previous is not None and previous_fingerprint==content_sha256:
-        reason="Candidate content fingerprint matches the last accepted snapshot; no catalogue or history files rewritten."
+    existing_file_sha256=hashlib.sha256(old_catalogue_path.read_bytes()).hexdigest() if old_catalogue_path.exists() else None
+    manifest_is_current=(
+        previous is not None
+        and int(previous.get("catalogue_version",0))>0
+        and previous.get("content_sha256")==content_sha256
+        and previous.get("file_sha256")==existing_file_sha256
+        and previous.get("catalogue_file")=="catalogue.json"
+    )
+    if manifest_is_current and previous_fingerprint==content_sha256:
+        reason="Candidate content fingerprint and published file checksum match the last accepted snapshot; no files rewritten."
         comparison["decision"]="UNCHANGED"
         comparison["reason"]=reason
         (REPORTS/"snapshot_comparison.json").write_text(json.dumps(comparison,indent=2),encoding="utf-8")
@@ -188,7 +196,8 @@ def main():
     (CURRENT/"catalogue.json").write_text(json.dumps(candidate,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     file_sha256=hashlib.sha256((CURRENT/"catalogue.json").read_bytes()).hexdigest()
     manifest={
-        "schema_version":1,"catalogue_version":catalogue_version,"content_sha256":content_sha256,\n        "fingerprint_algorithm":"sha256-canonical-json-v1","file_sha256":file_sha256,"date_utc":today,"generated_at_utc":generated,
+        "schema_version":1,"catalogue_version":catalogue_version,"content_sha256":content_sha256,
+        "fingerprint_algorithm":"sha256-canonical-json-v1","file_sha256":file_sha256,"date_utc":today,"generated_at_utc":generated,
         "record_count":total,"unique_movie_ids_across_languages":audit.get("unique_movie_ids_across_languages"),
         "catalogue_file":"catalogue.json","decision":decision,"comparison":comparison
     }
