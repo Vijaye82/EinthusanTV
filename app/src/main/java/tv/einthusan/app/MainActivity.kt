@@ -3012,9 +3012,14 @@ private fun SearchPage(
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
                                 onFocused = {
                                     onMovieFocused(movie)
-                                    // Let LazyVerticalGrid keep the focused card visible naturally.
-                                    // Forcing every focus change to the row start clipped the
-                                    // neighbouring poster rows on TV screens.
+                                    // Keep Cast poster rows fully visible on TV. LazyVerticalGrid's
+                                    // default focus scroll can stop halfway through a row, leaving
+                                    // poster artwork clipped at the viewport edge.
+                                    if (selectedOption == "Cast" && selectedCastPersonId != null) {
+                                        castGridScope.launch {
+                                            gridState.animateScrollToItem((index / castColumns) * castColumns)
+                                        }
+                                    }
                                 },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
