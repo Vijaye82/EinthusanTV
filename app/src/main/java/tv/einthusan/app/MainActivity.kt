@@ -458,6 +458,8 @@ private fun EinthusanTvApp() {
     val scope = rememberCoroutineScope()
     val accountRepository = remember { EinthusanAccountRepository(context.applicationContext) }
     val catalogueSearchCache = remember { CatalogSearchCache(context.applicationContext) }
+    // Separate disk-backed audit index used only for Cast landing-page previews.
+    val castSnapshotStore = remember { GitHubCatalogueStore(context.applicationContext) }
     val artworkRepository = remember {
         EinthusanCatalogRepository(
             baseUrl = tv.einthusan.app.BuildConfig.EINTHUSAN_CATALOG_BASE_URL,
@@ -876,9 +878,9 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // Before a cast member is chosen, show one live film from each person in the
-    // selected Top Actors/Top Actresses list. Each preview comes from that person's
-    // actual Einthusan filmography URL; selecting a person returns to the full list.
+    // Cast landing previews come from the locally indexed audit snapshot whenever
+    // it contains a Lead/Supporting credit. Only missing people use the existing live
+    // filmography request as a fallback. Selecting a person still uses the full live search.
     LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language) {
         if (page != "MOVIES" || searchSelectedOption != "Cast") {
             castDefaultMovies = emptyList()
@@ -891,39 +893,72 @@ private fun EinthusanTvApp() {
         }
         castDefaultMovies = emptyList()
         val previews = mutableListOf<CatalogMovie>()
-        // Einthusan can throttle a burst of individual Cast searches. Fetch profiles
-        // sequentially and publish each successful first title immediately, so the
-        // landing shelf fills progressively instead of stopping after a few requests.
         for (person in people) {
             val profileUrl = runCatching {
                 java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
-            }.getOrNull() ?: continue
-            val queryString = profileUrl.query ?: continue
-            val profileLanguage = Uri.parse(profileUrl.toString()).getQueryParameter("lang")
-                ?.takeIf { it.isNotBlank() } ?: language.takeIf { it != "All" }?.lowercase()
-            val result = runCatching {
-                artworkRepository.search(
-                    CatalogQuery(
-                        language = profileLanguage,
-                        websiteQuery = queryString,
-                        sort = CatalogQuery.Sort.RECENT,
-                        resultPage = 0
-                    )
-                ) { }
             }.getOrNull()
-            val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
-                ?: continue
-            previews += CatalogMovie(
-                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
-                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-            )
+            val profileLanguage = profileUrl?.let {
+                Uri.parse(it.toString()).getQueryParameter("lang")?.takeIf(String::isNotBlank)
+            } ?: language.takeIf { it != "All" }?.lowercase()
+            val snapshotLanguage = profileLanguage ?: "tamil"
+
+            // SQLite performs an indexed exact-name lookup off the main thread.
+            val snapshotMovie = runCatching {
+                withContext(Dispatchers.IO) {
+                    castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 1).firstOrNull()
+                }
+            }.getOrNull()
+
+            val preview = if (snapshotMovie != null) {
+                val movieId = snapshotMovie.getAsString("movie_id")
+                val poster = snapshotMovie.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                CatalogMovie(
+                    title = snapshotMovie.getAsString("title").orEmpty(),
+                    language = snapshotMovie.getAsString("language") ?: snapshotLanguage,
+                    year = snapshotMovie.getAsString("year") ?: "—",
+                    genre = "Cinema",
+                    leadActor = person.name,
+                    director = "",
+                    description = "",
+                    id = "einthusan_$movieId",
+                    einthusanId = movieId,
+                    posterUrl = poster,
+                    backgroundUrl = poster,
+                    cast = listOf(person.name),
+                    languageVerified = true
+                )
+            } else {
+                // Preserve the existing live filmography path when the snapshot has no
+                // credit for this person or the snapshot has not been installed yet.
+                val queryString = profileUrl?.query
+                if (queryString.isNullOrBlank()) continue
+                val result = runCatching {
+                    artworkRepository.search(
+                        CatalogQuery(
+                            language = profileLanguage,
+                            websiteQuery = queryString,
+                            sort = CatalogQuery.Sort.RECENT,
+                            resultPage = 0
+                        )
+                    ) { }
+                }.getOrNull()
+                val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
+                    ?: continue
+                CatalogMovie(
+                    title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                    genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                    director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                    einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                    rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                    languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                    isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                )
+            }
+            previews += preview
             castDefaultMovies = previews.toList()
-            delay(120L)
+            // Keep a small pause only on the fallback path; local index hits need no
+            // per-person network pacing.
+            if (snapshotMovie == null) delay(120L)
         }
     }
 
