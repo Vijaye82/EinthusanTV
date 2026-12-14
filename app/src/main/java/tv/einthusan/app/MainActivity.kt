@@ -5553,10 +5553,20 @@ private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focu
 @Composable
 private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> Unit) {
     var focused by remember(label) { mutableStateOf(false) }
-    Button(
-        onClick = onClick,
-        modifier = Modifier.height(22.dp)
-            .onFocusChanged { focused = it.isFocused }
+    val shape = RoundedCornerShape(5.dp)
+    val background = when {
+        active && focused -> Color(0xFFFF303B)
+        active -> Purple
+        focused -> Color(0xFF484848)
+        else -> SurfaceRaised
+    }
+    // Use a compact, exact-size focus target instead of Material Button's
+    // minimum interactive height, which makes the focus border look detached.
+    Box(
+        modifier = Modifier
+            .height(26.dp)
+            .clip(shape)
+            .background(background, shape)
             .border(
                 width = if (focused) 2.dp else 1.dp,
                 color = when {
@@ -5564,21 +5574,20 @@ private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> 
                     active -> Color(0xFFFF5962)
                     else -> Color.White.copy(alpha = 0.08f)
                 },
-                shape = RoundedCornerShape(5.dp)
-            ),
-        shape = RoundedCornerShape(5.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = when {
-                active && focused -> Color(0xFFFF303B)
-                active -> Purple
-                focused -> Color(0xFF484848)
-                else -> SurfaceRaised
-            },
-            contentColor = Color.White
-        ),
-        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp)
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .focusable(),
+        contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 9.sp, fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 9.dp),
+            fontSize = 9.sp,
+            fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
 
