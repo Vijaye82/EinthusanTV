@@ -104,6 +104,9 @@ class GitHubCatalogueStore(context: Context) {
     fun findMoviesByProfessional(name: String, language: String, limit: Int = 1) =
         database.findMoviesByProfessional(name, language, limit)
 
+    /** All audit records for a language, used by the local Rating filter. */
+    fun findAllByLanguage(language: String) = database.findAllByLanguage(language)
+
     private fun fetchManifest(): JSONObject {
         val connection = openConnection(MANIFEST_URL)
         try {
