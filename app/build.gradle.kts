@@ -19,7 +19,13 @@ android {
                 ?.takeIf { it.isNotBlank() }
             ?: "https://einthusantv-live-artwork.onrender.com"
         buildConfigField("String", "EINTHUSAN_CATALOG_BASE_URL", "\"$catalogBaseUrl\"")
+        val crashReportUrl = providers.gradleProperty("einthusanCrashReportUrl").orNull
+            ?.takeIf { it.isNotBlank() }
+            ?: providers.environmentVariable("EINTHUSAN_CRASH_REPORT_URL").orNull
+                ?.takeIf { it.isNotBlank() }
+            ?: ""
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
+        buildConfigField("String", "CRASH_REPORT_URL", "\"$crashReportUrl\"")
         applicationId = "tv.einthusan.app"
         manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
         manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_google_tv_round_icon"
