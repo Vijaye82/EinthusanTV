@@ -4926,7 +4926,6 @@ private fun SettingsPage(
 
 @Composable
 private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
