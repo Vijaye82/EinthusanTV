@@ -1442,15 +1442,21 @@ class EinthusanCatalogRepository(
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank()) return@withContext emptyList()
             val query = "kind=${URLEncoder.encode(kind, "UTF-8")}&language=${URLEncoder.encode(language, "UTF-8")}"
-            val connection = (URL("$serviceUrl/v1/discovery/people?$query").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 10_000
-                readTimeout = 35_000
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
-            }
+            var connection: HttpURLConnection? = null
             try {
-                if (connection.responseCode !in 200..299) return@withContext emptyList()
+                connection = (URL("$serviceUrl/v1/discovery/people?$query").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    // Discovery is optional enrichment. Keep its network budget short so
+                    // a slow artwork service cannot disrupt browsing or tie up IO threads.
+                    connectTimeout = 5_000
+                    readTimeout = 8_000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "EinthusanTV-Android/1.0")
+                }
+                if (connection.responseCode !in 200..299) {
+                    Log.w("EinthusanDiscovery", "Discovery request returned HTTP ${connection.responseCode} (kind=$kind, language=$language)")
+                    return@withContext emptyList()
+                }
                 val payload = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val people = payload.optJSONArray("people") ?: return@withContext emptyList()
                 (0 until people.length()).mapNotNull { index ->
@@ -1464,8 +1470,15 @@ class EinthusanCatalogRepository(
                         profileUrl = image
                     )
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // This endpoint is deliberately best-effort. A timeout, DNS error or
+                // malformed response must not escape into the Compose startup coroutine.
+                Log.w("EinthusanDiscovery", "Discovery unavailable (kind=$kind, language=$language): ${error.javaClass.simpleName}")
+                emptyList()
             } finally {
-                connection.disconnect()
+                connection?.disconnect()
             }
         }
 
