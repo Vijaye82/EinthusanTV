@@ -2074,7 +2074,7 @@ private fun EinthusanTvApp() {
                                     movies = listOf(
                                         tv.einthusan.app.catalog.Movie(
                                             id = "test-scene-mp4",
-                                            title = "Scene",
+                                            title = "Scene · MP4",
                                             language = "tamil",
                                             year = 2026,
                                             synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
@@ -2088,7 +2088,7 @@ private fun EinthusanTvApp() {
                                         ),
                                         tv.einthusan.app.catalog.Movie(
                                             id = "test-scene-hls",
-                                            title = "Scene",
+                                            title = "Scene · HLS",
                                             language = "tamil",
                                             year = 2026,
                                             synopsis = "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago.",
