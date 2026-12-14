@@ -2619,10 +2619,16 @@ private fun SearchPage(
             else -> movies
         }
     }
-    val alphabetPageCount = totalPages.coerceAtLeast(1)
-    // The repository already requests the selected server-side page. Do not slice
-    // that page a second time: pages after page one would become empty.
-    val visibleMovies = displayedMovies
+    // The Cast landing shelf is a local one-film-per-person preview list, not a server-paged query.
+    // Give it the same 30-card page size as the website-backed Alphabet results.
+    val castLandingPageSize = 30
+    val castLandingPageCount = ((displayedMovies.size + castLandingPageSize - 1) / castLandingPageSize).coerceAtLeast(1)
+    val alphabetPageCount = if (castLandingMovies) castLandingPageCount else totalPages.coerceAtLeast(1)
+    // The repository already requests server-side pages for website searches. Only the
+    // locally assembled Cast landing previews need an in-memory page slice.
+    val visibleMovies = if (castLandingMovies) {
+        displayedMovies.drop(alphabetPage * castLandingPageSize).take(castLandingPageSize)
+    } else displayedMovies
     val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
@@ -2631,7 +2637,7 @@ private fun SearchPage(
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
     LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id, restoreFocusKey, year) {
-        if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Rating" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
+        if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) {
             if (selectedOption == "Year") {
                 val restoredIndex = restoreFocusKey?.takeIf { it.startsWith("search|") }
                     ?.let { key -> visibleMovies.indexOfFirst { "search|${it.id}" == key } } ?: -1
@@ -2647,7 +2653,8 @@ private fun SearchPage(
             } else {
                 val firstMovie = visibleMovies.firstOrNull() ?: return@LaunchedEffect
                 delay(280)
-                focusRequesters["search|" + firstMovie.id]?.let { requester ->
+                val firstMovieFocusKey = if (castLandingMovies) "cast-preview|0|${firstMovie.id}" else "search|${firstMovie.id}"
+                focusRequesters[firstMovieFocusKey]?.let { requester ->
                     runCatching { requester.requestFocus() }
                 }
             }
@@ -3106,7 +3113,7 @@ private fun SearchPage(
                             }
                             val castColumns = 5
                             val lastCastRowStart = ((visibleMovies.lastIndex.coerceAtLeast(0) / castColumns) * castColumns)
-                            val isLastCastRow = selectedOption == "Cast" && selectedCastPersonId != null && index >= lastCastRowStart
+                            val isLastCastRow = selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) && index >= lastCastRowStart
                             SearchMovieTile(
                                 movie,
                                 tileFocusRequester,
@@ -3132,15 +3139,17 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && alphabetPageCount > 1) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 2.dp else 3.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val lastCastRowStart = if (selectedOption == "Cast") ((visibleMovies.lastIndex.coerceAtLeast(0) / 6) * 6) else 0
-                        val lastCastRowFirstFocus = visibleMovies.getOrNull(lastCastRowStart)
-                            ?.let { focusRequesters["search|${it.id}"] }
+                        val lastCastRowStart = if (selectedOption == "Cast") ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) else 0
+                        val lastCastRowFirstFocus = visibleMovies.getOrNull(lastCastRowStart)?.let { movie ->
+                            val focusKey = if (castLandingMovies) "cast-preview|${lastCastRowStart}|${movie.id}" else "search|${movie.id}"
+                            focusRequesters[focusKey]
+                        }
                         val returnToLastCastRow: () -> Unit = {
                             castGridScope.launch {
                                 gridState.animateScrollToItem(lastCastRowStart)
@@ -3152,7 +3161,7 @@ private fun SearchPage(
                             "‹ Previous",
                             onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
                             focusRequester = when {
-                                selectedOption == "Cast" && selectedCastPersonId != null -> castPaginationFocusRequester
+                                selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
                                 selectedOption == "Alphabet" -> alphabetPaginationFocusRequester
                                 else -> null
