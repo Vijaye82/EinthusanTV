@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
  * is never materialised as a String, JSONObject, or in-memory collection.
  */
 internal class CatalogueDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -28,6 +28,16 @@ internal class CatalogueDatabase(context: Context) :
                 year INTEGER,
                 poster_url TEXT,
                 source_url TEXT,
+                synopsis TEXT,
+                quality_label TEXT,
+                is_dubbed INTEGER NOT NULL DEFAULT 0,
+                has_subtitles INTEGER NOT NULL DEFAULT 0,
+                release_date TEXT,
+                rating_count INTEGER NOT NULL DEFAULT 0,
+                comment_count INTEGER NOT NULL DEFAULT 0,
+                genre_ratings_json TEXT,
+                trailer_url TEXT,
+                wiki_url TEXT,
                 PRIMARY KEY(movie_id, language)
             )
         """.trimIndent())
@@ -57,6 +67,20 @@ internal class CatalogueDatabase(context: Context) :
         // Additive migration: preserve the existing listing index and populate credits
         // on the next verified snapshot refresh.
         if (oldVersion < 2) createProfessionalTable(db)
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN synopsis TEXT")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN quality_label TEXT")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN is_dubbed INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN has_subtitles INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN release_date TEXT")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN rating_count INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN comment_count INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN genre_ratings_json TEXT")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN trailer_url TEXT")
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN wiki_url TEXT")
+            // Force one verified re-import so existing v2 rows receive the new audit fields.
+            db.delete("catalogue_meta", null, null)
+        }
     }
 
     private fun createProfessionalTable(db: SQLiteDatabase) {
@@ -147,6 +171,16 @@ internal class CatalogueDatabase(context: Context) :
         var year: Long? = null
         var poster: String? = null
         var source: String? = null
+        var synopsis: String? = null
+        var qualityLabel: String? = null
+        var dubbed = false
+        var hasSubtitles = false
+        var releaseDate: String? = null
+        var ratingCount = 0L
+        var commentCount = 0L
+        var genreRatings = org.json.JSONObject()
+        var trailerUrl: String? = null
+        var wikiUrl: String? = null
         val professionals = mutableListOf<ContentValues>()
         reader.beginObject()
         while (reader.hasNext()) {
@@ -157,6 +191,36 @@ internal class CatalogueDatabase(context: Context) :
                 "year" -> year = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); null } else reader.nextLong()
                 "poster_url" -> poster = readNullableString(reader)
                 "source_url" -> source = readNullableString(reader)
+                "synopsis" -> synopsis = readNullableString(reader)
+                "quality_indicators" -> {
+                    if (reader.peek() == JsonToken.NULL) reader.nextNull() else {
+                        val labels = mutableListOf<String>()
+                        reader.beginArray()
+                        while (reader.hasNext()) labels += reader.nextString()
+                        reader.endArray()
+                        qualityLabel = labels.joinToString(",") { it.trim().uppercase() }.takeIf { it.isNotBlank() }
+                    }
+                }
+                "dubbed" -> dubbed = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); false } else reader.nextBoolean()
+                "subtitle_available" -> hasSubtitles = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); false } else reader.nextBoolean()
+                "release_date" -> releaseDate = readNullableString(reader)
+                "rating_count" -> ratingCount = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); 0L } else reader.nextLong()
+                "comment_count" -> commentCount = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); 0L } else reader.nextLong()
+                "genre_ratings" -> {
+                    if (reader.peek() == JsonToken.NULL) reader.nextNull() else {
+                        genreRatings = org.json.JSONObject()
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            val key = reader.nextName()
+                            if (reader.peek() == JsonToken.NULL) reader.nextNull()
+                            else if (reader.peek() == JsonToken.NUMBER) genreRatings.put(key, reader.nextDouble())
+                            else reader.skipValue()
+                        }
+                        reader.endObject()
+                    }
+                }
+                "trailer_url" -> trailerUrl = readNullableString(reader)
+                "wiki_url" -> wikiUrl = readNullableString(reader)
                 "professionals" -> {
                     if (reader.peek() == JsonToken.NULL) {
                         reader.nextNull()
@@ -181,6 +245,16 @@ internal class CatalogueDatabase(context: Context) :
             if (year == null) putNull("year") else put("year", year)
             if (poster == null) putNull("poster_url") else put("poster_url", poster)
             if (source == null) putNull("source_url") else put("source_url", source)
+            if (synopsis == null) putNull("synopsis") else put("synopsis", synopsis)
+            if (qualityLabel == null) putNull("quality_label") else put("quality_label", qualityLabel)
+            put("is_dubbed", if (dubbed) 1 else 0)
+            put("has_subtitles", if (hasSubtitles) 1 else 0)
+            if (releaseDate == null) putNull("release_date") else put("release_date", releaseDate)
+            put("rating_count", ratingCount)
+            put("comment_count", commentCount)
+            put("genre_ratings_json", genreRatings.toString())
+            if (trailerUrl == null) putNull("trailer_url") else put("trailer_url", trailerUrl)
+            if (wikiUrl == null) putNull("wiki_url") else put("wiki_url", wikiUrl)
         }
         return ParsedRecord(movie, professionals.map { credit ->
             ContentValues(credit).apply {
