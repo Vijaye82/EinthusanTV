@@ -178,6 +178,7 @@ private fun RatingFilterDropdown(
     label: String,
     value: Double,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
     onSelect: (Double) -> Unit
 ) {
     var expanded by remember(label) { mutableStateOf(false) }
@@ -188,6 +189,7 @@ private fun RatingFilterDropdown(
             Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
                 .background(Color(0xFF171B22))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { expanded = true }
                 .focusable()
@@ -2628,6 +2630,9 @@ private fun SearchPage(
         } else if (selectedOption == "Cast") {
             delay(100)
             runCatching { castActorsFocusRequester.requestFocus() }
+        } else if (selectedOption == "Rating") {
+            delay(120)
+            runCatching { ratingActionFocusRequester.requestFocus() }
         }
     }
 
@@ -2654,6 +2659,7 @@ private fun SearchPage(
     }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
+    val ratingActionFocusRequester = remember { FocusRequester() }
     var ratingFilters by remember(selectedOption) {
         mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
     }
@@ -3105,6 +3111,7 @@ private fun SearchPage(
                                         label = category,
                                         value = ratingFilters[category] ?: 0.0,
                                         modifier = Modifier.weight(1f),
+                                        focusRequester = if (category == "Action") ratingActionFocusRequester else null,
                                         onSelect = { score ->
                                             ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
                                             onAlphabetPage(0)
@@ -3189,7 +3196,7 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 compact = selectedOption == "Popularity",
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
-                                downFocusRequester = if (selectedOption == "Alphabet" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
+                                downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
                             )
                         }
                     }
@@ -3264,7 +3271,7 @@ private fun SearchPage(
                             focusRequester = when {
                                 selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
-                                selectedOption == "Alphabet" -> alphabetPaginationFocusRequester
+                                selectedOption == "Alphabet" || selectedOption == "Rating" -> alphabetPaginationFocusRequester
                                 else -> null
                             },
                             compact = true,
