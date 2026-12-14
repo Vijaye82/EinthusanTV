@@ -95,6 +95,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
@@ -324,6 +326,8 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
     val scope = rememberCoroutineScope()
     val reportScrollState = rememberScrollState()
     var submissionMessage by remember { mutableStateOf<String?>(null) }
+    var showUploadConfirmation by remember { mutableStateOf(false) }
+    var uploadInProgress by remember { mutableStateOf(false) }
     var shareFocused by remember { mutableStateOf(false) }
     var clearFocused by remember { mutableStateOf(false) }
     var topFocused by remember { mutableStateOf(false) }
@@ -401,6 +405,56 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
         }
     }
 
+    if (showUploadConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!uploadInProgress) showUploadConfirmation = false },
+            title = { Text("Submit crash report?") },
+            text = {
+                Text(
+                    "Please review the full diagnostic shown on this screen before continuing. " +
+                        "If you submit, the app version, device model, Android version and diagnostic text " +
+                        "will be sent securely to EinthusanTV support and added to a GitHub issue. " +
+                        "Only continue if you are happy to share these details."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uploadInProgress,
+                    onClick = {
+                        showUploadConfirmation = false
+                        uploadInProgress = true
+                        submissionMessage = "Submitting your reviewed crash report…"
+                        scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    CrashReportClient.submit(
+                                        endpoint = BuildConfig.CRASH_REPORT_URL,
+                                        version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                        deviceModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                                        androidVersion = "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})",
+                                        diagnostic = report
+                                    )
+                                }
+                                submissionMessage = if (result.issueUrl.startsWith("https://github.com/")) {
+                                    "Report submitted successfully as GitHub issue #${result.issueNumber}. You can review it in GitHub."
+                                } else {
+                                    "Report submitted successfully (issue #${result.issueNumber})."
+                                }
+                            } catch (error: Exception) {
+                                submissionMessage = "Could not submit the report: ${error.message ?: "Please try again later."} Your local report is still saved."
+                            } finally {
+                                uploadInProgress = false
+                            }
+                        }
+                    }
+                ) { Text("Submit report") }
+            },
+            dismissButton = {
+                TextButton(enabled = !uploadInProgress, onClick = { showUploadConfirmation = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Column(
@@ -432,6 +486,17 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                             contentColor = Color.White
                         )
                     ) { Text("Clear report and retry", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                }
+                OutlinedButton(
+                    enabled = BuildConfig.CRASH_REPORT_URL.startsWith("https://") && !uploadInProgress,
+                    onClick = { showUploadConfirmation = true },
+                    modifier = Modifier.height(42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text(if (uploadInProgress) "Submitting…" else "Submit crash report online", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                if (BuildConfig.CRASH_REPORT_URL.isBlank()) {
+                    Text("Online submission is not configured in this build. Use the GitHub form or share option for now.", color = TextMuted, fontSize = 11.sp)
                 }
                 OutlinedButton(
                     onClick = { shareFullDiagnostic() },
