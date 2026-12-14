@@ -490,6 +490,9 @@ private fun EinthusanTvApp() {
     var websiteBrowseQuery by remember { mutableStateOf<String?>(null) }
     var castBrowseRole by remember { mutableStateOf("Actors") }
     var castDefaultMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    // Rating results preserve website IDs/order and resolve visible movie data from the daily audit index.
+    var ratingAuditMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var ratingAuditReady by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var lastSearchCriteria by remember { mutableStateOf<String?>(null) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
@@ -964,10 +967,10 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery) {
+    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption) {
         if (page == "SEARCH" || page == "MOVIES") {
             val browseLanguage = websiteBrowseQuery?.let { Uri.parse("https://einthusan.tv/movie/results/?" + it).getQueryParameter("lang") }
-            val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery).joinToString("|")
+            val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery, searchSelectedOption).joinToString("|")
             if (lastSearchCriteria != criteria) {
                 remoteSearchMovies = emptyList()
                 remoteSearchTotalPages = 1
@@ -989,8 +992,12 @@ private fun EinthusanTvApp() {
                         websiteQuery = websiteBrowseQuery,
                         search = query.trim().takeIf { !alphabetical && it.isNotBlank() && it.length > 1 },
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
-                        sort = if (alphabetical) CatalogQuery.Sort.TITLE_ASC else CatalogQuery.Sort.RECENT,
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
+                        sort = when {
+                            alphabetical -> CatalogQuery.Sort.TITLE_ASC
+                            page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
+                            else -> CatalogQuery.Sort.RECENT
+                        },
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -1045,6 +1052,59 @@ private fun EinthusanTvApp() {
         }
     }
 
+
+    // Rating is the first screen to consume the approved daily audit snapshot.
+    // Website results decide membership/order; the audit supplies all displayed movie data.
+    LaunchedEffect(page, searchSelectedOption, language) {
+        if (page != "MOVIES" || searchSelectedOption != "Rating") {
+            ratingAuditReady = false
+            ratingAuditMovies = emptyList()
+            return@LaunchedEffect
+        }
+        ratingAuditReady = false
+        searchStatus = "Updating the daily audit catalogue…"
+        val refresh = withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() }
+        ratingAuditReady = refresh.recordCount > 0
+        if (!ratingAuditReady) searchStatus = "The daily audit catalogue is not available yet. " + refresh.message.orEmpty()
+    }
+
+    // Only website movie IDs/languages cross the boundary into the audit lookup.
+    LaunchedEffect(page, searchSelectedOption, remoteSearchMovies, language, ratingAuditReady) {
+        if (page != "MOVIES" || searchSelectedOption != "Rating" || !ratingAuditReady) return@LaunchedEffect
+        val websiteResults = remoteSearchMovies.toList()
+        if (websiteResults.isEmpty()) { ratingAuditMovies = emptyList(); return@LaunchedEffect }
+        searchStatus = "Matching ${websiteResults.size} website movie IDs to the daily audit…"
+        val joined = withContext(Dispatchers.IO) {
+            websiteResults.mapNotNull { websiteMovie ->
+                val movieId = (websiteMovie.einthusanId ?: websiteMovie.id.removePrefix("einthusan_")).trim()
+                    .takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val movieLanguage = websiteMovie.language.trim().lowercase().ifBlank { language.lowercase() }
+                val audit = castSnapshotStore.findByMovieId(movieId, movieLanguage) ?: return@mapNotNull null
+                val auditTitle = audit.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                CatalogMovie(
+                    title = auditTitle,
+                    language = audit.getAsString("language") ?: movieLanguage,
+                    year = audit.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: "—",
+                    genre = "Cinema", leadActor = "", director = "",
+                    description = audit.getAsString("synopsis").orEmpty(),
+                    id = "einthusan_$movieId", einthusanId = movieId,
+                    posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                    backgroundUrl = null, rating = null, cast = emptyList(),
+                    trailerId = audit.getAsString("trailer_url")?.let { url ->
+                        Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.getOrNull(1)
+                            ?: url.substringAfterLast("/").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                    },
+                    languageVerified = true, qualityLabel = audit.getAsString("quality_label"),
+                    isDubbed = audit.getAsInteger("is_dubbed") == 1,
+                    hasSubtitles = audit.getAsInteger("has_subtitles") == 1
+                )
+            }
+        }
+        ratingAuditMovies = joined
+        val missing = websiteResults.size - joined.size
+        searchStatus = if (missing == 0) "Daily audit match complete • ${joined.size}/${websiteResults.size} movies"
+            else "Daily audit match • ${joined.size}/${websiteResults.size} movies • $missing IDs not in this snapshot"
+    }
     LaunchedEffect(page, language) {
         if (page == "MOVIES") {
             discoveryLoading = true
@@ -1663,7 +1723,7 @@ private fun EinthusanTvApp() {
                             genre = genre, onGenre = { genre = it },
                             year = year, onYear = { year = it },
                             alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
-                            movies = searchFiltered, totalPages = remoteSearchTotalPages, totalResults = remoteSearchTotalResults, favourites = favourites,
+                            movies = searchFiltered, ratingAuditMovies = ratingAuditMovies, totalPages = remoteSearchTotalPages, totalResults = remoteSearchTotalResults, favourites = favourites,
                             onSelect = { movie, focusKey ->
                                 returnFocusKey = focusKey
                                 detailReturnScrollPosition = homeContentScrollState.value
@@ -2439,7 +2499,7 @@ private fun SearchPage(
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
-    movies: List<CatalogMovie>, totalPages: Int, totalResults: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
+    movies: List<CatalogMovie>, ratingAuditMovies: List<CatalogMovie>, totalPages: Int, totalResults: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
     gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
@@ -2539,7 +2599,7 @@ private fun SearchPage(
         }
     }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
-    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId) {
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingAuditMovies) {
         if (selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()) castDefaultMovies else when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
                 when {
@@ -2554,7 +2614,8 @@ private fun SearchPage(
             "Year" -> movies
             // Popularity order is supplied by Einthusan. Never re-sort it using local ratings.
             "Popularity" -> movies
-            "Rating" -> movies.sortedByDescending { it.rating ?: 0.0 }
+            // Keep website order; the audit join enriches each ID without changing membership.
+            "Rating" -> ratingAuditMovies
             else -> movies
         }
     }
@@ -2570,7 +2631,7 @@ private fun SearchPage(
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
     LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id, restoreFocusKey, year) {
-        if (selectedOption == "Alphabet" || selectedOption == "Year" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
+        if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Rating" || (selectedOption == "Cast" && selectedCastPersonId != null)) {
             if (selectedOption == "Year") {
                 val restoredIndex = restoreFocusKey?.takeIf { it.startsWith("search|") }
                     ?.let { key -> visibleMovies.indexOfFirst { "search|${it.id}" == key } } ?: -1
@@ -2605,8 +2666,8 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity") Modifier.fillMaxHeight() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity") 8.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.fillMaxHeight() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 8.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2950,12 +3011,12 @@ private fun SearchPage(
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
                 "Popularity" -> { }
-                "Rating" -> Text("Highest rated titles first", color = TextMuted, fontSize = 12.sp)
+                "Rating" -> Text("Website results matched to the daily audit catalogue", color = TextMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("RESULTS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
                 Spacer(Modifier.weight(1f))
-                Text(if (searchLoading) "Loading…" else "${(totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
+                Text(if (searchLoading) "Loading…" else "${if (selectedOption == "Rating") displayedMovies.size else (totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
             }
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
@@ -2991,12 +3052,12 @@ private fun SearchPage(
                             )
                         }
                     }
-                } else if (selectedOption == "Alphabet" || selectedOption == "Popularity") {
+                } else if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating") {
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth()
-                            .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
+                            .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 8.dp else 12.dp),
@@ -3070,7 +3131,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && selectedCastPersonId != null)) && alphabetPageCount > 1) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 4.dp else 8.dp),
                         horizontalArrangement = Arrangement.Center,
