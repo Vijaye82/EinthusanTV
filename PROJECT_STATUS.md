@@ -12,7 +12,7 @@ _Last documentation consolidation: 14 December 2026._
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active development branch: `feature/live-artwork-service`.
-- Latest Android app-source change: [commit `48f30e9c7e76a63bfd543ca8f47b1ac75fed4578`](https://github.com/Vijaye82/EinthusanTV/commit/48f30e9c7e76a63bfd543ca8f47b1ac75fed4578), “Improve Popularity filter contrast and poster fit”. Later commits `50da17ac` and `1e5727c2` updated project documentation only; the latest records the deferred account-migration item. The current checkpoint refresh also changes only this status document. Fetch the live branch ref before the next code change for its exact tip SHA.
+- Current feature-branch tip: `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf). Latest Android UI change: `48ee5d2d26791a84770f20d796fc27785d48a5f8`; current tip adds the audit-store forwarding method. Rating discovery is in development; latest APK run [#1226](https://github.com/Vijaye82/EinthusanTV/actions/runs/49410681154) is pending behind earlier queued builds. Do not distribute an APK for this work until a successful build of the latest branch head is verified.
 - Latest successful Android APK build: [run #1221](https://github.com/Vijaye82/EinthusanTV/actions/runs/49408982678), source commit `1e5727c21b6fb85e2807dcaaeea7c7209b961e0f`. The build job, APK artifact upload and preview release all succeeded. Workflow artifact: `EinthusanTV-universal-apk`, ID `16817032629`, SHA-256 `8fd42df6c3471a522f1f9ff40be04921900eac90278b40e2dd3a52ccc89af488`. Preview release: [preview-1221](https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-1221); APK asset SHA-256 `a79aa355ac4bb227117929b71167146c019af2373945fe0640dc0dc1f260e6fb`.
 - The formerly pending [run #1219](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402881273) and [run #1220](https://github.com/Vijaye82/EinthusanTV/actions/runs/49403080151) have both completed successfully. They are superseded by #1221; there are no pending builds among the latest checked Android APK runs.
 - CI success confirms compilation and packaging only; it does not establish physical-device, sign-in or playback validation. No physical TV verification is asserted here.
@@ -21,7 +21,7 @@ _Last documentation consolidation: 14 December 2026._
 - Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
 - Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
 - Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
-- Immediate next engineering task: awaiting the user's next explicitly prioritised app task. Account session recovery/device migration is recorded as deferred and is not authorised for implementation by that backlog note. Continue only on `feature/live-artwork-service`; do not infer a new task from historical entries.
+- Immediate next engineering task: finish and verify the website-style Rating discovery implementation described in the 14 December 2026 entry below; confirm the intended semantics of the `Atleast` threshold against the website before calling the filter fully reconciled. Then obtain user feedback from a device test. Account session recovery/device migration remains deferred.
 
 ## Branch and recovery rules — mandatory
 
@@ -37,6 +37,17 @@ _Last documentation consolidation: 14 December 2026._
 ## Development history
 
 The dated implementation notes below are retained as historical context. Their build statuses, pending states and "latest" descriptions are time-bound; always verify against the current branch and Actions before acting.
+
+## Rating discovery — 14 December 2026 (implementation and CI verification in progress)
+
+- User requested a separate Rating search experience based on the existing Alphabet grid/page layout; Alphabet itself must remain unchanged.
+- Added language-scoped audit-record access through `CatalogueDatabase` and `GitHubCatalogueStore`. Rating mode now loads records from the approved `catalogue/current/catalogue.json` snapshot via the existing verified local index rather than using website-paged results for membership.
+- Added six dropdown filters: Action, Comedy, Romance, Storyline, Performance and Atleast. The five category filters default to 4+ stars; Atleast defaults to ANY. A selection applies immediately without a Continue button. The current Atleast implementation interprets it as a threshold on the mean of available category scores; verify this interpretation against the live website before finalising.
+- Rating results use the same five-column movie grid/tile presentation as Alphabet and local 30-title pagination. Filter changes reset to the first page. Rating filter initial focus and pagination focus have been wired for TV remote use.
+- Alphabet filter and result logic were not intentionally changed; shared grid conditionals only add Rating-specific behaviour.
+- Code commits: `204a8c670a5caf8687bebe4def75efb34ce01c5f` (audit DB language query), `f1f6e7073a8f9399ef32498f47a3b8082c62cadc` (Rating filters and audit integration), `282a80354fc065e78bed7f66d7d1ac7376585a2b` (heading and URL parsing correction), `48ee5d2d26791a84770f20d796fc27785d48a5f8` (remote focus and pagination), and `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf` (store API forwarding).
+- Android Actions runs #1222–#1226 are queued/in progress; #1226 targets current branch tip `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf`. No successful build of this implementation has yet been verified.
+- No physical Fire TV / Google TV testing has been performed for this change. Keep the approved snapshot integration isolated to Rating only; other screens and catalogue flows remain unchanged.
 # Catalogue snapshot pipeline — 12 December 2026
 
 - Implemented a separate GitHub snapshot publisher: `tools/einthusan_catalogue_audit/publish_snapshot.py`.
