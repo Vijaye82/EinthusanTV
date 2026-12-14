@@ -2682,6 +2682,16 @@ private fun SearchPage(
                                 "Director" -> "DIR"
                                 else -> "MUSIC"
                             }
+                            val tileIconRes = when(option) {
+                                "Alphabet" -> R.drawable.ic_discover_alphabet
+                                "Year" -> R.drawable.ic_discover_year
+                                "Cast" -> R.drawable.ic_discover_cast
+                                "Popularity" -> R.drawable.ic_discover_popularity
+                                "Rating" -> R.drawable.ic_discover_rating
+                                "Director" -> R.drawable.ic_discover_director
+                                "Composer" -> R.drawable.ic_composer_guitar
+                                else -> null
+                            }
                             var optionFocused by remember(option) { mutableStateOf(false) }
                             Column(
                                 Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(12.dp))
@@ -2721,11 +2731,11 @@ private fun SearchPage(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                if (option == "Composer") {
+                                if (tileIconRes != null) {
                                     Image(
-                                        painter = painterResource(R.drawable.ic_composer_guitar),
-                                        contentDescription = "Composer",
-                                        modifier = Modifier.size(30.dp)
+                                        painter = painterResource(tileIconRes),
+                                        contentDescription = option,
+                                        modifier = Modifier.height(34.dp)
                                     )
                                 } else {
                                     Text(icon, color = Color(0xFFFF6972), fontSize = 22.sp, fontWeight = FontWeight.Black)
