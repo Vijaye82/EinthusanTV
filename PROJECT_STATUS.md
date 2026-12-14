@@ -12,7 +12,9 @@ _Last documentation consolidation: 14 December 2026._
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active development branch: `feature/live-artwork-service`.
-- Current branch-head SHA and latest successful build: **must be checked against GitHub before the next APK is distributed**. Historical run numbers later in this file are not a current build guarantee.
+- Current branch-head SHA (14 December 2026): `48f30e9c7e76a63bfd543ca8f47b1ac75fed4578` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/48f30e9c7e76a63bfd543ca8f47b1ac75fed4578), message: “Improve Popularity filter contrast and poster fit”.
+- Latest successful Android APK build checked: [run #1218](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402170443), source commit `4fe7994883fb8cdab29dda353600501cb349feab` (not the current branch head). Build job, APK artifact upload and preview release all succeeded. Artifact: `EinthusanTV-universal-apk`, ID `16813294352`, SHA-256 `e191a4757546f9ee76057df7fca9adabfd92433ea7ea3c1c6ed705a46eeaaa29`.
+- Newer builds are not successful checkpoints: [run #1219](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402881273) is `in_progress` for commit `6de653d1888950911fa793fd74284a093d2101fd`; [run #1220](https://github.com/Vijaye82/EinthusanTV/actions/runs/49403080151) is `pending` for current HEAD `48f30e9c7e76a63bfd543ca8f47b1ac75fed4578`. Do not describe either as built or distribute an APK as coming from HEAD until its run succeeds and its artifact is checked.
 - App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
 - Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
 - Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
