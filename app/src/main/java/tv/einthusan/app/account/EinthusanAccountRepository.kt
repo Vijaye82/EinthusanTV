@@ -483,6 +483,50 @@ class EinthusanAccountRepository(
         }
     }
 
+    /**
+     * Extract only the visible account profile and Payment History fields.
+     * IP addresses and account secrets are deliberately excluded from the profile model.
+     */
+    private fun extractAccountProfile(html: String): AccountProfile = runCatching {
+        val document = Jsoup.parse(
+            html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+        )
+        fun clean(element: Element?): String? = element?.text()
+            ?.replace(Regex("\\s+"), " ")?.trim()
+            ?.takeIf { it.isNotBlank() }?.take(180)
+        val profile = document.selectFirst(".profile") ?: document
+        fun detail(label: String): String? {
+            val labelNode = profile.select(".details label").firstOrNull {
+                it.text().trim().equals(label, ignoreCase = true)
+            } ?: return null
+            val container = labelNode.parent() ?: return null
+            return clean(container.selectFirst("p, time"))
+                ?: clean(labelNode.nextElementSibling())
+        }
+        val email = clean(profile.selectFirst(".quickinfo .e-addr"))
+            ?: clean(profile.selectFirst(".e-addr"))
+        val payments = profile.selectFirst(".payments ul.table")?.children()
+            ?.drop(1)?.mapNotNull { row ->
+                val cells = row.children().filter { it.tagName() == "p" }.mapNotNull(::clean)
+                if (cells.isEmpty()) null else AccountPayment(
+                    status = cells.getOrNull(0).orEmpty(),
+                    date = cells.getOrNull(1).orEmpty(),
+                    amount = cells.getOrNull(2).orEmpty(),
+                    purchaserId = cells.getOrNull(3).orEmpty(),
+                    subscription = cells.getOrNull(4).orEmpty(),
+                    expiry = cells.getOrNull(5).orEmpty()
+                )
+            }.orEmpty()
+        AccountProfile(
+            email = email,
+            active = detail("Active"),
+            location = detail("Location"),
+            registration = detail("Registration"),
+            payments = payments
+        )
+    }.getOrDefault(AccountProfile())
+
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
         // The encrypted cookie store is authoritative. The in-memory flag can
         // be reset when Android recreates the app process during an APK update.
@@ -532,7 +576,8 @@ class EinthusanAccountRepository(
                     membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
                     membershipSubscriptionLabel = subscriptionLabel,
                     membershipExpiryLabel = expiryLabel,
-                    registrationLabel = registrationLabel
+                    registrationLabel = registrationLabel,
+                    profile = extractAccountProfile(accountPage)
                 )
             }
         }.getOrElse {
@@ -592,7 +637,8 @@ class EinthusanAccountRepository(
                 membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
                 membershipSubscriptionLabel = extractMembershipSubscriptionLabel(accountPage),
                 membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
-                registrationLabel = extractRegistrationLabel(accountPage)
+                registrationLabel = extractRegistrationLabel(accountPage),
+                profile = extractAccountProfile(accountPage)
             )
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
