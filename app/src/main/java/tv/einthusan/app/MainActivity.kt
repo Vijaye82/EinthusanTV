@@ -4926,9 +4926,64 @@ private fun SettingsPage(
 
 @Composable
 private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
+    var showSubmitConfirmation by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var submissionMessage by remember { mutableStateOf<String?>(null) }
+
+    if (showSubmitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!submitting) showSubmitConfirmation = false },
+            title = { Text("Submit diagnostics?") },
+            text = {
+                Text(
+                    "Please review the diagnostic report on this screen. If you confirm, " +
+                        "the app version, device model, Android version and diagnostic event text " +
+                        "will be sent securely to EinthusanTV support and added to a GitHub issue. " +
+                        "This report may describe app activity and device events. Only continue if you are happy to share it."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !submitting,
+                    onClick = {
+                        showSubmitConfirmation = false
+                        submitting = true
+                        submissionMessage = "Submitting diagnostics…"
+                        scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    CrashReportClient.submit(
+                                        endpoint = BuildConfig.CRASH_REPORT_URL,
+                                        version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                        deviceModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                                        androidVersion = "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})",
+                                        diagnostic = report
+                                    )
+                                }
+                                submissionMessage = if (result.issueUrl.startsWith("https://github.com/")) {
+                                    "Diagnostics submitted successfully as GitHub issue #${result.issueNumber}."
+                                } else {
+                                    "Diagnostics submitted successfully (issue #${result.issueNumber})."
+                                }
+                            } catch (error: Exception) {
+                                submissionMessage = "Could not submit diagnostics: ${error.message ?: "Please try again later."} The report remains on this TV."
+                            } finally {
+                                submitting = false
+                            }
+                        }
+                    }
+                ) { Text("Confirm and submit") }
+            },
+            dismissButton = {
+                TextButton(enabled = !submitting, onClick = { showSubmitConfirmation = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Column(
         Modifier.fillMaxWidth().padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -4976,6 +5031,15 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
             "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
             color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
         )
+        if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
+            SecondaryButton(
+                if (submitting) "Submitting diagnostics…" else "Submit diagnostics online",
+                onClick = { if (!submitting) showSubmitConfirmation = true }
+            )
+        }
+        submissionMessage?.let {
+            Text(it, color = if (it.startsWith("Could not")) Color(0xFFFFA0A0) else Color(0xFFB8E6C1), fontSize = 12.sp, lineHeight = 17.sp)
+        }
     }
 }
 
