@@ -1,3 +1,39 @@
+# EinthusanTV — Current Project Status
+
+_Last documentation consolidation: 14 December 2026._
+
+## Start here
+- **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
+- **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
+- **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
+- **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
+
+## Current working checkpoint
+
+- Repository: https://github.com/Vijaye82/EinthusanTV
+- Active development branch: `feature/live-artwork-service`.
+- Current branch-head SHA and latest successful build: **must be checked against GitHub before the next APK is distributed**. Historical run numbers later in this file are not a current build guarantee.
+- App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
+- Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
+- Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
+- Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
+- Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
+- Immediate next engineering task: inspect current feature-branch head and latest Actions result, reconcile stale pending build notes, then proceed with the next user-approved app task.
+
+## Branch and recovery rules — mandatory
+
+- Develop only on `feature/live-artwork-service` unless the user explicitly directs otherwise.
+- Never switch to, modify or merge into `main` without explicit user permission.
+- Keep `backup/nearly-working-app-2026-12-12` read-only; never delete, rewrite, force-push or develop on it.
+- Recovery snapshot commit: `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+- Recovery branch URL: https://github.com/Vijaye82/EinthusanTV/tree/backup/nearly-working-app-2026-12-12
+- If rollback is needed, inspect the backup and create a fresh working branch from it. Do not overwrite the active branch unless the user explicitly chooses rollback.
+- Keep the independent catalogue audit/benchmark separate from production app behaviour unless explicitly approved.
+- Never claim device testing based solely on CI success.
+
+## Development history
+
+The dated implementation notes below are retained as historical context. Their build statuses, pending states and "latest" descriptions are time-bound; always verify against the current branch and Actions before acting.
 # Catalogue snapshot pipeline — 12 December 2026
 
 - Implemented a separate GitHub snapshot publisher: `tools/einthusan_catalogue_audit/publish_snapshot.py`.
