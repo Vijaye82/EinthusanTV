@@ -4682,38 +4682,42 @@ private fun AccountProfilePanel(
     val initials = displayName.orEmpty().trim().split(Regex("\\s+"))
         .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }
         .joinToString("").ifBlank { "?" }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(14.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(14.dp),
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(66.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
-                Text(initials, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(58.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
+                Text(initials, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 12.sp)
-                Text("SIGNED IN", color = Color(0xFF63D69A), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (profile.isPremiumMember) {
+                        Text("PREMIUM MEMBER", color = Color(0xFFFFD36A), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    }
+                }
+                Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                Text("SIGNED IN", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+            }
+            Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
+            }
+            Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AccountInlineDetail("REGISTRATION", profile.registration ?: "Not available")
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccountDetailCard("ACTIVE", profile.active ?: "Not available", Modifier.weight(1f))
-            AccountDetailCard("LOCATION", profile.location ?: "Not available", Modifier.weight(1f))
-            AccountDetailCard("REGISTRATION", profile.registration ?: "Not available", Modifier.weight(1f))
+            AccountDetailCard("LOCATION", profile.location ?: "Not available", Modifier.weight(1.35f))
+            AccountDetailCard("IP ADDRESS", profile.ipAddress ?: "Not available", Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccountDetailCard("CURRENT SUBSCRIPTION", subscription ?: "Not shown by Einthusan", Modifier.weight(1f))
-            AccountDetailCard("EXPIRY", expiry ?: "Not shown by Einthusan", Modifier.weight(1f))
-        }
-        Text("Payment History", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Payment History", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (profile.payments.isEmpty()) {
             Text("Einthusan did not return any payment-history entries.", color = TextMuted, fontSize = 12.sp)
         } else {
-            profile.payments.forEachIndexed { index, payment ->
-                AccountPaymentCard(index + 1, payment)
-            }
+            AccountPaymentTable(profile.payments.takeLast(3))
         }
     }
 }
@@ -4731,36 +4735,53 @@ private fun AccountDetailCard(label: String, value: String, modifier: Modifier =
 }
 
 @Composable
-private fun AccountPaymentCard(index: Int, payment: AccountPayment) {
-    Column(
-        Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("PAYMENT $index", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-            Spacer(Modifier.weight(1f))
-            Text(payment.status.ifBlank { "Status unavailable" }, color = if (payment.status.equals("Completed", true)) Color(0xFF63D69A) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccountPaymentValue("DATE", payment.date, Modifier.weight(1f))
-            AccountPaymentValue("AMOUNT", payment.amount, Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccountPaymentValue("SUBSCRIPTION", payment.subscription, Modifier.weight(1f))
-            AccountPaymentValue("EXPIRY", payment.expiry, Modifier.weight(1f))
-        }
-        if (payment.purchaserId.isNotBlank()) {
-            AccountPaymentValue("PURCHASER", payment.purchaserId, Modifier.fillMaxWidth())
-        }
+private fun AccountInlineDetail(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, maxLines = 2)
     }
 }
 
 @Composable
-private fun AccountPaymentValue(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-        Text(value.ifBlank { "—" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+private fun AccountPaymentTable(payments: List<AccountPayment>) {
+    val columns = listOf(
+        "STATUS" to 0.78f,
+        "START DATE" to 1.0f,
+        "AMOUNT" to 0.72f,
+        "PURCHASER ID" to 1.12f,
+        "SUBSCRIPTION" to 1.18f,
+        "EXPIRY" to 0.95f
+    )
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            columns.forEach { (label, weight) ->
+                Text(label, Modifier.weight(weight), color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 9.sp)
+            }
+        }
+        payments.forEach { payment ->
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF292E38), RoundedCornerShape(6.dp)).padding(vertical = 7.dp, horizontal = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val values = listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
+                values.forEachIndexed { index, value ->
+                    Text(
+                        value.ifBlank { "—" },
+                        Modifier.weight(columns[index].second),
+                        color = if (index == 0 && payment.status.equals("Completed", true)) Color(0xFF63D69A) else Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 11.sp,
+                        maxLines = 3
+                    )
+                }
+            }
+        }
     }
 }
 
