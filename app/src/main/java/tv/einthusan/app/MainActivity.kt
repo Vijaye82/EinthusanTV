@@ -2681,6 +2681,7 @@ private fun SearchPage(
     var popularityPeriod by remember { mutableStateOf("alltime") }
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
+    val directorPaginationFocusRequester = remember { FocusRequester() }
     val yearPaginationFocusRequester = remember { FocusRequester() }
     val popularityPaginationFocusRequester = remember { FocusRequester() }
     val yearListStateKey = "year-search|$selectedLanguage|$year|$alphabetPage"
@@ -2740,6 +2741,9 @@ private fun SearchPage(
         } else if (selectedOption == "Cast") {
             delay(100)
             runCatching { castActorsFocusRequester.requestFocus() }
+        } else if (selectedOption == "Director") {
+            delay(100)
+            runCatching { directorPersonFocusRequesters.values.firstOrNull()?.requestFocus() }
         } else if (selectedOption == "Rating") {
             delay(120)
             runCatching { ratingActionFocusRequester.requestFocus() }
@@ -2767,6 +2771,7 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
+    LaunchedEffect(director) { directorPage = 0 }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
     var ratingFilters by remember(selectedOption) {
@@ -3225,16 +3230,14 @@ private fun SearchPage(
                             Text("Director", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             Text("Explore filmographies", color = TextMuted, fontSize = 9.sp, maxLines = 2)
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SearchField("Find a director", director, { onDirector(it); directorPage = 0 }, Modifier.fillMaxWidth(), directorFocus)
-                            DirectorDiscoveryShelf(
-                                people = directors,
-                                loading = discoveryLoading,
-                                selectedName = director,
-                                focusRequesters = directorPersonFocusRequesters,
-                                onSelect = { name -> directorPage = 0; onDirectorSelected(name) }
-                            )
-                        }
+                        DirectorDiscoveryShelf(
+                            modifier = Modifier.weight(1f),
+                            people = directors,
+                            loading = discoveryLoading,
+                            selectedName = director,
+                            focusRequesters = directorPersonFocusRequesters,
+                            onSelect = { name -> directorPage = 0; onDirectorSelected(name) }
+                        )
                     }
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
@@ -3348,8 +3351,16 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (selectedOption == "Cast" && index < 5) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
-                                downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null,
+                                upFocusRequester = when {
+                                    selectedOption == "Cast" && index < 5 -> focusedCastPersonId?.let { castPersonFocusRequesters[it] }
+                                    selectedOption == "Director" && index < 5 -> directors.firstOrNull { it.name.equals(director, true) }?.let { directorPersonFocusRequesters[it.id] }
+                                    else -> null
+                                },
+                                downFocusRequester = when {
+                                    isLastCastRow -> castPaginationFocusRequester
+                                    selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
+                                    else -> null
+                                },
                                 compactCastPoster = selectedOption == "Cast"
                             )
                         }
@@ -3367,6 +3378,7 @@ private fun SearchPage(
                             focusRequester = when {
                                 selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
+                                selectedOption == "Director" -> directorPaginationFocusRequester
                                 selectedOption == "Alphabet" || selectedOption == "Rating" -> alphabetPaginationFocusRequester
                                 selectedOption == "Popularity" -> popularityPaginationFocusRequester
                                 else -> null
@@ -3604,6 +3616,7 @@ private fun EinthusanCastShelf(
 
 @Composable
 private fun DirectorDiscoveryShelf(
+    modifier: Modifier = Modifier,
     people: List<DiscoveryPerson>,
     loading: Boolean,
     selectedName: String,
@@ -3611,7 +3624,7 @@ private fun DirectorDiscoveryShelf(
     onSelect: (String) -> Unit
 ) {
     Box(
-        Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(9.dp))
+        modifier.height(72.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
