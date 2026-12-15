@@ -2728,7 +2728,7 @@ private fun SearchPage(
     }
     // Declared before the selection effect so Rating's initial focus target is in scope.
     val ratingActionFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(selectedOption) {
+    LaunchedEffect(selectedOption, directors.size) {
         if (selectedOption == null) {
             delay(150)
             runCatching { alphabetOptionFocusRequester.requestFocus() }
