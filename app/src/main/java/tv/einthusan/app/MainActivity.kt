@@ -3120,43 +3120,45 @@ private fun SearchPage(
                     val rowSize = (livePeriods.size + 2) / 3
                     (0 until 3).map { row -> livePeriods.drop(row * rowSize).take(rowSize) }
                 }
-                val periodRowScrollStates = List(3) { rememberScrollState() }
+                // One horizontal scroll state moves all three period rows as a single block.
+                // This keeps the same period column aligned while browsing long date ranges.
+                val periodRowsScrollState = rememberScrollState()
                 LaunchedEffect(popularityType) {
-                    periodRowScrollStates.forEach { it.scrollTo(0) }
+                    periodRowsScrollState.scrollTo(0)
                 }
                 Row(
-                    Modifier.fillMaxWidth().height(74.dp),
+                    Modifier.fillMaxWidth().height(60.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Column(Modifier.width(108.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            "Popularity", color = Color.White, fontSize = 18.sp,
+                            "Popularity", color = Color.White, fontSize = 16.sp,
                             fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false
                         )
                         Text("Browse $selectedLanguage top movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
-                    Column(Modifier.width(76.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.width(68.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         listOf("Views" to "view", "Comments" to "comment", "Rates" to "rating").forEach { (label, value) ->
                             var focused by remember(value) { mutableStateOf(false) }
                             Box(
-                                Modifier.fillMaxWidth().height(19.dp).clip(RoundedCornerShape(5.dp))
+                                Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(5.dp))
                                     .background(if (popularityType == value) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (popularityType == value) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
                                     .onFocusChanged { focused = it.isFocused }
                                     .clickable { popularityType = value; onAlphabetPage(0) }
                                     .focusable(),
                                 contentAlignment = Alignment.Center
-                            ) { Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
+                            ) { Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold) }
                         }
                     }
                     Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Modifier.weight(1f).horizontalScroll(periodRowsScrollState),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        periodRows.forEachIndexed { rowIndex, rowPeriods ->
+                        periodRows.forEach { rowPeriods ->
                             Row(
-                                Modifier.fillMaxWidth().horizontalScroll(periodRowScrollStates[rowIndex]),
+                                Modifier.wrapContentWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -5953,7 +5955,7 @@ private fun PopularityPeriodChip(
     // minimum interactive height, which makes the focus border look detached.
     Box(
         modifier = Modifier
-            .height(22.dp)
+            .height(18.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(shape)
             .background(background, shape)
@@ -5973,9 +5975,9 @@ private fun PopularityPeriodChip(
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 7.dp),
+            modifier = Modifier.padding(horizontal = 5.dp),
             color = Color.White,
-            fontSize = 8.sp,
+            fontSize = 7.sp,
             fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold,
             maxLines = 1
         )
