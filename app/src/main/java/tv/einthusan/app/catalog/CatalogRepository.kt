@@ -640,12 +640,16 @@ class EinthusanCatalogRepository(
         )
 
         val preparedPageNumbers = mutableSetOf<Int>()
-        suspend fun publish(batchPageNumbers: List<Int>) {
-            val pagesToPrepare = batchPageNumbers.filter { it in pages && it !in preparedPageNumbers }
+        suspend fun publish(batchPageNumbers: List<Int>, enrich: Boolean = true) {
+            val pagesToPrepare = if (enrich) {
+                batchPageNumbers.filter { it in pages && it !in preparedPageNumbers }
+            } else {
+                batchPageNumbers.filter { it in pages }
+            }
             val batchMovies = pagesToPrepare.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
-            // Enrich each website page once. Year browse can publish successful pages
-            // independently, so previously prepared pages must not repeat watch-page work.
-            if (batchMovies.isNotEmpty()) {
+            // Year browse first publishes the parsed result cards without waiting for
+            // per-title watch-page or artwork lookups. Enrichment is a later pass.
+            if (enrich && batchMovies.isNotEmpty()) {
                 val preparedBatch = enrichWebsiteBatch(batchMovies)
                 val preparedById = preparedBatch.associateBy { it.id }
                 pagesToPrepare.forEach { pageNumber ->
@@ -680,7 +684,7 @@ class EinthusanCatalogRepository(
                 // Year results should not wait for every page in the 30-title window.
                 // Publish page one immediately, then each successful page as it arrives.
                 val successfulPages = mutableSetOf<Int>()
-                publish(listOf(1))
+                publish(listOf(1), enrich = false)
                 val semaphore = kotlinx.coroutines.sync.Semaphore(5)
                 val outcomes = kotlinx.coroutines.channels.Channel<Pair<Int, Result<WebsitePage>>>(
                     kotlinx.coroutines.channels.Channel.UNLIMITED
@@ -736,7 +740,7 @@ class EinthusanCatalogRepository(
                         successfulPages += number
                         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
                         Log.i("EinthusanCatalog", "YEAR_SEARCH page=$number loaded movies=${result.movies.size}; publishing partial")
-                        publish((listOf(1) + successfulPages).sorted())
+                        publish((listOf(1) + successfulPages).sorted(), enrich = false)
                     }.onFailure { error ->
                         Log.w("EinthusanCatalog", "YEAR_SEARCH page=$number exhausted retries; continuing with other pages: ${error.message}")
                     }
@@ -801,9 +805,13 @@ class EinthusanCatalogRepository(
         fetchBatch(firstBatchPages.filter { it != 1 })
         if (!allowPartialPageFailures) publish(firstBatchPages)
 
-        // Preload one page ahead, but do not continue crawling the full alphabet.
+        // Preload the next 30 titles after the first 30 have already been published.
+        // For Year/Decade, keep this fetch independent of expensive artwork recovery:
+        // result-card posters are visible immediately, then the first visible batch is
+        // enriched after the next batch has been fetched.
         fetchBatch(secondBatchPages)
         if (!allowPartialPageFailures && secondBatchPages.isNotEmpty()) publish(secondBatchPages)
+        if (allowPartialPageFailures && firstBatchPages.isNotEmpty()) publish(firstBatchPages)
 
         val completeCachedPrefix = (1..pageCount).all { pages.containsKey(it) }
         val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
