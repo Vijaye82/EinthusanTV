@@ -2,6 +2,15 @@
 
 _Last documentation consolidation: 15 December 2026._
 
+## Year page first-card publication correction — 15 December 2026
+
+- User supplied a TV video showing Year page pagination (1/9) and a persistent Loading indicator, but no movie cards.
+- Re-inspected the live branch code. The parsed first page was only published from inside `fetchBatch`; that batch can be empty for a one-website-page first window (notably when multiple languages are selected), so the UI could retain page-count metadata while waiting on later requests.
+- Moved the Year/Decade raw page-one publication outside `fetchBatch`, immediately after page-one parsing/cache persistence and before any additional website-page fetches. Later successful pages continue to publish progressively; the existing 30-title window, ordering and enrichment flow are retained.
+- Updated the Cast safeguard to explicitly protect the shared compact poster ratio for both Cast and Popularity. Run #1288 had failed this guard because the Popularity compact ratio extended the original invariant; the safeguard now reflects the intentional shared behaviour.
+- New source changes are on `feature/live-artwork-service`; build and device verification are pending. This is a targeted correction based on the code path, not yet a confirmed fix on TV.
+- `main` and the protected recovery branch remain untouched.
+
 ## Cast search regression protection — 15 December 2026
 
 - User confirmed the Cast discovery/search page is now fixed and requested the same ongoing protection as Alphabet.

@@ -702,9 +702,9 @@ class EinthusanCatalogRepository(
             if (pageNumbers.isEmpty()) return
             if (allowPartialPageFailures) {
                 // Year results should not wait for every page in the 30-title window.
-                // Publish page one immediately, then each successful page as it arrives.
+                // Page one is published before this batch starts; publish each later
+                // successful page as it arrives.
                 val successfulPages = mutableSetOf<Int>()
-                publish(listOf(1), enrich = false)
                 val semaphore = kotlinx.coroutines.sync.Semaphore(5)
                 val outcomes = kotlinx.coroutines.channels.Channel<Pair<Int, Result<WebsitePage>>>(
                     kotlinx.coroutines.channels.Channel.UNLIMITED
@@ -820,8 +820,16 @@ class EinthusanCatalogRepository(
             searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         }
 
-        // Persist the refreshed first page even if the remaining pages fail.
+        // Persist and publish the already-parsed first page before waiting on any
+        // additional website requests. This is deliberately outside fetchBatch:
+        // when the first window contains only page one (for example All languages),
+        // fetchBatch would otherwise return early and leave the UI showing only a
+        // result count/pagination while the preload request is still running.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
+        if (allowPartialPageFailures && pages[1].orEmpty().isNotEmpty()) {
+            Log.i("EinthusanCatalog", "YEAR_SEARCH page=1 initial publish movies=${pages[1].orEmpty().size}")
+            publish(listOf(1), enrich = false)
+        }
         fetchBatch(firstBatchPages.filter { it != 1 })
         if (!allowPartialPageFailures) publish(firstBatchPages)
 
