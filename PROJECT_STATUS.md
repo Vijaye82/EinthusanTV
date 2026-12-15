@@ -29,6 +29,14 @@ _Last documentation consolidation: 15 December 2026._
 - Source commit: `e93f8a63563efa5bf67c708237a60ac1c2b79d25`.
 - Awaiting CI build and safeguard verification; no APK/device verification yet.
 
+## Popularity results viewport and filter text alignment — 15 December 2026
+
+- User's TV photo showed Popularity result cards retaining a previous vertical scroll offset: the first row was partially scrolled above the viewport, leaving card metadata visible above the next row's posters. The root cause was the shared Popularity grid-state key not including the selected Popularity type/date period, so changing those filters reused the previous scroll position.
+- Updated the grid-state key to include `popularityType` and `popularityPeriod` when Popularity is selected. A filter change now gets a fresh results grid at item zero; the poster frame remains the standard full 2:3 portrait frame with fit artwork (no poster shrinking/cropping).
+- Updated the Views/Comments/Rates button labels and date-period chip labels to fill the button width and use centered text alignment; parent controls already vertically center their content.
+- Change is isolated to Popularity result scroll state and Popularity filter label alignment. No changes to filter ordering/data, pagination, poster aspect ratio, or Alphabet/Cast behaviour.
+- Source commit: `4cf96fdfdeac3c201f9bf229ce7a2895005b8917`. CI build and TV verification pending.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
