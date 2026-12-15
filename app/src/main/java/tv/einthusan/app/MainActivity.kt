@@ -5296,7 +5296,6 @@ private fun SettingsPage(
 
 @Composable
 private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
-    val pageScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
     var showSubmitConfirmation by remember { mutableStateOf(false) }
@@ -5353,8 +5352,11 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
         )
     }
 
+    // This page is hosted inside SettingsPage's vertically scrolling detail
+    // pane. Do not add a second verticalScroll container: nested unbounded
+    // scrolling crashes on some Android TV / Fire TV Compose versions.
     Column(
-        Modifier.fillMaxWidth().verticalScroll(pageScrollState).padding(bottom = 18.dp),
+        Modifier.fillMaxWidth().padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PageHeading("Startup and memory diagnostics", "Full app startup, lifecycle and memory event report")
