@@ -3050,7 +3050,7 @@ private fun SearchPage(
                 }
             } else if (selectedOption == "Cast") {
                 Row(
-                    Modifier.fillMaxWidth().height(78.dp),
+                    Modifier.fillMaxWidth().height(60.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -3059,14 +3059,14 @@ private fun SearchPage(
                         Text("Browse $selectedLanguage movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                     Column(
-                        Modifier.width(82.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Modifier.width(76.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         listOf("Actors", "Actresses").forEach { role ->
                             val selected = castRole == role
                             var focused by remember(role) { mutableStateOf(false) }
                             Box(
-                                Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
+                                Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(5.dp))
                                     .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
                                     .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
                                     .then(if (role == "Actors") Modifier.focusRequester(castActorsFocusRequester) else Modifier.focusRequester(castActressesFocusRequester))
@@ -3083,7 +3083,7 @@ private fun SearchPage(
                                         onCastRole(role)
                                     }.focusable(),
                                 contentAlignment = Alignment.Center
-                            ) { Text("Top $role", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                            ) { Text("Top $role", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
                         }
                     }
                     EinthusanCastShelf(
@@ -3473,7 +3473,7 @@ private fun EinthusanCastShelf(
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
-        modifier = modifier.height(82.dp).clip(RoundedCornerShape(9.dp))
+        modifier = modifier.height(62.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)
@@ -3487,15 +3487,15 @@ private fun EinthusanCastShelf(
             )
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(82.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)
+                modifier = Modifier.fillMaxWidth().height(62.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     val selected = selectedPersonId == person.id
                     Column(
-                        Modifier.width(56.dp).fillMaxHeight()
+                        Modifier.width(48.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
                             .border(
@@ -3516,7 +3516,7 @@ private fun EinthusanCastShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 44.dp, height = 56.dp)
+                            modifier = Modifier.size(width = 36.dp, height = 42.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(
