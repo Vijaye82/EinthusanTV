@@ -11,6 +11,16 @@ _Last documentation consolidation: 15 December 2026._
 - Build #1277 succeeded after the missing Android `Log` import was added. The Cast guard was added after #1277, so it still needs its own workflow run to prove the new check passes.
 - Changes are confined to `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
 
+## Rating metadata layout build failure — 15 December 2026
+
+- User reported runs #1279 and #1281 failed. Inspected Actions records and #1281 build log.
+- #1279 has no jobs attached to the run record; it was triggered by the first Cast-guard workflow edit, which contained literal escaped newline sequences. The workflow formatting was corrected in the subsequent commit.
+- #1281 reached Kotlin compilation but failed in `MainActivity.kt:3301`: the new `ratingBesideLanguage` argument was missing a comma after the preceding `downFocusRequester` argument. The compiler consequently reported unresolved reference/syntax errors.
+- Fixed the comma in commit `c26cae1e35563af4b781eb17782ef6dd0949f87d`. The current branch head is this corrected source commit. Run #1281 used the preceding commit `9b6af7d`, so it does not test the correction.
+- The Rating-only UI change remains scoped to the Rating search tile: language display capitalization and star rating beside year/language. Alphabet and Cast guards passed in #1281 before Kotlin compilation.
+- A fresh build against `c26cae1` is required before distributing an APK. Do not use artifacts from #1279 or #1281.
+- Keep `main` and the protected recovery branch untouched.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
