@@ -2704,6 +2704,9 @@ private fun SearchPage(
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
     var yearBrowseMode by remember { mutableStateOf("Years") }
+    // Director discovery keeps its own selection, page, and focus targets separate from Cast.
+    var directorPage by remember(selectedLanguage) { mutableIntStateOf(0) }
+    val directorPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
     val latestAvailableDecade = yearDecades.maxByOrNull { it.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }.orEmpty()
     val yearDecade = when {
@@ -2811,12 +2814,15 @@ private fun SearchPage(
     }
     // The repository requests server-side pages for website searches. Rating and
     // Cast landing results are paged locally from the approved audit index.
+    val directorPageSize = 30
+    val directorPageCount = ((displayedMovies.size + directorPageSize - 1) / directorPageSize).coerceAtLeast(1)
     val visibleMovies = when {
         castLandingMovies -> displayedMovies.drop(alphabetPage * castLandingPageSize).take(castLandingPageSize)
         selectedOption == "Rating" -> displayedMovies.drop(alphabetPage * ratingPageSize).take(ratingPageSize)
+        selectedOption == "Director" -> displayedMovies.drop(directorPage * directorPageSize).take(directorPageSize)
         else -> displayedMovies
     }
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|${if (selectedOption == "Popularity") "$popularityType|$popularityPeriod" else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|${if (selectedOption == "Director") director else ""}|${if (selectedOption == "Popularity") "$popularityType|$popularityPeriod" else ""}|${if (selectedOption == "Director") directorPage else alphabetPage}"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -3210,8 +3216,26 @@ private fun SearchPage(
                     }
                 }
                 "Director" -> {
-                    SearchField("Find a director", director, onDirector, Modifier.fillMaxWidth(), directorFocus)
-                    DiscoveryPeopleShelf("Choose a director", directors, discoveryLoading, onDirectorSelected)
+                    Row(
+                        Modifier.fillMaxWidth().height(74.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Director", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Explore filmographies", color = TextMuted, fontSize = 9.sp, maxLines = 2)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SearchField("Find a director", director, { onDirector(it); directorPage = 0 }, Modifier.fillMaxWidth(), directorFocus)
+                            DirectorDiscoveryShelf(
+                                people = directors,
+                                loading = discoveryLoading,
+                                selectedName = director,
+                                focusRequesters = directorPersonFocusRequesters,
+                                onSelect = { name -> directorPage = 0; onDirectorSelected(name) }
+                            )
+                        }
+                    }
                 }
                 "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
                 "Popularity" -> { }
@@ -3331,7 +3355,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && (alphabetPageCount > 1 || selectedOption == "Rating")) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Director" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && (if (selectedOption == "Director") directorPageCount > 1 else alphabetPageCount > 1 || selectedOption == "Rating")) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 2.dp else 3.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -3339,7 +3363,7 @@ private fun SearchPage(
                     ) {
                         SecondaryButton(
                             "‹ Previous",
-                            onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
+                            onClick = { if (selectedOption == "Director") directorPage = (directorPage - 1).coerceAtLeast(0) else onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
                             focusRequester = when {
                                 selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
@@ -3351,11 +3375,11 @@ private fun SearchPage(
                             modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text("${alphabetPage + 1} / $alphabetPageCount", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("${if (selectedOption == "Director") directorPage + 1 else alphabetPage + 1} / ${if (selectedOption == "Director") directorPageCount else alphabetPageCount}", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(10.dp))
                         PrimaryButton(
                             "Next ›",
-                            onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
+                            onClick = { if (selectedOption == "Director") directorPage = (directorPage + 1).coerceAtMost(directorPageCount - 1) else onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
                             modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
@@ -3569,6 +3593,70 @@ private fun EinthusanCastShelf(
                         Text(
                             person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White, fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             modifier = Modifier.fillMaxWidth(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectorDiscoveryShelf(
+    people: List<DiscoveryPerson>,
+    loading: Boolean,
+    selectedName: String,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    onSelect: (String) -> Unit
+) {
+    Box(
+        Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(9.dp))
+            .background(Color(0xFF202326), RoundedCornerShape(9.dp))
+            .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (people.isEmpty()) {
+            Text(if (loading) "Loading directors…" else "Director list is temporarily unavailable.", color = TextMuted, fontSize = 11.sp)
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+            ) {
+                items(people, key = { it.id }) { person ->
+                    var focused by remember(person.id) { mutableStateOf(false) }
+                    val selected = selectedName.equals(person.name, ignoreCase = true)
+                    Column(
+                        Modifier.width(66.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
+                            .border(
+                                width = if (focused || selected) 2.dp else 1.dp,
+                                color = when { focused -> Color.White; selected -> Color(0xFFE50914); else -> Color.Transparent },
+                                shape = RoundedCornerShape(7.dp)
+                            )
+                            .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { onSelect(person.name) }.focusable(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        AsyncImage(
+                            model = person.profileUrl,
+                            contentDescription = person.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
+                                .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(if (focused || selected) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
+                        )
+                        Text(
+                            person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White,
+                            fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth(), maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
                         )
                     }
