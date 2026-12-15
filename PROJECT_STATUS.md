@@ -4,7 +4,7 @@ _Last documentation consolidation: 15 December 2026._
 
 ## Live checkpoint — 15 December 2026, 23:20 UTC
 
-- Active branch head: `feature/live-artwork-service` at `c4b8e94e8297ea0631f6b23affb757c507129fd6` (`Safeguard verified Popularity search layout and navigation`).
+- Verified Android source commit: `c4b8e94e8297ea0631f6b23affb757c507129fd6` (`Safeguard verified Popularity search layout and navigation`). The subsequent checkpoint reconciliation is documentation-only.
 - Latest Android TV APK workflow: [run #1291](https://github.com/Vijaye82/EinthusanTV/actions/runs/49672675585), completed successfully against that exact head commit.
 - All four regression safeguards passed in #1291: Alphabet, Cast, Rating and Popularity. The universal APK build, artifact upload and preview-release steps also succeeded.
 - APK artifact: `EinthusanTV-universal-apk`, artifact ID `16941109669`, SHA-256 `a08b969bdc3c53feafeaa2135f6ae292c1772aaf21b20cfa5c7dd06f8fcdd2e2`; expires 14 January 2027. This is a verified CI artifact, not a device-tested release.
