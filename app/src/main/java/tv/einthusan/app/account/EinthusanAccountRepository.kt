@@ -495,34 +495,44 @@ class EinthusanAccountRepository(
         fun clean(element: Element?): String? = element?.text()
             ?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
+        fun actualDate(element: Element?): String? {
+            val time = element?.let { if (it.tagName() == "time") it else it.selectFirst("time[datetime]") }
+            val raw = time?.attr("datetime")?.takeIf { it.isNotBlank() } ?: return clean(element)
+            val parsed = runCatching {
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssX", Locale.US).apply { isLenient = false }.parse(raw)
+            }.getOrNull() ?: return clean(time)
+            return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(parsed)
+        }
         val profile = document.selectFirst(".profile") ?: document
-        fun detail(label: String): String? {
+        fun detailElement(label: String): Element? {
             val labelNode = profile.select(".details label").firstOrNull {
                 it.text().trim().equals(label, ignoreCase = true)
             } ?: return null
-            val container = labelNode.parent() ?: return null
-            return clean(container.selectFirst("p, time"))
-                ?: clean(labelNode.nextElementSibling())
+            val container = labelNode.parent() ?: return labelNode.nextElementSibling()
+            return container.selectFirst("p, time") ?: labelNode.nextElementSibling()
         }
+        fun detail(label: String): String? = clean(detailElement(label))
         val email = clean(profile.selectFirst(".quickinfo .e-addr"))
             ?: clean(profile.selectFirst(".e-addr"))
         val payments = profile.selectFirst(".payments ul.table")?.children()
             ?.drop(1)?.mapNotNull { row ->
-                val cells = row.children().filter { it.tagName() == "p" }.mapNotNull(::clean)
+                val cells = row.children().filter { it.tagName() == "p" }
                 if (cells.isEmpty()) null else AccountPayment(
-                    status = cells.getOrNull(0).orEmpty(),
-                    date = cells.getOrNull(1).orEmpty(),
-                    amount = cells.getOrNull(2).orEmpty(),
-                    purchaserId = cells.getOrNull(3).orEmpty(),
-                    subscription = cells.getOrNull(4).orEmpty(),
-                    expiry = cells.getOrNull(5).orEmpty()
+                    status = clean(cells.getOrNull(0)).orEmpty(),
+                    date = actualDate(cells.getOrNull(1)).orEmpty(),
+                    amount = clean(cells.getOrNull(2)).orEmpty(),
+                    purchaserId = clean(cells.getOrNull(3)).orEmpty(),
+                    subscription = clean(cells.getOrNull(4)).orEmpty(),
+                    expiry = actualDate(cells.getOrNull(5)).orEmpty()
                 )
             }.orEmpty()
         AccountProfile(
             email = email,
             active = detail("Active"),
             location = detail("Location"),
+            ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),
+            isPremiumMember = profile.selectFirst(".quickinfo .premium, .premium[title*=Premium], [title=Premium Member]") != null,
             payments = payments
         )
     }.getOrDefault(AccountProfile())
