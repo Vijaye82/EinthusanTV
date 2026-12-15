@@ -5848,8 +5848,8 @@ private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focu
 private fun PopularityPeriodChip(
     label: String,
     active: Boolean,
-    onClick: () -> Unit,
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    onClick: () -> Unit
 ) {
     var focused by remember(label) { mutableStateOf(false) }
     val shape = RoundedCornerShape(5.dp)
