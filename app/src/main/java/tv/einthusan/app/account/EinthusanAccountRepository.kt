@@ -495,46 +495,73 @@ class EinthusanAccountRepository(
         fun clean(element: Element?): String? = element?.text()
             ?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
+        fun normalized(value: String): String =
+            value.replace(Regex("\\s+"), " ").trim()
+                .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
-        // The live account page uses .details > div > label + p/time.
-        // Preserve Einthusan's own relative text ("8 mins ago", "14 years ago")
-        // instead of replacing it with a converted calendar date.
         val profile = document.selectFirst(".profile") ?: document
+        val detailsRoot = profile.selectFirst(".details") ?: profile
+        val detailLabels = setOf("active", "location", "ipaddr", "ipaddress", "registration")
+
+        // Einthusan has used both label+p rows and div-based label/value rows.
+        // Read the value beside the matching label, but never mistake the next
+        // column heading (for example "Expiry") for the Subscription value.
         fun detail(label: String): String? {
-            val matching = profile.select(".details label").firstOrNull {
-                it.text().trim().equals(label, ignoreCase = true)
+            val wanted = normalized(label)
+            val matching = detailsRoot.getAllElements().firstOrNull {
+                normalized(it.ownText()).removeSuffix("label") == wanted
             } ?: return null
-            val container = matching.parent()
-            val value = container?.selectFirst("p, time")
-                ?: matching.nextElementSibling()
-                ?: container?.nextElementSibling()
-            return clean(value)
+            val candidates = mutableListOf<Element>()
+            matching.nextElementSibling()?.let(candidates::add)
+            matching.parent()?.children()?.let { siblings ->
+                val index = siblings.indexOf(matching)
+                if (index >= 0) candidates.addAll(siblings.drop(index + 1))
+            }
+            matching.parent()?.nextElementSibling()?.let(candidates::add)
+            return candidates.asSequence().mapNotNull(::clean).firstOrNull { value ->
+                val key = normalized(value).removeSuffix("label")
+                key.isNotBlank() && key !in detailLabels && key != wanted
+            }
         }
 
         val email = clean(profile.selectFirst(".quickinfo .e-addr"))
             ?: clean(profile.selectFirst(".e-addr"))
 
-        // Current markup is <div class="payments"><ul class="table">
-        //   <li class="th"><p>Status</p>...</li>
-        //   <li><p>Completed</p><p><time>...</time></p>...</li>
-        // </ul></div>. Read each six-cell payment row, skipping the header.
-        val paymentLists = profile.select(".payments ul.table")
-        val payments = paymentLists.flatMap { list ->
-            list.children().mapNotNull { row ->
-                val cells = row.children().filter { it.tagName() == "p" }
-                val values = cells.map { clean(it).orEmpty() }
-                if (values.size < 6 || values.first().equals("Status", ignoreCase = true)) {
+        val paymentRoot = profile.selectFirst(".payments")
+        val paymentRows = paymentRoot?.getAllElements().orEmpty().mapNotNull { row ->
+            val cells = row.children().mapNotNull(::clean)
+            cells.takeIf { it.size >= 6 }
+        }
+        val headerIndex = paymentRows.indexOfFirst { cells ->
+            val keys = cells.map(::normalized)
+            keys.any { it == "status" } && keys.any { it == "date" } &&
+                keys.any { it == "subscription" } && keys.any { it == "expiry" }
+        }
+        val payments = if (headerIndex >= 0) {
+            val headers = paymentRows[headerIndex].map(::normalized)
+            val indexes = listOf("status", "date", "amount", "purchaserid", "subscription", "expiry")
+                .map { key -> headers.indexOfFirst { it == key || it.startsWith(key) } }
+            paymentRows.drop(headerIndex + 1).mapNotNull { cells ->
+                if (indexes.any { it < 0 || it >= cells.size }) return@mapNotNull null
+                val values = indexes.map { cells[it] }
+                if (values[0].isBlank() || values[0].equals("Status", true)) null
+                else AccountPayment(
+                    status = values[0], date = values[1], amount = values[2],
+                    purchaserId = values[3], subscription = values[4], expiry = values[5]
+                )
+            }
+        } else {
+            // Fallback for div-based records without a distinct header row.
+            paymentRows.mapNotNull { cells ->
+                if (cells.size < 6) return@mapNotNull null
+                val values = cells.take(6)
+                val status = values[0]
+                if (!status.matches(Regex("(?i)completed|pending|failed|cancelled|refunded|success"))) {
                     null
-                } else {
-                    AccountPayment(
-                        status = values[0],
-                        date = values[1],
-                        amount = values[2],
-                        purchaserId = values[3],
-                        subscription = values[4],
-                        expiry = values[5]
-                    )
-                }
+                } else AccountPayment(
+                    status = values[0], date = values[1], amount = values[2],
+                    purchaserId = values[3], subscription = values[4], expiry = values[5]
+                )
             }
         }
 
