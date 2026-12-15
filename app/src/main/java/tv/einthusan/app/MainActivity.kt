@@ -3382,7 +3382,7 @@ private fun SearchMovieTile(
     onSave: () -> Unit,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
-    modifier: Modifier = Modifier.fillMaxWidth()
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
