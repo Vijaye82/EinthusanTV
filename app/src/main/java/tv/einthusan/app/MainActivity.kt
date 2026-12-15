@@ -4924,7 +4924,7 @@ private fun SettingsPage(
                 }
                 .padding(horizontal = 26.dp, vertical = 22.dp)
                 .verticalScroll(settingsDetailScrollState)
-                .focusGroup(),
+                .then(if (selectedSection == "Diagnostics") Modifier.focusGroup() else Modifier),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
