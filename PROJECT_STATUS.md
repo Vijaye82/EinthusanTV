@@ -1075,3 +1075,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Updated `publish_snapshot.py` to write these fields into the existing schema-version-1 catalogue format and compare per-language counts, added/removed listing IDs, changed core fields and changed metadata against the previous snapshot.
 - This is an independent catalogue-only change. No Android source, screen, catalogue repository, search, artwork, playback or cache-loader code was changed. The added fields are not consumed by the app.
 - Run the audit workflow on `feature/live-artwork-service` and inspect the coverage report and snapshot comparison before treating the enriched snapshot as accepted. `main` and the protected backup branch remain untouched.
+
+## Popularity search regression protection — 15 December 2026
+
+- Added a dedicated fail-closed safeguard for the verified Popularity search layout and remote navigation.
+- The guard protects the shared horizontal scroll state for all three period-filter rows, vertically and horizontally centred filter labels, the five-column results grid, compact poster frame with full-artwork Fit scaling, a flexible results viewport, direct Down navigation from the last poster row to pagination, and compact pagination controls.
+- Added the guard to the Android TV APK workflow alongside the existing Alphabet, Cast and Rating safeguards.
+- Build #1290 passed all existing checks and produced the Year first-card publication correction; physical TV verification remains outstanding.
+- New Popularity guard build is pending. Changes remain on `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
+
