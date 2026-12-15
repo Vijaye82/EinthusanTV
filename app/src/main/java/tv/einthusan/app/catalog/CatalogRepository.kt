@@ -462,7 +462,7 @@ class EinthusanCatalogRepository(
                 },
                 popularityViews = popularityLinks("view"),
                 popularityComments = popularityLinks("comment"),
-                popularityRates = popularityLinks("rate")
+                popularityRates = popularityLinks("rating")
             )
             // Browse sections are independent on the official page. A markup change in
             // one section must not erase valid options cached for another section.
