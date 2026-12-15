@@ -3263,7 +3263,6 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5) yearChipFocusRequester else null,
                                 downFocusRequester = if (index >= lastRowStart) yearPaginationFocusRequester else null,
-                                compact = false
                             )
                         }
                     }
@@ -5364,9 +5363,6 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton("Back to Settings", onBack)
-            SecondaryButton("↑ Top", onClick = { scope.launch { pageScrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
-            SecondaryButton("More ↓", onClick = { scope.launch { pageScrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
-            SecondaryButton("↓ Bottom", onClick = { scope.launch { pageScrollState.animateScrollTo(pageScrollState.maxValue) }; reportFocus.requestFocus() })
         }
         if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
             SecondaryButton(
@@ -5384,20 +5380,6 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
                 .clip(RoundedCornerShape(12.dp))
                 .focusRequester(reportFocus)
                 .focusable()
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) false
-                    else when (event.key) {
-                        Key.DirectionDown, Key.PageDown -> {
-                            scope.launch { pageScrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
-                            true
-                        }
-                        Key.DirectionUp, Key.PageUp -> {
-                            scope.launch { pageScrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
-                            true
-                        }
-                        else -> false
-                    }
-                }
         ) {
             Text(
                 report.replace("\\n", "\n").ifBlank { "No startup or memory diagnostic events have been recorded yet." },
