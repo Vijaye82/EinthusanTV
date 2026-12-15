@@ -16,7 +16,9 @@ data class AccountProfile(
     val email: String? = null,
     val active: String? = null,
     val location: String? = null,
+    val ipAddress: String? = null,
     val registration: String? = null,
+    val isPremiumMember: Boolean = false,
     val payments: List<AccountPayment> = emptyList()
 )
 
