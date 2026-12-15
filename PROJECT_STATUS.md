@@ -2,13 +2,24 @@
 
 _Last documentation consolidation: 15 December 2026._
 
+## Live checkpoint — 15 December 2026, 23:20 UTC
+
+- Active branch head: `feature/live-artwork-service` at `c4b8e94e8297ea0631f6b23affb757c507129fd6` (`Safeguard verified Popularity search layout and navigation`).
+- Latest Android TV APK workflow: [run #1291](https://github.com/Vijaye82/EinthusanTV/actions/runs/49672675585), completed successfully against that exact head commit.
+- All four regression safeguards passed in #1291: Alphabet, Cast, Rating and Popularity. The universal APK build, artifact upload and preview-release steps also succeeded.
+- APK artifact: `EinthusanTV-universal-apk`, artifact ID `16941109669`, SHA-256 `a08b969bdc3c53feafeaa2135f6ae292c1772aaf21b20cfa5c7dd06f8fcdd2e2`; expires 14 January 2027. This is a verified CI artifact, not a device-tested release.
+- Year first-card publication correction is build-verified by #1290; the Popularity regression guard is build-verified by #1291. Both still require physical TV verification.
+- No Android device testing or live sign-in/playback validation is recorded. No claim of a confirmed on-device Year-page fix is made.
+- Next development task has not yet been specified in this handover; wait for the user's agreement before changing app code.
+- `main` remains untouched. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+
 ## Year page first-card publication correction — 15 December 2026
 
 - User supplied a TV video showing Year page pagination (1/9) and a persistent Loading indicator, but no movie cards.
 - Re-inspected the live branch code. The parsed first page was only published from inside `fetchBatch`; that batch can be empty for a one-website-page first window (notably when multiple languages are selected), so the UI could retain page-count metadata while waiting on later requests.
 - Moved the Year/Decade raw page-one publication outside `fetchBatch`, immediately after page-one parsing/cache persistence and before any additional website-page fetches. Later successful pages continue to publish progressively; the existing 30-title window, ordering and enrichment flow are retained.
 - Updated the Cast safeguard to explicitly protect the shared compact poster ratio for both Cast and Popularity. Run #1288 had failed this guard because the Popularity compact ratio extended the original invariant; the safeguard now reflects the intentional shared behaviour.
-- New source changes are on `feature/live-artwork-service`; build and device verification are pending. This is a targeted correction based on the code path, not yet a confirmed fix on TV.
+- The correction is build-verified by successful Android TV APK run #1290. Physical device verification remains outstanding; this is not yet a confirmed fix on TV.
 - `main` and the protected recovery branch remain untouched.
 
 ## Cast search regression protection — 15 December 2026
@@ -17,7 +28,7 @@ _Last documentation consolidation: 15 December 2026._
 - Added `tools/guards/check_cast_search_guard.py`, a fail-closed source regression check covering Actors/Actresses switching, person selection and Einthusan browse URL, compact portrait shelf sizing, two-line actor names, full-fit Cast posters, five-column results and D-pad pagination.
 - Added the Cast guard as a required step in `.github/workflows/android-tv-apk.yml`, immediately alongside the existing Alphabet guard. Both checks run before Android compilation on every APK workflow build.
 - This guard intentionally protects the currently verified behaviour without forbidding unrelated future Cast improvements; if a protected invariant is deliberately changed, the guard must be reviewed and updated in the same change.
-- Build #1277 succeeded after the missing Android `Log` import was added. The Cast guard was added after #1277, so it still needs its own workflow run to prove the new check passes.
+- The Cast guard has since passed in Android TV APK run #1291 (step: Protect verified Cast search behaviour).
 - Changes are confined to `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
 
 ## Rating metadata layout build failure — 15 December 2026
@@ -1081,6 +1092,6 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added a dedicated fail-closed safeguard for the verified Popularity search layout and remote navigation.
 - The guard protects the shared horizontal scroll state for all three period-filter rows, vertically and horizontally centred filter labels, the five-column results grid, compact poster frame with full-artwork Fit scaling, a flexible results viewport, direct Down navigation from the last poster row to pagination, and compact pagination controls.
 - Added the guard to the Android TV APK workflow alongside the existing Alphabet, Cast and Rating safeguards.
-- Build #1290 passed all existing checks and produced the Year first-card publication correction; physical TV verification remains outstanding.
-- New Popularity guard build is pending. Changes remain on `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
+- Android TV APK run #1291 passed this new Popularity guard, as well as the Alphabet, Cast and Rating safeguards, then built and uploaded the universal APK. The run used the exact current branch head `c4b8e94e8297ea0631f6b23affb757c507129fd6`.
+- Physical TV verification remains outstanding. Changes remain on `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
 
