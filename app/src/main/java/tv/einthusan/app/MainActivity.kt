@@ -187,8 +187,8 @@ private fun RatingFilterDropdown(
     val options = listOf(4.0 to "4+ stars", 3.0 to "3+ stars", 2.0 to "2+ stars", 1.0 to "1+ stars", 0.0 to "ANY")
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         Row(
-            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
-                .background(Color(0xFF171B22))
+            Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF203B60))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
@@ -201,12 +201,20 @@ private fun RatingFilterDropdown(
             Text(options.firstOrNull { it.first == value }?.second ?: "ANY", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(" ▾", color = Color.White, fontSize = 9.sp)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = Color(0xFF172B49),
+            tonalElevation = 8.dp,
+            shadowElevation = 10.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4C91E8))
+        ) {
             options.forEach { (score, title) ->
                 DropdownMenuItem(
-                    text = { Text(title, color = Color.White, fontSize = 14.sp) },
+                    text = { Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) },
                     onClick = { expanded = false; onSelect(score) },
-                    modifier = Modifier.height(38.dp)
+                    modifier = Modifier.height(38.dp),
+                    colors = MenuDefaults.itemColors(textColor = Color.White)
                 )
             }
         }
@@ -3194,32 +3202,26 @@ private fun SearchPage(
             when (selectedOption) {
                 "Alphabet", "Year", "Cast", "Popularity" -> { }
                 "Rating" -> {
+                    // Keep all six filters on one compact line so the movie grid gets
+                    // the vertical space it needs on a TV screen.
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().height(42.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Rating", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("Filter audited category scores for $selectedLanguage movies", color = TextMuted, fontSize = 10.sp, lineHeight = 12.sp)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ratingFilterChoices.chunked(3).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { category ->
-                                        RatingFilterDropdown(
-                                            label = category,
-                                            value = ratingFilters[category] ?: 0.0,
-                                            modifier = Modifier.weight(1f),
-                                            focusRequester = if (category == "Action") ratingActionFocusRequester else null,
-                                            onSelect = { score ->
-                                                ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
-                                                onAlphabetPage(0)
-                                            }
-                                        )
-                                    }
+                        Text("Rating", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(58.dp), maxLines = 1)
+                        ratingFilterChoices.forEach { category ->
+                            RatingFilterDropdown(
+                                label = category,
+                                value = ratingFilters[category] ?: 0.0,
+                                modifier = Modifier.weight(1f),
+                                focusRequester = if (category == "Action") ratingActionFocusRequester else null,
+                                onSelect = { score ->
+                                    ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
+                                    onAlphabetPage(0)
                                 }
-                            }
+                            )
                         }
                     }
                 }
