@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Fail-closed regression guard for the user-verified Cast discovery experience.
+
+Changing a protected behaviour requires an intentional review and update here.
+"""
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIN = ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt"
+
+
+def require(source: str, fragment: str, description: str) -> None:
+    if fragment not in source:
+        print(f"CAST GUARD FAILED: {description}", file=sys.stderr)
+        raise SystemExit(1)
+
+
+main = MAIN.read_text(encoding="utf-8")
+
+# Preserve the Cast landing-page source, role switching and selected-person flow.
+require(main, 'LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language)',
+        "Cast landing previews must continue to react to page, role and browse-data changes.")
+require(main, 'val people = if (castBrowseRole == "Actors") einthusanBrowseData?.actors.orEmpty() else einthusanBrowseData?.actresses.orEmpty()',
+        "Actors and Actresses must use their matching browse lists.")
+require(main, 'listOf("Actors", "Actresses").forEach { role ->',
+        "Both Top Actors and Top Actresses controls must remain available.")
+require(main, 'onCastRole(role)',
+        "Changing the Cast role must remain connected to the selected role.")
+require(main, 'people = if (castRole == "Actors") browseData?.actors.orEmpty() else browseData?.actresses.orEmpty()',
+        "The portrait shelf must display the currently selected role.")
+require(main, 'onSelect = { person ->\n                            selectedCastPersonId = person.id',
+        "Selecting a person must continue to enter that person's movie results.")
+require(main, 'onBrowseHref(person.href)',
+        "Selecting a person must continue to use the person's Einthusan browse URL.")
+
+# Protect the TV portrait shelf dimensions and readable actor-name treatment.
+require(main, 'modifier = modifier.height(72.dp)',
+        "The Cast portrait shelf must retain its compact fixed-height layout.")
+require(main, 'Modifier.width(66.dp).fillMaxHeight()',
+        "Portrait tiles must retain the width that allows names to be shown.")
+require(main, 'Modifier.size(width = 30.dp, height = 34.dp)',
+        "Portrait photos must remain compact enough to leave room for actor names.")
+require(main, 'person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White',
+        "Actor names must remain visible in the portrait tiles.")
+require(main, 'modifier = Modifier.fillMaxWidth(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,',
+        "Actor names must be allowed two centered lines rather than being clipped to one.")
+require(main, 'overflow = TextOverflow.Ellipsis, lineHeight = 9.sp',
+        "Long actor names must truncate safely within the available portrait-tile space.")
+
+# Protect the Cast movie-card poster treatment and D-pad/pagination wiring.
+require(main, 'compactCastPoster: Boolean = false',
+        "Cast cards must retain their dedicated poster layout option.")
+require(main, 'aspectRatio(if (compactCastPoster) 0.78f else 2f / 3f)',
+        "Cast poster frames must retain the verified compact height.")
+require(main, 'PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)',
+        "Cast posters must show the complete artwork without cropping.")
+require(main, 'compactCastPoster = selectedOption == "Cast"',
+        "The compact poster treatment must be applied to Cast results.")
+require(main, 'val castColumns = 5',
+        "Cast results must retain the five-column TV layout.")
+require(main, 'downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null',
+        "D-pad navigation from the final Cast row must still reach pagination.")
+
+print("Cast search regression guard passed (role switching, people selection, readable names, full poster fit, five-column layout and D-pad pagination).")
