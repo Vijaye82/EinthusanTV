@@ -8,6 +8,16 @@ _Last documentation consolidation: 15 December 2026._
 - **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
 - **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
+## CI failure investigation — 15 December 2026
+
+- User flagged that Android APK workflow runs from #1268 onward were failing. Inspected GitHub Actions run/job records and decoded job logs for #1268, #1269, #1273, #1274 and #1275.
+- Primary repeated Kotlin compile error in #1268, #1269 and #1273–#1275: `EinthusanAccountRepository.kt:666:9 Unresolved reference 'Log'`. The account parser's `onFailure` diagnostic called `Log.w` but the file imported `android.util.Base64` and not `android.util.Log`.
+- Added the missing `import android.util.Log` in commit `d43861fcb2ce0b0158b657e8f44dc90f8ed78442` on `feature/live-artwork-service`. This is the direct compile fix for the repeated failure.
+- #1271 and #1272 failed earlier at the new Alphabet regression-guard step; the guard was corrected, and it passed in #1273, #1274, #1275 and the then-running #1276.
+- #1276 was still running against pre-import commit `caaa674` at the last check, so it cannot verify the import fix. A subsequent build for `d43861f` must pass before distributing any APK.
+- No APK should be taken from failed runs #1268–#1275. The last confirmed successful source build before this failure streak remains #1267 (`a0d07bf`).
+- Keep work on `feature/live-artwork-service`; `main` and protected recovery branch remain untouched.
+
 ## Rating filter layout correction — 15 December 2026
 
 - User reported six Rating filters occupying two rows, dropdown menus with poor contrast, and insufficient vertical room for the poster grid.
