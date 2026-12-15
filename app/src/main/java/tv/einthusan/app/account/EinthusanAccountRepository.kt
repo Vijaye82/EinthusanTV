@@ -351,6 +351,40 @@ class EinthusanAccountRepository(
                 (text.contains("expiry") || text.contains("expires") || text.contains("validuntil"))
         } ?: heading.parent() ?: heading
 
+        // Some account-page versions render the payment grid with nested divs
+        // rather than ul.table or table/tr. Pair the header cells with the
+        // corresponding value row by column position.
+        fun directCells(row: Element): List<String> =
+            row.children().mapNotNull { clean(it.text()) }.filter { it.isNotBlank() }
+        val divRows = section.getAllElements().mapNotNull { element ->
+            directCells(element).takeIf { it.size >= 2 }
+        }
+        val divHeaderIndex = divRows.indexOfFirst { cells ->
+            val keys = cells.map(::normalized)
+            keys.any { it == "subscription" } &&
+                keys.any { it in setOf("expiry", "expires", "expiration", "validuntil") }
+        }
+        if (divHeaderIndex >= 0) {
+            val headers = divRows[divHeaderIndex].map(::normalized)
+            val subscriptionColumn = headers.indexOfFirst { it == "subscription" || it == "membership" || it == "plan" }
+            val expiryColumn = headers.indexOfFirst { it in setOf("expiry", "expires", "expiration", "validuntil") }
+            val values = divRows.drop(divHeaderIndex + 1).lastOrNull { row ->
+                row.size > maxOf(subscriptionColumn, expiryColumn) &&
+                    row.none { normalized(it) in setOf("subscription", "expiry", "expires", "expiration", "validuntil") }
+            }
+            if (values != null && subscriptionColumn >= 0 && expiryColumn >= 0) {
+                val subscription = values[subscriptionColumn]
+                val expiryRaw = values[expiryColumn]
+                val expiryPattern = Regex(
+                    """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
+                )
+                val expiry = expiryPattern.find(expiryRaw)?.value ?: expiryRaw
+                if (subscription.isNotBlank() && expiry.isNotBlank()) {
+                    return PaymentHistoryRow(subscription, expiry)
+                }
+            }
+        }
+
         fun valueAfterLabel(root: org.jsoup.nodes.Element, labels: Set<String>): String? {
             val elements = root.getAllElements()
             for (element in elements) {
@@ -527,7 +561,16 @@ class EinthusanAccountRepository(
         val email = clean(profile.selectFirst(".quickinfo .e-addr"))
             ?: clean(profile.selectFirst(".e-addr"))
 
-        val paymentRoot = profile.selectFirst(".payments")
+        val paymentHeading = profile.getAllElements().firstOrNull {
+            normalized(it.ownText()).contains("paymenthistory")
+        } ?: profile.getAllElements().firstOrNull {
+            normalized(it.text()).equals("paymenthistory")
+        }
+        val paymentRoot = profile.selectFirst(".payments") ?: paymentHeading?.parents()?.firstOrNull { candidate ->
+            val sectionText = normalized(candidate.text())
+            sectionText.contains("paymenthistory") && sectionText.contains("subscription") &&
+                (sectionText.contains("expiry") || sectionText.contains("expires") || sectionText.contains("validuntil"))
+        } ?: paymentHeading?.parent()
         val paymentRows = paymentRoot?.getAllElements().orEmpty().mapNotNull { row ->
             val cells = row.children().mapNotNull(::clean)
             cells.takeIf { it.size >= 6 }
