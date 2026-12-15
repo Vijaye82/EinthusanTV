@@ -12,16 +12,16 @@ _Last documentation consolidation: 15 December 2026._
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active development branch: `feature/live-artwork-service`.
-- Latest Android source commit: `5151a422d51c0846377d50b8c7c5a54bc549f6a7` (“Use consistent full-height poster frames in search results”). Subsequent commits in this handover session update only `PROJECT_STATUS.md`; no Android source changed. Since the previously documented `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf`, 32 Android/source commits were added, covering Rating/Popularity discovery, Cast/Year pagination/layout, account profile/payment-history parsing, language tiles, playback quality routing and search poster sizing.
-- Latest successful Android APK build verified against the current branch head: [run #1257](https://github.com/Vijaye82/EinthusanTV/actions/runs/49629147999), source commit `5151a422d51c0846377d50b8c7c5a54bc549f6a7`. Build, universal APK artifact upload and preview release steps succeeded. Artifact: `EinthusanTV-universal-apk`, ID `16922537086`, SHA-256 `aac98ce483fa1bf5e32caece977dcb8d31d05646f9287d84e62ca54fba290b64`; 28,282,222 bytes; expires 14 January 2027. This verifies package creation for the current tip, not device behaviour.
-- The previous #1219–#1226 queued/pending notes are historical and superseded. Run #1226 ultimately failed; later branch-head build #1257 succeeded. The latest run inspected is #1257, completed successfully at 19:39 UTC on 15 December 2026. No pending build is shown for the current branch head.
+- Latest Android source change: `5be9bb1b21218addda3b011c23494a89c0103f4f` — [publish Year results before poster and metadata enrichment](https://github.com/Vijaye82/EinthusanTV/commit/5be9bb1b21218addda3b011c23494a89c0103f4f). It changes only `CatalogRepository.kt`: Year/Decade publishes parsed result cards without blocking on per-title watch-page/artwork enrichment, preloads the next 30, then enriches the first visible batch. Prior Android source tip was `5151a422d51c0846377d50b8c7c5a54bc549f6a7`.
+- Latest successful build before the Year loading change: [run #1257](https://github.com/Vijaye82/EinthusanTV/actions/runs/49629147999), source commit `5151a422d51c0846377d50b8c7c5a54bc549f6a7`; artifact `EinthusanTV-universal-apk`, ID `16922537086`, SHA-256 `aac98ce483fa1bf5e32caece977dcb8d31d05646f9287d84e62ca54fba290b64`. The Year loading change is being built by [run #1258](https://github.com/Vijaye82/EinthusanTV/actions/runs/49634697167), targeting `5be9bb1b21218addda3b011c23494a89c0103f4f`; it was in progress at last inspection. Do not distribute #1257 as a build containing the new Year fix.
+- The previous #1219–#1226 queued/pending notes are historical and superseded. Run #1226 ultimately failed; #1257 succeeded for its own source. Current Year loading change run #1258 was in progress when last checked.
 - CI success confirms compilation and packaging only; it does not establish physical-device, sign-in or playback validation. No physical TV verification is asserted here.
 - App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
 - Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
 - Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
 - Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
 - Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
-- Immediate next engineering task: verify the official Einthusan meaning/behaviour of the Rating page’s `Atleast` filter against the live website, then adjust the implementation only if that comparison shows a mismatch. Current source applies `Atleast` to the overall `movie.rating` field (not the mean of category scores); the five named category filters use their corresponding category scores. Then request a TV-device test. Account session recovery/device migration remains deferred.
+- Immediate task: verify the Year/Decade progressive-loading fix in run #1258, then test on the user's TV. The intended behaviour is first 30 result cards published as soon as their results pages parse, next 30 preloaded while those cards are already visible, then poster/metadata enrichment without changing IDs, ordering, year filters or pagination. If CI succeeds, ask the user to retest the previously blank Year page (screenshot showed page 1 / 9). Rating `Atleast` website-semantics verification remains outstanding after this higher-priority Year fix. Account session recovery/device migration remains deferred.
 
 ## Branch and recovery rules — mandatory
 
@@ -37,6 +37,14 @@ _Last documentation consolidation: 15 December 2026._
 ## Development history
 
 The dated implementation notes below are retained as historical context. Their build statuses, pending states and "latest" descriptions are time-bound; always verify against the current branch and Actions before acting.
+
+## Year/Decade progressive loading — 15 December 2026
+
+- User-reported issue: Year results showed pagination (for example, page 1 / 9) but no movie cards. Intended window is 60 titles: first 30 from five Einthusan result pages, followed by the next 30 from another five pages.
+- Inspection found Year's partial-publish path called `enrichWebsiteBatch()` before each visible update. That enrichment can perform individual watch-page metadata and artwork-service requests, delaying cards even after results HTML has been parsed.
+- Commit `5be9bb1b21218addda3b011c23494a89c0103f4f` changes only `app/src/main/java/tv/einthusan/app/catalog/CatalogRepository.kt`: Year/Decade publishes parsed cards without detail/artwork enrichment, fetches the next 30, then enriches the first visible batch. Existing page sizing, filter URLs, sort/order and ID mapping are unchanged by this patch.
+- Android Actions run #1258 targets this commit and was in progress at last inspection. Run #1257 is a successful build of the preceding source and does not contain this fix.
+- No physical-device verification has yet been performed for this change. After a successful build, ask the user to retry the previously blank Year page and report whether the first 30 cards appear before artwork enrichment finishes.
 
 ## Rating discovery — 14 December 2026 (implementation and CI verification in progress)
 
