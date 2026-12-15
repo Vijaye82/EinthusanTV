@@ -41,7 +41,7 @@ require(catalog, 'alphabet == "#" -> add("find=Numbers")',
         "The # selector must use Einthusan's Numbers result route.")
 require(catalog, 'add("find=Alphabets")',
         "Letter selectors must use Einthusan's Alphabets result route.")
-require(catalog, 'add("alpha=\${URLEncoder.encode(alphabet, "UTF-8")}")',
+require(catalog, 'add("alpha=${URLEncoder.encode(alphabet, "UTF-8")}")',
         "The selected letter must be URL-encoded into the website request.")
 require(catalog, 'requestWebsiteResults(\n                                language, searchTerm, alphabet, query,',
         "The selected letter must reach the website results loader.")
