@@ -3182,28 +3182,30 @@ private fun SearchPage(
             when (selectedOption) {
                 "Alphabet", "Year", "Cast", "Popularity" -> { }
                 "Rating" -> {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            ChoiceChip("‹  Back", true, { onSelectedOption(null) })
-                            Spacer(Modifier.width(12.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Rating", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Filter audited category scores for $selectedLanguage movies", color = TextMuted, fontSize = 10.sp)
-                            }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Rating", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("Filter audited category scores for $selectedLanguage movies", color = TextMuted, fontSize = 10.sp, lineHeight = 12.sp)
                         }
-                        ratingFilterChoices.chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { category ->
-                                    RatingFilterDropdown(
-                                        label = category,
-                                        value = ratingFilters[category] ?: 0.0,
-                                        modifier = Modifier.weight(1f),
-                                        focusRequester = if (category == "Action") ratingActionFocusRequester else null,
-                                        onSelect = { score ->
-                                            ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
-                                            onAlphabetPage(0)
-                                        }
-                                    )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ratingFilterChoices.chunked(3).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { category ->
+                                        RatingFilterDropdown(
+                                            label = category,
+                                            value = ratingFilters[category] ?: 0.0,
+                                            modifier = Modifier.weight(1f),
+                                            focusRequester = if (category == "Action") ratingActionFocusRequester else null,
+                                            onSelect = { score ->
+                                                ratingFilters = ratingFilters.toMutableMap().apply { put(category, score) }
+                                                onAlphabetPage(0)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -3325,7 +3327,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && alphabetPageCount > 1) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && (alphabetPageCount > 1 || selectedOption == "Rating")) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 2.dp else 3.dp),
                         horizontalArrangement = Arrangement.Center,
