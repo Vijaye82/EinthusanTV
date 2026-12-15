@@ -189,7 +189,7 @@ private fun RatingFilterDropdown(
         Row(
             Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(5.dp))
                 .background(SurfaceRaised)
-                .border(if (focused) 2.dp else 1.dp, .if (focused) Color.White else Color(0xFF777777), RoundedCornerShape(5.dp))
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF777777), RoundedCornerShape(5.dp))
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { expanded = true }
