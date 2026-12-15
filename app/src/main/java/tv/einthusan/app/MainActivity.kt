@@ -3103,7 +3103,7 @@ private fun SearchPage(
             } else if (selectedOption == "Popularity") {
                 val livePeriods = when (popularityType) {
                     "comment" -> browseData?.popularityComments.orEmpty()
-                    "rate" -> browseData?.popularityRates.orEmpty()
+                    "rating" -> browseData?.popularityRates.orEmpty()
                     else -> browseData?.popularityViews.orEmpty()
                 }.filterNot { it.label.trim().startsWith("view more", ignoreCase = true) }
                 val periodRows = if (livePeriods.isEmpty()) emptyList() else {
@@ -3127,7 +3127,7 @@ private fun SearchPage(
                         Text("Browse $selectedLanguage top movies", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                     Column(Modifier.width(82.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf("Views" to "view", "Comments" to "comment", "Rates" to "rate").forEach { (label, value) ->
+                        listOf("Views" to "view", "Comments" to "comment", "Rates" to "rating").forEach { (label, value) ->
                             var focused by remember(value) { mutableStateOf(false) }
                             Box(
                                 Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(5.dp))
