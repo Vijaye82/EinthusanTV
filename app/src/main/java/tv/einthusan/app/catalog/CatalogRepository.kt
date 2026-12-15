@@ -681,37 +681,46 @@ class EinthusanCatalogRepository(
                 // Publish page one immediately, then each successful page as it arrives.
                 val successfulPages = mutableSetOf<Int>()
                 publish(listOf(1))
+                val semaphore = kotlinx.coroutines.sync.Semaphore(5)
                 val outcomes = kotlinx.coroutines.channels.Channel<Pair<Int, Result<WebsitePage>>>(
                     kotlinx.coroutines.channels.Channel.UNLIMITED
                 )
                 val jobs = pageNumbers.map { pageNumber ->
                     launch(Dispatchers.IO) {
-                        val outcome = runCatching {
-                            semaphore@ kotlinx.coroutines.sync.Semaphore(1).withPermit { Unit }
-                            var lastError: Exception? = null
-                            for (attempt in 0..3) {
-                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                                try {
-                                    return@runCatching fetchWebsitePage(base, firstQuery, pageNumber, language)
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (error: Exception) {
-                                    lastError = error
-                                    Log.w("EinthusanCatalog", "YEAR_SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
-                                    if (attempt < 3) delay(750L * (attempt + 1))
+                        val outcome = try {
+                            semaphore.withPermit {
+                                var lastError: Exception? = null
+                                var fetched: WebsitePage? = null
+                                for (attempt in 0..3) {
+                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                    try {
+                                        fetched = fetchWebsitePage(base, firstQuery, pageNumber, language)
+                                        break
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        lastError = error
+                                        Log.w("EinthusanCatalog", "YEAR_SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
+                                        if (attempt < 3) delay(750L * (attempt + 1))
+                                    }
                                 }
+                                fetched?.let { Result.success(it) } ?: Result.failure(
+                                    IllegalStateException(
+                                        "Could not load year-results page $pageNumber: ${lastError?.message ?: "network error"}",
+                                        lastError
+                                    )
+                                )
                             }
-                            throw IllegalStateException(
-                                "Could not load year-results page $pageNumber: ${lastError?.message ?: "network error"}",
-                                lastError
-                            )
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Result.failure(error)
                         }
                         outcomes.send(pageNumber to outcome)
                     }
                 }
-                jobs.joinAll()
-                outcomes.close()
-                for ((number, outcome) in outcomes) {
+                repeat(pageNumbers.size) {
+                    val (number, outcome) = outcomes.receive()
                     outcome.onSuccess { result ->
                         val oldById = pages[number].orEmpty().associateBy { it.id }
                         pages[number] = result.movies.map { fresh ->
@@ -732,6 +741,8 @@ class EinthusanCatalogRepository(
                         Log.w("EinthusanCatalog", "YEAR_SEARCH page=$number exhausted retries; continuing with other pages: ${error.message}")
                     }
                 }
+                jobs.joinAll()
+                outcomes.close()
                 return
             }
             val semaphore = kotlinx.coroutines.sync.Semaphore(5)
