@@ -593,12 +593,32 @@ class EinthusanCatalogRepository(
         }.joinToString("&")
 
         // Page one supplies authoritative page-count metadata on every validation pass.
-        val firstPage = fetchWebsitePage(base, firstQuery, 1, language)
-        val pageCount = firstPage.pageCount.coerceAtLeast(1)
-        val expectedCount = firstPage.expectedCount
+        // Retry it just like later pages: a proxy/challenge response can still contain
+        // pagination text while omitting the actual movie cards.
+        var firstPage: WebsitePage? = null
+        var firstPageError: Exception? = null
+        for (attempt in 0..3) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            try {
+                firstPage = fetchWebsitePage(base, firstQuery, 1, language)
+                break
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                firstPageError = error
+                Log.w("EinthusanCatalog", "YEAR_SEARCH page=1 attempt=${attempt + 1} failed: ${error.message}")
+                if (attempt < 3) delay(750L * (attempt + 1))
+            }
+        }
+        val validatedFirstPage = firstPage ?: throw IllegalStateException(
+            "Could not load the first year-results page after four attempts: ${firstPageError?.message ?: "network error"}. Please retry.",
+            firstPageError
+        )
+        val pageCount = validatedFirstPage.pageCount.coerceAtLeast(1)
+        val expectedCount = validatedFirstPage.expectedCount
         val pages = cached?.pages?.toMutableMap() ?: linkedMapOf()
         val oldFirstIds = pages[1].orEmpty().map { it.id }
-        val newFirstIds = firstPage.movies.map { it.id }
+        val newFirstIds = validatedFirstPage.movies.map { it.id }
         if (oldFirstIds.isNotEmpty() && oldFirstIds != newFirstIds) {
             // An insertion/removal near the start shifts every later page. Discard
             // downstream membership so the refreshed window cannot mix old ordering.
@@ -606,7 +626,7 @@ class EinthusanCatalogRepository(
             Log.i("EinthusanCatalog", "SEARCH page=1 membership changed; invalidated downstream cached pages")
         }
         val oldFirstById = pages[1].orEmpty().associateBy { it.id }
-        pages[1] = firstPage.movies.map { fresh ->
+        pages[1] = validatedFirstPage.movies.map { fresh ->
             val old = oldFirstById[fresh.id]
             if (old == null) fresh else {
                 if (fresh.year == null && old.year != null) {
@@ -1251,6 +1271,12 @@ class EinthusanCatalogRepository(
         }
         if (pageNumber > 1 && movies.isEmpty()) {
             throw IllegalStateException("Einthusan page $pageNumber returned no movie cards; retrying instead of accepting an empty page")
+        }
+        if (pageNumber == 1 && pageCount > 1 && movies.isEmpty()) {
+            throw IllegalStateException(
+                "Einthusan returned pagination for $pageCount pages but no movie cards on page 1 " +
+                    "(watch links found: ${watchAnchors.size}). Treating this as an incomplete response and retrying."
+            )
         }
         Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount returnedPage=$returnedPage watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
         return WebsitePage(movies, pageCount, expectedCount)
