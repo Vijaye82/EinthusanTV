@@ -4910,12 +4910,12 @@ private fun SettingsPage(
                             true
                         }
                         Key.DirectionUp -> {
-                            if (selectedSection == "App update") {
-                                // Let the update controls handle Up navigation:
-                                // Download and install -> Check for updates -> Home.
+                            if (selectedSection == "App update" || selectedSection == "Diagnostics") {
+                                // These panels contain vertically arranged controls/reports.
+                                // Keep D-pad Up inside the detail panel so focus traversal can
+                                // move through the content and the scroll container can follow it.
                                 false
                             } else {
-                                // Other settings detail panels return directly to Home.
                                 runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
                             }
                         }
@@ -4923,7 +4923,8 @@ private fun SettingsPage(
                     }
                 }
                 .padding(horizontal = 26.dp, vertical = 22.dp)
-                .verticalScroll(settingsDetailScrollState),
+                .verticalScroll(settingsDetailScrollState)
+                .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
