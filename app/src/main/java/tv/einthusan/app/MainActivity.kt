@@ -2815,7 +2815,7 @@ private fun SearchPage(
         selectedOption == "Rating" -> displayedMovies.drop(alphabetPage * ratingPageSize).take(ratingPageSize)
         else -> displayedMovies
     }
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|$alphabetPage"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|${if (selectedOption == "Popularity") "$popularityType|$popularityPeriod" else ""}|$alphabetPage"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -3157,7 +3157,17 @@ private fun SearchPage(
                                     .clickable { popularityType = value; onAlphabetPage(0) }
                                     .focusable(),
                                 contentAlignment = Alignment.Center
-                            ) { Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold) }
+                            ) {
+                                Text(
+                                    label,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color.White,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                     Column(
@@ -6010,10 +6020,11 @@ private fun PopularityPeriodChip(
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
             color = Color.White,
             fontSize = 7.sp,
             fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1
         )
     }
