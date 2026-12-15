@@ -8,6 +8,14 @@ _Last documentation consolidation: 15 December 2026._
 - **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
 - **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
+## Popularity filter layout correction — 15 December 2026
+
+- User reported Popularity poster cards clipped at the bottom because the three-row sub-filter area consumes too much vertical space, and requested all three date-filter rows scroll horizontally together.
+- Reduced the Popularity filter header from 74dp to 60dp, tightened the Views/Comments/Rates selector, and reduced date-chip height/padding/font size to reclaim vertical room for movie posters.
+- Replaced three independent horizontal scroll states with one shared horizontal scroll container around all three period rows. Changing Views/Comments/Rates resets the shared scroll position to the start.
+- Changes are isolated to the Popularity presentation and `PopularityPeriodChip`; no search repository, result ordering, pagination, or Alphabet/Year/Cast logic changed.
+- CI and physical-TV verification pending.
+
 ## Cast search layout correction — 15 December 2026
 
 - User reported Cast movie posters appearing cut off and actor names clipped in the horizontal portrait strip.
