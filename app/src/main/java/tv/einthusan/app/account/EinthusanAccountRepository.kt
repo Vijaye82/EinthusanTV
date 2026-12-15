@@ -376,7 +376,7 @@ class EinthusanAccountRepository(
                 val subscription = values[subscriptionColumn]
                 val expiryRaw = values[expiryColumn]
                 val expiryPattern = Regex(
-                    """(?i)\\b(in\\s+\\d+\\s+(?:years?|months?|weeks?|days?)|\\d{1,2}\\s+(?:years?|months?|weeks?|days?)\\s+ago|expired|lifetime|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b"""
+                    """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
                 )
                 val expiry = expiryPattern.find(expiryRaw)?.value ?: expiryRaw
                 if (subscription.isNotBlank() && expiry.isNotBlank()) {
