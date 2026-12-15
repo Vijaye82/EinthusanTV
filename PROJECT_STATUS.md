@@ -37,6 +37,13 @@ _Last documentation consolidation: 15 December 2026._
 - Change is isolated to Popularity result scroll state and Popularity filter label alignment. No changes to filter ordering/data, pagination, poster aspect ratio, or Alphabet/Cast behaviour.
 - Source commit: `4cf96fdfdeac3c201f9bf229ce7a2895005b8917`. CI build and TV verification pending.
 
+## Popularity fix compile correction — 15 December 2026
+
+- Build #1283 failed in `RatingFilterDropdown` because the previous grey-border palette edit accidentally inserted `.if` in a Kotlin conditional expression. The Alphabet and Cast guards both passed; compilation then failed at `MainActivity.kt:192`.
+- Corrected the expression to `if (focused) Color.White else Color(0xFF777777)` in commit `0578813d0b0d782d6de496fc54753f45bb962593`.
+- The Popularity grid scroll-key and centred-label changes are in the same source lineage. Run #1284 was already queued against the immediately preceding commit and cannot verify this syntax correction. Await the fresh workflow run against `0578813`.
+- Do not distribute APKs from #1283 or #1284.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
