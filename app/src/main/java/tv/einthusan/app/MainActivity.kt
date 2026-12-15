@@ -4715,11 +4715,13 @@ private fun AccountProfilePanel(
                 Text(initials, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    if (profile.isPremiumMember) {
-                        Text("PREMIUM MEMBER", color = Color(0xFFFFD36A), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    }
+                Text(
+                    displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member",
+                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, lineHeight = 19.sp
+                )
+                if (profile.isPremiumMember) {
+                    Text("PREMIUM MEMBER", color = Color(0xFFFFD36A), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
                 Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 11.sp, maxLines = 1)
                 Text("SIGNED IN", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)

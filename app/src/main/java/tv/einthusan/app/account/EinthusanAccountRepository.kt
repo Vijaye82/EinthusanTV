@@ -495,44 +495,59 @@ class EinthusanAccountRepository(
         fun clean(element: Element?): String? = element?.text()
             ?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
-        fun actualDate(element: Element?): String? {
-            val time = element?.let { if (it.tagName() == "time") it else it.selectFirst("time[datetime]") }
-            val raw = time?.attr("datetime")?.takeIf { it.isNotBlank() } ?: return clean(element)
-            val parsed = runCatching {
-                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssX", Locale.US).apply { isLenient = false }.parse(raw)
-            }.getOrNull() ?: return clean(time)
-            return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(parsed)
-        }
+
+        // The live account page uses .details > div > label + p/time.
+        // Preserve Einthusan's own relative text ("8 mins ago", "14 years ago")
+        // instead of replacing it with a converted calendar date.
         val profile = document.selectFirst(".profile") ?: document
-        fun detailElement(label: String): Element? {
-            val labelNode = profile.select(".details label").firstOrNull {
+        fun detail(label: String): String? {
+            val matching = profile.select(".details label").firstOrNull {
                 it.text().trim().equals(label, ignoreCase = true)
             } ?: return null
-            val container = labelNode.parent() ?: return labelNode.nextElementSibling()
-            return container.selectFirst("p, time") ?: labelNode.nextElementSibling()
+            val container = matching.parent()
+            val value = container?.selectFirst("p, time")
+                ?: matching.nextElementSibling()
+                ?: container?.nextElementSibling()
+            return clean(value)
         }
-        fun detail(label: String): String? = clean(detailElement(label))
+
         val email = clean(profile.selectFirst(".quickinfo .e-addr"))
             ?: clean(profile.selectFirst(".e-addr"))
-        val payments = profile.selectFirst(".payments ul.table")?.children()
-            ?.drop(1)?.mapNotNull { row ->
+
+        // Current markup is <div class="payments"><ul class="table">
+        //   <li class="th"><p>Status</p>...</li>
+        //   <li><p>Completed</p><p><time>...</time></p>...</li>
+        // </ul></div>. Read each six-cell payment row, skipping the header.
+        val paymentLists = profile.select(".payments ul.table")
+        val payments = paymentLists.flatMap { list ->
+            list.children().mapNotNull { row ->
                 val cells = row.children().filter { it.tagName() == "p" }
-                if (cells.isEmpty()) null else AccountPayment(
-                    status = clean(cells.getOrNull(0)).orEmpty(),
-                    date = actualDate(cells.getOrNull(1)).orEmpty(),
-                    amount = clean(cells.getOrNull(2)).orEmpty(),
-                    purchaserId = clean(cells.getOrNull(3)).orEmpty(),
-                    subscription = clean(cells.getOrNull(4)).orEmpty(),
-                    expiry = actualDate(cells.getOrNull(5)).orEmpty()
-                )
-            }.orEmpty()
+                val values = cells.map { clean(it).orEmpty() }
+                if (values.size < 6 || values.first().equals("Status", ignoreCase = true)) {
+                    null
+                } else {
+                    AccountPayment(
+                        status = values[0],
+                        date = values[1],
+                        amount = values[2],
+                        purchaserId = values[3],
+                        subscription = values[4],
+                        expiry = values[5]
+                    )
+                }
+            }
+        }
+
         AccountProfile(
             email = email,
             active = detail("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),
-            isPremiumMember = profile.selectFirst(".quickinfo .premium, .premium[title*=Premium], [title=Premium Member]") != null,
+            isPremiumMember = profile.selectFirst(
+                ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
+                    ".quickinfo [title=Premium Member], .premium[title*=Premium]"
+            ) != null,
             payments = payments
         )
     }.getOrDefault(AccountProfile())
