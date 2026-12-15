@@ -3298,6 +3298,7 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
                                 downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
+                                ratingBesideLanguage = selectedOption == "Rating"
                             )
                         }
                     }
@@ -3387,6 +3388,7 @@ private fun SearchMovieTile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     compactCastPoster: Boolean = false,
+    ratingBesideLanguage: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -3441,16 +3443,45 @@ private fun SearchMovieTile(
             lineHeight = 13.sp,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            "${movie.year.takeIf { it.isNotBlank() && it != "0" } ?: "Year unavailable"}  ·  ${movie.language}",
-            modifier = Modifier.fillMaxWidth().heightIn(min = 19.dp),
-            color = TextMuted,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        val displayLanguage = movie.language.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        if (ratingBesideLanguage) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 19.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${movie.year.takeIf { it.isNotBlank() && it != "0" } ?: "Year unavailable"}  ·  $displayLanguage",
+                    modifier = Modifier.weight(1f),
+                    color = TextMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                movie.rating?.let {
+                    Text(
+                        "★ ${"%.1f".format(it)}",
+                        modifier = Modifier.padding(start = 4.dp),
+                        color = Color(0xFFFFC65C),
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        } else {
+            Text(
+                "${movie.year.takeIf { it.isNotBlank() && it != "0" } ?: "Year unavailable"}  ·  $displayLanguage",
+                modifier = Modifier.fillMaxWidth().heightIn(min = 19.dp),
+                color = TextMuted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         // Keep a fixed badge slot so cards stay aligned when a title has no
         // dubbed/subtitle markers.
         Box(Modifier.fillMaxWidth().height(19.dp).clipToBounds(), contentAlignment = Alignment.CenterStart) {
@@ -3472,8 +3503,10 @@ private fun SearchMovieTile(
         }
         // Keep the rating row when a rating exists, but avoid reserving a full
         // empty row beneath the Dubbed/CC badges on unrated alphabet results.
-        Box(Modifier.fillMaxWidth().height(if (movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
-            movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
+        if (!ratingBesideLanguage) {
+            Box(Modifier.fillMaxWidth().height(if (movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
+                movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
+            }
         }
     }
 }
