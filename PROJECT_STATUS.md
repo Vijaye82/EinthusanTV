@@ -8,6 +8,14 @@ _Last documentation consolidation: 15 December 2026._
 - **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
 - **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
+## Rating filter layout correction — 15 December 2026
+
+- User reported six Rating filters occupying two rows, dropdown menus with poor contrast, and insufficient vertical room for the poster grid.
+- Replaced the two-row, three-column filter layout with one compact horizontal row containing the Rating label and all six category dropdowns (Action, Comedy, Romance, Storyline, Performance, Atleast). The row is 42dp high, freeing vertical room for results.
+- Improved dropdown field contrast with a blue surface and menu contrast with an opaque dark navy background, blue outline, and bold white option labels.
+- Filter values, default thresholds, selection callbacks, rating membership/sorting and pagination logic were not changed.
+- Changes are isolated to Rating presentation and `RatingFilterDropdown`. Alphabet regression guard remains enabled. CI and TV verification pending.
+
 ## Popularity filter layout correction — 15 December 2026
 
 - User reported Popularity poster cards clipped at the bottom because the three-row sub-filter area consumes too much vertical space, and requested all three date-filter rows scroll horizontally together.
