@@ -4969,12 +4969,27 @@ private fun SettingsPage(
                 "Language" -> {
                     Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("Choose which language appears across Home and catalogue browsing. Your choice is saved automatically and takes effect immediately.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    val nativeLanguageNames = mapOf(
+                        "Tamil" to "தமிழ்",
+                        "Telugu" to "తెలుగు",
+                        "Hindi" to "हिन्दी",
+                        "Malayalam" to "മലയാളം",
+                        "Kannada" to "ಕನ್ನಡ",
+                        "Bengali" to "বাংলা",
+                        "Punjabi" to "ਪੰਜਾਬੀ",
+                        "Marathi" to "मराठी"
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         languages.chunked(3).forEachIndexed { rowIndex, rowLanguages ->
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 rowLanguages.forEachIndexed { optionIndex, option ->
-                                    ChoiceChip(option, selectedLanguage == option, { onLanguageChange(option) },
-                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightSectionFocus.getValue(selectedSection) else null)
+                                    val label = nativeLanguageNames[option]?.let { "$option · $it" } ?: option
+                                    PopularityPeriodChip(
+                                        label = label,
+                                        active = selectedLanguage == option,
+                                        onClick = { onLanguageChange(option) },
+                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightSectionFocus.getValue(selectedSection) else null
+                                    )
                                 }
                             }
                         }
@@ -5829,7 +5844,12 @@ private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focu
     ) { Text(label, fontSize = 11.sp, fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold) }
 }
 @Composable
-private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> Unit) {
+private fun PopularityPeriodChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
+) {
     var focused by remember(label) { mutableStateOf(false) }
     val shape = RoundedCornerShape(5.dp)
     val background = when {
@@ -5843,6 +5863,7 @@ private fun PopularityPeriodChip(label: String, active: Boolean, onClick: () -> 
     Box(
         modifier = Modifier
             .height(22.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(shape)
             .background(background, shape)
             .border(
