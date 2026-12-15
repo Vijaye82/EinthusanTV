@@ -24,7 +24,10 @@ jobs:
 
       - name: Protect verified Alphabet search behaviour
         run: python3 tools/guards/check_alphabet_search_guard.py
-\n      - name: Protect verified Cast search behaviour\n        run: python3 tools/guards/check_cast_search_guard.py\n
+
+      - name: Protect verified Cast search behaviour
+        run: python3 tools/guards/check_cast_search_guard.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
