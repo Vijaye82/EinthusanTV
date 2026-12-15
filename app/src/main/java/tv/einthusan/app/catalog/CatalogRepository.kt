@@ -161,6 +161,7 @@ class EinthusanCatalogRepository(
                                 cachedSearchPages[language], cacheKey(language),
                                 pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
                                 prepareVisiblePerLanguage = false,
+                                allowPartialPageFailures = isYearBrowse,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
@@ -575,6 +576,7 @@ class EinthusanCatalogRepository(
         cacheKey: String,
         pagesPerAppPage: Int,
         prepareVisiblePerLanguage: Boolean,
+        allowPartialPageFailures: Boolean,
         onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
         val base = "https://einthusan.tv/movie/results/"
@@ -637,14 +639,19 @@ class EinthusanCatalogRepository(
                 "websitePages=$refreshStart..$targetLastPage pageCount=$pageCount cachedPages=${pages.size}"
         )
 
+        val preparedPageNumbers = mutableSetOf<Int>()
         suspend fun publish(batchPageNumbers: List<Int>) {
-            val batchMovies = batchPageNumbers.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
-            // Enrich this exact 30-title batch before publishing. The same pipeline
-            // runs for both the first batch and the next preloaded batch.
-            val preparedBatch = enrichWebsiteBatch(batchMovies)
-            val preparedById = preparedBatch.associateBy { it.id }
-            batchPageNumbers.forEach { pageNumber ->
-                pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
+            val pagesToPrepare = batchPageNumbers.filter { it in pages && it !in preparedPageNumbers }
+            val batchMovies = pagesToPrepare.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
+            // Enrich each website page once. Year browse can publish successful pages
+            // independently, so previously prepared pages must not repeat watch-page work.
+            if (batchMovies.isNotEmpty()) {
+                val preparedBatch = enrichWebsiteBatch(batchMovies)
+                val preparedById = preparedBatch.associateBy { it.id }
+                pagesToPrepare.forEach { pageNumber ->
+                    pages[pageNumber] = pages[pageNumber].orEmpty().map { preparedById[it.id] ?: it }
+                    preparedPageNumbers += pageNumber
+                }
             }
             val requestedPageMovies = (targetFirstPage..firstWindowEnd)
                 .flatMap { pages[it].orEmpty() }
@@ -669,6 +676,64 @@ class EinthusanCatalogRepository(
 
         suspend fun fetchBatch(pageNumbers: List<Int>) {
             if (pageNumbers.isEmpty()) return
+            if (allowPartialPageFailures) {
+                // Year results should not wait for every page in the 30-title window.
+                // Publish page one immediately, then each successful page as it arrives.
+                val successfulPages = mutableSetOf<Int>()
+                publish(listOf(1))
+                val outcomes = kotlinx.coroutines.channels.Channel<Pair<Int, Result<WebsitePage>>>(
+                    kotlinx.coroutines.channels.Channel.UNLIMITED
+                )
+                val jobs = pageNumbers.map { pageNumber ->
+                    launch(Dispatchers.IO) {
+                        val outcome = runCatching {
+                            semaphore@ kotlinx.coroutines.sync.Semaphore(1).withPermit { Unit }
+                            var lastError: Exception? = null
+                            for (attempt in 0..3) {
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                try {
+                                    return@runCatching fetchWebsitePage(base, firstQuery, pageNumber, language)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    lastError = error
+                                    Log.w("EinthusanCatalog", "YEAR_SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
+                                    if (attempt < 3) delay(750L * (attempt + 1))
+                                }
+                            }
+                            throw IllegalStateException(
+                                "Could not load year-results page $pageNumber: ${lastError?.message ?: "network error"}",
+                                lastError
+                            )
+                        }
+                        outcomes.send(pageNumber to outcome)
+                    }
+                }
+                jobs.joinAll()
+                outcomes.close()
+                for ((number, outcome) in outcomes) {
+                    outcome.onSuccess { result ->
+                        val oldById = pages[number].orEmpty().associateBy { it.id }
+                        pages[number] = result.movies.map { fresh ->
+                            val old = oldById[fresh.id]
+                            if (old == null) fresh else fresh.copy(
+                                year = fresh.year ?: old.year,
+                                qualityLabel = fresh.qualityLabel,
+                                trailerId = fresh.trailerId ?: old.trailerId,
+                                isDubbed = fresh.isDubbed,
+                                hasSubtitles = fresh.hasSubtitles
+                            )
+                        }
+                        successfulPages += number
+                        searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
+                        Log.i("EinthusanCatalog", "YEAR_SEARCH page=$number loaded movies=${result.movies.size}; publishing partial")
+                        publish((listOf(1) + successfulPages).sorted())
+                    }.onFailure { error ->
+                        Log.w("EinthusanCatalog", "YEAR_SEARCH page=$number exhausted retries; continuing with other pages: ${error.message}")
+                    }
+                }
+                return
+            }
             val semaphore = kotlinx.coroutines.sync.Semaphore(5)
             val outcomes = pageNumbers.map { pageNumber ->
                 async(Dispatchers.IO) {
@@ -697,8 +762,6 @@ class EinthusanCatalogRepository(
                 pages[number]?.map { it.id }?.let { it != result.movies.map { movie -> movie.id } } ?: true
             }?.first
             if (earliestChangedPage != null) {
-                // A changed page can shift the ordering of every later website page.
-                // Keep only refreshed pages at/after the earliest changed page.
                 pages.keys.filter { it > earliestChangedPage }.forEach { pages.remove(it) }
             }
             outcomes.forEach { (number, result) ->
@@ -719,20 +782,17 @@ class EinthusanCatalogRepository(
                     }
                 }
             }
-            searchCache?.writeSearchPages(
-                cacheKey,
-                CachedSearchPages(pageCount, expectedCount, pages.toMap())
-            )
+            searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         }
 
         // Persist the refreshed first page even if the remaining pages fail.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         fetchBatch(firstBatchPages.filter { it != 1 })
-        publish(firstBatchPages)
+        if (!allowPartialPageFailures) publish(firstBatchPages)
 
         // Preload one page ahead, but do not continue crawling the full alphabet.
         fetchBatch(secondBatchPages)
-        if (secondBatchPages.isNotEmpty()) publish(secondBatchPages)
+        if (!allowPartialPageFailures && secondBatchPages.isNotEmpty()) publish(secondBatchPages)
 
         val completeCachedPrefix = (1..pageCount).all { pages.containsKey(it) }
         val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
@@ -750,6 +810,11 @@ class EinthusanCatalogRepository(
             "SEARCH staged complete language=$language alphabet=$alphabet cachedPages=${pages.size}/$pageCount " +
                 "cachedMovies=${allMovies.size} expectedCount=$expectedCount"
         )
+        if (allowPartialPageFailures && requestedPageMovies.isEmpty()) {
+            throw IllegalStateException(
+                "Einthusan returned no movie cards for this year. The result count may be available, but the movie-card data could not be extracted. Please retry in a moment."
+            )
+        }
         requestedPageMovies
     }
 
