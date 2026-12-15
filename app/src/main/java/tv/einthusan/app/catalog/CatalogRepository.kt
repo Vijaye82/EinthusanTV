@@ -1108,15 +1108,31 @@ class EinthusanCatalogRepository(
             setRequestProperty("Accept", "text/html,application/xhtml+xml")
             setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
         }
+        var responseStatus = -1
+        var responseContentType = ""
+        var responseFinalUrl = pageUrl
         val html = try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw IllegalStateException("Einthusan search HTTP $status")
+            responseStatus = connection.responseCode
+            responseContentType = connection.contentType.orEmpty()
+            responseFinalUrl = connection.url?.toString().orEmpty().ifBlank { pageUrl }
+            if (responseStatus !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                Log.w(
+                    "EinthusanCatalog",
+                    "YEAR_HTTP status=$responseStatus requestedUrl=$pageUrl finalUrl=$responseFinalUrl contentType=$responseContentType errorBodyChars=${errorBody.length}"
+                )
+                throw IllegalStateException("Einthusan search HTTP $responseStatus")
+            }
             connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }
 
-        val document = Jsoup.parse(html, pageUrl)
+        val document = Jsoup.parse(html, responseFinalUrl)
+        Log.i(
+            "EinthusanCatalog",
+            "YEAR_HTTP status=$responseStatus requestedUrl=$pageUrl finalUrl=$responseFinalUrl contentType=$responseContentType htmlChars=${html.length} title=${document.title()}"
+        )
         // Confirm that Einthusan actually returned the requested page. Some edge/cache
         // responses are HTTP 200 but contain a stale page or a challenge document; those
         // must be retried rather than silently counted as successfully fetched pages.
@@ -1154,6 +1170,10 @@ class EinthusanCatalogRepository(
         val watchAnchors = document.select("a[href]").filter {
             it.attr("href").contains("/watch/", ignoreCase = true)
         }
+        Log.i(
+            "EinthusanCatalog",
+            "YEAR_PARSE_COUNTS page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl watchLinks=${watchAnchors.size} listItems=${document.select("li").size()} block1=${document.select(".block1").size()} block2=${document.select(".block2").size()}"
+        )
         val movies = watchAnchors.mapNotNull { anchor ->
             val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: return@mapNotNull null
             val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
@@ -1286,6 +1306,11 @@ class EinthusanCatalogRepository(
                     "(watch links found: ${watchAnchors.size}). Treating this as an incomplete response and retrying."
             )
         }
+        val posterUrlsExtracted = movies.count { !it.posterUrl.isNullOrBlank() }
+        Log.i(
+            "EinthusanCatalog",
+            "YEAR_PARSE_RESULT page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl watchLinks=${watchAnchors.size} parsedCards=${movies.size} posterUrls=${posterUrlsExtracted} pageCount=$pageCount returnedPage=$returnedPage expectedCount=$expectedCount"
+        )
         Log.i("EinthusanCatalog", "SEARCH page=$pageNumber pageCount=$pageCount returnedPage=$returnedPage watchAnchors=${watchAnchors.size} parsedMovies=${movies.size} expectedCount=$expectedCount url=$pageUrl")
         return WebsitePage(movies, pageCount, expectedCount)
     }
