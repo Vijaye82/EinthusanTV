@@ -3292,10 +3292,11 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        modifier = if (selectedOption == "Cast") Modifier.fillMaxWidth().weight(1f).focusGroup() else Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 720.dp).focusGroup(),
+                        // Match the working Alphabet results viewport and spacing.
+                        modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Cast") 6.dp else 14.dp),
-                        contentPadding = PaddingValues(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { index, movie ->
                             if (castLandingMovies) "cast-preview|$index|${movie.id}" else movie.id
@@ -3316,17 +3317,7 @@ private fun SearchPage(
                                 favourites.contains(movie.id),
                                 uhdAvailable = uhdAvailability[qualityKey],
                                 fourKAvailable = fourKAvailability[qualityKey] == true,
-                                onFocused = {
-                                    onMovieFocused(movie)
-                                    // Keep Cast poster rows fully visible on TV. LazyVerticalGrid's
-                                    // default focus scroll can stop halfway through a row, leaving
-                                    // poster artwork clipped at the viewport edge.
-                                    if (selectedOption == "Cast" && selectedCastPersonId != null) {
-                                        castGridScope.launch {
-                                            gridState.animateScrollToItem((index / castColumns) * castColumns)
-                                        }
-                                    }
-                                },
+                                onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (selectedOption == "Cast" && index < 5) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
@@ -3341,18 +3332,6 @@ private fun SearchPage(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val lastCastRowStart = if (selectedOption == "Cast") ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) else 0
-                        val lastCastRowFirstFocus = visibleMovies.getOrNull(lastCastRowStart)?.let { movie ->
-                            val focusKey = if (castLandingMovies) "cast-preview|${lastCastRowStart}|${movie.id}" else "search|${movie.id}"
-                            focusRequesters[focusKey]
-                        }
-                        val returnToLastCastRow: () -> Unit = {
-                            castGridScope.launch {
-                                gridState.animateScrollToItem(lastCastRowStart)
-                                delay(100)
-                                requestFocusSafely(lastCastRowFirstFocus)
-                            }
-                        }
                         SecondaryButton(
                             "‹ Previous",
                             onClick = { onAlphabetPage((alphabetPage - 1).coerceAtLeast(0)) },
@@ -3363,12 +3342,7 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp).onPreviewKeyEvent { event ->
-                                if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    returnToLastCastRow()
-                                    true
-                                } else false
-                            }
+                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Text("${alphabetPage + 1} / $alphabetPageCount", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -3377,12 +3351,7 @@ private fun SearchPage(
                             "Next ›",
                             onClick = { onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp).onPreviewKeyEvent { event ->
-                                if (selectedOption == "Cast" && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                    returnToLastCastRow()
-                                    true
-                                } else false
-                            }
+                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
                     }
                 }
