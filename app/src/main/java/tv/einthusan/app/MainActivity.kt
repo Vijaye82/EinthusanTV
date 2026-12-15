@@ -2682,6 +2682,7 @@ private fun SearchPage(
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
     val yearPaginationFocusRequester = remember { FocusRequester() }
+    val popularityPaginationFocusRequester = remember { FocusRequester() }
     val yearListStateKey = "year-search|$selectedLanguage|$year|$alphabetPage"
     val yearListState = remember(yearListStateKey) {
         shelfStates.getOrPut(yearListStateKey) { LazyListState() }
@@ -3297,6 +3298,7 @@ private fun SearchPage(
                             val tileFocusRequester = remember(focusKey) {
                                 focusRequesters.getOrPut(focusKey) { FocusRequester() }
                             }
+                            val lastRowStart = (visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5
                             SearchMovieTile(
                                 movie,
                                 tileFocusRequester,
@@ -3307,7 +3309,12 @@ private fun SearchPage(
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
-                                downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null,
+                                downFocusRequester = when {
+                                    selectedOption == "Popularity" && index >= lastRowStart -> popularityPaginationFocusRequester
+                                    (selectedOption == "Alphabet" || selectedOption == "Rating") && index >= lastRowStart -> alphabetPaginationFocusRequester
+                                    else -> null
+                                },
+                                compactPopularityPoster = selectedOption == "Popularity",
                                 ratingBesideLanguage = selectedOption == "Rating"
                             )
                         }
@@ -3364,6 +3371,7 @@ private fun SearchPage(
                                 selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
                                 selectedOption == "Alphabet" || selectedOption == "Rating" -> alphabetPaginationFocusRequester
+                                selectedOption == "Popularity" -> popularityPaginationFocusRequester
                                 else -> null
                             },
                             compact = true,
@@ -3398,6 +3406,7 @@ private fun SearchMovieTile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     compactCastPoster: Boolean = false,
+    compactPopularityPoster: Boolean = false,
     ratingBesideLanguage: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
@@ -3424,7 +3433,7 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
@@ -6020,9 +6029,10 @@ private fun PopularityPeriodChip(
     ) {
         Text(
             label,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
+            modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 5.dp),
             color = Color.White,
             fontSize = 7.sp,
+            lineHeight = 8.sp,
             fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1

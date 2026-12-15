@@ -109,6 +109,15 @@ _Last documentation consolidation: 15 December 2026._
 - Awaiting CI to prove the three guards pass. No Rating UI or search behaviour was changed by adding this protection.
 - Changes are confined to `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
 
+## Popularity page follow-up — poster sizing and pagination focus — 15 December 2026
+
+- User reviewed the Popularity page on TV and supplied a video showing that posters were still too tall for the scrolling viewport, D-pad navigation did not land on pagination from the final row, and filter labels needed clearer two-axis centering.
+- Updated only the shared search tile call used by Popularity to opt into a shorter 0.78 width/height poster frame; other search pages retain their existing poster proportions.
+- Added a dedicated Popularity pagination FocusRequester. Every tile in the final visible Popularity row now sends Down directly to the Previous button; the button is wired to that requester.
+- Made the period-chip label's centered alignment explicit and set a controlled line height. Existing Popularity period row grouping, filter values/order, URL routing and grid-state key are preserved.
+- Source change is on `feature/live-artwork-service`; the existing Alphabet, Cast and Rating CI guards remain in place. Awaiting CI and TV verification; this is not yet marked fixed.
+- `main` and the protected recovery branch remain untouched.
+
 ## Current working checkpoint
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
