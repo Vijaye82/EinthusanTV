@@ -1172,7 +1172,7 @@ class EinthusanCatalogRepository(
         }
         Log.i(
             "EinthusanCatalog",
-            "YEAR_PARSE_COUNTS page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl watchLinks=${watchAnchors.size} listItems=${document.select("li").size()} block1=${document.select(".block1").size()} block2=${document.select(".block2").size()}"
+            "YEAR_PARSE_COUNTS page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl watchLinks=${watchAnchors.size} listItems=${document.select("li").size} block1=${document.select(".block1").size} block2=${document.select(".block2").size}"
         )
         val movies = watchAnchors.mapNotNull { anchor ->
             val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: return@mapNotNull null
