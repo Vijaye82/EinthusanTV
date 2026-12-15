@@ -188,8 +188,8 @@ private fun RatingFilterDropdown(
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         Row(
             Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(5.dp))
-                .background(Color(0xFF203B60))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                .background(SurfaceRaised)
+                .border(if (focused) 2.dp else 1.dp, .if (focused) Color.White else Color(0xFF777777), RoundedCornerShape(5.dp))
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { expanded = true }
@@ -204,10 +204,10 @@ private fun RatingFilterDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = Color(0xFF172B49),
+            containerColor = Color(0xFF292929),
             tonalElevation = 8.dp,
             shadowElevation = 10.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4C91E8))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF777777))
         ) {
             options.forEach { (score, title) ->
                 DropdownMenuItem(
