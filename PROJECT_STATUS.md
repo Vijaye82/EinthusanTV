@@ -2,6 +2,15 @@
 
 _Last documentation consolidation: 15 December 2026._
 
+## Cast search regression protection — 15 December 2026
+
+- User confirmed the Cast discovery/search page is now fixed and requested the same ongoing protection as Alphabet.
+- Added `tools/guards/check_cast_search_guard.py`, a fail-closed source regression check covering Actors/Actresses switching, person selection and Einthusan browse URL, compact portrait shelf sizing, two-line actor names, full-fit Cast posters, five-column results and D-pad pagination.
+- Added the Cast guard as a required step in `.github/workflows/android-tv-apk.yml`, immediately alongside the existing Alphabet guard. Both checks run before Android compilation on every APK workflow build.
+- This guard intentionally protects the currently verified behaviour without forbidding unrelated future Cast improvements; if a protected invariant is deliberately changed, the guard must be reviewed and updated in the same change.
+- Build #1277 succeeded after the missing Android `Log` import was added. The Cast guard was added after #1277, so it still needs its own workflow run to prove the new check passes.
+- Changes are confined to `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
