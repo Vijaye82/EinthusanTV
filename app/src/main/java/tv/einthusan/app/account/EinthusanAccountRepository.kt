@@ -387,11 +387,19 @@ class EinthusanAccountRepository(
 
         fun valueAfterLabel(root: org.jsoup.nodes.Element, labels: Set<String>): String? {
             val elements = root.getAllElements()
+            val allColumnLabels = labels + setOf(
+                "status", "date", "amount", "purchaserid", "subscription",
+                "membership", "plan", "expiry", "expires", "expiration", "validuntil"
+            )
+            fun isColumnLabel(value: String): Boolean {
+                val key = normalized(value).removeSuffix("label")
+                return allColumnLabels.any { key == it || key.startsWith(it) }
+            }
             for (element in elements) {
                 val own = normalized(element.ownText()).removeSuffix("label")
                 if (labels.none { own == it || own.startsWith(it) }) continue
                 val next = element.nextElementSibling()?.let { clean(it.text()) }
-                    ?.takeIf { it.isNotBlank() }
+                    ?.takeIf { !it.isNullOrBlank() && !isColumnLabel(it) }
                 if (next != null) return next
                 val siblings = element.parent()?.children()
                 val index = siblings?.indexOf(element) ?: -1
