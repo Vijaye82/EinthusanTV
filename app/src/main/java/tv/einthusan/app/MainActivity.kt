@@ -3293,7 +3293,6 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                compact = selectedOption == "Popularity",
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
                                 downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
                             )
@@ -3383,7 +3382,6 @@ private fun SearchMovieTile(
     onSave: () -> Unit,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
-    compact: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -3404,8 +3402,8 @@ private fun SearchMovieTile(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF17191C))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
+            .clickable(onClick = onOpen).focusable().padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
