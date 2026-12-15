@@ -44,6 +44,14 @@ _Last documentation consolidation: 15 December 2026._
 - The Popularity grid scroll-key and centred-label changes are in the same source lineage. Run #1284 was already queued against the immediately preceding commit and cannot verify this syntax correction. Await the fresh workflow run against `0578813`.
 - Do not distribute APKs from #1283 or #1284.
 
+## Latest CC subtitle artwork replacement — 15 December 2026
+
+- User resent the intended new CC subtitle artwork in this conversation. Replaced the existing `app/src/main/res/drawable-nodpi/badge_subtitle.webp` binary asset with that exact supplied artwork.
+- Preserved transparency, trimmed only transparent outer margins, and optimized the badge asset to 360 × 124 pixels for its small in-app display. The existing `SubtitleBadge` implementation and all call sites remain unchanged.
+- Source asset replacement commit: `9edade318818be5dc5f1b8976000ed01252c7344`.
+- This replacement is on `feature/live-artwork-service` only. Awaiting CI build and regression safeguard results; do not distribute an APK until a build containing this commit succeeds.
+- `main` and the protected recovery branch remain untouched.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
