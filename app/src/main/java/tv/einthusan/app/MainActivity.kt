@@ -3297,7 +3297,7 @@ private fun SearchPage(
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
-                                downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null
+                                downFocusRequester = if ((selectedOption == "Alphabet" || selectedOption == "Rating") && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5)) alphabetPaginationFocusRequester else null,
                                 ratingBesideLanguage = selectedOption == "Rating"
                             )
                         }
