@@ -30,7 +30,7 @@ require(main, 'alphabetical = alphabetical, onAlphabetical = { alphabetical = it
         "The Alphabet selector must remain wired to the discovery screen.")
 require(main, 'val searchFiltered = remoteSearchMovies.filter',
         "Alphabet results must continue to use the independent remote search result set.")
-require(main, 'Movie Search owns the query/alphabet state. Never apply that transient value to Home:',
+require(main, '// Movie Search owns the query/alphabet state. Never apply that transient value',
         "Alphabet state must remain isolated from Home shelf filtering.")
 
 require(catalog, 'val alphabet = query.alphabet?.trim()?.uppercase()',
