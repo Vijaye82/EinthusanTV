@@ -21,6 +21,14 @@ _Last documentation consolidation: 15 December 2026._
 - A fresh build against `c26cae1` is required before distributing an APK. Do not use artifacts from #1279 or #1281.
 - Keep `main` and the protected recovery branch untouched.
 
+## Rating filter colour refinement — 15 December 2026
+
+- User approved changing only the six Rating filter controls to a grey/white palette to match the rest of the TV interface.
+- Updated `RatingFilterDropdown` in `MainActivity.kt`: neutral raised-grey control background, grey inactive outline, white focused outline, charcoal dropdown menu, grey menu border, and white option text.
+- No filter layout, sizing, ordering, focus navigation, filtering behaviour, movie cards, or other search pages were intentionally changed.
+- Source commit: `e93f8a63563efa5bf67c708237a60ac1c2b79d25`.
+- Awaiting CI build and safeguard verification; no APK/device verification yet.
+
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
 - **This file:** concise current checkpoint followed by dated implementation history. Do not treat old dated build notes as current without checking GitHub Actions.
