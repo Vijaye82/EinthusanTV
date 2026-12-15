@@ -533,8 +533,9 @@ class EinthusanAccountRepository(
         val document = Jsoup.parse(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
                 .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+                .replace(Regex("(?is)<!--.*?-->"), " ")
         )
-        fun clean(element: Element?): String? = element?.text()
+        fun clean(value: String?): String? = value
             ?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
         fun normalized(value: String): String =
@@ -543,76 +544,109 @@ class EinthusanAccountRepository(
 
         val profile = document.selectFirst(".profile") ?: document
         val detailsRoot = profile.selectFirst(".details") ?: profile
-        val detailLabels = setOf("active", "location", "ipaddr", "ipaddress", "registration")
+        val fieldLabels = setOf("active", "location", "ipaddr", "ipaddress", "registration")
+        fun isAnotherLabel(value: String): Boolean {
+            val key = normalized(value).removeSuffix("label")
+            return fieldLabels.any { key == it || key.startsWith(it) }
+        }
 
-        // Einthusan has used both label+p rows and div-based label/value rows.
-        // Read the value beside the matching label, but never mistake the next
-        // column heading (for example "Expiry") for the Subscription value.
+        // Keep extraction inside the same list/table row as the label. The
+        // previous sibling walk could cross into the next account column and
+        // display "Location ..." as the IP address.
         fun detail(label: String): String? {
             val wanted = normalized(label)
             val matching = detailsRoot.getAllElements().firstOrNull {
                 normalized(it.ownText()).removeSuffix("label") == wanted
             } ?: return null
-            val candidates = mutableListOf<Element>()
-            matching.nextElementSibling()?.let(candidates::add)
-            matching.parent()?.children()?.let { siblings ->
-                val index = siblings.indexOf(matching)
-                if (index >= 0) candidates.addAll(siblings.drop(index + 1))
+
+            val listItem = matching.parents().firstOrNull { it.tagName() == "li" }
+            val tableRow = matching.parents().firstOrNull { it.tagName() == "tr" }
+            val row = listItem ?: tableRow
+            val candidates = if (row != null) {
+                val elements = row.getAllElements()
+                val labelIndex = elements.indexOf(matching)
+                elements.drop((labelIndex + 1).coerceAtLeast(0)).mapNotNull { element ->
+                    if (element.tagName() !in setOf("p", "span", "strong", "b", "td", "div")) null
+                    else clean(element.ownText())
+                }
+            } else {
+                listOfNotNull(matching.nextElementSibling()?.let { clean(it.text()) })
             }
-            matching.parent()?.nextElementSibling()?.let(candidates::add)
-            return candidates.asSequence().mapNotNull(::clean).firstOrNull { value ->
-                val key = normalized(value).removeSuffix("label")
-                key.isNotBlank() && key !in detailLabels && key != wanted
+            val value = candidates.firstOrNull { candidate ->
+                !candidate.isNullOrBlank() && !isAnotherLabel(candidate) &&
+                    normalized(candidate) != wanted
+            } ?: return null
+            if (wanted == "ipaddr" || wanted == "ipaddress") {
+                return value.takeIf {
+                    it.matches(Regex("""(?i)(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f:]{3,}"""))
+                }
             }
+            return value
         }
 
-        val email = clean(profile.selectFirst(".quickinfo .e-addr"))
-            ?: clean(profile.selectFirst(".e-addr"))
+        val email = clean(profile.selectFirst(".quickinfo .e-addr")?.text())
+            ?: clean(profile.selectFirst(".e-addr")?.text())
 
-        val paymentHeading = profile.getAllElements().firstOrNull {
+        val paymentHeading = document.getAllElements().firstOrNull {
             normalized(it.ownText()).contains("paymenthistory")
-        } ?: profile.getAllElements().firstOrNull {
+        } ?: document.getAllElements().firstOrNull {
             normalized(it.text()).equals("paymenthistory")
         }
-        val paymentRoot = profile.selectFirst(".payments") ?: paymentHeading?.parents()?.firstOrNull { candidate ->
+        val paymentRoot = document.selectFirst(".payments") ?: paymentHeading?.parents()?.firstOrNull { candidate ->
             val sectionText = normalized(candidate.text())
             sectionText.contains("paymenthistory") && sectionText.contains("subscription") &&
                 (sectionText.contains("expiry") || sectionText.contains("expires") || sectionText.contains("validuntil"))
         } ?: paymentHeading?.parent()
-        val paymentRows = paymentRoot?.getAllElements().orEmpty().mapNotNull { row ->
-            val cells = row.children().mapNotNull(::clean)
-            cells.takeIf { it.size >= 6 }
+
+        fun rowCells(row: Element): List<String> {
+            val paragraphs = row.select("p").mapNotNull { clean(it.text()) }
+                .filter { it.isNotBlank() }
+            if (paragraphs.isNotEmpty()) return paragraphs
+            return row.select("th, td").mapNotNull { clean(it.text()) }.filter { it.isNotBlank() }
         }
-        val headerIndex = paymentRows.indexOfFirst { cells ->
-            val keys = cells.map(::normalized)
-            keys.any { it == "status" } && keys.any { it == "date" } &&
-                keys.any { it == "subscription" } && keys.any { it == "expiry" }
-        }
-        val payments = if (headerIndex >= 0) {
-            val headers = paymentRows[headerIndex].map(::normalized)
-            val indexes = listOf("status", "date", "amount", "purchaserid", "subscription", "expiry")
-                .map { key -> headers.indexOfFirst { it == key || it.startsWith(key) } }
-            paymentRows.drop(headerIndex + 1).mapNotNull { cells ->
-                if (indexes.any { it < 0 || it >= cells.size }) return@mapNotNull null
-                val values = indexes.map { cells[it] }
-                if (values[0].isBlank() || values[0].equals("Status", true)) null
+        fun parsePaymentRows(headers: List<String>, rows: List<List<String>>): List<AccountPayment> {
+            val keys = headers.map(::normalized)
+            fun column(vararg names: String): Int =
+                keys.indexOfFirst { key -> names.any { key == it || key.startsWith(it) } }
+            val status = column("status")
+            val date = column("date")
+            val amount = column("amount")
+            val purchaser = column("purchaserid")
+            val subscription = column("subscription", "membership", "plan")
+            val expiry = column("expiry", "expires", "expiration", "validuntil")
+            if (listOf(status, date, amount, purchaser, subscription, expiry).any { it < 0 }) return emptyList()
+            return rows.mapNotNull { cells ->
+                val maxIndex = maxOf(status, date, amount, purchaser, subscription, expiry)
+                if (cells.size <= maxIndex) return@mapNotNull null
+                val values = listOf(status, date, amount, purchaser, subscription, expiry).map { cells[it] }
+                if (values[0].isBlank() || normalized(values[0]) in setOf("status", "paymenthistory")) null
                 else AccountPayment(
                     status = values[0], date = values[1], amount = values[2],
                     purchaserId = values[3], subscription = values[4], expiry = values[5]
                 )
             }
-        } else {
-            // Fallback for div-based records without a distinct header row.
-            paymentRows.mapNotNull { cells ->
-                if (cells.size < 6) return@mapNotNull null
-                val values = cells.take(6)
-                val status = values[0]
-                if (!status.matches(Regex("(?i)completed|pending|failed|cancelled|refunded|success"))) {
-                    null
-                } else AccountPayment(
-                    status = values[0], date = values[1], amount = values[2],
-                    purchaserId = values[3], subscription = values[4], expiry = values[5]
-                )
+        }
+
+        val payments = mutableListOf<AccountPayment>()
+        paymentRoot?.select("ul.table")?.forEach { list ->
+            val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
+            if (rows.size >= 2) {
+                payments += parsePaymentRows(rows.first(), rows.drop(1))
+            }
+        }
+        if (payments.isEmpty()) {
+            paymentRoot?.select("table")?.forEach { table ->
+                val rows = table.select("tr").map { row ->
+                    row.select("th,td").mapNotNull { clean(it.text()) }.filter { it.isNotBlank() }
+                }.filter { it.isNotEmpty() }
+                val headerIndex = rows.indexOfFirst { row ->
+                    val keys = row.map(::normalized)
+                    keys.any { it == "status" } && keys.any { it == "date" } &&
+                        keys.any { it == "subscription" } && keys.any { it == "expiry" }
+                }
+                if (headerIndex >= 0) {
+                    payments += parsePaymentRows(rows[headerIndex], rows.drop(headerIndex + 1))
+                }
             }
         }
 
@@ -621,13 +655,15 @@ class EinthusanAccountRepository(
             active = detail("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
-            registration = detail("Registration"),
+            registration = extractRegistrationLabel(html) ?: detail("Registration"),
             isPremiumMember = profile.selectFirst(
                 ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
                     ".quickinfo [title=Premium Member], .premium[title*=Premium]"
             ) != null,
-            payments = payments
+            payments = payments.distinctBy { listOf(it.status, it.date, it.amount, it.subscription, it.expiry) }
         )
+    }.onFailure { error ->
+        Log.w("EinthusanAccount", "Account profile parse failed: \${error.javaClass.simpleName}: \${error.message}")
     }.getOrDefault(AccountProfile())
 
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
