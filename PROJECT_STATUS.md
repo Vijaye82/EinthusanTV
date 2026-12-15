@@ -8,6 +8,14 @@ _Last documentation consolidation: 15 December 2026._
 - **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
 - **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
+## Alphabet search protection — 15 December 2026
+
+- User confirmed the Alphabet browse page is now working and explicitly asked that it not be broken by future work.
+- Added `tools/guards/check_alphabet_search_guard.py`, a fail-closed source-contract regression check for the Alphabet UI wiring, letter and # routing, title-ascending ordering, dedicated pagination state, cache-key isolation, request forwarding, established page sizing, and separation from Home shelf filtering.
+- Added the guard as a mandatory step immediately after checkout in `.github/workflows/android-tv-apk.yml`. Every Android APK build on the active feature branch (and main) now stops before compilation if a protected Alphabet contract disappears or is changed without an intentional guard review.
+- This is a CI regression barrier, not a claim that no code can ever change: any deliberate Alphabet feature change must update the guard in the same reviewed change and be verified on a TV. Avoid editing Alphabet-specific logic while working on unrelated Year, Rating, Cast, Popularity, account, playback or artwork tasks.
+- No Alphabet UI or repository behaviour was changed to add this safeguard; only the guard script, build workflow and this handover were changed.
+
 ## Current working checkpoint
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
