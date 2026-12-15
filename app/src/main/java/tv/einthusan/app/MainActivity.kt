@@ -301,7 +301,8 @@ private data class WatchProgress(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAt: Long = System.currentTimeMillis(),
-    val movieSnapshot: CatalogMovie? = null
+    val movieSnapshot: CatalogMovie? = null,
+    val playbackQuality: String = PlaybackRequest.Quality.HD.name
 ) {
     val fraction: Float get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
@@ -737,6 +738,9 @@ private fun EinthusanTvApp() {
                     positionMs = item.optLong("positionMs"),
                     durationMs = item.optLong("durationMs"),
                     updatedAt = item.optLong("updatedAt"),
+                    playbackQuality = item.optString("playbackQuality", PlaybackRequest.Quality.HD.name)
+                        .takeIf { it in listOf("AUTO", "SD", "HD", "UHD", "FOUR_K") }
+                        ?: PlaybackRequest.Quality.HD.name,
                     movieSnapshot = item.optJSONObject("movie")?.let { saved ->
                         val castArray = saved.optJSONArray("cast")
                         CatalogMovie(
@@ -1399,6 +1403,7 @@ private fun EinthusanTvApp() {
                 put("positionMs", progress.positionMs)
                 put("durationMs", progress.durationMs)
                 put("updatedAt", progress.updatedAt)
+                put("playbackQuality", progress.playbackQuality)
                 progress.movieSnapshot?.let { movie ->
                     put("movie", JSONObject()
                         .put("title", movie.title)
@@ -1546,13 +1551,13 @@ private fun EinthusanTvApp() {
                     guestMode = guestMode,
                     initialQuality = selectedPlaybackQuality,
                     resumePositionMs = watchProgress.firstOrNull { it.movieId == selectedMovie!!.id }?.positionMs ?: 0L,
-                    onProgress = { positionMs, durationMs ->
+                    onProgress = { positionMs, durationMs, playbackQuality ->
                         if (durationMs > 0L) {
                             watchProgress = if (positionMs >= durationMs - 30_000L) {
                                 watchProgress.filterNot { it.movieId == selectedMovie!!.id }
                             } else {
                                 (watchProgress.filterNot { it.movieId == selectedMovie!!.id } +
-                                    WatchProgress(selectedMovie!!.id, positionMs, durationMs, movieSnapshot = selectedMovie))
+                                    WatchProgress(selectedMovie!!.id, positionMs, durationMs, movieSnapshot = selectedMovie, playbackQuality = playbackQuality))
                                     .sortedByDescending { it.updatedAt }
                             }
                         }
@@ -2056,6 +2061,10 @@ private fun EinthusanTvApp() {
                                         restoreFocusKey = returnFocusKey,
                                         onSelect = { movie, focusKey ->
                                             returnFocusKey = focusKey
+                                            val progress = continueMovies.firstOrNull { it.first.id == movie.id }?.second
+                                            selectedPlaybackQuality = runCatching {
+                                                PlaybackRequest.Quality.valueOf(progress?.playbackQuality ?: PlaybackRequest.Quality.HD.name)
+                                            }.getOrDefault(PlaybackRequest.Quality.HD)
                                             selectedMovie = movie
                                             playerOpen = true
                                         },
@@ -2065,6 +2074,7 @@ private fun EinthusanTvApp() {
                                         downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
                                         progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
+                                        playbackQualityByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.playbackQuality },
                                         uhdAvailability = uhdAvailabilityState,
                                         fourKAvailability = fourKAvailabilityState,
                                         onMovieFocused = { startUhdCheck(it) },
@@ -3723,7 +3733,7 @@ private fun YearFilterRow(
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap(), fourKAvailability: Map<String, Boolean> = emptyMap()) {
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), playbackQualityByMovie: Map<String, String> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap(), fourKAvailability: Map<String, Boolean> = emptyMap()) {
     if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
@@ -3783,14 +3793,14 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                         if (index == 0 && firstItemFocusRequester != null) firstItemFocusRequester else FocusRequester()
                     }
                 }
-                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], qualityLabel = movie.qualityLabel, onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
+                MovieCard(movie, requester, { onSelect(movie, focusKey) }, progressByMovie[movie.id], onFocused = { onMovieFocused(movie) }, uhdAvailable = uhdAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], fourKAvailable = fourKAvailability["${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"], qualityLabel = movie.qualityLabel, playbackQuality = playbackQualityByMovie[movie.id], onRemoveFromContinue = onRemoveFromContinue?.let { remove -> { remove(movie.id) } })
             }
         }
     }
 }
 
 @Composable
-private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
+private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, playbackQuality: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -3891,10 +3901,22 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
             // Home poster badges must mirror Search Results HTML exactly.
             // Playback probes can report unrelated/extra renditions; they must not
             // add or remove the quality markers shown on catalogue posters.
-            val availableQualities = qualityBadgesForMovie(
-                qualityLabel, null, null,
-                guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
-            )
+            val availableQualities = if (playbackQuality != null) {
+                listOf(
+                    when (playbackQuality) {
+                        "FOUR_K" -> "4K_ICON"
+                        "UHD" -> "UHD"
+                        "HD" -> "HD"
+                        "SD" -> "SD"
+                        else -> playbackQuality
+                    }
+                )
+            } else {
+                qualityBadgesForMovie(
+                    qualityLabel, null, null,
+                    guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
+                )
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
                 horizontalAlignment = Alignment.End
@@ -4980,18 +5002,20 @@ private fun SettingsPage(
                         "Punjabi" to "ਪੰਜਾਬੀ",
                         "Marathi" to "मराठी"
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        languages.chunked(3).forEachIndexed { rowIndex, rowLanguages ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        languages.chunked(4).forEachIndexed { rowIndex, rowLanguages ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 rowLanguages.forEachIndexed { optionIndex, option ->
-                                    val label = nativeLanguageNames[option]?.let { "$option · $it" } ?: option
-                                    PopularityPeriodChip(
-                                        label = label,
-                                        active = selectedLanguage == option,
+                                    LanguageTile(
+                                        englishName = option,
+                                        nativeName = nativeLanguageNames[option],
+                                        selected = selectedLanguage == option,
                                         onClick = { onLanguageChange(option) },
-                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightSectionFocus.getValue(selectedSection) else null
+                                        focusRequester = if (rowIndex == 0 && optionIndex == 0) rightSectionFocus.getValue(selectedSection) else null,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
+                                repeat(4 - rowLanguages.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -5583,7 +5607,7 @@ private fun PlayerScreen(
     guestMode: Boolean,
     initialQuality: PlaybackRequest.Quality = PlaybackRequest.Quality.HD,
     resumePositionMs: Long = 0L,
-    onProgress: (Long, Long) -> Unit,
+    onProgress: (Long, Long, String) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -5599,15 +5623,15 @@ private fun PlayerScreen(
     var playerChromeVisible by remember(movie.id) { mutableStateOf(true) }
     DisposableEffect(player) {
         onDispose {
-            if (player.duration > 0L) onProgress(player.currentPosition, player.duration)
+            if (player.duration > 0L) onProgress(player.currentPosition, player.duration, quality.name)
             player.release()
         }
     }
-    LaunchedEffect(player) {
+    LaunchedEffect(player, quality) {
         while (true) {
             delay(8_000)
             if (player.duration > 0L && player.currentPosition > 0L) {
-                onProgress(player.currentPosition, player.duration)
+                onProgress(player.currentPosition, player.duration, quality.name)
             }
         }
     }
@@ -5859,6 +5883,68 @@ private fun ChoiceChip(label: String, active: Boolean, onClick: () -> Unit, focu
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
     ) { Text(label, fontSize = 11.sp, fontWeight = if (active || focused) FontWeight.Bold else FontWeight.SemiBold) }
 }
+@Composable
+private fun LanguageTile(
+    englishName: String,
+    nativeName: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember(englishName) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier.height(104.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .graphicsLayer {
+                val scale = if (focused) 1.045f else 1f
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = if (focused) 18f else 0f
+            }
+            .clip(shape)
+            .background(if (selected) Color(0xFF30343A) else Color(0xFF202326))
+            .border(
+                width = when {
+                    focused -> 5.dp
+                    selected -> 2.dp
+                    else -> 1.dp
+                },
+                color = when {
+                    focused -> Color.White
+                    selected -> Color(0xFFFF6972)
+                    else -> Color.White.copy(alpha = 0.10f)
+                },
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 7.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            englishName,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        if (nativeName != null) {
+            Spacer(Modifier.height(5.dp))
+            Text(
+                nativeName,
+                color = Color(0xFFFF6972),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @Composable
 private fun PopularityPeriodChip(
     label: String,
