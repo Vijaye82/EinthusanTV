@@ -100,6 +100,15 @@ _Last documentation consolidation: 15 December 2026._
 - This is a CI regression barrier, not a claim that no code can ever change: any deliberate Alphabet feature change must update the guard in the same reviewed change and be verified on a TV. Avoid editing Alphabet-specific logic while working on unrelated Year, Rating, Cast, Popularity, account, playback or artwork tasks.
 - No Alphabet UI or repository behaviour was changed to add this safeguard; only the guard script, build workflow and this handover were changed.
 
+## Rating search regression protection — 15 December 2026
+
+- User confirmed the Rating search page is complete and requested the same CI safeguard as Alphabet and Cast.
+- Added `tools/guards/check_rating_search_guard.py`, a fail-closed source-contract check covering all six filters/defaults, inclusive thresholds and overall-rating `Atleast` semantics, stable result ordering, compact single-row grey filters and dropdown palette, 30-item local pagination, rating beside language, language capitalization, and D-pad focus to pagination.
+- Added the Rating guard as a mandatory pre-compilation step in `.github/workflows/android-tv-apk.yml`. Alphabet, Cast and Rating checks now run before the Android build.
+- This protects completed behaviour against accidental source regressions. Intentional Rating changes require reviewing/updating the guard and TV verification. It does not replace device testing.
+- Awaiting CI to prove the three guards pass. No Rating UI or search behaviour was changed by adding this protection.
+- Changes are confined to `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
+
 ## Current working checkpoint
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
