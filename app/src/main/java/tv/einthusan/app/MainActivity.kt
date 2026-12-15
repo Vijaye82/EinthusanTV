@@ -5635,8 +5635,23 @@ private fun PlayerScreen(
                     )
                 )
             )
-        } ?: EinthusanPlaybackRepository(accountRepository)
-            .resolve(PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), quality, guestMode = guestMode))
+        } ?: run {
+            // Keep the UI's 4K option and availability badges unchanged, but route
+            // its actual playback through Einthusan's confirmed UHD watch-page flow.
+            val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) {
+                PlaybackRequest.Quality.UHD
+            } else {
+                quality
+            }
+            EinthusanPlaybackRepository(accountRepository).resolve(
+                PlaybackRequest(
+                    movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                    movie.language.lowercase(),
+                    resolverQuality,
+                    guestMode = guestMode
+                )
+            )
+        }
         when (val result = playbackResult) {
             is PlaybackResult.Ready -> {
                 val source = result.sources.first()
