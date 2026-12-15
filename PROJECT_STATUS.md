@@ -1,6 +1,6 @@
 # EinthusanTV — Current Project Status
 
-_Last documentation consolidation: 14 December 2026._
+_Last documentation consolidation: 15 December 2026._
 
 ## Start here
 - **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
@@ -12,16 +12,16 @@ _Last documentation consolidation: 14 December 2026._
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
 - Active development branch: `feature/live-artwork-service`.
-- Current feature-branch tip: `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf). Latest Android UI change: `48ee5d2d26791a84770f20d796fc27785d48a5f8`; current tip adds the audit-store forwarding method. Rating discovery is in development; latest APK run [#1226](https://github.com/Vijaye82/EinthusanTV/actions/runs/49410681154) is pending behind earlier queued builds. Do not distribute an APK for this work until a successful build of the latest branch head is verified.
-- Latest successful Android APK build: [run #1221](https://github.com/Vijaye82/EinthusanTV/actions/runs/49408982678), source commit `1e5727c21b6fb85e2807dcaaeea7c7209b961e0f`. The build job, APK artifact upload and preview release all succeeded. Workflow artifact: `EinthusanTV-universal-apk`, ID `16817032629`, SHA-256 `8fd42df6c3471a522f1f9ff40be04921900eac90278b40e2dd3a52ccc89af488`. Preview release: [preview-1221](https://github.com/Vijaye82/EinthusanTV/releases/tag/preview-1221); APK asset SHA-256 `a79aa355ac4bb227117929b71167146c019af2373945fe0640dc0dc1f260e6fb`.
-- The formerly pending [run #1219](https://github.com/Vijaye82/EinthusanTV/actions/runs/49402881273) and [run #1220](https://github.com/Vijaye82/EinthusanTV/actions/runs/49403080151) have both completed successfully. They are superseded by #1221; there are no pending builds among the latest checked Android APK runs.
+- Verified feature-branch tip (15 December 2026): `5151a422d51c0846377d50b8c7c5a54bc549f6a7` — [commit](https://github.com/Vijaye82/EinthusanTV/commit/5151a422d51c0846377d50b8c7c5a54bc549f6a7), “Use consistent full-height poster frames in search results”. This is 32 commits ahead of the previously documented `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf`; the intervening work includes Rating/Popularity discovery refinements, Cast/Year pagination/layout, account profile/payment-history parsing, language tiles, playback quality routing and search poster sizing.
+- Latest successful Android APK build verified against the current branch head: [run #1257](https://github.com/Vijaye82/EinthusanTV/actions/runs/49629147999), source commit `5151a422d51c0846377d50b8c7c5a54bc549f6a7`. Build, universal APK artifact upload and preview release steps succeeded. Artifact: `EinthusanTV-universal-apk`, ID `16922537086`, SHA-256 `aac98ce483fa1bf5e32caece977dcb8d31d05646f9287d84e62ca54fba290b64`; 28,282,222 bytes; expires 14 January 2027. This verifies package creation for the current tip, not device behaviour.
+- The previous #1219–#1226 queued/pending notes are historical and superseded. Run #1226 ultimately failed; later branch-head build #1257 succeeded. The latest run inspected is #1257, completed successfully at 19:39 UTC on 15 December 2026. No pending build is shown for the current branch head.
 - CI success confirms compilation and packaging only; it does not establish physical-device, sign-in or playback validation. No physical TV verification is asserted here.
 - App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
 - Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
 - Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
 - Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
 - Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
-- Immediate next engineering task: finish and verify the website-style Rating discovery implementation described in the 14 December 2026 entry below; confirm the intended semantics of the `Atleast` threshold against the website before calling the filter fully reconciled. Then obtain user feedback from a device test. Account session recovery/device migration remains deferred.
+- Immediate next engineering task: verify the official Einthusan meaning/behaviour of the Rating page’s `Atleast` filter against the live website, then adjust the implementation only if that comparison shows a mismatch. Current source applies `Atleast` to the overall `movie.rating` field (not the mean of category scores); the five named category filters use their corresponding category scores. Then request a TV-device test. Account session recovery/device migration remains deferred.
 
 ## Branch and recovery rules — mandatory
 
@@ -42,7 +42,7 @@ The dated implementation notes below are retained as historical context. Their b
 
 - User requested a separate Rating search experience based on the existing Alphabet grid/page layout; Alphabet itself must remain unchanged.
 - Added language-scoped audit-record access through `CatalogueDatabase` and `GitHubCatalogueStore`. Rating mode now loads records from the approved `catalogue/current/catalogue.json` snapshot via the existing verified local index rather than using website-paged results for membership.
-- Added six dropdown filters: Action, Comedy, Romance, Storyline, Performance and Atleast. The five category filters default to 4+ stars; Atleast defaults to ANY. A selection applies immediately without a Continue button. The current Atleast implementation interprets it as a threshold on the mean of available category scores; verify this interpretation against the live website before finalising.
+- Added six dropdown filters: Action, Comedy, Romance, Storyline, Performance and Atleast. The five category filters default to 4+ stars; Atleast defaults to ANY. A selection applies immediately without a Continue button. The current source applies Atleast as a threshold on the overall `movie.rating` field; the five named category filters use their matching category scores. Verify that this matches the live Einthusan page before finalising.
 - Rating results use the same five-column movie grid/tile presentation as Alphabet and local 30-title pagination. Filter changes reset to the first page. Rating filter initial focus and pagination focus have been wired for TV remote use.
 - Alphabet filter and result logic were not intentionally changed; shared grid conditionals only add Rating-specific behaviour.
 - Code commits: `204a8c670a5caf8687bebe4def75efb34ce01c5f` (audit DB language query), `f1f6e7073a8f9399ef32498f47a3b8082c62cadc` (Rating filters and audit integration), `282a80354fc065e78bed7f66d7d1ac7376585a2b` (heading and URL parsing correction), `48ee5d2d26791a84770f20d796fc27785d48a5f8` (remote focus and pagination), and `d1d45d19b3ed3f77c68a03531b40c6a0b1ffa4cf` (store API forwarding).
