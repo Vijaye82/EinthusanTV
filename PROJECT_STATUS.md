@@ -8,6 +8,14 @@ _Last documentation consolidation: 15 December 2026._
 - **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
 - **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
+## Cast search layout correction — 15 December 2026
+
+- User reported Cast movie posters appearing cut off and actor names clipped in the horizontal portrait strip.
+- Updated only the Cast presentation in `MainActivity.kt`: the Cast portrait shelf is 72dp high; portrait images are smaller (30×34dp) while each person's label has a wider 66dp slot and two-line text space. The Cast header row was increased to 74dp to accommodate it.
+- Added a Cast-only shallower poster frame to `SearchMovieTile` (0.78 width/height ratio) while explicitly retaining `ContentScale.Fit`, so the complete poster artwork is fitted inside the frame rather than cropped. Non-Cast tiles retain their existing 2:3 frame and layout.
+- Alphabet-specific UI, search request construction, repository routes, caching, sorting and pagination were not edited. The mandatory Alphabet regression guard remains in the APK workflow.
+- CI and physical-TV verification are pending for this Cast-only layout adjustment. Check the build before distributing; then verify poster edges and actor labels on the user's TV.
+
 ## Alphabet search protection — 15 December 2026
 
 - User confirmed the Alphabet browse page is now working and explicitly asked that it not be broken by future work.
