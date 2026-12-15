@@ -3060,7 +3060,7 @@ private fun SearchPage(
                 }
             } else if (selectedOption == "Cast") {
                 Row(
-                    Modifier.fillMaxWidth().height(60.dp),
+                    Modifier.fillMaxWidth().height(74.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -3330,7 +3330,8 @@ private fun SearchPage(
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (selectedOption == "Cast" && index < 5) focusedCastPersonId?.let { castPersonFocusRequesters[it] } else null,
-                                downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null
+                                downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null,
+                                compactCastPoster = selectedOption == "Cast"
                             )
                         }
                     }
@@ -3381,6 +3382,7 @@ private fun SearchMovieTile(
     onSave: () -> Unit,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
+    compactCastPoster: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -3406,7 +3408,9 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster) 0.78f else 2f / 3f)) {
+            // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
+            // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
@@ -3481,7 +3485,7 @@ private fun EinthusanCastShelf(
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
-        modifier = modifier.height(62.dp).clip(RoundedCornerShape(9.dp))
+        modifier = modifier.height(72.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)
@@ -3495,15 +3499,15 @@ private fun EinthusanCastShelf(
             )
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(62.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     val selected = selectedPersonId == person.id
                     Column(
-                        Modifier.width(48.dp).fillMaxHeight()
+                        Modifier.width(66.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
                             .border(
@@ -3524,7 +3528,7 @@ private fun EinthusanCastShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 36.dp, height = 42.dp)
+                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(
@@ -3535,7 +3539,7 @@ private fun EinthusanCastShelf(
                         )
                         Text(
                             person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White, fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
                         )
                     }
