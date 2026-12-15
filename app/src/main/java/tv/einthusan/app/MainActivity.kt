@@ -2664,7 +2664,6 @@ private fun SearchPage(
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
     val yearPaginationFocusRequester = remember { FocusRequester() }
-    val castGridScope = rememberCoroutineScope()
     val yearListStateKey = "year-search|$selectedLanguage|$year|$alphabetPage"
     val yearListState = remember(yearListStateKey) {
         shelfStates.getOrPut(yearListStateKey) { LazyListState() }
