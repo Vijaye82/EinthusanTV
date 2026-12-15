@@ -3407,8 +3407,9 @@ private fun SearchMovieTile(
             .clickable(onClick = onOpen).focusable().padding(if (compact) 5.dp else 7.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
-        // A slightly shorter viewport preserves the complete poster while leaving room for card metadata.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 2f / 3f else 0.72f)) {
+        // Use the poster's natural 2:3 portrait frame on every search mode.
+        // Fit keeps the full source artwork visible without cropping or stretching.
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
