@@ -4093,21 +4093,7 @@ private fun QualityIndicator(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    if (label.equals("4K_ICON", ignoreCase = true)) {
-        Box(
-            modifier = modifier
-                .width(38.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFF5544EA), Color(0xFFBD49D8))),
-                    RoundedCornerShape(5.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("4K", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black,
-                letterSpacing = (-0.5).sp, maxLines = 1)
-        }
-    } else {
-        QualityBadge(label = label, modifier = modifier)
-    }
+    QualityBadge(label = label, modifier = modifier)
 }
 
 @Composable
@@ -4115,34 +4101,21 @@ private fun QualityBadge(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    // Keep true 4K visually distinct from UHD. A 4K label must never be
-    // normalised to UHD because the playback selector and catalogue badges use
-    // these exact labels to communicate different stream tiers.
+    // Keep true 4K distinct from UHD while using the supplied transparent artwork.
     val normalized = label.uppercase()
-    val isFourK = normalized == "4K" || normalized == "4K_ICON"
-    val badgeColor = when {
-        isFourK -> Color(0xFF8B35D6)
-        normalized == "UHD" -> Color(0xFF168FE8)
-        normalized == "SD" -> Color(0xFF9E9E9E)
-        else -> Color(0xFFFF702E)
+    val (badgeRes, aspectRatio) = when (normalized) {
+        "4K", "4K_ICON" -> R.drawable.quality_4k_badge to (2100f / 1100f)
+        "UHD" -> R.drawable.quality_uhd_badge to (2080f / 1080f)
+        "HD" -> R.drawable.quality_hd_badge to (1560f / 1080f)
+        "SD" -> R.drawable.quality_sd_badge to (1560f / 1080f)
+        else -> R.drawable.quality_hd_badge to (1560f / 1080f)
     }
-    Box(
-        modifier = modifier
-            .width(if (normalized == "UHD") 42.dp else if (isFourK) 38.dp else 30.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(badgeColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = if (isFourK) "4K" else normalized,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black,
-            fontStyle = if (normalized == "HD") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
-            letterSpacing = (-0.2).sp,
-            maxLines = 1
-        )
-    }
+    Image(
+        painter = painterResource(id = badgeRes),
+        contentDescription = if (normalized == "4K_ICON") "4K" else normalized,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.aspectRatio(aspectRatio)
+    )
 }
 
 @Composable
@@ -4155,30 +4128,18 @@ private fun QualityBadge(
 ) {
     val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD", "4K") }
         ?: if (isUhd) "UHD" else "HD"
-    // Match the movie-tile palette: true 4K is purple, UHD is blue.
-    val badgeColor = when (badgeText) {
-        "4K" -> Color(0xFF8B35D6)
-        "UHD" -> Color(0xFF168FE8)
-        "SD" -> Color(0xFF68758A)
-        else -> Color(0xFFFF702E)
+    val (badgeRes, aspectRatio) = when (badgeText) {
+        "4K" -> R.drawable.quality_4k_badge to (2100f / 1100f)
+        "UHD" -> R.drawable.quality_uhd_badge to (2080f / 1080f)
+        "SD" -> R.drawable.quality_sd_badge to (1560f / 1080f)
+        else -> R.drawable.quality_hd_badge to (1560f / 1080f)
     }
-    Box(
-        modifier = modifier
-            .width(if (large) 55.dp else if (badgeText == "UHD" || badgeText == "4K") 42.dp else 30.dp)
-            .clip(RoundedCornerShape(if (large) 9.dp else 5.dp))
-            .background(badgeColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = badgeText,
-            color = Color.White,
-            fontSize = if (large) 25.sp else 11.sp,
-            fontWeight = FontWeight.Black,
-            fontStyle = if (badgeText == "HD") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
-            letterSpacing = if (large) (-0.7).sp else (-0.2).sp,
-            maxLines = 1
-        )
-    }
+    Image(
+        painter = painterResource(id = badgeRes),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.aspectRatio(aspectRatio)
+    )
 }
 
 @Composable
