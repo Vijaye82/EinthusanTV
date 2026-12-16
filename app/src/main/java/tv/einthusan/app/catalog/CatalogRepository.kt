@@ -1558,11 +1558,6 @@ class EinthusanCatalogRepository(
 
     private fun extractPosterUrl(image: org.jsoup.nodes.Element?, pageUrl: String): String? {
         if (image == null) return null
-        val attributes = listOf(
-            "data-src", "data-original", "data-lazy-src", "data-original-src",
-            "data-lazy", "data-image", "data-poster", "data-thumb", "data-url",
-            "data-srcset", "srcset", "src"
-        )
         // Prefer the largest candidate supplied by srcset. Einthusan commonly
         // puts a small card thumbnail first and a larger artwork variant later;
         // choosing the first URL can make posters look soft or tightly cropped.
