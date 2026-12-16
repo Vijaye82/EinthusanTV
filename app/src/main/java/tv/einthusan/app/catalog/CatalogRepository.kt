@@ -114,7 +114,8 @@ class EinthusanCatalogRepository(
             }.toMutableMap()
             val partialPageCounts = selectedLanguages.associateWith { language ->
                 cachedSearchPages[language]?.let { cached ->
-                    if (selectedLanguages.size > 1) ((cached.expectedCount ?: (cached.pageCount * 6)) + 29) / 30
+                    if (isYearBrowse) ((cached.expectedCount ?: (cached.pageCount * 6)) + 29) / 30
+                    else if (selectedLanguages.size > 1) ((cached.expectedCount ?: (cached.pageCount * 6)) + 29) / 30
                     else (cached.pageCount + 4) / 5
                 } ?: 1
             }.toMutableMap()
@@ -161,7 +162,7 @@ class EinthusanCatalogRepository(
                                 cachedSearchPages[language], cacheKey(language),
                                 pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
                                 prepareVisiblePerLanguage = false,
-                                allowPartialPageFailures = false,
+                                allowPartialPageFailures = isYearBrowse,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
@@ -707,8 +708,15 @@ class EinthusanCatalogRepository(
                 cacheKey,
                 CachedSearchPages(pageCount, expectedCount, pages.toMap())
             )
-            val appPageCount = if (pagesPerAppPage > 1) ((pageCount + pagesPerAppPage - 1) / pagesPerAppPage)
-                else ((expectedCount ?: (pageCount * 6)) + 29) / 30
+            // Year/Decade pagination is based on Einthusan's visible total
+            // movie count when available; website page count is only a fallback.
+            val appPageCount = if (isYearBrowse) {
+                ((expectedCount ?: (pageCount * 6)) + 29) / 30
+            } else if (pagesPerAppPage > 1) {
+                (pageCount + pagesPerAppPage - 1) / pagesPerAppPage
+            } else {
+                ((expectedCount ?: (pageCount * 6)) + 29) / 30
+            }
             val snapshot = filterAndSort(requestedPageMovies, query).toSnapshot(appPageCount.coerceAtLeast(1), expectedCount)
             withContext(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
