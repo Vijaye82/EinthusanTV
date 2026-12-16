@@ -350,7 +350,7 @@ class EinthusanCatalogRepository(
      * and Year/Decade links. A short disk cache provides last-known-good fallback.
      */
     override suspend fun loadBrowseOptions(language: String): EinthusanBrowseData = withContext(Dispatchers.IO) {
-        val key = "einthusan-browse-v3|" + language.lowercase()
+        val key = "einthusan-browse-v4|" + language.lowercase()
         fun decode(raw: String): EinthusanBrowseData? = runCatching {
             val root = JSONObject(raw)
             fun people(name: String): List<EinthusanBrowsePerson> {
@@ -375,8 +375,14 @@ class EinthusanCatalogRepository(
                 }
             }
             EinthusanBrowseData(
-                people("actors"), people("actresses"), links("decades"), links("years"),
-                links("popularityViews"), links("popularityComments"), links("popularityRates")
+                actors = people("actors"),
+                actresses = people("actresses"),
+                directors = people("directors"),
+                decades = links("decades"),
+                years = links("years"),
+                popularityViews = links("popularityViews"),
+                popularityComments = links("popularityComments"),
+                popularityRates = links("popularityRates")
             )
         }.getOrNull()
         val cachedRaw = searchCache?.readText(key)
@@ -450,6 +456,7 @@ class EinthusanCatalogRepository(
             val fresh = EinthusanBrowseData(
                 actors = people("#_cast_top_actor + .innertab a[href]"),
                 actresses = people("#_cast_top_actress + .innertab a[href]"),
+                directors = people("#_cast_top_director + .innertab a[href]"),
                 decades = decadeLinks.mapNotNull { anchor ->
                     val href = anchor.attr("href")
                     val label = anchor.text().trim()
@@ -468,6 +475,7 @@ class EinthusanCatalogRepository(
             // one section must not erase valid options cached for another section.
             val hasAnyBrowseOptions = fresh.actors.isNotEmpty() ||
                 fresh.actresses.isNotEmpty() ||
+                fresh.directors.isNotEmpty() ||
                 fresh.decades.isNotEmpty() ||
                 fresh.years.isNotEmpty() ||
                 fresh.popularityViews.isNotEmpty() ||
@@ -479,6 +487,7 @@ class EinthusanCatalogRepository(
             val resolved = fresh.copy(
                 actors = fresh.actors.ifEmpty { lastKnownGood?.actors.orEmpty() },
                 actresses = fresh.actresses.ifEmpty { lastKnownGood?.actresses.orEmpty() },
+                directors = fresh.directors.ifEmpty { lastKnownGood?.directors.orEmpty() },
                 decades = fresh.decades.ifEmpty { lastKnownGood?.decades.orEmpty() },
                 years = fresh.years.ifEmpty { lastKnownGood?.years.orEmpty() },
                 popularityViews = fresh.popularityViews.ifEmpty { lastKnownGood?.popularityViews.orEmpty() },
@@ -493,6 +502,7 @@ class EinthusanCatalogRepository(
             }
             val raw = JSONObject().put("actors", peopleJson(resolved.actors))
                 .put("actresses", peopleJson(resolved.actresses))
+                .put("directors", peopleJson(resolved.directors))
                 .put("decades", linksJson(resolved.decades))
                 .put("years", linksJson(resolved.years))
                 .put("popularityViews", linksJson(resolved.popularityViews))
