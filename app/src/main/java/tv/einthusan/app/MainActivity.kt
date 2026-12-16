@@ -3316,8 +3316,7 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast",
-                                compactDirectorPoster = selectedOption == "Director"
+                                compactCastPoster = selectedOption == "Cast"
                             )
                         }
                     }
@@ -3371,7 +3370,6 @@ private fun SearchMovieTile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     compactCastPoster: Boolean = false,
-    compactDirectorPoster: Boolean = false,
     compactPopularityPoster: Boolean = false,
     ratingBesideLanguage: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
@@ -3399,7 +3397,7 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactDirectorPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
@@ -3590,7 +3588,7 @@ private fun DirectorDiscoveryShelf(
             Text(if (loading) "Loading directors…" else "Director list is temporarily unavailable.", color = TextMuted, fontSize = 11.sp)
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(72.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
