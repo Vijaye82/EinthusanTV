@@ -450,10 +450,10 @@ class EinthusanAccountRepository(
             // text-bearing nodes in DOM order so labels and values stay aligned.
             val leafCells = item.getAllElements().drop(1)
                 .filter { element -> element.children().none { child -> child.text().isNotBlank() } }
-                .mapNotNull { element -> clean(element.ownText()).takeIf { it.isNotBlank() } }
+                .mapNotNull { element -> clean(element.ownText())?.takeIf { it.isNotBlank() } }
             if (leafCells.isNotEmpty()) return leafCells
             return item.select("th, td, p, span, time").mapNotNull { element ->
-                clean(element.text()).takeIf { it.isNotBlank() }
+                clean(element.text())?.takeIf { it.isNotBlank() }
             }.distinct()
         }
 
@@ -609,10 +609,10 @@ class EinthusanAccountRepository(
             // elements. Use leaf text nodes in document order, not p-only rows.
             val leafCells = row.getAllElements().drop(1)
                 .filter { element -> element.children().none { child -> child.text().isNotBlank() } }
-                .mapNotNull { element -> clean(element.ownText()).takeIf { it.isNotBlank() } }
+                .mapNotNull { element -> clean(element.ownText())?.takeIf { it.isNotBlank() } }
             if (leafCells.isNotEmpty()) return leafCells
             return row.select("th, td, p, span, time").mapNotNull { element ->
-                clean(element.text()).takeIf { it.isNotBlank() }
+                clean(element.text())?.takeIf { it.isNotBlank() }
             }.distinct()
         }
         fun parsePaymentRows(headers: List<String>, rows: List<List<String>>): List<AccountPayment> {
