@@ -24,7 +24,7 @@ require("textAlign = androidx.compose.ui.text.style.TextAlign.Center", "Populari
 # Keep complete poster artwork in the five-column TV results grid.
 require("columns = GridCells.Fixed(5)", "Popularity results must retain the five-column TV grid.")
 require('compactPopularityPoster = selectedOption == "Popularity"', "Popularity cards must use their dedicated compact poster frame.")
-require("aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)", "Popularity poster frames must retain the compact dimensions.")
+require("aspectRatio(if (compactDirectorLandingPoster) 0.78f else if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)", "Popularity poster frames must retain the compact dimensions alongside the isolated Director landing layout.")
 require("PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)", "Popularity posters must fit the complete artwork without cropping.")
 require('Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp)', "Popularity results must use the flexible available vertical viewport.")
 
