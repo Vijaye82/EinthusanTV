@@ -629,10 +629,24 @@ class EinthusanAccountRepository(
         }
 
         val payments = mutableListOf<AccountPayment>()
-        paymentRoot?.select("ul.table")?.forEach { list ->
-            val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
-            if (rows.size >= 2) {
-                payments += parsePaymentRows(rows.first(), rows.drop(1))
+        val paymentLists = paymentRoot?.select("ul.table").orEmpty()
+        if (paymentLists.size >= 2) {
+            // Einthusan renders the header and transaction rows as TWO sibling
+            // ul.table lists: the first list contains the column labels, while
+            // the second contains one li per payment. Do not try to parse each
+            // list independently or the transaction list gets mistaken for headers.
+            val headers = paymentLists.first().children().firstOrNull()?.let(::rowCells).orEmpty()
+            val rows = paymentLists.drop(1).flatMap { list ->
+                list.children().map(::rowCells).filter { it.isNotEmpty() }
+            }
+            if (headers.isNotEmpty() && rows.isNotEmpty()) {
+                payments += parsePaymentRows(headers, rows)
+            }
+        }
+        if (payments.isEmpty()) {
+            paymentLists.forEach { list ->
+                val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
+                if (rows.size >= 2) payments += parsePaymentRows(rows.first(), rows.drop(1))
             }
         }
         if (payments.isEmpty()) {
