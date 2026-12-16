@@ -3243,7 +3243,7 @@ private fun SearchPage(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(start = 8.dp, top = 18.dp, end = 8.dp, bottom = 6.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
