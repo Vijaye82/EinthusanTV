@@ -1517,7 +1517,7 @@ private fun EinthusanTvApp() {
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
     val searchFiltered = remoteSearchMovies.filter { movie ->
         (actor.isBlank() || movie.leadActor.contains(actor, true) || movie.cast.any { it.contains(actor, true) }) &&
-            (director.isBlank() || movie.director.contains(director, true))
+            (searchSelectedOption == "Director" || director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
     val hasContinueMovies = watchProgress.any { progress -> catalogueMovies.any { it.id == progress.movieId } }
 
