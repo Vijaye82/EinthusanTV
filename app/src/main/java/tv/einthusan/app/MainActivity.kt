@@ -2737,7 +2737,7 @@ private fun SearchPage(
             runCatching { numericalFocusRequester.requestFocus() }
         } else if (selectedOption == "Year") {
             delay(100)
-            runCatching { yearDecadeFocusRequester.requestFocus() }
+            runCatching { yearModeYearsFocusRequester.requestFocus() }
         } else if (selectedOption == "Cast") {
             delay(100)
             runCatching { castActorsFocusRequester.requestFocus() }
@@ -2759,16 +2759,6 @@ private fun SearchPage(
             } ?: return@LaunchedEffect
             // Entering the Year page or changing mode starts from the latest
             // website-provided option; no calendar year is hard-coded.
-            onYear(latest.label)
-            onAlphabetPage(0)
-            onQuery("")
-            onAlphabetical(false)
-            onBrowseHref(latest.href)
-        }
-    }
-    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href) {
-        if (selectedOption == "Year" && yearBrowseMode == "Years") {
-            val latest = browseData?.years?.maxByOrNull { it.label.toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
             onAlphabetPage(0)
             onQuery("")
