@@ -5,7 +5,7 @@ _Last documentation consolidation: 16 December 2026._
 ## Live checkpoint — 16 December 2026, 19:10 UTC
 
 - Active branch: `feature/live-artwork-service`.
-- Latest repository HEAD: `64b836672046b3efb900997242ddb39507925190` (this documentation-only checkpoint update). Latest Android source commit: `64967be24210f2a00d880c45cb5a4f2f60f9dbfc` — [Extend poster guard for Director landing layout](https://github.com/Vijaye82/EinthusanTV/commit/64967be24210f2a00d880c45cb5a4f2f60f9dbfc).
+- Latest Android source commit: `64967be24210f2a00d880c45cb5a4f2f60f9dbfc` — [Extend poster guard for Director landing layout](https://github.com/Vijaye82/EinthusanTV/commit/64967be24210f2a00d880c45cb5a4f2f60f9dbfc). Subsequent commits in this handover are documentation-only.
 - Latest successful Android TV APK workflow: [run #1332](https://github.com/Vijaye82/EinthusanTV/actions/runs/49854764166), source commit `1776c7dbd37b74601a067aaf8eee6a8b0a5b7d44` (17:06 UTC). It is successful but does **not** contain the three commits subsequently added to the current branch.
 - #1332 passed the Alphabet, Cast, Rating, Popularity and Year regression safeguards, universal APK build, artifact upload and preview-release steps.
 - #1332 artifact: `EinthusanTV-universal-apk`, artifact ID `17026936914`, SHA-256 `c8c35a1d6e7813340248213198d0804aa38b7ef847351f271281e4cddab11900`; expires 15 January 2027. This is a CI artifact for commit `1776c7d`, not an APK for current HEAD and not a device-tested release.
@@ -144,7 +144,7 @@ _Last documentation consolidation: 16 December 2026._
 ## Current working checkpoint
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
-- Active development branch: `feature/live-artwork-service`; latest repository HEAD `64b836672046b3efb900997242ddb39507925190` is documentation-only; latest Android source commit is `64967be24210f2a00d880c45cb5a4f2f60f9dbfc`.
+- Active development branch: `feature/live-artwork-service`; latest Android source commit is `64967be24210f2a00d880c45cb5a4f2f60f9dbfc`. Later handover reconciliation commits changed documentation only.
 - Latest successful APK workflow: #1332 at `1776c7dbd37b74601a067aaf8eee6a8b0a5b7d44`; see the live checkpoint above. This artifact predates current HEAD.
 - Current HEAD build #1335 failed before compilation because the Popularity guard still expects the prior compact-poster condition. The Cast guard was updated for Director landing, but the Popularity guard was not. The new Director poster sizing and bounded Year viewport have no successful build yet.
 - Latest three commits since #1332: Director landing compact poster option, bounded Year grid viewport, and Cast guard update. No other files changed in that three-commit range beyond `MainActivity.kt` and `tools/guards/check_cast_search_guard.py`.
