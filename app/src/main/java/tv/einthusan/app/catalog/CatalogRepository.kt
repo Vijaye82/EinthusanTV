@@ -1563,13 +1563,27 @@ class EinthusanCatalogRepository(
             "data-lazy", "data-image", "data-poster", "data-thumb", "data-url",
             "data-srcset", "srcset", "src"
         )
-        val candidates = attributes.flatMap { attribute ->
-            val value = image.attr(attribute).trim()
-            if (value.isBlank()) emptyList()
-            else if (attribute.endsWith("srcset")) value.split(",").map { it.trim().substringBefore(" ") }
-            else listOf(value)
-        } + Regex("""background-image\s*:\s*url\(['"]?([^)'"]+)""")
-            .find(image.attr("style"))?.groupValues?.getOrNull(1)?.let(::listOf).orEmpty()
+        // Prefer the largest candidate supplied by srcset. Einthusan commonly
+        // puts a small card thumbnail first and a larger artwork variant later;
+        // choosing the first URL can make posters look soft or tightly cropped.
+        fun srcsetCandidates(value: String): List<String> = value.split(',')
+            .mapNotNull { candidate ->
+                val parts = candidate.trim().split(Regex("\\s+"))
+                val url = parts.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val descriptor = parts.getOrNull(1).orEmpty()
+                val size = descriptor.removeSuffix("w").removeSuffix("x").toDoubleOrNull() ?: 0.0
+                Triple(url, size, descriptor.endsWith("w"))
+            }
+            .sortedWith(compareByDescending<Triple<String, Double, Boolean>> { it.third }.thenByDescending { it.second })
+            .map { it.first }
+        val candidates = listOf(
+            image.attr("data-srcset"), image.attr("srcset")
+        ).filter { it.isNotBlank() }.flatMap(::srcsetCandidates) +
+            listOf("data-original", "data-original-src", "data-lazy-src", "data-src",
+                "data-poster", "data-image", "data-thumb", "data-url", "src") 
+                .map { image.attr(it).trim() }.filter { it.isNotBlank() } +
+            Regex("""background-image\s*:\s*url\(['"]?([^)'"]+)""")
+                .find(image.attr("style"))?.groupValues?.getOrNull(1)?.let(::listOf).orEmpty()
 
         return candidates.firstNotNullOfOrNull { raw ->
             if (raw.startsWith("data:", ignoreCase = true) || raw.contains("placeholder", true) ||
