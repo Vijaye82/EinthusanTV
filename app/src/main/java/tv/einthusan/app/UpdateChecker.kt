@@ -1,5 +1,6 @@
 package tv.einthusan.app
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material3.AlertDialog
@@ -70,7 +71,7 @@ fun AppUpdateChecker() {
                             launchApkInstaller(context, apk)
                             update = null
                         } catch (error: Exception) {
-                            message = "Could not download the update: ${error.message ?: "unknown error"}"
+                            message = "Could not start the update: ${error.message ?: "unknown error"}"
                         } finally {
                             downloading = false
                         }
@@ -169,17 +170,35 @@ private fun downloadApk(url: String, cacheDir: File): File {
 }
 
 private fun launchApkInstaller(context: android.content.Context, apk: File) {
+    require(apk.isFile && apk.length() >= 1024L) { "The downloaded APK is missing or incomplete" }
+
     if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-        val settings = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val settings = Intent(
+            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(settings)
         return
     }
+
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-    val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.getSharedPreferences("app_updates", 0).edit().putBoolean("installer_launched", true).apply()
+    val install = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        clipData = ClipData.newUri(context.contentResolver, "EinthusanTV update APK", uri)
+    }
+
+    // Fail clearly and leave installer_launched=false if Fire OS cannot resolve or
+    // start the installer. MainActivity can then retry the pending APK on resume.
+    check(install.resolveActivity(context.packageManager) != null) {
+        "No package installer is available to open the update"
+    }
     context.startActivity(install)
+
+    // Only mark the hand-off after startActivity returns successfully.
+    context.getSharedPreferences("app_updates", 0).edit()
+        .putBoolean("installer_launched", true)
+        .apply()
 }
 
 fun resumePendingApkInstall(activity: android.app.Activity) {
@@ -315,7 +334,7 @@ fun AppUpdateSettingsControls(
                                 .apply()
                             launchApkInstaller(context, apk)
                         } catch (error: Exception) {
-                            errorMessage = "Could not download the update: ${error.message ?: "unknown error"}"
+                            errorMessage = "Could not start the update: ${error.message ?: "unknown error"}"
                         } finally {
                             downloading = false
                         }
