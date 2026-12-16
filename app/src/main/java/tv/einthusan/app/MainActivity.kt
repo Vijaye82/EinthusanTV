@@ -2527,20 +2527,15 @@ private fun FeaturedHero(
                 }
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            if (movie.isDubbed || movie.hasSubtitles) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (movie.isDubbed) {
-                        Image(
-                            painter = painterResource(R.drawable.badge_dubbed),
-                            contentDescription = "Dubbed",
-                            modifier = Modifier.width(38.dp).height(15.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                    if (movie.hasSubtitles) {
-                        SubtitleBadge(Modifier.width(75.dp))
-                    }
-                }
+            // Keep the Dubbed artwork on the featured hero, but do not show
+            // the CC/Subtitles badge in this shelf.
+            if (movie.isDubbed) {
+                Image(
+                    painter = painterResource(R.drawable.badge_dubbed),
+                    contentDescription = "Dubbed",
+                    modifier = Modifier.width(38.dp).height(15.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
             if (movie.description.isNotBlank()) {
                 // Compact synopsis fades in after the trailer layout has settled.
