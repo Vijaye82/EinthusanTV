@@ -4869,8 +4869,21 @@ private fun AccountProfilePanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(58.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
-                Text(initials, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(Modifier.size(52.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
+                    Text(initials, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "SIGNED IN",
+                    color = Color(0xFF63D69A),
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.7.sp,
+                    maxLines = 1
+                )
             }
             Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(
@@ -4891,7 +4904,6 @@ private fun AccountProfilePanel(
                     Text("PREMIUM MEMBER", color = Color(0xFFFFD36A), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
                 Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 11.sp, maxLines = 1)
-                Text("SIGNED IN", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
@@ -4953,7 +4965,7 @@ private fun AccountPaymentTable(payments: List<AccountPayment>) {
                 Text(label, Modifier.weight(weight), color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 9.sp)
             }
         }
-        payments.forEach { payment ->
+        payments.takeLast(3).forEach { payment ->
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF292E38), RoundedCornerShape(6.dp)).padding(vertical = 7.dp, horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
