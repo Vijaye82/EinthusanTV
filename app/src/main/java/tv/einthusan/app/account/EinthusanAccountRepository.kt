@@ -445,11 +445,16 @@ class EinthusanAccountRepository(
         // paired a heading with a paragraph from that same item, which swapped
         // Subscription and Expiry. Read by column index from header -> bottom row.
         fun rowCells(item: Element): List<String> {
-            val paragraphs = item.select("p").map { clean(it.text()) }
-                .filter { it.isNotBlank() }
-            if (paragraphs.isNotEmpty()) return paragraphs
-            return item.select("th, td").map { clean(it.text()) }
-                .filter { it.isNotBlank() }
+            // Einthusan's current payment list mixes th and p elements inside
+            // each li instead of using a semantic table. Read the deepest
+            // text-bearing nodes in DOM order so labels and values stay aligned.
+            val leafCells = item.getAllElements().drop(1)
+                .filter { element -> element.children().none { child -> child.text().isNotBlank() } }
+                .mapNotNull { element -> clean(element.ownText()).takeIf { it.isNotBlank() } }
+            if (leafCells.isNotEmpty()) return leafCells
+            return item.select("th, td, p, span, time").mapNotNull { element ->
+                clean(element.text()).takeIf { it.isNotBlank() }
+            }.distinct()
         }
 
         fun valueFromBottomRow(labels: Set<String>): String? {
@@ -600,10 +605,15 @@ class EinthusanAccountRepository(
         } ?: paymentHeading?.parent()
 
         fun rowCells(row: Element): List<String> {
-            val paragraphs = row.select("p").mapNotNull { clean(it.text()) }
-                .filter { it.isNotBlank() }
-            if (paragraphs.isNotEmpty()) return paragraphs
-            return row.select("th, td").mapNotNull { clean(it.text()) }.filter { it.isNotBlank() }
+            // The live site can put header and value cells in mixed nested
+            // elements. Use leaf text nodes in document order, not p-only rows.
+            val leafCells = row.getAllElements().drop(1)
+                .filter { element -> element.children().none { child -> child.text().isNotBlank() } }
+                .mapNotNull { element -> clean(element.ownText()).takeIf { it.isNotBlank() } }
+            if (leafCells.isNotEmpty()) return leafCells
+            return row.select("th, td, p, span, time").mapNotNull { element ->
+                clean(element.text()).takeIf { it.isNotBlank() }
+            }.distinct()
         }
         fun parsePaymentRows(headers: List<String>, rows: List<List<String>>): List<AccountPayment> {
             val keys = headers.map(::normalized)
