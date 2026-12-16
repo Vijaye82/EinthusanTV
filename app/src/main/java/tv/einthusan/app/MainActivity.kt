@@ -5060,10 +5060,11 @@ private fun SettingsPage(
                 .then(if (selectedSection == "Diagnostics") Modifier.focusGroup() else Modifier),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+            if (selectedSection != "Account") {
+                Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+            }
             when (selectedSection) {
                 "Account" -> {
-                    Text("Your account", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     when (val state = accountState) {
                         is AccountState.SignedIn -> {
                             AccountProfilePanel(
