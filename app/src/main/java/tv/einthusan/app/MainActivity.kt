@@ -2120,88 +2120,9 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
+                                }, upEntryFocus = recentEntryFocus, downEntryFocus = null, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
-                                // Isolated experiment: this duplicate shelf owns its own preview state.
-                                ShelfHeading("TEST", "Jailer 2 — live-resolved available qualities")
-                                testPreviewMovie?.let { previewMovie ->
-                                    FeaturedHero(
-                                        movie = previewMovie,
-                                        enableInlineTrailer = true,
-                                        previewActive = testPreviewMovie?.id == previewMovie.id,
-                                        autoFocusPlayButton = false,
-                                        onHeroFocus = { },
-                                        onLookupArtwork = { movie ->
-                                            artworkRepository.lookupArtwork(movie.id, movie.title, movie.year, movie.language)
-                                        },
-                                        onPlay = {
-                                            returnFocusKey = null
-                                            selectedPlaybackQuality = PlaybackRequest.Quality.AUTO
-                                            selectedMovie = previewMovie
-                                            playerOpen = true
-                                        },
-                                        onDetails = {
-                                            returnFocusKey = null
-                                            selectedMovie = previewMovie
-                                        },
-                                        onLookupTrailer = { movie ->
-                                            val directWebsiteTrailer = movie.trailerId
-                                                ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                                            val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
-                                                artworkRepository.lookupWebsiteTrailer(id, movie.language)
-                                            }
-                                            websiteTrailer
-                                                ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                                                ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
-                                                    TrailerDiagnostics.record(context, "TEST shelf: $message")
-                                                }
-                                        },
-                                        onWatchTrailer = { trailerId ->
-                                            runCatching {
-                                                val youtubeUri = Uri.parse("https://www.youtube.com/watch?v=$trailerId")
-                                                val packages = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
-                                                val installed = packages.firstOrNull { packageName ->
-                                                    runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
-                                                }
-                                                val intent = if (installed != null) {
-                                                    Intent("com.google.android.youtube.intent.action.WATCH", youtubeUri).setPackage(installed)
-                                                } else Intent(Intent.ACTION_VIEW, youtubeUri).setPackage("com.amazon.cloud9")
-                                                context.startActivity(intent)
-                                            }
-                                        }
-                                    )
-                                }
-                                MovieShelf(
-                                    movies = testSceneQualityMovies,
-                                    favourites = favourites,
-                                    shelfId = "home-test-preview",
-                                    focusRequesters = movieFocusRequesters,
-                                    shelfStates = movieShelfStates,
-                                    restoreFocusKey = returnFocusKey,
-                                    onSelect = { movie, focusKey ->
-                                        returnFocusKey = focusKey
-                                        selectedMovie = movie
-                                        // The two isolated Scene test cards are direct-stream
-                                        // launchers: skip the normal movie details page.
-                                        if (movie.id.startsWith("test-scene-")) playerOpen = true
-                                    },
-                                    onToggleSaved = { title ->
-                                        favourites = if (title in favourites) favourites - title else favourites + title
-                                    },
-                                    upEntryFocus = recommendationsEntryFocus,
-                                    downEntryFocus = null,
-                                    firstItemFocusRequester = testShelfEntryFocus,
-                                    onUpPressed = {
-                                        testPreviewMovie = null
-                                        runCatching { recommendationsEntryFocus.requestFocus() }
-                                    },
-                                    onMovieFocused = {
-                                        startUhdCheck(it)
-                                        testPreviewMovie = it
-                                    },
-                                    uhdAvailability = uhdAvailabilityState,
-                                    fourKAvailability = fourKAvailabilityState
-                                )
+
 
                             }
                         }
@@ -3245,13 +3166,13 @@ private fun SearchPage(
                 }
                 "Director" -> {
                     Row(
-                        Modifier.fillMaxWidth().height(88.dp),
+                        Modifier.fillMaxWidth().height(68.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Director", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Text("Explore filmographies", color = TextMuted, fontSize = 9.sp, maxLines = 2)
+                        Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Director", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Explore filmographies", color = TextMuted, fontSize = 8.sp, maxLines = 1)
                         }
                         DirectorDiscoveryShelf(
                             modifier = Modifier.weight(1f),
@@ -3270,6 +3191,17 @@ private fun SearchPage(
                 Text("RESULTS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
                 Spacer(Modifier.weight(1f))
                 Text(if (searchLoading) "Loading…" else "${if (selectedOption == "Rating") displayedMovies.size else (totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
+            }
+            if (selectedOption == "Year") {
+                val posterCount = displayedMovies.count { !it.posterUrl.isNullOrBlank() }
+                Text(
+                    "YEAR CHECK  ·  year=$year  ·  loaded=${displayedMovies.size}  ·  posters=$posterCount  ·  total=$totalResults  ·  pages=$totalPages  ·  ${if (searchLoading) "loading" else "idle"}  ·  ${searchStatus.take(90)}",
+                    color = Color(0xFFFFC65C),
+                    fontSize = 8.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp)
+                )
             }
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
@@ -3384,7 +3316,8 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast"
+                                compactCastPoster = selectedOption == "Cast",
+                                compactDirectorPoster = selectedOption == "Director"
                             )
                         }
                     }
@@ -3438,6 +3371,7 @@ private fun SearchMovieTile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     compactCastPoster: Boolean = false,
+    compactDirectorPoster: Boolean = false,
     compactPopularityPoster: Boolean = false,
     ratingBesideLanguage: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
@@ -3465,7 +3399,7 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactDirectorPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
@@ -3647,7 +3581,7 @@ private fun DirectorDiscoveryShelf(
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
-        modifier.height(86.dp).clip(RoundedCornerShape(9.dp))
+        modifier.height(62.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
         contentAlignment = Alignment.CenterStart
@@ -3656,7 +3590,7 @@ private fun DirectorDiscoveryShelf(
             Text(if (loading) "Loading directors…" else "Director list is temporarily unavailable.", color = TextMuted, fontSize = 11.sp)
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(72.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
@@ -3664,7 +3598,7 @@ private fun DirectorDiscoveryShelf(
                     var focused by remember(person.id) { mutableStateOf(false) }
                     val selected = selectedName.equals(person.name, ignoreCase = true)
                     Column(
-                        Modifier.width(66.dp).fillMaxHeight()
+                        Modifier.width(58.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
                             .border(
@@ -3682,7 +3616,7 @@ private fun DirectorDiscoveryShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
+                            modifier = Modifier.size(width = 26.dp, height = 28.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(if (focused || selected) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
