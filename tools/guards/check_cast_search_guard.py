@@ -59,7 +59,7 @@ require(main, 'compactCastPoster = selectedOption == "Cast"',
         "The compact poster treatment must be applied to Cast results.")
 require(main, 'val castColumns = 5',
         "Cast results must retain the five-column TV layout.")
-require(main, 'downFocusRequester = if (isLastCastRow) castPaginationFocusRequester else null',
+require(main, 'isLastCastRow -> castPaginationFocusRequester',
         "D-pad navigation from the final Cast row must still reach pagination.")
 
 print("Cast search regression guard passed (role switching, people selection, readable names, full poster fit, five-column layout and D-pad pagination).")
