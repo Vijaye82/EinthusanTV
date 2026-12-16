@@ -3598,7 +3598,7 @@ private fun DirectorDiscoveryShelf(
                     var focused by remember(person.id) { mutableStateOf(false) }
                     val selected = selectedName.equals(person.name, ignoreCase = true)
                     Column(
-                        Modifier.width(58.dp).fillMaxHeight()
+                        Modifier.width(66.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
                             .border(
