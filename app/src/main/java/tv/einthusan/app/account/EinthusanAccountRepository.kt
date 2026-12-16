@@ -548,44 +548,25 @@ class EinthusanAccountRepository(
             value.replace(Regex("\\s+"), " ").trim()
                 .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
-        val profile = document.selectFirst(".profile") ?: document
-        val detailsRoot = profile.selectFirst(".details") ?: profile
+        val profile = document.selectFirst("#PGAccount .profile") ?: document.selectFirst(".profile") ?: document
+        val detailsRoot = profile.selectFirst(".header .details") ?: profile.selectFirst(".details") ?: profile
         val fieldLabels = setOf("active", "location", "ipaddr", "ipaddress", "registration")
-        fun isAnotherLabel(value: String): Boolean {
-            val key = normalized(value).removeSuffix("label")
-            return fieldLabels.any { key == it || key.startsWith(it) }
-        }
-
-        // Keep extraction inside the same list/table row as the label. The
-        // previous sibling walk could cross into the next account column and
-        // display "Location ..." as the IP address.
         fun detail(label: String): String? {
             val wanted = normalized(label)
-            val matching = detailsRoot.getAllElements().firstOrNull {
-                normalized(it.ownText()).removeSuffix("label") == wanted
+            // The supplied Einthusan HTML uses one direct div per detail:
+            // <div><label>Active</label><p><time>...</time></p></div>.
+            // Read the value from that same block rather than walking neighbouring
+            // labels or relying on a brittle sibling/ancestor relationship.
+            val block = detailsRoot.children().firstOrNull { candidate ->
+                candidate.selectFirst(":scope > label")?.let { normalized(it.text()) } == wanted
+            } ?: detailsRoot.select("div").firstOrNull { candidate ->
+                candidate.children().any { it.tagName() == "label" && normalized(it.text()) == wanted }
             } ?: return null
-
-            val listItem = matching.parents().firstOrNull { it.tagName() == "li" }
-            val tableRow = matching.parents().firstOrNull { it.tagName() == "tr" }
-            val row = listItem ?: tableRow
-            val candidates = if (row != null) {
-                val elements = row.getAllElements()
-                val labelIndex = elements.indexOf(matching)
-                elements.drop((labelIndex + 1).coerceAtLeast(0)).mapNotNull { element ->
-                    if (element.tagName() !in setOf("p", "span", "strong", "b", "td", "div")) null
-                    else clean(element.ownText())
-                }
-            } else {
-                listOfNotNull(matching.nextElementSibling()?.let { clean(it.text()) })
-            }
-            val value = candidates.firstOrNull { candidate ->
-                !candidate.isNullOrBlank() && !isAnotherLabel(candidate) &&
-                    normalized(candidate) != wanted
-            } ?: return null
+            val value = block.children().firstOrNull { it.tagName() == "p" }?.text()
+                ?.replace(Regex("\\s+"), " ")?.trim()
+                ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
-                return value.takeIf {
-                    it.matches(Regex("""(?i)(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]{3,}"""))
-                }
+                return value?.takeIf { it.matches(Regex("""(?i)(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f:]{3,}""")) }
             }
             return value
         }
@@ -604,17 +585,10 @@ class EinthusanAccountRepository(
                 (sectionText.contains("expiry") || sectionText.contains("expires") || sectionText.contains("validuntil"))
         } ?: paymentHeading?.parent()
 
-        fun rowCells(row: Element): List<String> {
-            // The live site can put header and value cells in mixed nested
-            // elements. Use leaf text nodes in document order, not p-only rows.
-            val leafCells = row.getAllElements().drop(1)
-                .filter { element -> element.children().none { child -> child.text().isNotBlank() } }
-                .mapNotNull { element -> clean(element.ownText())?.takeIf { it.isNotBlank() } }
-            if (leafCells.isNotEmpty()) return leafCells
-            return row.select("th, td, p, span, time").mapNotNull { element ->
-                clean(element.text())?.takeIf { it.isNotBlank() }
-            }.distinct()
-        }
+        fun rowCells(row: Element): List<String> =
+            row.children().filter { it.tagName() == "p" }
+                .mapNotNull { clean(it.text())?.takeIf(String::isNotBlank) }
+
         fun parsePaymentRows(headers: List<String>, rows: List<List<String>>): List<AccountPayment> {
             val keys = headers.map(::normalized)
             fun column(vararg names: String): Int =
@@ -640,24 +614,20 @@ class EinthusanAccountRepository(
 
         val payments = mutableListOf<AccountPayment>()
         val paymentLists = paymentRoot?.select("ul.table").orEmpty()
-        if (paymentLists.size >= 2) {
-            // Einthusan renders the header and transaction rows as TWO sibling
-            // ul.table lists: the first list contains the column labels, while
-            // the second contains one li per payment. Do not try to parse each
-            // list independently or the transaction list gets mistaken for headers.
+        // The supplied account HTML has ONE ul.table containing a header li
+        // followed by the payment li rows. Parse each li's six direct p columns.
+        paymentLists.forEach { list ->
+            val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
+            if (rows.size >= 2) payments += parsePaymentRows(rows.first(), rows.drop(1))
+        }
+        // Retain support for older site markup that split header and data into
+        // separate sibling lists.
+        if (payments.isEmpty() && paymentLists.size >= 2) {
             val headers = paymentLists.first().children().firstOrNull()?.let(::rowCells).orEmpty()
             val rows = paymentLists.drop(1).flatMap { list ->
                 list.children().map(::rowCells).filter { it.isNotEmpty() }
             }
-            if (headers.isNotEmpty() && rows.isNotEmpty()) {
-                payments += parsePaymentRows(headers, rows)
-            }
-        }
-        if (payments.isEmpty()) {
-            paymentLists.forEach { list ->
-                val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
-                if (rows.size >= 2) payments += parsePaymentRows(rows.first(), rows.drop(1))
-            }
+            if (headers.isNotEmpty() && rows.isNotEmpty()) payments += parsePaymentRows(headers, rows)
         }
         if (payments.isEmpty()) {
             paymentRoot?.select("table")?.forEach { table ->
