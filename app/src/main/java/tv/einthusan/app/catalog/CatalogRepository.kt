@@ -603,6 +603,11 @@ class EinthusanCatalogRepository(
         allowPartialPageFailures: Boolean,
         onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
+        // Identify Year/Decade browse from the actual Einthusan results query.
+        // Other search pages retain their existing pagination behaviour.
+        val isYearBrowse = query.websiteQuery
+            ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
+            ?: false
         val base = "https://einthusan.tv/movie/results/"
         val firstQuery = query.websiteQuery?.trim()?.trimStart('?')?.takeIf { it.isNotBlank() } ?: buildList {
             add("lang=${URLEncoder.encode(language, "UTF-8")}")
