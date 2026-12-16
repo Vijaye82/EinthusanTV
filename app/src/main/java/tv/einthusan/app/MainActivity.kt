@@ -3184,7 +3184,7 @@ private fun SearchPage(
                         }
                     }
                 }
-            } else if (selectedOption != "Rating") {
+            } else if (selectedOption != "Rating" && selectedOption != "Director") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Spacer(Modifier.width(12.dp))
@@ -3626,7 +3626,6 @@ private fun DirectorDiscoveryShelf(
     Box(
         modifier.height(72.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
-            .border(2.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
         contentAlignment = Alignment.CenterStart
     ) {
