@@ -161,6 +161,7 @@ class EinthusanCatalogRepository(
                                 cachedSearchPages[language], cacheKey(language),
                                 pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
                                 prepareVisiblePerLanguage = false,
+                                allowPartialPageFailures = false,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
