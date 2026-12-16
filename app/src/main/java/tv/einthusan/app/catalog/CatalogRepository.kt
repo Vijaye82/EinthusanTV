@@ -609,6 +609,7 @@ class EinthusanCatalogRepository(
                 CatalogQuery.Sort.RATING_DESC -> list.sortedByDescending { it.rating ?: 0.0 }
                 CatalogQuery.Sort.RECENT -> list
             }
+        }
     }
 
     /**
