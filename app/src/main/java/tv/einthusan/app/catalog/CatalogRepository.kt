@@ -482,6 +482,10 @@ class EinthusanCatalogRepository(
                 fresh.popularityViews.isNotEmpty() ||
                 fresh.popularityComments.isNotEmpty() ||
                 fresh.popularityRates.isNotEmpty()
+            Log.i(
+                "EinthusanCatalog",
+                "BROWSE_OPTIONS language=$language actors=${fresh.actors.size} actresses=${fresh.actresses.size} directors=${fresh.directors.size} decades=${fresh.decades.size} years=${fresh.years.size} directorSample=${fresh.directors.take(3).joinToString { it.name + ":" + it.href }}"
+            )
             if (!hasAnyBrowseOptions) {
                 throw IllegalStateException("Einthusan browse page did not contain usable filter options")
             }
