@@ -114,6 +114,7 @@ data class EinthusanBrowseLink(val label: String, val href: String)
 data class EinthusanBrowseData(
     val actors: List<EinthusanBrowsePerson>,
     val actresses: List<EinthusanBrowsePerson>,
+    val directors: List<EinthusanBrowsePerson> = emptyList(),
     val decades: List<EinthusanBrowseLink>,
     val years: List<EinthusanBrowseLink>,
     val popularityViews: List<EinthusanBrowseLink> = emptyList(),
