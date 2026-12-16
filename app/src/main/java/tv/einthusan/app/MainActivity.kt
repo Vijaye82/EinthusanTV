@@ -3648,7 +3648,7 @@ private fun DirectorDiscoveryShelf(
     loading: Boolean,
     selectedName: String,
     focusRequesters: MutableMap<String, FocusRequester>,
-    onSelect: (String) -> Unit
+    onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
         modifier.height(72.dp).clip(RoundedCornerShape(9.dp))
@@ -3678,7 +3678,7 @@ private fun DirectorDiscoveryShelf(
                             )
                             .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
                             .onFocusChanged { focused = it.isFocused }
-                            .clickable { onSelect(person.name) }.focusable(),
+                            .clickable { onSelect(person) }.focusable(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
