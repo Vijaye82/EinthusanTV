@@ -1,16 +1,19 @@
 # EinthusanTV — Current Project Status
 
-_Last documentation consolidation: 15 December 2026._
+_Last documentation consolidation: 16 December 2026._
 
-## Live checkpoint — 15 December 2026, 23:20 UTC
+## Live checkpoint — 16 December 2026, 19:10 UTC
 
-- Verified Android source commit: `c4b8e94e8297ea0631f6b23affb757c507129fd6` (`Safeguard verified Popularity search layout and navigation`). The subsequent checkpoint reconciliation is documentation-only.
-- Latest Android TV APK workflow: [run #1291](https://github.com/Vijaye82/EinthusanTV/actions/runs/49672675585), completed successfully against that exact head commit.
-- All four regression safeguards passed in #1291: Alphabet, Cast, Rating and Popularity. The universal APK build, artifact upload and preview-release steps also succeeded.
-- APK artifact: `EinthusanTV-universal-apk`, artifact ID `16941109669`, SHA-256 `a08b969bdc3c53feafeaa2135f6ae292c1772aaf21b20cfa5c7dd06f8fcdd2e2`; expires 14 January 2027. This is a verified CI artifact, not a device-tested release.
-- Year first-card publication correction is build-verified by #1290; the Popularity regression guard is build-verified by #1291. Both still require physical TV verification.
-- No Android device testing or live sign-in/playback validation is recorded. No claim of a confirmed on-device Year-page fix is made.
-- Next development task has not yet been specified in this handover; wait for the user's agreement before changing app code.
+- Active branch: `feature/live-artwork-service`.
+- Actual branch HEAD: `64967be24210f2a00d880c45cb5a4f2f60f9dbfc` — [Extend poster guard for Director landing layout](https://github.com/Vijaye82/EinthusanTV/commit/64967be24210f2a00d880c45cb5a4f2f60f9dbfc).
+- Latest successful Android TV APK workflow: [run #1332](https://github.com/Vijaye82/EinthusanTV/actions/runs/49854764166), source commit `1776c7dbd37b74601a067aaf8eee6a8b0a5b7d44` (17:06 UTC). It is successful but does **not** contain the three commits subsequently added to the current branch.
+- #1332 passed the Alphabet, Cast, Rating, Popularity and Year regression safeguards, universal APK build, artifact upload and preview-release steps.
+- #1332 artifact: `EinthusanTV-universal-apk`, artifact ID `17026936914`, SHA-256 `c8c35a1d6e7813340248213198d0804aa38b7ef847351f271281e4cddab11900`; expires 15 January 2027. This is a CI artifact for commit `1776c7d`, not an APK for current HEAD and not a device-tested release.
+- Newer runs #1333, #1334 and #1335 all failed. The latest, [#1335](https://github.com/Vijaye82/EinthusanTV/actions/runs/49879842026), targets current HEAD and fails at the Popularity regression guard: `Popularity poster frames must retain the compact dimensions.` Alphabet, Cast and Rating guards passed in that run; Year, compilation, packaging and artifact upload were skipped. Do not distribute #1332 as if it contains the later commits, and do not use artifacts from failed runs.
+- Commits after #1332: `6c880ff` (compact posters on Director landing results), `aef03f7` (bounded Year results viewport), and `64967be` (extends the Cast guard's shared poster-frame expectation to Director). The corresponding Popularity guard has not yet been updated for the new Director-specific poster-frame condition; this is the confirmed #1335 blocker. The Director landing and Year viewport changes are therefore not build-verified.
+- Earlier Rating filter colour, Popularity viewport/text alignment and CC subtitle artwork changes are included in the successful #1332 source lineage; their old “awaiting CI” notes below are superseded. Physical TV verification remains outstanding unless separately confirmed by the user.
+- No physical-device testing or live Einthusan sign-in/playback validation is asserted. CI success proves compilation/package creation only.
+- No next development task has been explicitly agreed in this handover. Confirm the next task before changing app code.
 - `main` remains untouched. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
 ## Year page first-card publication correction — 15 December 2026
@@ -47,7 +50,7 @@ _Last documentation consolidation: 15 December 2026._
 - Updated `RatingFilterDropdown` in `MainActivity.kt`: neutral raised-grey control background, grey inactive outline, white focused outline, charcoal dropdown menu, grey menu border, and white option text.
 - No filter layout, sizing, ordering, focus navigation, filtering behaviour, movie cards, or other search pages were intentionally changed.
 - Source commit: `e93f8a63563efa5bf67c708237a60ac1c2b79d25`.
-- Awaiting CI build and safeguard verification; no APK/device verification yet.
+- Superseded by successful APK workflow #1332 (source lineage includes this change); physical TV verification remains outstanding.
 
 ## Popularity results viewport and filter text alignment — 15 December 2026
 
@@ -55,7 +58,7 @@ _Last documentation consolidation: 15 December 2026._
 - Updated the grid-state key to include `popularityType` and `popularityPeriod` when Popularity is selected. A filter change now gets a fresh results grid at item zero; the poster frame remains the standard full 2:3 portrait frame with fit artwork (no poster shrinking/cropping).
 - Updated the Views/Comments/Rates button labels and date-period chip labels to fill the button width and use centered text alignment; parent controls already vertically center their content.
 - Change is isolated to Popularity result scroll state and Popularity filter label alignment. No changes to filter ordering/data, pagination, poster aspect ratio, or Alphabet/Cast behaviour.
-- Source commit: `4cf96fdfdeac3c201f9bf229ce7a2895005b8917`. CI build and TV verification pending.
+- Source commit: `4cf96fdfdeac3c201f9bf229ce7a2895005b8917`. Included in successful APK workflow #1332; physical TV verification remains outstanding.
 
 ## Popularity fix compile correction — 15 December 2026
 
@@ -69,7 +72,7 @@ _Last documentation consolidation: 15 December 2026._
 - User resent the intended new CC subtitle artwork in this conversation. Replaced the existing `app/src/main/res/drawable-nodpi/badge_subtitle.webp` binary asset with that exact supplied artwork.
 - Preserved transparency, trimmed only transparent outer margins, and optimized the badge asset to 360 × 124 pixels for its small in-app display. The existing `SubtitleBadge` implementation and all call sites remain unchanged.
 - Source asset replacement commit: `9edade318818be5dc5f1b8976000ed01252c7344`.
-- This replacement is on `feature/live-artwork-service` only. Awaiting CI build and regression safeguard results; do not distribute an APK until a build containing this commit succeeds.
+- Included in successful APK workflow #1332; physical TV verification remains outstanding.
 - `main` and the protected recovery branch remain untouched.
 
 ## Start here
@@ -141,17 +144,14 @@ _Last documentation consolidation: 15 December 2026._
 ## Current working checkpoint
 
 - Repository: https://github.com/Vijaye82/EinthusanTV
-- Active development branch: `feature/live-artwork-service`.
-- Latest Android source change: `5be9bb1b21218addda3b011c23494a89c0103f4f` — [publish Year results before poster and metadata enrichment](https://github.com/Vijaye82/EinthusanTV/commit/5be9bb1b21218addda3b011c23494a89c0103f4f). It changes only `CatalogRepository.kt`: Year/Decade publishes parsed result cards without blocking on per-title watch-page/artwork enrichment, preloads the next 30, then enriches the first visible batch. Prior Android source tip was `5151a422d51c0846377d50b8c7c5a54bc549f6a7`.
-- Latest successful build before the Year loading change: [run #1257](https://github.com/Vijaye82/EinthusanTV/actions/runs/49629147999), source commit `5151a422d51c0846377d50b8c7c5a54bc549f6a7`; artifact `EinthusanTV-universal-apk`, ID `16922537086`, SHA-256 `aac98ce483fa1bf5e32caece977dcb8d31d05646f9287d84e62ca54fba290b64`. The Year loading change is being built by [run #1258](https://github.com/Vijaye82/EinthusanTV/actions/runs/49634697167), targeting `5be9bb1b21218addda3b011c23494a89c0103f4f`; it was in progress at last inspection. Do not distribute #1257 as a build containing the new Year fix.
-- The previous #1219–#1226 queued/pending notes are historical and superseded. Run #1226 ultimately failed; #1257 succeeded for its own source. Current Year loading change run #1258 was in progress when last checked.
-- CI success confirms compilation and packaging only; it does not establish physical-device, sign-in or playback validation. No physical TV verification is asserted here.
-- App: Kotlin / Jetpack Compose native Android TV and Fire TV application.
-- Main app ID: `tv.einthusan.app`; minimum SDK 23, compile SDK 35, target SDK 28, JVM 17.
-- Product direction: Netflix-inspired TV presentation while retaining Einthusan branding, existing functionality and remote usability.
-- Current documented catalogue work: official-site audit/publisher with validated snapshots; Android snapshot download/cache preload remains isolated and is not consumed by existing app screens or catalogue flows.
-- Device verification: no physical TV testing is asserted by this documentation consolidation. Check actual user test reports before marking device validation complete.
-- Immediate task: verify the Year/Decade progressive-loading fix in run #1258, then test on the user's TV. The intended behaviour is first 30 result cards published as soon as their results pages parse, next 30 preloaded while those cards are already visible, then poster/metadata enrichment without changing IDs, ordering, year filters or pagination. If CI succeeds, ask the user to retest the previously blank Year page (screenshot showed page 1 / 9). Rating `Atleast` website-semantics verification remains outstanding after this higher-priority Year fix. Account session recovery/device migration remains deferred.
+- Active development branch: `feature/live-artwork-service`; exact HEAD `64967be24210f2a00d880c45cb5a4f2f60f9dbfc`.
+- Latest successful APK workflow: #1332 at `1776c7dbd37b74601a067aaf8eee6a8b0a5b7d44`; see the live checkpoint above. This artifact predates current HEAD.
+- Current HEAD build #1335 failed before compilation because the Popularity guard still expects the prior compact-poster condition. The Cast guard was updated for Director landing, but the Popularity guard was not. The new Director poster sizing and bounded Year viewport have no successful build yet.
+- Latest three commits since #1332: Director landing compact poster option, bounded Year grid viewport, and Cast guard update. No other files changed in that three-commit range beyond `MainActivity.kt` and `tools/guards/check_cast_search_guard.py`.
+- Earlier Rating filter colour, Popularity viewport/text alignment and CC subtitle artwork work are covered by #1332's successful build. The earlier Year first-card publication correction was build-verified by #1290; its physical-device result remains unverified.
+- No physical TV testing, live sign-in, or playback validation is asserted here.
+- Immediate next engineering action, subject to user agreement: reconcile the Popularity poster regression guard with the intentional Director-landing-only compact poster option, then verify a fresh APK workflow against the resulting branch HEAD. Do not change the guard merely to silence CI; preserve the existing Cast and Popularity layout invariants.
+- Account session recovery/device migration remains deferred. The isolated catalogue snapshot remains unintegrated into production app data flows.
 
 ## Branch and recovery rules — mandatory
 
