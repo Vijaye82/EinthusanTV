@@ -3013,7 +3013,7 @@ private fun SearchPage(
                             options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
                             selected = if (yearBrowseMode == "Decade") yearDecade else year.takeIf { it.toIntOrNull() != null } ?: "",
                             firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester,
-                            upEntryFocus = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearModeYearsFocusRequester,
+                            upEntryFocus = homeFocus,
                             onSelect = { selection ->
                                 onAlphabetPage(0)
                                 onQuery("")
@@ -3222,17 +3222,6 @@ private fun SearchPage(
                 Spacer(Modifier.weight(1f))
                 Text(if (searchLoading) "Loading…" else "${if (selectedOption == "Rating") displayedMovies.size else (totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
             }
-            if (selectedOption == "Year") {
-                val posterCount = displayedMovies.count { !it.posterUrl.isNullOrBlank() }
-                Text(
-                    "YEAR CHECK  ·  year=$year  ·  loaded=${displayedMovies.size}  ·  posters=$posterCount  ·  total=$totalResults  ·  pages=$totalPages  ·  ${if (searchLoading) "loading" else "idle"}  ·  ${searchStatus.take(90)}",
-                    color = Color(0xFFFFC65C),
-                    fontSize = 8.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp)
-                )
-            }
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
@@ -3240,7 +3229,7 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
+                        modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 0.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
@@ -3370,7 +3359,7 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
+                            modifier = Modifier.height(26.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Text("${if (selectedOption == "Director") directorPage + 1 else alphabetPage + 1} / ${if (selectedOption == "Director") directorPageCount else alphabetPageCount}", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -3379,7 +3368,7 @@ private fun SearchPage(
                             "Next ›",
                             onClick = { if (selectedOption == "Director") directorPage = (directorPage + 1).coerceAtMost(directorPageCount - 1) else onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
+                            modifier = Modifier.height(26.dp)
                         )
                     }
                 }
