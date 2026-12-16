@@ -550,7 +550,6 @@ class EinthusanAccountRepository(
 
         val profile = document.selectFirst("#PGAccount .profile") ?: document.selectFirst(".profile") ?: document
         val detailsRoot = profile.selectFirst(".header .details") ?: profile.selectFirst(".details") ?: profile
-        val fieldLabels = setOf("active", "location", "ipaddr", "ipaddress", "registration")
         fun detail(label: String): String? {
             val wanted = normalized(label)
             // The supplied Einthusan HTML uses one direct div per detail:
@@ -558,7 +557,7 @@ class EinthusanAccountRepository(
             // Read the value from that same block rather than walking neighbouring
             // labels or relying on a brittle sibling/ancestor relationship.
             val block = detailsRoot.children().firstOrNull { candidate ->
-                candidate.selectFirst(":scope > label")?.let { normalized(it.text()) } == wanted
+                candidate.children().firstOrNull { it.tagName() == "label" }?.let { normalized(it.text()) } == wanted
             } ?: detailsRoot.select("div").firstOrNull { candidate ->
                 candidate.children().any { it.tagName() == "label" && normalized(it.text()) == wanted }
             } ?: return null
