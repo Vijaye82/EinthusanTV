@@ -4873,11 +4873,20 @@ private fun AccountProfilePanel(
                 Text(initials, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member",
-                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 2, lineHeight = 19.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        displayName?.takeIf { it.isNotBlank() } ?: "Einthusan member",
+                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, lineHeight = 19.sp
+                    )
+                    if (profile.isPremiumMember) {
+                        // Einthusan places its gold premium crown immediately after the account name.
+                        Text("♛", color = Color(0xFFFFD36A), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    }
+                }
                 if (profile.isPremiumMember) {
                     Text("PREMIUM MEMBER", color = Color(0xFFFFD36A), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
@@ -4899,7 +4908,7 @@ private fun AccountProfilePanel(
         if (profile.payments.isEmpty()) {
             Text("Einthusan did not return any payment-history entries.", color = TextMuted, fontSize = 12.sp)
         } else {
-            AccountPaymentTable(profile.payments.takeLast(3))
+            AccountPaymentTable(profile.payments)
         }
     }
 }
@@ -4928,7 +4937,7 @@ private fun AccountInlineDetail(label: String, value: String) {
 private fun AccountPaymentTable(payments: List<AccountPayment>) {
     val columns = listOf(
         "STATUS" to 0.78f,
-        "START DATE" to 1.0f,
+        "DATE" to 1.0f,
         "AMOUNT" to 0.72f,
         "PURCHASER ID" to 1.12f,
         "SUBSCRIPTION" to 1.18f,
