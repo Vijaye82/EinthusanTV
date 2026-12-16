@@ -4134,12 +4134,18 @@ private fun QualityBadge(
 ) {
     // Keep true 4K distinct from UHD while using the supplied transparent artwork.
     val normalized = label.uppercase()
-    val (badgeRes, aspectRatio) = when (normalized) {
-        "4K", "4K_ICON" -> R.drawable.quality_4k_artwork to (2100f / 1100f)
-        "UHD" -> R.drawable.quality_uhd_artwork to (2080f / 1080f)
-        "HD" -> R.drawable.quality_hd_artwork to (1560f / 1080f)
-        "SD" -> R.drawable.quality_sd_artwork to (1560f / 1080f)
-        else -> R.drawable.quality_hd_artwork to (1560f / 1080f)
+    val badgeRes: Int = when (normalized) {
+        "4K", "4K_ICON" -> R.drawable.quality_4k_artwork
+        "UHD" -> R.drawable.quality_uhd_artwork
+        "HD" -> R.drawable.quality_hd_artwork
+        "SD" -> R.drawable.quality_sd_artwork
+        else -> R.drawable.quality_hd_artwork
+    }
+    val aspectRatio: Float = when (normalized) {
+        "4K", "4K_ICON" -> 2100f / 1100f
+        "UHD" -> 2080f / 1080f
+        "HD", "SD" -> 1560f / 1080f
+        else -> 1560f / 1080f
     }
     Image(
         painter = painterResource(id = badgeRes),
@@ -4159,11 +4165,17 @@ private fun QualityBadge(
 ) {
     val badgeText = qualityLabel?.uppercase()?.takeIf { it in setOf("SD", "HD", "UHD", "4K") }
         ?: if (isUhd) "UHD" else "HD"
-    val (badgeRes, aspectRatio) = when (badgeText) {
-        "4K" -> R.drawable.quality_4k_artwork to (2100f / 1100f)
-        "UHD" -> R.drawable.quality_uhd_artwork to (2080f / 1080f)
-        "SD" -> R.drawable.quality_sd_artwork to (1560f / 1080f)
-        else -> R.drawable.quality_hd_artwork to (1560f / 1080f)
+    val badgeRes: Int = when (badgeText) {
+        "4K" -> R.drawable.quality_4k_artwork
+        "UHD" -> R.drawable.quality_uhd_artwork
+        "SD" -> R.drawable.quality_sd_artwork
+        else -> R.drawable.quality_hd_artwork
+    }
+    val aspectRatio: Float = when (badgeText) {
+        "4K" -> 2100f / 1100f
+        "UHD" -> 2080f / 1080f
+        "SD", "HD" -> 1560f / 1080f
+        else -> 1560f / 1080f
     }
     Image(
         painter = painterResource(id = badgeRes),
