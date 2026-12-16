@@ -925,7 +925,7 @@ private fun EinthusanTvApp() {
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
     // This is independent of the Alphabet search path and refreshes on entry/language change.
     LaunchedEffect(page, searchSelectedOption, language) {
-        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity")) {
+        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Director")) {
             browseOptionsLoading = true
             runCatching {
                 artworkRepository.loadBrowseOptions(language.takeIf { it != "All" }?.lowercase() ?: "tamil")
@@ -1903,7 +1903,7 @@ private fun EinthusanTvApp() {
                                 query = ""
                                 alphabetical = false
                             },
-                            actors = discoveryActors, directors = discoveryDirectors, discoveryLoading = discoveryLoading,
+                            actors = discoveryActors, directors = einthusanBrowseData?.directors.orEmpty(), discoveryLoading = browseOptionsLoading,
                             onActorSelected = { actor = it; query = "" }, onDirectorSelected = { director = it; query = "" },
                             onOpenExploreMovies = { page = "SEARCH" }
                         )
@@ -2668,7 +2668,7 @@ private fun SearchPage(
     genreFocus: FocusRequester, yearFocus: FocusRequester, resultsFocus: FocusRequester,
     uhdAvailability: Map<String, Boolean>, fourKAvailability: Map<String, Boolean>, searchStatus: String, searchLoading: Boolean,
     onMovieFocused: (CatalogMovie) -> Unit,
-    actors: List<DiscoveryPerson>, directors: List<DiscoveryPerson>, discoveryLoading: Boolean,
+    actors: List<DiscoveryPerson>, directors: List<EinthusanBrowsePerson>, discoveryLoading: Boolean,
     browseData: EinthusanBrowseData?, browseLoading: Boolean, castRole: String, onCastRole: (String) -> Unit,
     castDefaultMovies: List<CatalogMovie>,
     onBrowseHref: (String) -> Unit,
@@ -3263,7 +3263,7 @@ private fun SearchPage(
                             loading = discoveryLoading,
                             selectedName = director,
                             focusRequesters = directorPersonFocusRequesters,
-                            onSelect = { name -> directorPage = 0; onDirectorSelected(name) }
+                            onSelect = { person -> directorPage = 0; onDirectorSelected(person.name); onBrowseHref(person.href) }
                         )
                     }
                 }
@@ -3388,7 +3388,7 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast"
+                                compactCastPoster = selectedOption == "Cast" || selectedOption == "Director"
                             )
                         }
                     }
@@ -3644,7 +3644,7 @@ private fun EinthusanCastShelf(
 @Composable
 private fun DirectorDiscoveryShelf(
     modifier: Modifier = Modifier,
-    people: List<DiscoveryPerson>,
+    people: List<EinthusanBrowsePerson>,
     loading: Boolean,
     selectedName: String,
     focusRequesters: MutableMap<String, FocusRequester>,
@@ -3683,7 +3683,7 @@ private fun DirectorDiscoveryShelf(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         AsyncImage(
-                            model = person.profileUrl,
+                            model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(width = 30.dp, height = 34.dp)
