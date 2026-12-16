@@ -3249,7 +3249,7 @@ private fun SearchPage(
                 }
                 "Director" -> {
                     Row(
-                        Modifier.fillMaxWidth().height(74.dp),
+                        Modifier.fillMaxWidth().height(88.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -3388,7 +3388,7 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast" || selectedOption == "Director"
+                                compactCastPoster = selectedOption == "Cast"
                             )
                         }
                     }
@@ -3591,15 +3591,15 @@ private fun EinthusanCastShelf(
             )
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(72.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth().height(84.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 items(people, key = { it.id }) { person ->
                     var focused by remember(person.id) { mutableStateOf(false) }
                     val selected = selectedPersonId == person.id
                     Column(
-                        Modifier.width(66.dp).fillMaxHeight()
+                        Modifier.width(78.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
                             .border(
@@ -3620,7 +3620,7 @@ private fun EinthusanCastShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
+                            modifier = Modifier.size(width = 40.dp, height = 46.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(
@@ -3630,7 +3630,7 @@ private fun EinthusanCastShelf(
                                 )
                         )
                         Text(
-                            person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White, fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White, fontSize = 9.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             modifier = Modifier.fillMaxWidth(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
                         )
@@ -3651,7 +3651,7 @@ private fun DirectorDiscoveryShelf(
     onSelect: (EinthusanBrowsePerson) -> Unit
 ) {
     Box(
-        modifier.height(72.dp).clip(RoundedCornerShape(9.dp))
+        modifier.height(86.dp).clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF202326), RoundedCornerShape(9.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
         contentAlignment = Alignment.CenterStart
