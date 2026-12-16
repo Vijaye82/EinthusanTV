@@ -2704,7 +2704,7 @@ private fun SearchPage(
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
-    var yearBrowseMode by remember { mutableStateOf("Years") }
+    var yearBrowseMode by remember { mutableStateOf("Decade") }
     // Director discovery keeps its own selection, page, and focus targets separate from Cast.
     var directorPage by remember(selectedLanguage) { mutableIntStateOf(0) }
     val directorPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -2737,7 +2737,7 @@ private fun SearchPage(
             runCatching { numericalFocusRequester.requestFocus() }
         } else if (selectedOption == "Year") {
             delay(100)
-            runCatching { yearChipFocusRequester.requestFocus() }
+            runCatching { yearDecadeFocusRequester.requestFocus() }
         } else if (selectedOption == "Cast") {
             delay(100)
             runCatching { castActorsFocusRequester.requestFocus() }
@@ -2750,8 +2750,8 @@ private fun SearchPage(
         }
     }
 
-    LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href, year) {
-        if (selectedOption == "Year" && yearBrowseMode == "Decade" && year !in listOf("", "All")) {
+    LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href) {
+        if (selectedOption == "Year" && yearBrowseMode == "Decade") {
             val latest = browseData?.decades?.maxByOrNull { it.label.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
             onAlphabetPage(0)
@@ -2760,8 +2760,7 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
-    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href, year) {
-        if (selectedOption == "Year" && yearBrowseMode == "Years" && year !in listOf("", "All")) return@LaunchedEffect
+    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.firstOrNull()?.href) {
         if (selectedOption == "Year" && yearBrowseMode == "Years") {
             val latest = browseData?.years?.maxByOrNull { it.label.toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
             onYear(latest.label)
@@ -3020,13 +3019,41 @@ private fun SearchPage(
                 }
             } else if (selectedOption == "Year") {
                 Row(
-                    Modifier.fillMaxWidth().height(74.dp),
+                    Modifier.fillMaxWidth().height(78.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Year", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Browse $selectedLanguage films by year", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                        Text("Browse $selectedLanguage movies by decade and year", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    }
+                    Column(Modifier.width(82.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Decade", "Years").forEachIndexed { index, mode ->
+                            val selected = yearBrowseMode == mode
+                            var focused by remember(mode) { mutableStateOf(false) }
+                            val modeRequester = if (index == 0) yearDecadeFocusRequester else yearModeYearsFocusRequester
+                            Box(
+                                Modifier.fillMaxWidth().height(29.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(if (selected) Color(0xFFE50914) else Color(0xFF171B22))
+                                    .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFF7B8490) else if (selected) Color(0xFFE50914) else Color(0xFF3B82F6), RoundedCornerShape(5.dp))
+                                    .focusRequester(modeRequester)
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                            Key.DirectionRight -> {
+                                                (if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester).requestFocus()
+                                                true
+                                            }
+                                            Key.DirectionDown -> if (index == 0) { yearModeYearsFocusRequester.requestFocus(); true } else false
+                                            Key.DirectionUp -> if (index == 1) { yearDecadeFocusRequester.requestFocus(); true } else { homeFocus.requestFocus(); true }
+                                            else -> false
+                                        }
+                                    }
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .clickable { yearBrowseMode = mode }.focusable()
+                                    .padding(horizontal = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) { Text(mode, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                        }
                     }
                     Box(
                         Modifier.weight(1f).height(70.dp).clip(RoundedCornerShape(9.dp))
@@ -3036,16 +3063,16 @@ private fun SearchPage(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         YearFilterRow(
-                            options = browseData?.years?.map { it.label }.orEmpty(),
-                            selected = year.takeIf { it.toIntOrNull() != null } ?: "",
-                            firstChipFocusRequester = yearChipFocusRequester,
-                            upEntryFocus = homeFocus,
+                            options = if (yearBrowseMode == "Decade") listOf("All years") + yearDecades else yearsInDecade,
+                            selected = if (yearBrowseMode == "Decade") yearDecade else year.takeIf { it.toIntOrNull() != null } ?: "",
+                            firstChipFocusRequester = if (yearBrowseMode == "Decade") yearDecadeChipFocusRequester else yearChipFocusRequester,
+                            upEntryFocus = if (yearBrowseMode == "Decade") yearDecadeFocusRequester else yearModeYearsFocusRequester,
                             onSelect = { selection ->
                                 onAlphabetPage(0)
                                 onQuery("")
                                 onAlphabetical(false)
-                                onYear(selection)
-                                val link = browseData?.years?.firstOrNull { it.label == selection }
+                                onYear(if (selection == "All years") "All" else selection)
+                                val link = if (selection == "All years") null else if (yearBrowseMode == "Decade") browseData?.decades?.firstOrNull { it.label == selection } else browseData?.years?.firstOrNull { it.label == selection }
                                 onBrowseHref(link?.href.orEmpty())
                             }
                         )
