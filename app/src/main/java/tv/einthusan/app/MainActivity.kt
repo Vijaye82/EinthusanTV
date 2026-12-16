@@ -2704,7 +2704,7 @@ private fun SearchPage(
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var selectedCastPersonId by remember { mutableStateOf<String?>(null) }
     var focusedCastPersonId by remember { mutableStateOf<String?>(null) }
-    var yearBrowseMode by remember { mutableStateOf("Decade") }
+    var yearBrowseMode by remember { mutableStateOf("Years") }
     // Director discovery keeps its own selection, page, and focus targets separate from Cast.
     var directorPage by remember(selectedLanguage) { mutableIntStateOf(0) }
     val directorPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -2750,9 +2750,15 @@ private fun SearchPage(
         }
     }
 
-    LaunchedEffect(selectedOption, browseData?.decades?.firstOrNull()?.href) {
-        if (selectedOption == "Year" && yearBrowseMode == "Decade") {
-            val latest = browseData?.decades?.maxByOrNull { it.label.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE } ?: return@LaunchedEffect
+    LaunchedEffect(selectedOption, yearBrowseMode, browseData?.years?.size, browseData?.decades?.size) {
+        if (selectedOption == "Year") {
+            val latest = if (yearBrowseMode == "Years") {
+                browseData?.years?.maxByOrNull { it.label.toIntOrNull() ?: Int.MIN_VALUE }
+            } else {
+                browseData?.decades?.maxByOrNull { it.label.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }
+            } ?: return@LaunchedEffect
+            // Entering the Year page or changing mode starts from the latest
+            // website-provided option; no calendar year is hard-coded.
             onYear(latest.label)
             onAlphabetPage(0)
             onQuery("")
