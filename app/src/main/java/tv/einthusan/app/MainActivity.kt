@@ -3210,7 +3210,7 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
@@ -3399,7 +3399,7 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster || compactDirectorLandingPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactDirectorLandingPoster) 0.78f else if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
