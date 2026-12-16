@@ -432,6 +432,14 @@ class EinthusanCatalogRepository(
             // instead, so newly added years and decades are not silently omitted.
             val decadeLinks = document.select("a[href*=\"find=Decade\"][href*=\"decade=\"]")
             val yearLinks = document.select("a[href*=\"find=Year\"][href*=\"year=\"]")
+            // The Top Directors block is not consistently the immediate sibling
+            // of #_cast_top_director. Prefer all official Director result links,
+            // then fall back to anchors inside the named section's nearby container.
+            val directorLinks = document.select("a[href*=\"find=Director\"]").ifEmpty {
+                val heading = document.getElementById("_cast_top_director")
+                val container = heading?.parent()?.parent() ?: heading?.parent()
+                container?.select("a[href]") ?: org.jsoup.select.Elements()
+            }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
                     .mapNotNull { anchor ->
@@ -457,7 +465,18 @@ class EinthusanCatalogRepository(
             val fresh = EinthusanBrowseData(
                 actors = people("#_cast_top_actor + .innertab a[href]"),
                 actresses = people("#_cast_top_actress + .innertab a[href]"),
-                directors = people("#_cast_top_director + .innertab a[href]"),
+                directors = directorLinks.mapNotNull { anchor ->
+                    val href = anchor.attr("href").trim()
+                    val params = href.substringAfter('?', "").split('&').mapNotNull { part ->
+                        val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                        val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                        if (key.equals("id", true) || key.equals("director", true) || key.equals("director_id", true)) value else null
+                    }
+                    val id = params.firstOrNull().orEmpty()
+                    val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() } ?: anchor.text().trim()
+                    val image = anchor.selectFirst("img")?.let { it.absUrl("src").ifBlank { it.absUrl("data-src") } }.orEmpty()
+                    if (id.isBlank() || label.isBlank() || href.isBlank()) null else EinthusanBrowsePerson(id, label, image, href)
+                }.distinctBy { it.href },
                 decades = decadeLinks.mapNotNull { anchor ->
                     val href = anchor.attr("href")
                     val label = anchor.text().trim()
