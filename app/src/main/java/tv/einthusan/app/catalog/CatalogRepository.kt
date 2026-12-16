@@ -566,11 +566,18 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> =
-        movies.filter { movie ->
+    private fun filterAndSort(movies: List<Movie>, query: CatalogQuery): List<Movie> {
+        // Year and Decade URLs already represent Einthusan's authoritative filtered
+        // result set. Poster-card metadata can omit the release year, so applying a
+        // second local year/decade filter here can incorrectly erase every result.
+        // Keep local metadata filtering for all other search types unchanged.
+        val websiteAppliesYearFilter = query.websiteQuery
+            ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
+            ?: false
+        return movies.filter { movie ->
             (query.genre == null || movie.genres.any { it.equals(query.genre, true) }) &&
-                (query.year == null || movie.year == query.year) &&
-                (query.decade == null || movie.year?.toString()?.startsWith(query.decade.removeSuffix("s")) == true)
+                (websiteAppliesYearFilter || query.year == null || movie.year == query.year) &&
+                (websiteAppliesYearFilter || query.decade == null || movie.year?.toString()?.startsWith(query.decade.removeSuffix("s")) == true)
         }.let { list ->
             when (query.sort) {
                 CatalogQuery.Sort.TITLE_ASC -> list.sortedBy { it.title.lowercase() }
@@ -578,7 +585,7 @@ class EinthusanCatalogRepository(
                 CatalogQuery.Sort.RATING_DESC -> list.sortedByDescending { it.rating ?: 0.0 }
                 CatalogQuery.Sort.RECENT -> list
             }
-        }
+    }
 
     /**
      * Search and A–Z browsing follow the same public results pages as the Einthusan Kodi
