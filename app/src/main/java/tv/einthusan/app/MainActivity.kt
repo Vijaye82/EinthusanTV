@@ -1583,7 +1583,7 @@ private fun EinthusanTvApp() {
                     // Keep navigation outside the scrolling content so TV focus and long
                     // shelves can never push the app's primary navigation off-screen.
                     val detailsEntryFocus = if (selectedMovie != null) detailsPlayFocus else null
-                    TopNavigation(page, accountState is AccountState.SignedIn || accountState is AccountState.Error, guestMode, { destination ->
+                    TopNavigation(page, language, accountState is AccountState.SignedIn || accountState is AccountState.Error, guestMode, { destination ->
                         page = if (destination == "GUEST" || destination == "PROFILE" || destination == "SETTINGS") "SETTINGS" else destination
                         selectedMovie = null
                         playerOpen = false
@@ -2223,7 +2223,7 @@ private fun CinematicIntro(onFinished: () -> Unit) {
 
 @Composable
 private fun TopNavigation(
-    page: String, signedIn: Boolean, guestMode: Boolean, onNavigate: (String) -> Unit,
+    page: String, selectedLanguage: String, signedIn: Boolean, guestMode: Boolean, onNavigate: (String) -> Unit,
     homeNav: FocusRequester, moviesNav: FocusRequester, searchNav: FocusRequester,
     myListNav: FocusRequester, signInNav: FocusRequester,
     homeEntry: FocusRequester, moviesEntry: FocusRequester, searchEntry: FocusRequester, myListEntry: FocusRequester, signInEntry: FocusRequester,
@@ -2249,6 +2249,37 @@ private fun TopNavigation(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.width(190.dp).height(64.dp)
             )
+            val languageNames = mapOf(
+                "Tamil" to "தமிழ்",
+                "Telugu" to "తెలుగు",
+                "Hindi" to "हिन्दी",
+                "Malayalam" to "മലയാളം",
+                "Kannada" to "ಕನ್ನಡ",
+                "Bengali" to "বাংলা",
+                "Punjabi" to "ਪੰਜਾਬੀ",
+                "Marathi" to "मराठी"
+            )
+            val nativeName = languageNames[selectedLanguage]
+            Column(
+                modifier = Modifier.padding(start = 2.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = selectedLanguage.uppercase(),
+                    color = Color(0xFFB9C5D6).copy(alpha = 0.82f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.9.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = nativeName ?: if (selectedLanguage == "All") "All" else selectedLanguage,
+                    color = Color(0xFFD0BBD9).copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
             Spacer(Modifier.weight(1f))
             if (guestMode && !signedIn) {
                 Text("GUEST", color = Color(0xFFB8D7FF), fontSize = 10.sp, fontWeight = FontWeight.Black,
