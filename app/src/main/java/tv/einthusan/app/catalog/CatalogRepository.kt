@@ -433,13 +433,37 @@ class EinthusanCatalogRepository(
             // instead, so newly added years and decades are not silently omitted.
             val decadeLinks = document.select("a[href*=\"find=Decade\"][href*=\"decade=\"]")
             val yearLinks = document.select("a[href*=\"find=Year\"][href*=\"year=\"]")
-            // The Top Directors block is not consistently the immediate sibling
-            // of #_cast_top_director. Prefer all official Director result links,
-            // then fall back to anchors inside the named section's nearby container.
-            val directorLinks = document.select("a[href*=\"find=Director\"]").ifEmpty {
-                val heading = document.getElementById("_cast_top_director")
-                val container = heading?.parent()?.parent() ?: heading?.parent()
-                container?.select("a[href]") ?: org.jsoup.select.Elements()
+            // Top Directors uses the same person-filmography route as Cast:
+            // find=Cast&id=<person>&role=Director (not find=Director).
+            // Locate the innertab associated with the named heading even when the
+            // website inserts wrapper elements between the heading and its links.
+            val directorHeading = document.getElementById("_cast_top_director")
+            fun nextDirectorTab(start: org.jsoup.nodes.Element?): org.jsoup.nodes.Element? {
+                var sibling = start?.nextElementSibling()
+                while (sibling != null) {
+                    if (sibling.id() == "_cast_top_composer") return null
+                    if (sibling.hasClass("innertab")) return sibling
+                    val nested = sibling.selectFirst(".innertab")
+                    if (nested != null) return nested
+                    sibling = sibling.nextElementSibling()
+                }
+                return null
+            }
+            val directorTab = nextDirectorTab(directorHeading)
+                ?: nextDirectorTab(directorHeading?.parent())
+            val directorLinks = directorTab?.select("a[href]")?.filter { anchor ->
+                val query = anchor.attr("href").substringAfter('?', "")
+                val params = query.split('&').associate { part ->
+                    val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                    val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                    key.lowercase() to value
+                }
+                params["find"].equals("Cast", true) && params["role"].equals("Director", true) &&
+                    params["id"].orEmpty().isNotBlank()
+            }.orEmpty().ifEmpty {
+                // Some Einthusan language pages omit the heading wrapper but keep
+                // the exact official director filmography query in the link itself.
+                document.select("a[href*=\"find=Cast\"][href*=\"role=Director\"]")
             }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
@@ -471,7 +495,7 @@ class EinthusanCatalogRepository(
                     val params = href.substringAfter('?', "").split('&').mapNotNull { part ->
                         val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
                         val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
-                        if (key.equals("id", true) || key.equals("director", true) || key.equals("director_id", true)) value else null
+                        if (key.equals("id", true)) value else null
                     }
                     val id = params.firstOrNull().orEmpty()
                     val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() } ?: anchor.text().trim()
