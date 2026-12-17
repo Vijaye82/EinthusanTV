@@ -26,6 +26,8 @@ require(main, 'alphabetical -> CatalogQuery.Sort.TITLE_ASC',
         "Alphabet results must retain title-ascending ordering.")
 require(main, 'resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0',
         "Alphabet pagination must continue to use its own selected page.")
+require(main, 'val effectiveQuery = if (page == "MOVIES" && searchSelectedOption == "Composer") catalogQuery.copy(resultPage = searchAlphabetPage) else catalogQuery',
+        "Composer paging must use a copied query so Alphabet's protected page expression stays independent.")
 require(main, 'alphabetical = alphabetical, onAlphabetical = { alphabetical = it }',
         "The Alphabet selector must remain wired to the discovery screen.")
 require(main, 'val searchFiltered = remoteSearchMovies.filter',
