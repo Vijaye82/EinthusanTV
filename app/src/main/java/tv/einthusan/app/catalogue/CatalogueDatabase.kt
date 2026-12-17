@@ -345,7 +345,9 @@ internal class CatalogueDatabase(context: Context) :
         if (foldedName.isEmpty() || foldedLanguage.isEmpty()) return emptyList()
         return readableDatabase.rawQuery(
             """
-                SELECT DISTINCT m.movie_id, m.language, m.title, m.year, m.poster_url, m.source_url
+                SELECT DISTINCT
+                    m.movie_id, m.language, m.title, m.year, m.poster_url, m.source_url,
+                    m.quality_label, m.is_dubbed, m.has_subtitles
                 FROM catalogue_records m
                 INNER JOIN catalogue_professionals p
                     ON p.movie_id = m.movie_id AND p.language = m.language
