@@ -1,20 +1,37 @@
 # EinthusanTV — Current Project Status
 
-_Last documentation consolidation: 16 December 2026._
+_Last documentation update: 17 December 2026._
 
-## Live checkpoint — 16 December 2026, 19:10 UTC
+## Live checkpoint — 17 December 2026
 
-- Active branch: `feature/live-artwork-service`.
-- Latest Android source commit: `64967be24210f2a00d880c45cb5a4f2f60f9dbfc` — [Extend poster guard for Director landing layout](https://github.com/Vijaye82/EinthusanTV/commit/64967be24210f2a00d880c45cb5a4f2f60f9dbfc). Subsequent commits in this handover are documentation-only.
-- Latest successful Android TV APK workflow: [run #1332](https://github.com/Vijaye82/EinthusanTV/actions/runs/49854764166), source commit `1776c7dbd37b74601a067aaf8eee6a8b0a5b7d44` (17:06 UTC). It is successful but does **not** contain the three commits subsequently added to the current branch.
-- #1332 passed the Alphabet, Cast, Rating, Popularity and Year regression safeguards, universal APK build, artifact upload and preview-release steps.
-- #1332 artifact: `EinthusanTV-universal-apk`, artifact ID `17026936914`, SHA-256 `c8c35a1d6e7813340248213198d0804aa38b7ef847351f271281e4cddab11900`; expires 15 January 2027. This is a CI artifact for commit `1776c7d`, not an APK for current HEAD and not a device-tested release.
-- Newer runs #1333, #1334 and #1335 all failed. The latest, [#1335](https://github.com/Vijaye82/EinthusanTV/actions/runs/49879842026), targets current HEAD and fails at the Popularity regression guard: `Popularity poster frames must retain the compact dimensions.` Alphabet, Cast and Rating guards passed in that run; Year, compilation, packaging and artifact upload were skipped. Do not distribute #1332 as if it contains the later commits, and do not use artifacts from failed runs.
-- Commits after #1332: `6c880ff` (compact posters on Director landing results), `aef03f7` (bounded Year results viewport), and `64967be` (extends the Cast guard's shared poster-frame expectation to Director). The corresponding Popularity guard has not yet been updated for the new Director-specific poster-frame condition; this is the confirmed #1335 blocker. The Director landing and Year viewport changes are therefore not build-verified.
-- Earlier Rating filter colour, Popularity viewport/text alignment and CC subtitle artwork changes are included in the successful #1332 source lineage; their old “awaiting CI” notes below are superseded. Physical TV verification remains outstanding unless separately confirmed by the user.
-- No physical-device testing or live Einthusan sign-in/playback validation is asserted. CI success proves compilation/package creation only.
-- No next development task has been explicitly agreed in this handover. Confirm the next task before changing app code.
-- `main` remains untouched. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+- Active development branch: `feature/live-artwork-service`.
+- Current branch HEAD: `fe0963e35d404b5d83358d1e90ccaadd9cd86680` — [Harden audit run log persistence](https://github.com/Vijaye82/EinthusanTV/commit/fe0963e35d404b5d83358d1e90ccaadd9cd86680).
+- Latest Android TV APK workflow: [run #1372](https://github.com/Vijaye82/EinthusanTV/actions/runs/50114666977), built from the exact current HEAD. It passed all five regression safeguards (Alphabet, Cast, Rating, Popularity and Year), universal APK build, artifact upload and preview-release steps.
+- The previous documented Popularity guard failure is resolved. The Director landing and bounded Year viewport changes are now included in a successful build.
+- CI success confirms build/package creation only. Physical Fire TV / Google TV testing, live sign-in and playback verification remain outstanding unless separately confirmed by the user.
+- Catalogue audit run #13 failed in the snapshot publisher due to malformed Python newline escaping. Corrected in commit `2319b73c9011c7228fa47967e571c25f111c3499`; audit run #14 subsequently completed successfully, including comparison and publication. At the last inspection, audit #15 was in progress and #16 pending; recheck Actions before relying on their final outcomes.
+- No Android application code was changed as part of the 17 December documentation/roadmap handover updates.
+- **Master roadmap:** [ROADMAP.md](ROADMAP.md) — read this on every new session alongside this status file and `PROJECT_REFERENCE.md`. It is the authoritative feature-by-feature development checklist and priority/order record. Do not rely on this status file or the reference alone to choose the next feature.
+- [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) contains the durable architecture, product principles and engineering guardrails. This file records the live build/status checkpoint and implementation history.
+- Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main) without explicit permission.
+- Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+
+## Roadmap and session-start reading order
+
+Every new development chat/session must read these three files before proposing or starting implementation:
+
+1. [ROADMAP.md](ROADMAP.md) — **master development roadmap**: phases, feature checklists, intended sequencing and working notes. Treat it as the source of truth for what work is planned and what remains to be done. Update its checkboxes and notes as tasks are completed or priorities change.
+2. [PROJECT_STATUS.md](PROJECT_STATUS.md) — current branch/commit, latest verified Actions build, current blockers and dated implementation/build history.
+3. [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app architecture, product principles, feature tracker, technical decisions and safety/branch guardrails.
+
+Do not skip `ROADMAP.md` or infer the next task from old handover notes. Reconcile roadmap checkboxes against current source, CI and actual device testing; never mark a feature complete based on CI alone where TV verification is required.
+
+## Start here
+- **Master development roadmap:** [ROADMAP.md](ROADMAP.md) — mandatory reading; use it to select and track the next agreed development task.
+- **Persistent project reference:** [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) — app blueprint, architecture, feature tracker, technical decisions and engineering guardrails.
+- **This file:** concise live checkpoint followed by dated implementation history. Check current Actions rather than treating old dated build notes as current.
+- **Catalogue pipeline details:** [CATALOGUE_SNAPSHOT_HANDOVER.md](CATALOGUE_SNAPSHOT_HANDOVER.md) and [catalogue/README.md](catalogue/README.md).
+- **Recovery instructions:** [WORKING_APP_BACKUP_HANDOVER.md](WORKING_APP_BACKUP_HANDOVER.md).
 
 ## Year page first-card publication correction — 15 December 2026
 
