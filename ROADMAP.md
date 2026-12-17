@@ -77,4 +77,5 @@ Working branch: `feature/live-artwork-service`
 - Keep the Alphabet page unchanged while working on Search.
 - The custom player is a planned, isolated experiment in Player Lab; no playback code has been changed for it yet.
 - Catalogue audit publishing: runs are serialized, and both snapshot and run-log pushes now fetch/rebase and retry safely if the feature branch advances during a scan (workflow fix `86faf24`). Run #15's scan/comparison succeeded but its pushes raced with branch updates; run #16 completed successfully. Verify the retry behaviour in the next audit run.
+- Search page visual refinement: align its title/short description and search field in one compact row like Alphabet, add a magnifying-glass icon and “Movie name” placeholder, and give the five-column poster grid the full results viewport. Implemented in `MainActivity.kt` commit `3c9e13a`; APK run #1376 and physical TV verification pending.
 - Update this roadmap as tasks are completed or priorities change.
