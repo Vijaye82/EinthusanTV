@@ -2821,9 +2821,9 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.fillMaxHeight() else Modifier),
-        // Keep the discovery header compact so the poster grid and its controls fit on a TV screen.
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 5.dp else 14.dp)
+        Modifier.fillMaxWidth().then(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.fillMaxHeight() else Modifier),
+        // Keep discovery headers compact and give Search the same full-height results viewport as Alphabet.
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 5.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -2948,9 +2948,17 @@ private fun SearchPage(
             }
         } else {
             if (selectedOption == "Search") {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Search Einthusan", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Search movies using Einthusan's website search", color = TextMuted, fontSize = 10.sp)
+                // Match Alphabet's compact left-hand title/description with the
+                // primary control aligned alongside it, rather than stacked below.
+                Row(
+                    Modifier.fillMaxWidth().height(58.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Search", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Find movies by title", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
+                    }
                     OutlinedTextField(
                         value = query,
                         onValueChange = { value ->
@@ -2959,17 +2967,32 @@ private fun SearchPage(
                             onBrowseHref("")
                             onQuery(value)
                         },
-                        modifier = Modifier.fillMaxWidth().focusRequester(websiteSearchFocusRequester),
+                        modifier = Modifier.weight(1f).height(52.dp).focusRequester(websiteSearchFocusRequester),
                         singleLine = true,
-                        placeholder = { Text("Enter a movie title", color = TextMuted) },
-                        label = { Text("Movie name") },
+                        placeholder = { Text("Movie name", color = TextMuted, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Canvas(Modifier.size(18.dp)) {
+                                val stroke = 2.dp.toPx()
+                                drawCircle(
+                                    color = TextMuted,
+                                    radius = size.minDimension * 0.31f,
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.40f, size.height * 0.40f),
+                                    style = Stroke(width = stroke)
+                                )
+                                drawLine(
+                                    color = TextMuted,
+                                    start = androidx.compose.ui.geometry.Offset(size.width * 0.63f, size.height * 0.63f),
+                                    end = androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.94f),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
                             focusedBorderColor = Color(0xFFE50914),
                             unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
-                            focusedLabelColor = Color(0xFFFF6972),
-                            unfocusedLabelColor = TextMuted,
                             cursorColor = Color(0xFFE50914)
                         )
                     )
