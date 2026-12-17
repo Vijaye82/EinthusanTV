@@ -4355,7 +4355,7 @@ private fun QualityPlayButton(
     var focused by remember { mutableStateOf(false) }
     Button(
         onClick = onClick,
-        modifier = modifier.height(44.dp).width(112.dp)
+        modifier = modifier.height(50.dp).width(112.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged {
@@ -4369,9 +4369,9 @@ private fun QualityPlayButton(
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QualityBadge(isUhd = isUhd, modifier = Modifier.height(30.dp), large = false,
+            QualityBadge(isUhd = isUhd, modifier = Modifier.height(28.dp), large = false,
                 contentDescription = contentDescription, qualityLabel = qualityLabel)
-            Text("▶  $label", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("▶  $label", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
