@@ -2782,7 +2782,7 @@ private fun SearchPage(
         selectedOption == "Director" -> displayedMovies.drop(directorPage * directorPageSize).take(directorPageSize)
         else -> displayedMovies
     }
-    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|${if (selectedOption == "Director") director else ""}|${if (selectedOption == "Popularity") "$popularityType|$popularityPeriod" else ""}|${if (selectedOption == "Director") directorPage else alphabetPage}"
+    val gridStateKey = "search-grid|${selectedOption ?: "menu"}|$query|${if (selectedOption == "Year") year else ""}|${if (selectedOption == "Cast") selectedCastPersonId.orEmpty() else ""}|${if (selectedOption == "Director") director else ""}|${if (selectedOption == "Composer") composerQuery else ""}|${if (selectedOption == "Popularity") "$popularityType|$popularityPeriod" else ""}|${if (selectedOption == "Director") directorPage else alphabetPage}"
     val gridState = remember(gridStateKey) {
         gridStates.getOrPut(gridStateKey) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     }
@@ -2790,7 +2790,7 @@ private fun SearchPage(
     // The requester is registered by the tile during composition, so wait for the
     // new page's first card to exist before requesting focus.
     LaunchedEffect(selectedOption, alphabetPage, selectedCastPersonId, visibleMovies.firstOrNull()?.id, restoreFocusKey, year) {
-        if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Rating" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) {
+        if (selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Rating" || selectedOption == "Composer" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) {
             if (selectedOption == "Year") {
                 val restoredIndex = restoreFocusKey?.takeIf { it.startsWith("search|") }
                     ?.let { key -> visibleMovies.indexOfFirst { "search|${it.id}" == key } } ?: -1
