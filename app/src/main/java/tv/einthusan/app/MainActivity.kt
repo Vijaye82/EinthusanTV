@@ -3359,7 +3359,7 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
+                            modifier = Modifier.height(if (selectedOption == "Popularity" || selectedOption == "Year") 26.dp else 32.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Text("${if (selectedOption == "Director") directorPage + 1 else alphabetPage + 1} / ${if (selectedOption == "Director") directorPageCount else alphabetPageCount}", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -3368,7 +3368,7 @@ private fun SearchPage(
                             "Next ›",
                             onClick = { if (selectedOption == "Director") directorPage = (directorPage + 1).coerceAtMost(directorPageCount - 1) else onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
-                            modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
+                            modifier = Modifier.height(if (selectedOption == "Popularity" || selectedOption == "Year") 26.dp else 32.dp)
                         )
                     }
                 }
