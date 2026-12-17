@@ -3757,6 +3757,71 @@ private fun DirectorDiscoveryShelf(
     }
 }
 
+
+@Composable
+private fun ComposerDiscoveryShelf(
+    modifier: Modifier = Modifier,
+    people: List<EinthusanBrowsePerson>,
+    loading: Boolean,
+    selectedName: String,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    onSelect: (EinthusanBrowsePerson) -> Unit
+) {
+    Box(
+        modifier.height(62.dp).clip(RoundedCornerShape(9.dp))
+            .background(Color(0xFF202326), RoundedCornerShape(9.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp).focusGroup(),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (people.isEmpty()) {
+            Text(if (loading) "Loading composers…" else "Composer list is temporarily unavailable.", color = TextMuted, fontSize = 11.sp)
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+            ) {
+                items(people, key = { it.id }) { person ->
+                    var focused by remember(person.id) { mutableStateOf(false) }
+                    val selected = selectedName.equals(person.name, ignoreCase = true)
+                    Column(
+                        Modifier.width(66.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
+                            .border(
+                                width = if (focused || selected) 2.dp else 1.dp,
+                                color = when { focused -> Color.White; selected -> Color(0xFFE50914); else -> Color.Transparent },
+                                shape = RoundedCornerShape(7.dp)
+                            )
+                            .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { onSelect(person) }.focusable(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        AsyncImage(
+                            model = person.imageUrl,
+                            contentDescription = person.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
+                                .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(if (focused || selected) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
+                        )
+                        Text(
+                            person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White,
+                            fontSize = 8.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth(), maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis, lineHeight = 9.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun DiscoveryPeopleShelf(
     title: String,
