@@ -229,16 +229,25 @@ class EinthusanAccountRepository(
     }
 
     private fun extractRegistrationLabel(html: String): String? {
-        val text = Html.fromHtml(
+        val document = Jsoup.parse(
             html.replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
-                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " "),
-            Html.FROM_HTML_MODE_LEGACY
-        ).toString().replace(Regex("\\s+"), " ").trim()
-        // Einthusan currently presents registration as a relative age, not an exact date.
-        val value = Regex(
-            """(?i)\bRegistration\b\s*:?\s*(.+?)(?=\s+Payment History\b|$)"""
-        ).find(text)?.groupValues?.getOrNull(1)?.trim().orEmpty()
-        return value.takeIf { it.isNotBlank() && it.length <= 60 }?.let { "Registered $it" }
+                .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+        )
+        fun normalized(value: String): String =
+            value.replace(Regex("\\s+"), " ").trim()
+                .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
+
+        val details = document.selectFirst("#PGAccount .profile .header .details")
+            ?: document.selectFirst(".profile .details")
+            ?: return null
+        val block = details.children().firstOrNull { candidate ->
+            candidate.children().firstOrNull { it.tagName() == "label" }
+                ?.let { normalized(it.text()) } == "registration"
+        } ?: return null
+        val value = block.children().firstOrNull { it.tagName() == "p" }
+            ?.text()?.replace(Regex("\\s+"), " ")?.trim()
+        return value?.takeIf { it.isNotBlank() && it.length <= 60 }
+            ?.let { "Registered $it" }
     }
 
     private data class PaymentHistoryRow(val subscription: String, val expiry: String)
@@ -565,7 +574,7 @@ class EinthusanAccountRepository(
                 ?.replace(Regex("\\s+"), " ")?.trim()
                 ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
-                return value?.takeIf { it.matches(Regex("""(?i)(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f:]{3,}""")) }
+                return value?.takeIf { it.matches(Regex("""(?i)(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]{3,}""")) }
             }
             return value
         }
@@ -649,7 +658,7 @@ class EinthusanAccountRepository(
             active = detail("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
-            registration = extractRegistrationLabel(html) ?: detail("Registration"),
+            registration = detail("Registration") ?: extractRegistrationLabel(html),
             isPremiumMember = profile.selectFirst(
                 ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
                     ".quickinfo [title=Premium Member], .premium[title*=Premium]"
