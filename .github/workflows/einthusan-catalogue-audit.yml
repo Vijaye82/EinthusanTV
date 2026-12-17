@@ -157,7 +157,7 @@ jobs:
               "truncated_filters": audit.get("filters_truncated_at_page_limit"),
               "comparison": comparison
           }
-          (reports / "run_status.json").write_text(json.dumps(record, indent=2) + "\\n")
+          (reports / "run_status.json").write_text(json.dumps(record, indent=2) + "\n")
           lines = [
               "## Audit run status",
               f"- **Status:** {status}",
@@ -171,7 +171,7 @@ jobs:
               f"- **Failed stages:** {', '.join(failed_steps) if failed_steps else 'none'}"
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write("\\n".join(lines) + "\\n")
+              f.write("\n".join(lines) + "\n")
           print(json.dumps(record, indent=2))
           PY
 
@@ -179,6 +179,7 @@ jobs:
         if: always() && steps.schedule_gate.outputs.run_audit == 'true' && hashFiles('reports/run_status.json') != ''
         shell: bash
         run: |
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           mkdir -p catalogue/audit-runs
           cp reports/run_status.json "catalogue/audit-runs/${GITHUB_RUN_ID}.json"
           git config user.name "github-actions[bot]"
