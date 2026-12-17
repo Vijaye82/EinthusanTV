@@ -3252,6 +3252,7 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5) yearChipFocusRequester else null,
                                 downFocusRequester = if (index >= lastRowStart) yearPaginationFocusRequester else null,
+                                stableYearCardLayout = true
                             )
                         }
                     }
@@ -3393,6 +3394,7 @@ private fun SearchMovieTile(
     compactPopularityPoster: Boolean = false,
     compactDirectorLandingPoster: Boolean = false,
     ratingBesideLanguage: Boolean = false,
+    stableYearCardLayout: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -3508,7 +3510,7 @@ private fun SearchMovieTile(
         // Keep the rating row when a rating exists, but avoid reserving a full
         // empty row beneath the Dubbed/CC badges on unrated alphabet results.
         if (!ratingBesideLanguage) {
-            Box(Modifier.fillMaxWidth().height(if (movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(if (stableYearCardLayout || movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
                 movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
             }
         }
