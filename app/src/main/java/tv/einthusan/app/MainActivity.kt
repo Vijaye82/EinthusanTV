@@ -1058,7 +1058,7 @@ private fun EinthusanTvApp() {
                             page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
                             else -> CatalogQuery.Sort.RECENT
                         },
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Search" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -2640,6 +2640,7 @@ private fun SearchPage(
         shelfStates.getOrPut(yearListStateKey) { LazyListState() }
     }
     val alphabetOptionFocusRequester = remember { FocusRequester() }
+    val websiteSearchFocusRequester = remember { FocusRequester() }
     val alphabetPaginationFocusRequester = remember { FocusRequester() }
     val alphabetSelectedChipFocusRequester = remember { FocusRequester() }
     val yearDecadeFocusRequester = remember { FocusRequester() }
@@ -2698,6 +2699,9 @@ private fun SearchPage(
         } else if (selectedOption == "Rating") {
             delay(120)
             runCatching { ratingActionFocusRequester.requestFocus() }
+        } else if (selectedOption == "Search") {
+            delay(120)
+            runCatching { websiteSearchFocusRequester.requestFocus() }
         }
     }
 
@@ -2918,7 +2922,17 @@ private fun SearchPage(
                                         RoundedCornerShape(12.dp)
                                     )
                                     .onFocusChanged { exploreSearchFocused = it.isFocused }
-                                    .clickable(onClick = onOpenExploreMovies),
+                                    .clickable {
+                                        onSelectedOption("Search")
+                                        onBrowseHref("")
+                                        onYear("All")
+                                        onGenre("All")
+                                        onActor("")
+                                        onDirector("")
+                                        onAlphabetPage(0)
+                                        onQuery("")
+                                        onAlphabetical(false)
+                                    },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -2933,7 +2947,34 @@ private fun SearchPage(
                 }
             }
         } else {
-            if (selectedOption == "Alphabet") {
+            if (selectedOption == "Search") {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Search Einthusan", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Search movies using Einthusan's website search", color = TextMuted, fontSize = 10.sp)
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { value ->
+                            onAlphabetPage(0)
+                            onAlphabetical(false)
+                            onBrowseHref("")
+                            onQuery(value)
+                        },
+                        modifier = Modifier.fillMaxWidth().focusRequester(websiteSearchFocusRequester),
+                        singleLine = true,
+                        placeholder = { Text("Enter a movie title", color = TextMuted) },
+                        label = { Text("Movie name") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFFE50914),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                            focusedLabelColor = Color(0xFFFF6972),
+                            unfocusedLabelColor = TextMuted,
+                            cursorColor = Color(0xFFE50914)
+                        )
+                    )
+                }
+            } else if (selectedOption == "Alphabet") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Alphabet", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
