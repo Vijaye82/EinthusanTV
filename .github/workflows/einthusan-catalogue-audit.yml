@@ -49,16 +49,19 @@ jobs:
           fi
 
       - name: Set up Python
+        id: setup_python
         if: steps.schedule_gate.outputs.run_audit == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install audit dependencies
+        id: install_dependencies
         if: steps.schedule_gate.outputs.run_audit == 'true'
         run: python -m pip install --disable-pip-version-check requests beautifulsoup4
 
       - name: Run official Einthusan website audit
+        id: run_audit
         if: steps.schedule_gate.outputs.run_audit == 'true'
         env:
           AUDIT_LANGUAGES: ${{ inputs.languages }}
@@ -70,10 +73,12 @@ jobs:
           fi
 
       - name: Compare with last accepted snapshot and prepare publication
+        id: compare_snapshot
         if: always() && steps.schedule_gate.outputs.run_audit == 'true'
         run: python tools/einthusan_catalogue_audit/publish_snapshot.py
 
       - name: Commit accepted current and dated history snapshots
+        id: publish_snapshot
         if: success() && steps.schedule_gate.outputs.run_audit == 'true'
         run: |
           if [ -d catalogue/current ] && [ -f catalogue/current/manifest.json ]; then
@@ -88,6 +93,100 @@ jobs:
             fi
           else
             echo "No accepted snapshot was produced; previous snapshot retained."
+          fi
+
+      - name: Record audit run status
+        id: run_status
+        if: always()
+        shell: bash
+        env:
+          GATE_OUTCOME: ${{ steps.schedule_gate.outcome }}
+          GATE_DECISION: ${{ steps.schedule_gate.outputs.run_audit }}
+          SETUP_OUTCOME: ${{ steps.setup_python.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install_dependencies.outcome }}
+          AUDIT_OUTCOME: ${{ steps.run_audit.outcome }}
+          COMPARE_OUTCOME: ${{ steps.compare_snapshot.outcome }}
+          PUBLISH_OUTCOME: ${{ steps.publish_snapshot.outcome }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          reports = Path("reports")
+          reports.mkdir(exist_ok=True)
+          audit = json.loads((reports / "audit.json").read_text()) if (reports / "audit.json").exists() else {}
+          comparison = json.loads((reports / "snapshot_comparison.json").read_text()) if (reports / "snapshot_comparison.json").exists() else {}
+          gate = os.getenv("GATE_DECISION", "")
+          skipped = gate == "false"
+          outcomes = {k: os.getenv(v, "skipped") for k, v in {
+              "setup": "SETUP_OUTCOME", "dependencies": "INSTALL_OUTCOME",
+              "audit": "AUDIT_OUTCOME", "comparison": "COMPARE_OUTCOME",
+              "publication": "PUBLISH_OUTCOME"}.items()}
+          failed_steps = [name for name, value in outcomes.items() if value == "failure"]
+          scan_ok = bool(audit.get("scan_succeeded"))
+          decision = comparison.get("decision", "NOT_PRODUCED")
+          if skipped:
+              status = "SKIPPED"
+          elif failed_steps or not scan_ok:
+              status = "FAILED"
+          elif decision == "REJECTED_COUNT_DROP":
+              status = "COMPLETED_REJECTED"
+          else:
+              status = "SUCCESS"
+          record = {
+              "schema_version": 1,
+              "run_id": os.getenv("GITHUB_RUN_ID"),
+              "run_number": os.getenv("GITHUB_RUN_NUMBER"),
+              "run_attempt": os.getenv("GITHUB_RUN_ATTEMPT"),
+              "event": os.getenv("GITHUB_EVENT_NAME"),
+              "branch": os.getenv("GITHUB_REF_NAME"),
+              "commit": os.getenv("GITHUB_SHA"),
+              "started_at_utc": audit.get("started_at_utc"),
+              "completed_at_utc": audit.get("completed_at_utc") or datetime.now(timezone.utc).isoformat(),
+              "status": status,
+              "step_outcomes": outcomes,
+              "failed_steps": failed_steps,
+              "schedule_gate": "SKIPPED_OUTSIDE_03_UK" if skipped else "RUN",
+              "scan_succeeded": audit.get("scan_succeeded"),
+              "complete": audit.get("complete"),
+              "record_count": audit.get("total_language_listings"),
+              "unique_movie_ids_across_languages": audit.get("unique_movie_ids_across_languages"),
+              "pages_succeeded": audit.get("pages_succeeded"),
+              "pages_failed": audit.get("pages_failed"),
+              "count_mismatches": audit.get("expected_count_mismatches"),
+              "truncated_filters": audit.get("filters_truncated_at_page_limit"),
+              "comparison": comparison
+          }
+          (reports / "run_status.json").write_text(json.dumps(record, indent=2) + "\\n")
+          lines = [
+              "## Audit run status",
+              f"- **Status:** {status}",
+              f"- **Trigger:** {record['event']}",
+              f"- **Started (UTC):** {record['started_at_utc'] or 'not started'}",
+              f"- **Finished (UTC):** {record['completed_at_utc']}",
+              f"- **Listings:** {record['record_count'] if record['record_count'] is not None else 'not available'}",
+              f"- **New / removed:** {comparison.get('new_listings', 'not available')} / {comparison.get('removed_listings', 'not available')}",
+              f"- **Snapshot decision:** {decision}",
+              f"- **Pages succeeded / failed:** {record['pages_succeeded'] if record['pages_succeeded'] is not None else 'n/a'} / {record['pages_failed'] if record['pages_failed'] is not None else 'n/a'}",
+              f"- **Failed stages:** {', '.join(failed_steps) if failed_steps else 'none'}"
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\\n".join(lines) + "\\n")
+          print(json.dumps(record, indent=2))
+          PY
+
+      - name: Commit persistent audit run log
+        if: always() && steps.schedule_gate.outputs.run_audit == 'true' && hashFiles('reports/run_status.json') != ''
+        shell: bash
+        run: |
+          mkdir -p catalogue/audit-runs
+          cp reports/run_status.json "catalogue/audit-runs/${GITHUB_RUN_ID}.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalogue/audit-runs
+          if ! git diff --cached --quiet; then
+            git commit -m "Record catalogue audit run ${GITHUB_RUN_ID}"
+            git push origin HEAD:${GITHUB_REF_NAME}
           fi
 
       - name: Publish audit and comparison summary
