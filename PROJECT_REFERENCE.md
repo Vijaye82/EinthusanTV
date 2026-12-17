@@ -4,6 +4,15 @@ _Last consolidated: 14 December 2026. Source branch: `feature/live-artwork-servi
 
 This is the durable product and engineering reference for future development sessions. Use it with the concise live checkpoint in [PROJECT_STATUS.md](PROJECT_STATUS.md). Verify the repository and Actions before treating any status below as current.
 
+## Master development roadmap — mandatory reading
+
+- The repository's authoritative feature roadmap is [ROADMAP.md](ROADMAP.md) on `feature/live-artwork-service`.
+- Every new chat/development session must read `ROADMAP.md` **as well as** the opening live checkpoint in [PROJECT_STATUS.md](PROJECT_STATUS.md) and this reference. Do not omit the roadmap or use this reference as a substitute for it.
+- `ROADMAP.md` owns the phased feature checklist, planned sequencing, task-level checkboxes and working notes. Use it to determine what remains planned and to select the next task only after agreement with the user.
+- `PROJECT_STATUS.md` owns the current branch/commit, latest verified Actions build, blockers and dated implementation history. This reference owns durable architecture, principles and engineering guardrails.
+- When work is completed, reconcile the relevant `ROADMAP.md` checkboxes and working notes with the actual source, successful CI and device evidence. Do not mark TV-dependent work complete from CI alone.
+- Preserve the roadmap's explicit boundaries: keep Player Lab experimental and separate from normal playback; do not switch the default player without explicit user approval; keep the catalogue snapshot integration scoped and preserve live-site result ordering/IDs and safe fallback behaviour.
+
 ## 1. App blueprint
 
 ### Purpose
