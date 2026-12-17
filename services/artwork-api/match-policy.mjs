@@ -3,6 +3,14 @@ export const EXPECTED_ORIGINAL_LANGUAGES = {
   kannada: "kn", bengali: "bn", punjabi: "pa", marathi: "mr",
 };
 
+// Canonicalise equivalent conjunction spellings before title comparison.
+// This is deliberately symmetric: either catalogue may use "&" or "and".
+export function normaliseMovieTitle(value) {
+  return String(value ?? "").trim().normalize("NFKD").replace(/\\p{M}/gu, "")
+    .toLocaleLowerCase().replace(/&/gu, " and ")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+}
+
 export function isConfidentMovieMatch(movie, { similarity, year, language }) {
   if (!movie || similarity < 0.9) return false;
 
