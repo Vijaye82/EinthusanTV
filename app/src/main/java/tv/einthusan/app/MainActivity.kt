@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -4581,7 +4582,9 @@ private fun MovieDetails(
     // Recalculate the details panel height from those measured lines, rather than
     // estimating from character count or truncating the synopsis to a fixed number.
     var synopsisLineCount by remember(movie.id) { mutableIntStateOf(1) }
-    val detailContentHeight = (180 + 8 + synopsisLineCount * 20 + 6 + 44)
+    var detailsHeaderHeight by remember(movie.id) { mutableIntStateOf(180) }
+    val density = LocalDensity.current
+    val detailContentHeight = (detailsHeaderHeight + 8 + synopsisLineCount * 20 + 6 + 44)
         .coerceAtLeast(405)
 
     Box(
@@ -4653,12 +4656,19 @@ private fun MovieDetails(
                 // always follows the video rather than enclosing spare letterbox space.
                 val trailerBandHeight = 180.dp
                 Row(
-                    Modifier.fillMaxWidth().height(trailerBandHeight),
+                    Modifier.fillMaxWidth().heightIn(min = trailerBandHeight),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(
-                        Modifier.weight(0.92f).fillMaxHeight().clipToBounds(),
+                        Modifier.weight(0.92f)
+                            .heightIn(min = trailerBandHeight)
+                            .onGloballyPositioned { coordinates ->
+                                val measuredHeight = with(density) { coordinates.size.height.toDp().value.toInt() }
+                                if (measuredHeight > 0 && detailsHeaderHeight != measuredHeight) {
+                                    detailsHeaderHeight = measuredHeight
+                                }
+                            },
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text("MOVIE DETAILS", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -4722,7 +4732,7 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.25f).fillMaxHeight(),
+                            Modifier.weight(1.25f).height(trailerBandHeight),
                             contentAlignment = Alignment.TopStart
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
@@ -4755,7 +4765,7 @@ private fun MovieDetails(
                         // Reuse the trailer's right-hand space for credits whenever no
                         // trailer is available, rather than leaving that half of the row empty.
                         Column(
-                            Modifier.weight(1.25f).fillMaxHeight(),
+                            Modifier.weight(1.25f).height(trailerBandHeight),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.Start
                         ) {
