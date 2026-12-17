@@ -16,6 +16,15 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Search page layout refinement — 17 December 2026
+
+- User supplied Fire TV screenshots comparing the website-backed Search page with the working Alphabet page and approved matching the compact Alphabet header arrangement.
+- Updated only the Search page presentation in `MainActivity.kt`: a narrow left title/description column, a search field aligned to its right, a drawn magnifying-glass leading icon, and the placeholder text “Movie name” (removed the separate floating label).
+- Search now uses the same full-height results viewport and compact vertical spacing as Alphabet. The existing five-column poster grid, search query/debounce/repository path, result order, card content, and focus restoration logic are unchanged.
+- Source commit: `3c9e13a83bea6d5337352d4f24bf9f32a3dc6cde`.
+- Android TV APK workflow #1376 was queued against this exact source commit at the time of the update: [run #1376](https://github.com/Vijaye82/EinthusanTV/actions/runs/50133192635). Build and regression safeguards must pass before device testing; the user must verify the final layout on TV.
+- No changes to Alphabet behaviour were made.
+
 ## Roadmap and session-start reading order
 
 Every new development chat/session must read these three files before proposing or starting implementation:
