@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "catalogue_version": 3,
+  "content_sha256": "a48cb57c4340d6ad08353f2257cac6a3f827c9400a8b78fde8bcd62cd8628da8",
+  "fingerprint_algorithm": "sha256-canonical-json-v1",
+  "file_sha256": "a481f39c84db1534544fba7dd8df76955b1ef1381e01b8b44886167712f84521",
+  "date_utc": "2026-12-17",
+  "generated_at_utc": "2026-12-17T18:14:26.825862+00:00",
+  "record_count": 16732,
+  "unique_movie_ids_across_languages": 16727,
+  "catalogue_file": "catalogue.json",
+  "decision": "ACCEPTED",
+  "comparison": {
+    "date_utc": "2026-12-17",
+    "generated_at_utc": "2026-12-17T18:14:26.825862+00:00",
+    "decision": "ACCEPTED",
+    "reason": "Listing count is higher or has not fallen by more than 1%.",
+    "previous_record_count": 16708,
+    "candidate_record_count": 16732,
+    "delta": 24,
+    "decrease_percent": 0.0,
+    "expected_count_mismatches": 0,
+    "page_failures": 0,
+    "truncated_filters": 0,
+    "per_language": {
+      "bengali": {
+        "previous": 871,
+        "current": 874,
+        "delta": 3
+      },
+      "hindi": {
+        "previous": 4405,
+        "current": 4410,
+        "delta": 5
+      },
+      "kannada": {
+        "previous": 1528,
+        "current": 1530,
+        "delta": 2
+      },
+      "malayalam": {
+        "previous": 2705,
+        "current": 2706,
+        "delta": 1
+      },
+      "marathi": {
+        "previous": 393,
+        "current": 394,
+        "delta": 1
+      },
+      "punjabi": {
+        "previous": 352,
+        "current": 352,
+        "delta": 0
+      },
+      "tamil": {
+        "previous": 3489,
+        "current": 3494,
+        "delta": 5
+      },
+      "telugu": {
+        "previous": 2965,
+        "current": 2972,
+        "delta": 7
+      }
+    },
+    "new_listings": 25,
+    "removed_listings": 1,
+    "core_listing_records_changed": 0,
+    "metadata_records_changed": 237,
+    "metadata_records_with_field": {
+      "dubbed": 3321,
+      "hd_indicator": 14949,
+      "subtitle_available": 13378,
+      "synopsis": 16528,
+      "professionals": 16575,
+      "release_date": 16732,
+      "trailer_url": 8932,
+      "wiki_url": 16180,
+      "genre_ratings": 10204
+    }
+  }
+}
