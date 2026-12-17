@@ -6,9 +6,9 @@ export const EXPECTED_ORIGINAL_LANGUAGES = {
 // Canonicalise equivalent conjunction spellings before title comparison.
 // This is deliberately symmetric: either catalogue may use "&" or "and".
 export function normaliseMovieTitle(value) {
-  return String(value ?? "").trim().normalize("NFKD").replace(/\\p{M}/gu, "")
+  return String(value ?? "").trim().normalize("NFKD").replace(/\p{M}/gu, "")
     .toLocaleLowerCase().replace(/&/gu, " and ")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 export function isConfidentMovieMatch(movie, { similarity, year, language }) {
