@@ -5,7 +5,7 @@ _Last documentation update: 17 December 2026._
 ## Live checkpoint — 17 December 2026
 
 - Active development branch: `feature/live-artwork-service`.
-- Current branch HEAD: `fe0963e35d404b5d83358d1e90ccaadd9cd86680` — [Harden audit run log persistence](https://github.com/Vijaye82/EinthusanTV/commit/fe0963e35d404b5d83358d1e90ccaadd9cd86680).
+- Current branch HEAD after documentation updates: `5e426f4101ea36acebea33127921019080c8944b` (documentation-only commits). Latest Android source commit built by APK run #1372: `fe0963e35d404b5d83358d1e90ccaadd9cd86680` — [Harden audit run log persistence](https://github.com/Vijaye82/EinthusanTV/commit/fe0963e35d404b5d83358d1e90ccaadd9cd86680).
 - Latest Android TV APK workflow: [run #1372](https://github.com/Vijaye82/EinthusanTV/actions/runs/50114666977), built from the exact current HEAD. It passed all five regression safeguards (Alphabet, Cast, Rating, Popularity and Year), universal APK build, artifact upload and preview-release steps.
 - The previous documented Popularity guard failure is resolved. The Director landing and bounded Year viewport changes are now included in a successful build.
 - CI success confirms build/package creation only. Physical Fire TV / Google TV testing, live sign-in and playback verification remain outstanding unless separately confirmed by the user.
