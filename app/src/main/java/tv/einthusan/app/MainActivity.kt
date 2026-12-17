@@ -3360,6 +3360,7 @@ private fun SearchPage(
                                 else -> null
                             },
                             compact = true,
+                            tightFocus = true,
                             modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
                         Spacer(Modifier.width(10.dp))
@@ -3369,6 +3370,7 @@ private fun SearchPage(
                             "Next ›",
                             onClick = { if (selectedOption == "Director") directorPage = (directorPage + 1).coerceAtMost(directorPageCount - 1) else onAlphabetPage((alphabetPage + 1).coerceAtMost(alphabetPageCount - 1)) },
                             compact = true,
+                            tightFocus = true,
                             modifier = Modifier.height(if (selectedOption == "Popularity") 26.dp else 32.dp)
                         )
                     }
@@ -3912,7 +3914,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
 private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, playbackQuality: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
-        targetValue = if (focused) 1.045f else 1f,
+        targetValue = if (focused && !tightFocus) 1.045f else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
         label = "movieCardFocusScale"
     )
@@ -6090,11 +6092,12 @@ private fun PopularityPeriodChip(
 private fun PrimaryButton(
     label: String, onClick: () -> Unit, compact: Boolean = false,
     focusRequester: FocusRequester? = null, leftFocus: FocusRequester? = null, rightFocus: FocusRequester? = null,
+    tightFocus: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.06f else 1f,
+        targetValue = if (focused && !tightFocus) 1.06f else 1f,
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 480f),
         label = "primaryButtonFocusScale"
     )
@@ -6119,11 +6122,12 @@ private fun PrimaryButton(
 private fun SecondaryButton(
     label: String, onClick: () -> Unit, compact: Boolean = false,
     focusRequester: FocusRequester? = null, leftFocus: FocusRequester? = null, rightFocus: FocusRequester? = null,
+    tightFocus: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.045f else 1f,
+        targetValue = if (focused && !tightFocus) 1.045f else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
         label = "secondaryButtonFocusScale"
     )
