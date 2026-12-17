@@ -925,7 +925,7 @@ private fun EinthusanTvApp() {
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
     // This is independent of the Alphabet search path and refreshes on entry/language change.
     LaunchedEffect(page, searchSelectedOption, language) {
-        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Director")) {
+        if (page == "MOVIES" && (searchSelectedOption == "Cast" || searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Director" || searchSelectedOption == "Composer")) {
             browseOptionsLoading = true
             runCatching {
                 artworkRepository.loadBrowseOptions(language.takeIf { it != "All" }?.lowercase() ?: "tamil")
@@ -1058,7 +1058,7 @@ private fun EinthusanTvApp() {
                             page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
                             else -> CatalogQuery.Sort.RECENT
                         },
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || searchSelectedOption == "Composer" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
@@ -2660,6 +2660,8 @@ private fun SearchPage(
     // Director discovery keeps its own selection, page, and focus targets separate from Cast.
     var directorPage by remember(selectedLanguage) { mutableIntStateOf(0) }
     val directorPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    // Composer has independent focus targets; do not reuse or mutate Director focus state.
+    val composerPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val yearDecades = browseData?.decades?.map { it.label }.orEmpty()
     val latestAvailableDecade = yearDecades.maxByOrNull { it.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }.orEmpty()
     val yearDecade = when {
@@ -2680,7 +2682,7 @@ private fun SearchPage(
     }
     // Declared before the selection effect so Rating's initial focus target is in scope.
     val ratingActionFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(selectedOption, directors.size) {
+    LaunchedEffect(selectedOption, directors.size, browseData?.composers?.size) {
         if (selectedOption == null) {
             delay(150)
             runCatching { alphabetOptionFocusRequester.requestFocus() }
@@ -2696,6 +2698,9 @@ private fun SearchPage(
         } else if (selectedOption == "Director") {
             delay(100)
             runCatching { directorPersonFocusRequesters.values.firstOrNull()?.requestFocus() }
+        } else if (selectedOption == "Composer") {
+            delay(100)
+            runCatching { composerPersonFocusRequesters.values.firstOrNull()?.requestFocus() }
         } else if (selectedOption == "Rating") {
             delay(120)
             runCatching { ratingActionFocusRequester.requestFocus() }
@@ -2821,9 +2826,9 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.fillMaxHeight() else Modifier),
+        Modifier.fillMaxWidth().then(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") Modifier.fillMaxHeight() else Modifier),
         // Keep discovery headers compact and give Search the same full-height results viewport as Alphabet.
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating") 5.dp else 14.dp)
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") 5.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
@@ -3222,7 +3227,7 @@ private fun SearchPage(
                         }
                     }
                 }
-            } else if (selectedOption != "Rating" && selectedOption != "Director") {
+            } else if (selectedOption != "Rating" && selectedOption != "Director" && selectedOption != "Composer") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ChoiceChip("‹  Back", true, { onSelectedOption(null) })
                     Spacer(Modifier.width(12.dp))
@@ -3278,7 +3283,33 @@ private fun SearchPage(
                         )
                     }
                 }
-                "Composer" -> SearchField("Search composer name", composerQuery, { composerQuery = it; onQuery(it) }, Modifier.fillMaxWidth(), titleFocus)
+                "Composer" -> {
+                    // Carbon copy of Director's proven layout, with an independent
+                    // composer list, selected person, and focus map.
+                    Row(
+                        Modifier.fillMaxWidth().height(68.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(Modifier.width(100.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Composer", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Explore filmographies", color = TextMuted, fontSize = 8.sp, maxLines = 1)
+                        }
+                        ComposerDiscoveryShelf(
+                            modifier = Modifier.weight(1f),
+                            people = browseData?.composers.orEmpty(),
+                            loading = browseLoading,
+                            selectedName = composerQuery,
+                            focusRequesters = composerPersonFocusRequesters,
+                            onSelect = { person ->
+                                onAlphabetPage(0)
+                                composerQuery = person.name
+                                onQuery("")
+                                onBrowseHref(person.href)
+                            }
+                        )
+                    }
+                }
                 "Popularity" -> { }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3320,7 +3351,7 @@ private fun SearchPage(
                             )
                         }
                     }
-                } else if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating") {
+                } else if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") {
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
@@ -3347,10 +3378,14 @@ private fun SearchPage(
                                 onFocused = { onMovieFocused(movie) },
                                 onOpen = { onSelect(movie, focusKey) },
                                 onSave = { onToggleSaved(movie.id) },
-                                upFocusRequester = if (index < 5 && selectedOption == "Alphabet") alphabetSelectedChipFocusRequester else null,
+                                upFocusRequester = when {
+                                    index < 5 && selectedOption == "Alphabet" -> alphabetSelectedChipFocusRequester
+                                    index < 5 && selectedOption == "Composer" -> browseData?.composers?.firstOrNull { it.name.equals(composerQuery, true) }?.let { composerPersonFocusRequesters[it.id] }
+                                    else -> null
+                                },
                                 downFocusRequester = when {
                                     selectedOption == "Popularity" && index >= lastRowStart -> popularityPaginationFocusRequester
-                                    (selectedOption == "Alphabet" || selectedOption == "Rating") && index >= lastRowStart -> alphabetPaginationFocusRequester
+                                    (selectedOption == "Alphabet" || selectedOption == "Rating" || selectedOption == "Composer") && index >= lastRowStart -> alphabetPaginationFocusRequester
                                     else -> null
                                 },
                                 compactPopularityPoster = selectedOption == "Popularity",
@@ -3406,7 +3441,7 @@ private fun SearchPage(
                         }
                     }
                 }
-                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Director" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && (if (selectedOption == "Director") directorPageCount > 1 else alphabetPageCount > 1 || selectedOption == "Rating")) {
+                if ((selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Director" || selectedOption == "Composer" || (selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies))) && (if (selectedOption == "Director") directorPageCount > 1 else alphabetPageCount > 1 || selectedOption == "Rating")) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (selectedOption == "Cast") 2.dp else 3.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -3419,7 +3454,7 @@ private fun SearchPage(
                                 selectedOption == "Cast" && (selectedCastPersonId != null || castLandingMovies) -> castPaginationFocusRequester
                                 selectedOption == "Year" -> yearPaginationFocusRequester
                                 selectedOption == "Director" -> directorPaginationFocusRequester
-                                selectedOption == "Alphabet" || selectedOption == "Rating" -> alphabetPaginationFocusRequester
+                                selectedOption == "Alphabet" || selectedOption == "Rating" || selectedOption == "Composer" -> alphabetPaginationFocusRequester
                                 selectedOption == "Popularity" -> popularityPaginationFocusRequester
                                 else -> null
                             },
