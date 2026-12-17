@@ -352,7 +352,7 @@ class EinthusanCatalogRepository(
      * and Year/Decade links. A short disk cache provides last-known-good fallback.
      */
     override suspend fun loadBrowseOptions(language: String): EinthusanBrowseData = withContext(Dispatchers.IO) {
-        val key = "einthusan-browse-v4|" + language.lowercase()
+        val key = "einthusan-browse-v5|" + language.lowercase()
         fun decode(raw: String): EinthusanBrowseData? = runCatching {
             val root = JSONObject(raw)
             fun people(name: String): List<EinthusanBrowsePerson> {
@@ -380,6 +380,7 @@ class EinthusanCatalogRepository(
                 actors = people("actors"),
                 actresses = people("actresses"),
                 directors = people("directors"),
+                composers = people("composers"),
                 decades = links("decades"),
                 years = links("years"),
                 popularityViews = links("popularityViews"),
@@ -465,6 +466,22 @@ class EinthusanCatalogRepository(
                 // the exact official director filmography query in the link itself.
                 document.select("a[href*=\"find=Cast\"][href*=\"role=Director\"]")
             }
+            // Top Composers are parsed independently from Top Directors. They use
+            // Einthusan's person filmography route with role=Composer.
+            val composerHeading = document.getElementById("_cast_top_composer")
+            val composerTab = nextDirectorTab(composerHeading)
+                ?: nextDirectorTab(composerHeading?.parent())
+            val composerLinks = composerTab?.select("a[href]")?.filter { anchor ->
+                val params = anchor.attr("href").substringAfter('?', "").split('&').associate { part ->
+                    val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                    val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                    key.lowercase() to value
+                }
+                params["find"].equals("Cast", true) && params["role"].equals("Composer", true) &&
+                    params["id"].orEmpty().isNotBlank()
+            }.orEmpty().ifEmpty {
+                document.select("a[href*=\"find=Cast\"][href*=\"role=Composer\"]")
+            }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
                     .mapNotNull { anchor ->
@@ -502,6 +519,18 @@ class EinthusanCatalogRepository(
                     val image = anchor.selectFirst("img")?.let { it.absUrl("src").ifBlank { it.absUrl("data-src") } }.orEmpty()
                     if (id.isBlank() || label.isBlank() || href.isBlank()) null else EinthusanBrowsePerson(id, label, image, href)
                 }.distinctBy { it.href },
+                composers = composerLinks.mapNotNull { anchor ->
+                    val href = anchor.attr("href").trim()
+                    val params = href.substringAfter('?', "").split('&').mapNotNull { part ->
+                        val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                        val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                        if (key.equals("id", true)) value else null
+                    }
+                    val id = params.firstOrNull().orEmpty()
+                    val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() } ?: anchor.text().trim()
+                    val image = anchor.selectFirst("img")?.let { it.absUrl("src").ifBlank { it.absUrl("data-src") } }.orEmpty()
+                    if (id.isBlank() || label.isBlank() || href.isBlank()) null else EinthusanBrowsePerson(id, label, image, href)
+                }.distinctBy { it.href },
                 decades = decadeLinks.mapNotNull { anchor ->
                     val href = anchor.attr("href")
                     val label = anchor.text().trim()
@@ -521,6 +550,7 @@ class EinthusanCatalogRepository(
             val hasAnyBrowseOptions = fresh.actors.isNotEmpty() ||
                 fresh.actresses.isNotEmpty() ||
                 fresh.directors.isNotEmpty() ||
+                fresh.composers.isNotEmpty() ||
                 fresh.decades.isNotEmpty() ||
                 fresh.years.isNotEmpty() ||
                 fresh.popularityViews.isNotEmpty() ||
@@ -528,7 +558,7 @@ class EinthusanCatalogRepository(
                 fresh.popularityRates.isNotEmpty()
             Log.i(
                 "EinthusanCatalog",
-                "BROWSE_OPTIONS language=$language actors=${fresh.actors.size} actresses=${fresh.actresses.size} directors=${fresh.directors.size} decades=${fresh.decades.size} years=${fresh.years.size} directorSample=${fresh.directors.take(3).joinToString { it.name + ":" + it.href }}"
+                "BROWSE_OPTIONS language=$language actors=${fresh.actors.size} actresses=${fresh.actresses.size} directors=${fresh.directors.size} composers=${fresh.composers.size} decades=${fresh.decades.size} years=${fresh.years.size} directorSample=${fresh.directors.take(3).joinToString { it.name + ":" + it.href }}"
             )
             if (!hasAnyBrowseOptions) {
                 throw IllegalStateException("Einthusan browse page did not contain usable filter options")
@@ -537,6 +567,7 @@ class EinthusanCatalogRepository(
                 actors = fresh.actors.ifEmpty { lastKnownGood?.actors.orEmpty() },
                 actresses = fresh.actresses.ifEmpty { lastKnownGood?.actresses.orEmpty() },
                 directors = fresh.directors.ifEmpty { lastKnownGood?.directors.orEmpty() },
+                composers = fresh.composers.ifEmpty { lastKnownGood?.composers.orEmpty() },
                 decades = fresh.decades.ifEmpty { lastKnownGood?.decades.orEmpty() },
                 years = fresh.years.ifEmpty { lastKnownGood?.years.orEmpty() },
                 popularityViews = fresh.popularityViews.ifEmpty { lastKnownGood?.popularityViews.orEmpty() },
@@ -552,6 +583,7 @@ class EinthusanCatalogRepository(
             val raw = JSONObject().put("actors", peopleJson(resolved.actors))
                 .put("actresses", peopleJson(resolved.actresses))
                 .put("directors", peopleJson(resolved.directors))
+                .put("composers", peopleJson(resolved.composers))
                 .put("decades", linksJson(resolved.decades))
                 .put("years", linksJson(resolved.years))
                 .put("popularityViews", linksJson(resolved.popularityViews))
