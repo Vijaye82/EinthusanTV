@@ -16,6 +16,16 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Composer discovery page — 17 December 2026
+
+- Composer is being implemented as an isolated copy of the working Director discovery page. The Director UI, data state, focus requesters, selection behaviour and pagination logic remain untouched.
+- Composer reuses the Director shelf's exact visual structure (100 dp title column, 68 dp row, portrait cards, focus ring, spacing and remote focus pattern) through a separately named `ComposerDiscoveryShelf`.
+- Added `composers` to `EinthusanBrowseData`; browse-page parsing now reads the Top Composers section and official `find=Cast&id=…&role=Composer` filmography hrefs, with a cache-key bump to v5 so stale cache entries cannot mask the new field.
+- Composer selection opens the official composer filmography query; results use the existing website-backed search/paging path and independent composer focus targets. The poster grid and pagination use the same presentation as Director.
+- Source commits: `e2a1c21` (model), `4a049c0` (official composer link parsing), `33b9caf` and `9941275` (isolated UI/focus and cloned shelf).
+- APK workflow #1381 was pending at the time of this note: [run #1381](https://github.com/Vijaye82/EinthusanTV/actions/runs/50134423602). Device verification remains outstanding.
+- Explicit guardrail: do not modify Director while refining Composer; only adjust the new Composer implementation unless a separate approval is given.
+
 ## Search page layout refinement — 17 December 2026
 
 - User supplied Fire TV screenshots comparing the website-backed Search page with the working Alphabet page and approved matching the compact Alphabet header arrangement.
