@@ -5,10 +5,11 @@ _Last documentation update: 17 December 2026._
 ## Live checkpoint — 17 December 2026
 
 - Active development branch: `feature/live-artwork-service`.
-- Current branch HEAD: `5f565f05287630bef16fb39e3e6006af2711b40e` — guard-only commit, "Protect Composer pagination alongside Alphabet and Rating focus". No Android application source was changed in the CI recovery.
+- Current branch HEAD: documentation-only follow-up commits record the Movie Details long-title layout fix; latest Android source commit is `7a9c856448d5c4195a438b2509416ea702d41f79` ("Prevent long movie titles clipping detail badges").
 - Latest Android TV APK workflow: [run #1398](https://github.com/Vijaye82/EinthusanTV/actions/runs/50171790411), built from the exact branch HEAD `5f565f05287630bef16fb39e3e6006af2711b40e`. All five regression safeguards (Alphabet, Cast, Rating, Popularity and Year), universal APK build, artifact upload and preview-release steps passed.
 - APK artifact: `EinthusanTV-universal-apk`, artifact ID `17169129187`, 28,319,370 bytes; expires 16 January 2027. SHA-256: `4a0c48b31d46fb067818b05af2e91fcc64819803f49e5c10a5e7e9c396cc30c1`.
 - CI recovery: runs #1380–#1397 exposed stale source-regression expectations after Composer paging was isolated and the Director poster frame returned to the standard portrait ratio. Updated the Alphabet guard to explicitly protect Composer's copied query, aligned Cast and Popularity guards with the intended poster ratios, and extended the Rating focus guard to include Composer's shared pagination target. All five guards and APK packaging passed in #1398.
+- Movie Details long-title layout fix: the header now grows to its measured title/metadata/badge content height instead of clipping within a fixed 180dp band; trailer height remains 180dp. This applies equally to dubbed and original listings. Source commit `7a9c856`. No Actions run/status was returned for this commit; APK build and physical TV verification remain pending.
 - CI success confirms build/package creation only. Physical Fire TV / Google TV testing, live sign-in and playback verification remain outstanding unless separately confirmed by the user.
 - The previous documented Popularity guard failure is resolved. The Director landing and bounded Year viewport changes are now included in a successful build.
 - CI success confirms build/package creation only. Physical Fire TV / Google TV testing, live sign-in and playback verification remain outstanding unless separately confirmed by the user.
