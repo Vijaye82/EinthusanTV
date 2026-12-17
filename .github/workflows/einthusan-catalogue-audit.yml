@@ -87,7 +87,27 @@ jobs:
             git add catalogue/current catalogue/history
             if ! git diff --cached --quiet; then
               git commit -m "Publish approved Einthusan catalogue snapshot"
-              git push origin HEAD:${{ github.ref_name }}
+
+              # The long-running scan may finish after unrelated commits have
+              # advanced the branch. Rebase this publication commit onto the
+              # latest branch and retry a non-fast-forward push safely.
+              push_with_rebase() {
+                local branch="$1"
+                local attempt=1
+                while [ "$attempt" -le 5 ]; do
+                  git fetch origin "$branch"
+                  git rebase "origin/$branch"
+                  if git push origin "HEAD:$branch"; then
+                    return 0
+                  fi
+                  echo "Branch advanced during push; retrying after fetch/rebase (attempt $attempt/5)."
+                  attempt=$((attempt + 1))
+                  sleep $((attempt * 2))
+                done
+                echo "Unable to publish snapshot after five safe push attempts." >&2
+                return 1
+              }
+              push_with_rebase "${GITHUB_REF_NAME}"
             else
               echo "Snapshot is unchanged; no catalogue commit needed."
             fi
@@ -179,7 +199,6 @@ jobs:
         if: always() && steps.schedule_gate.outputs.run_audit == 'true' && hashFiles('reports/run_status.json') != ''
         shell: bash
         run: |
-          git pull --rebase origin "${GITHUB_REF_NAME}"
           mkdir -p catalogue/audit-runs
           cp reports/run_status.json "catalogue/audit-runs/${GITHUB_RUN_ID}.json"
           git config user.name "github-actions[bot]"
@@ -187,7 +206,26 @@ jobs:
           git add catalogue/audit-runs
           if ! git diff --cached --quiet; then
             git commit -m "Record catalogue audit run ${GITHUB_RUN_ID}"
-            git push origin HEAD:${GITHUB_REF_NAME}
+
+            # Keep the run-log commit safe if another workflow or user pushes
+            # while this audit is running.
+            push_with_rebase() {
+              local branch="$1"
+              local attempt=1
+              while [ "$attempt" -le 5 ]; do
+                git fetch origin "$branch"
+                git rebase "origin/$branch"
+                if git push origin "HEAD:$branch"; then
+                  return 0
+                fi
+                echo "Branch advanced during push; retrying after fetch/rebase (attempt $attempt/5)."
+                attempt=$((attempt + 1))
+                sleep $((attempt * 2))
+              done
+              echo "Unable to publish audit run log after five safe push attempts." >&2
+              return 1
+            }
+            push_with_rebase "${GITHUB_REF_NAME}"
           fi
 
       - name: Publish audit and comparison summary
