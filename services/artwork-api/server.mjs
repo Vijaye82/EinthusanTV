@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { isConfidentMovieMatch, compareMovieCandidates } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
@@ -27,14 +27,9 @@ function sendJson(response, status, data, cacheControl = "no-store") {
   response.end(JSON.stringify(data));
 }
 
-function normalise(value) {
-  return value.trim().normalize("NFKD").replace(/\p{M}/gu, "")
-    .toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
 function titleSimilarity(left, right) {
-  const a = normalise(left);
-  const b = normalise(right);
+  const a = normaliseMovieTitle(left);
+  const b = normaliseMovieTitle(right);
   if (!a || !b) return 0;
   if (a === b) return 1;
   // Normalized Levenshtein similarity tolerates small transliteration and
