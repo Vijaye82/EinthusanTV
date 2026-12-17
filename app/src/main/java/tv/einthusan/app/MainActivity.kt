@@ -982,7 +982,10 @@ private fun EinthusanTvApp() {
                     posterUrl = poster,
                     backgroundUrl = poster,
                     cast = listOf(person.name),
-                    languageVerified = true
+                    languageVerified = true,
+                    qualityLabel = snapshotMovie.getAsString("quality_label"),
+                    isDubbed = snapshotMovie.getAsInteger("is_dubbed") == 1,
+                    hasSubtitles = snapshotMovie.getAsInteger("has_subtitles") == 1
                 )
             } else {
                 // Preserve the existing live filmography path when the snapshot has no
