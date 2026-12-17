@@ -5,15 +5,15 @@ _Last documentation update: 17 December 2026._
 ## Live checkpoint — 17 December 2026
 
 - Active development branch: `feature/live-artwork-service`.
-- Current branch HEAD after documentation updates: `5e426f4101ea36acebea33127921019080c8944b` (documentation-only commits). Latest Android source commit built by APK run #1372: `fe0963e35d404b5d83358d1e90ccaadd9cd86680` — [Harden audit run log persistence](https://github.com/Vijaye82/EinthusanTV/commit/fe0963e35d404b5d83358d1e90ccaadd9cd86680).
-- Latest Android TV APK workflow: [run #1372](https://github.com/Vijaye82/EinthusanTV/actions/runs/50114666977), built from the exact current HEAD. It passed all five regression safeguards (Alphabet, Cast, Rating, Popularity and Year), universal APK build, artifact upload and preview-release steps.
+- Current branch HEAD: documentation-only commits follow Android source commit `fe0963e35d404b5d83358d1e90ccaadd9cd86680`. Latest Android source commit built by APK run #1372: `fe0963e35d404b5d83358d1e90ccaadd9cd86680` — [Harden audit run log persistence](https://github.com/Vijaye82/EinthusanTV/commit/fe0963e35d404b5d83358d1e90ccaadd9cd86680).
+- Latest Android TV APK workflow: [run #1372](https://github.com/Vijaye82/EinthusanTV/actions/runs/50114666977), built from the exact Android source commit `fe0963e35d404b5d83358d1e90ccaadd9cd86680` before these documentation-only commits. It passed all five regression safeguards (Alphabet, Cast, Rating, Popularity and Year), universal APK build, artifact upload and preview-release steps.
 - The previous documented Popularity guard failure is resolved. The Director landing and bounded Year viewport changes are now included in a successful build.
 - CI success confirms build/package creation only. Physical Fire TV / Google TV testing, live sign-in and playback verification remain outstanding unless separately confirmed by the user.
 - Catalogue audit run #13 failed in the snapshot publisher due to malformed Python newline escaping. Corrected in commit `2319b73c9011c7228fa47967e571c25f111c3499`; audit run #14 subsequently completed successfully, including comparison and publication. At the last inspection, audit #15 was in progress and #16 pending; recheck Actions before relying on their final outcomes.
 - No Android application code was changed as part of the 17 December documentation/roadmap handover updates.
 - **Master roadmap:** [ROADMAP.md](ROADMAP.md) — read this on every new session alongside this status file and `PROJECT_REFERENCE.md`. It is the authoritative feature-by-feature development checklist and priority/order record. Do not rely on this status file or the reference alone to choose the next feature.
 - [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md) contains the durable architecture, product principles and engineering guardrails. This file records the live build/status checkpoint and implementation history.
-- Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main) without explicit permission.
+- Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
 ## Roadmap and session-start reading order
