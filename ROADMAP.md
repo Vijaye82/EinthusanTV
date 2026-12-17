@@ -76,4 +76,5 @@ Working branch: `feature/live-artwork-service`
 - The daily-audit snapshot is downloaded locally and is currently used by Cast landing-page previews.
 - Keep the Alphabet page unchanged while working on Search.
 - The custom player is a planned, isolated experiment in Player Lab; no playback code has been changed for it yet.
+- Catalogue audit publishing: runs are serialized, and both snapshot and run-log pushes now fetch/rebase and retry safely if the feature branch advances during a scan (workflow fix `86faf24`). Run #15's scan/comparison succeeded but its pushes raced with branch updates; run #16 completed successfully. Verify the retry behaviour in the next audit run.
 - Update this roadmap as tasks are completed or priorities change.
