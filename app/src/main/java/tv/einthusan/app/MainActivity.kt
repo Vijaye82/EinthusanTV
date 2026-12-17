@@ -6106,14 +6106,15 @@ private fun PrimaryButton(
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .border(
+            .then(if (tightFocus) Modifier else Modifier.border(
                 width = if (focused) 2.dp else 1.dp,
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(9.dp)
-            )
+            ))
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(containerColor = Magenta, contentColor = Color.White),
         shape = RoundedCornerShape(9.dp),
+        border = if (tightFocus && focused) androidx.compose.foundation.BorderStroke(2.dp, Color.White) else null,
         contentPadding = PaddingValues(horizontal = if (compact) 9.dp else 17.dp, vertical = if (compact) 3.dp else 8.dp)
     ) { Text(label, fontSize = if (compact) 10.sp else 12.sp, fontWeight = FontWeight.Bold) }
 }
@@ -6136,17 +6137,18 @@ private fun SecondaryButton(
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .border(
+            .then(if (tightFocus) Modifier else Modifier.border(
                 width = if (focused) 2.dp else 1.dp,
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(9.dp)
-            )
+            ))
             .onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.buttonColors(
             containerColor = if (focused) Color(0xFF454545) else SurfaceRaised,
             contentColor = Color.White
         ),
         shape = RoundedCornerShape(9.dp),
+        border = if (tightFocus && focused) androidx.compose.foundation.BorderStroke(2.dp, Color.White) else null,
         contentPadding = PaddingValues(horizontal = if (compact) 9.dp else 15.dp, vertical = if (compact) 3.dp else 8.dp)
     ) { Text(label, fontSize = if (compact) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold) }
 }
