@@ -1058,7 +1058,7 @@ private fun EinthusanTvApp() {
                             page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
                             else -> CatalogQuery.Sort.RECENT
                         },
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || searchSelectedOption == "Composer" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else if (page == "MOVIES" && searchSelectedOption == "Composer") searchAlphabetPage else 0
                     )
                 ) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
