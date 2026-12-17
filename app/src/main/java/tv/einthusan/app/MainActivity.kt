@@ -3914,7 +3914,7 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
 private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, playbackQuality: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
-        targetValue = if (focused && !tightFocus) 1.045f else 1f,
+        targetValue = if (focused) 1.045f else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
         label = "movieCardFocusScale"
     )
