@@ -4713,7 +4713,7 @@ private fun MovieDetails(
                                     )
                                 }
                                 if (effectiveSubtitles) {
-                                    SubtitleBadge(Modifier.width(75.dp))
+                                    SubtitleBadge(Modifier.height(15.dp))
                                 }
                             }
                         }
@@ -4818,7 +4818,7 @@ private fun MovieDetails(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
-                    SecondaryButton("Back", onBack, focusRequester = backFocus, modifier = Modifier.width(112.dp).height(44.dp))
+                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                     // Play choices mirror the exact quality tiers extracted from
                     // Einthusan Search-result HTML; playback probes do not rewrite the list.
                     val playOptions = catalogueQualities
@@ -4852,7 +4852,6 @@ private fun MovieDetails(
                             Text("Stream qualities unavailable", color = TextMuted, fontSize = 11.sp)
                         }
                     }
-                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
                 }
             }
         }
