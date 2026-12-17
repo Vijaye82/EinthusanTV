@@ -21,7 +21,7 @@ _Last documentation update: 17 December 2026._
 - Reviewed the supplied TV video. The mismatch is limited to the unselected Director landing state, while a selected director's result posters already use the correct frame.
 - Removed the special short `0.78f` landing-only frame override. Director landing posters now use the same standard 2:3 portrait frame as selected-director results; the existing `ContentScale.Fit` behaviour remains, so artwork is not cropped or stretched.
 - This does not change the selected Director layout, poster grid, or Composer shelf. Composer already uses the standard 2:3 frame for its unselected movie set.
-- Android source fix: `a9da018`. APK verification pending.
+- Android source fix: `a9da018`. The first build attempt exposed an overly broad Composer pagination edit that tripped the protected Alphabet regression guard; corrected the Composer paging branch separately in `c1c45f7`, retaining the guard's exact Alphabet expression. APK verification pending.
 
 ## Composer discovery page — 17 December 2026
 
