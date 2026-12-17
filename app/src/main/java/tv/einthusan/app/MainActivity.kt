@@ -3222,17 +3222,6 @@ private fun SearchPage(
                 Spacer(Modifier.weight(1f))
                 Text(if (searchLoading) "Loading…" else "${if (selectedOption == "Rating") displayedMovies.size else (totalResults.takeIf { it > 0 } ?: displayedMovies.size)} movies", color = TextMuted, fontSize = 11.sp)
             }
-            if (selectedOption == "Year") {
-                val posterCount = displayedMovies.count { !it.posterUrl.isNullOrBlank() }
-                Text(
-                    "YEAR CHECK  ·  year=$year  ·  loaded=${displayedMovies.size}  ·  posters=$posterCount  ·  total=$totalResults  ·  pages=$totalPages  ·  ${if (searchLoading) "loading" else "idle"}  ·  ${searchStatus.take(90)}",
-                    color = Color(0xFFFFC65C),
-                    fontSize = 8.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp)
-                )
-            }
             if (displayedMovies.isEmpty()) {
                 EmptyState("No matching movies", searchStatus)
             } else {
