@@ -4,7 +4,7 @@ Working branch: `feature/live-artwork-service`
 
 > Keep changes small and focused. Finish one feature, build it, and test it before moving on. Do not merge to `main` or modify the recovery branch without explicit approval.
 
-## Phase 1 — Current work and verification
+## Phase 1 — Search, catalogue lookup and verification
 
 - [ ] **Search page:** Test the new website-backed Search page on the TV app.
   - [ ] Confirm the Search tile opens the dedicated Search page.
@@ -13,6 +13,23 @@ Working branch: `feature/live-artwork-service`
   - [ ] Check remote-control focus and keyboard behaviour.
   - [ ] Confirm the existing Alphabet page and its pagination still work unchanged.
   - [ ] Review Search pagination; it may still need a dedicated page-state path.
+- [ ] **Composer search:** Build and verify the Composer search experience.
+  - [ ] Confirm composer names and links are loaded correctly.
+  - [ ] Confirm selecting a composer opens the correct filmography/results.
+  - [ ] Test result cards, pagination, and remote navigation.
+- [ ] **Director search:** Fix the Director search page.
+  - [ ] Verify director selection and the correct Einthusan filmography query.
+  - [ ] Check result loading, pagination, and D-pad focus/navigation.
+  - [ ] Keep the existing Alphabet and Cast experiences unchanged.
+- [ ] **Move Popularity metadata lookup to the daily audit snapshot.**
+  - [ ] Keep Popularity's ordered movie results and Einthusan movie IDs sourced from the live website.
+  - [ ] Wire the downloaded daily-audit catalogue snapshot into the main catalogue repository; it is currently passed as `approvedCatalogueProvider = { null }`.
+  - [ ] Match audit records by Einthusan movie ID plus language.
+  - [ ] Use audit data for available metadata (poster, year, synopsis, cast/director, quality indicators, dubbed/subtitle flags and trailer).
+  - [ ] Define and log a safe fallback for IDs/languages missing from the snapshot.
+  - [ ] Verify Popularity works when the snapshot is current, missing, stale, or has no matching record.
+  - [ ] Confirm the daily audit refresh can update the app's local lookup data without an APK update.
+  - [ ] Once validated for Popularity, assess migrating other website-backed browse/search lookups to the same audit data separately.
 - [ ] **Account page:** Test profile details and payment history on device.
   - [ ] Confirm registration and IP details display correctly.
   - [ ] Confirm the four latest payment rows display with the correct headings and expiry dates.
@@ -55,6 +72,8 @@ Working branch: `feature/live-artwork-service`
 
 - Search implementation is committed, and the latest checked workflow compiled the app and uploaded an APK artifact. The workflow itself ended with a GitHub release-publishing error, so the feature still needs installation and device testing.
 - Account profile and payment-history parsing changes are implemented; device verification is still pending.
+- Popularity currently gets its ordered result cards and movie IDs from Einthusan's live website. The daily-audit snapshot matching code exists, but the main repository provider is currently disabled (`approvedCatalogueProvider = { null }`), so Popularity is not yet using the audit snapshot for metadata lookup.
+- The daily-audit snapshot is downloaded locally and is currently used by Cast landing-page previews.
 - Keep the Alphabet page unchanged while working on Search.
 - The custom player is a planned, isolated experiment in Player Lab; no playback code has been changed for it yet.
 - Update this roadmap as tasks are completed or priorities change.
