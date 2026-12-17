@@ -1044,8 +1044,7 @@ private fun EinthusanTvApp() {
             // On page-only changes, retain the complete results while cached metadata
             // for the newly visible posters is refreshed.
             try {
-                val result = artworkRepository.search(
-                    CatalogQuery(
+                val catalogQuery = CatalogQuery(
                         language = browseLanguage ?: language.takeIf { it != "All" },
                         genre = genre.takeIf { it != "All" },
                         year = year.takeIf { it != "All" && !it.endsWith("s") }?.toIntOrNull(),
@@ -1058,9 +1057,10 @@ private fun EinthusanTvApp() {
                             page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
                             else -> CatalogQuery.Sort.RECENT
                         },
-                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else if (page == "MOVIES" && searchSelectedOption == "Composer") searchAlphabetPage else 0
+                        resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
                     )
-                ) { partialSnapshot ->
+                val effectiveQuery = if (page == "MOVIES" && searchSelectedOption == "Composer") catalogQuery.copy(resultPage = searchAlphabetPage) else catalogQuery
+                val result = artworkRepository.search(effectiveQuery) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                     remoteSearchTotalResults = partialSnapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                     remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
