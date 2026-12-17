@@ -4891,7 +4891,7 @@ private fun AccountPaymentTable(payments: List<AccountPayment>) {
                 Text(label, Modifier.weight(weight), color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 9.sp)
             }
         }
-        payments.takeLast(3).forEach { payment ->
+        payments.take(4).forEach { payment ->
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF292E38), RoundedCornerShape(6.dp)).padding(vertical = 7.dp, horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
