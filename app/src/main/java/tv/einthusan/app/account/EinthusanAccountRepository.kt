@@ -597,7 +597,9 @@ class EinthusanAccountRepository(
             row.children().filter { it.tagName() == "p" }
                 .mapNotNull { clean(it.text())?.takeIf(String::isNotBlank) }
 
-        fun parsePaymentRows(headers: List<String>, rows: List<List<String>>): List<AccountPayment> {
+        fun paymentRowsFromList(list: Element): List<AccountPayment> {
+            val headerRow = list.children().firstOrNull { it.hasClass("th") } ?: return emptyList()
+            val headers = rowCells(headerRow)
             val keys = headers.map(::normalized)
             fun column(vararg names: String): Int =
                 keys.indexOfFirst { key -> names.any { key == it || key.startsWith(it) } }
@@ -607,36 +609,33 @@ class EinthusanAccountRepository(
             val purchaser = column("purchaserid")
             val subscription = column("subscription", "membership", "plan")
             val expiry = column("expiry", "expires", "expiration", "validuntil")
-            if (listOf(status, date, amount, purchaser, subscription, expiry).any { it < 0 }) return emptyList()
-            return rows.mapNotNull { cells ->
-                val maxIndex = maxOf(status, date, amount, purchaser, subscription, expiry)
-                if (cells.size <= maxIndex) return@mapNotNull null
-                val values = listOf(status, date, amount, purchaser, subscription, expiry).map { cells[it] }
-                if (values[0].isBlank() || normalized(values[0]) in setOf("status", "paymenthistory")) null
-                else AccountPayment(
+            if (listOf(status, date, amount, purchaser, subscription, expiry).any { it < 0 }) {
+                return emptyList()
+            }
+            val indices = listOf(status, date, amount, purchaser, subscription, expiry)
+            val rows = list.children().filter { it.tagName() == "li" && !it.hasClass("th") }
+            return rows.mapNotNull { row ->
+                val cells = rowCells(row)
+                if (cells.size <= (indices.maxOrNull() ?: -1)) return@mapNotNull null
+                val values = indices.map { cells[it] }
+                if (values[0].isBlank()) return@mapNotNull null
+                val expiryCell = row.children().filter { it.tagName() == "p" }.getOrNull(expiry)
+                val expiryTitle = expiryCell?.selectFirst("time")?.attr("title")
+                    ?.takeIf { it.isNotBlank() }
+                AccountPayment(
                     status = values[0], date = values[1], amount = values[2],
-                    purchaserId = values[3], subscription = values[4], expiry = values[5]
+                    purchaserId = values[3], subscription = values[4],
+                    expiry = expiryTitle ?: values[5]
                 )
             }
         }
 
         val payments = mutableListOf<AccountPayment>()
         val paymentLists = paymentRoot?.select("ul.table").orEmpty()
-        // The supplied account HTML has ONE ul.table containing a header li
-        // followed by the payment li rows. Parse each li's six direct p columns.
-        paymentLists.forEach { list ->
-            val rows = list.children().map(::rowCells).filter { it.isNotEmpty() }
-            if (rows.size >= 2) payments += parsePaymentRows(rows.first(), rows.drop(1))
-        }
-        // Retain support for older site markup that split header and data into
-        // separate sibling lists.
-        if (payments.isEmpty() && paymentLists.size >= 2) {
-            val headers = paymentLists.first().children().firstOrNull()?.let(::rowCells).orEmpty()
-            val rows = paymentLists.drop(1).flatMap { list ->
-                list.children().map(::rowCells).filter { it.isNotEmpty() }
-            }
-            if (headers.isNotEmpty() && rows.isNotEmpty()) payments += parsePaymentRows(headers, rows)
-        }
+        // Current account markup: .payments > ul.table > li.th headings + li flex rows.
+        paymentLists.forEach { list -> payments += paymentRowsFromList(list) }
+
+        // Keep support for older semantic table markup if the flex-list layout is absent.
         if (payments.isEmpty()) {
             paymentRoot?.select("table")?.forEach { table ->
                 val rows = table.select("tr").map { row ->
@@ -648,10 +647,27 @@ class EinthusanAccountRepository(
                         keys.any { it == "subscription" } && keys.any { it == "expiry" }
                 }
                 if (headerIndex >= 0) {
-                    payments += parsePaymentRows(rows[headerIndex], rows.drop(headerIndex + 1))
+                    val headers = rows[headerIndex]
+                    val keys = headers.map(::normalized)
+                    val expiryColumn = keys.indexOfFirst { it == "expiry" || it.startsWith("expiry") }
+                    rows.drop(headerIndex + 1).forEach { cells ->
+                        if (cells.size > expiryColumn && expiryColumn >= 0) {
+                            payments += AccountPayment(
+                                status = cells.getOrElse(keys.indexOf("status")) { "" },
+                                date = cells.getOrElse(keys.indexOf("date")) { "" },
+                                amount = cells.getOrElse(keys.indexOf("amount")) { "" },
+                                purchaserId = cells.getOrElse(keys.indexOf("purchaserid")) { "" },
+                                subscription = cells.getOrElse(keys.indexOf("subscription")) { "" },
+                                expiry = cells[expiryColumn]
+                            )
+                        }
+                    }
                 }
             }
         }
+        val latestPayments = payments.distinctBy {
+            listOf(it.status, it.date, it.amount, it.subscription, it.expiry)
+        }.takeLast(4).asReversed()
 
         AccountProfile(
             email = email,
@@ -663,7 +679,7 @@ class EinthusanAccountRepository(
                 ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
                     ".quickinfo [title=Premium Member], .premium[title*=Premium]"
             ) != null,
-            payments = payments.distinctBy { listOf(it.status, it.date, it.amount, it.subscription, it.expiry) }
+            payments = latestPayments
         )
     }.onFailure { error ->
         Log.w("EinthusanAccount", "Account profile parse failed: \${error.javaClass.simpleName}: \${error.message}")
