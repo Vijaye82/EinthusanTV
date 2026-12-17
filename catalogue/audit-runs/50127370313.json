@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "run_id": "50127370313",
+  "run_number": "17",
+  "run_attempt": "1",
+  "event": "push",
+  "branch": "feature/live-artwork-service",
+  "commit": "86faf24b0d31defdf64748bc3828990631dc9a3a",
+  "started_at_utc": "2026-12-17T18:33:17.876516+00:00",
+  "completed_at_utc": "2026-12-17T18:54:51.946024+00:00",
+  "status": "SUCCESS",
+  "step_outcomes": {
+    "setup": "success",
+    "dependencies": "success",
+    "audit": "success",
+    "comparison": "success",
+    "publication": "success"
+  },
+  "failed_steps": [],
+  "schedule_gate": "RUN",
+  "scan_succeeded": true,
+  "complete": true,
+  "record_count": 16732,
+  "unique_movie_ids_across_languages": 16727,
+  "pages_succeeded": 2886,
+  "pages_failed": 0,
+  "count_mismatches": 0,
+  "truncated_filters": 0,
+  "comparison": {
+    "date_utc": "2026-12-17",
+    "generated_at_utc": "2026-12-17T18:54:52.991676+00:00",
+    "decision": "ACCEPTED",
+    "reason": "Listing count is higher or has not fallen by more than 1%.",
+    "previous_record_count": 16732,
+    "candidate_record_count": 16732,
+    "delta": 0,
+    "decrease_percent": 0.0,
+    "expected_count_mismatches": 0,
+    "page_failures": 0,
+    "truncated_filters": 0,
+    "per_language": {
+      "bengali": {
+        "previous": 874,
+        "current": 874,
+        "delta": 0
+      },
+      "hindi": {
+        "previous": 4410,
+        "current": 4410,
+        "delta": 0
+      },
+      "kannada": {
+        "previous": 1530,
+        "current": 1530,
+        "delta": 0
+      },
+      "malayalam": {
+        "previous": 2706,
+        "current": 2706,
+        "delta": 0
+      },
+      "marathi": {
+        "previous": 394,
+        "current": 394,
+        "delta": 0
+      },
+      "punjabi": {
+        "previous": 352,
+        "current": 352,
+        "delta": 0
+      },
+      "tamil": {
+        "previous": 3494,
+        "current": 3494,
+        "delta": 0
+      },
+      "telugu": {
+        "previous": 2972,
+        "current": 2972,
+        "delta": 0
+      }
+    },
+    "new_listings": 0,
+    "removed_listings": 0,
+    "core_listing_records_changed": 0,
+    "metadata_records_changed": 2,
+    "metadata_records_with_field": {
+      "dubbed": 3321,
+      "hd_indicator": 14949,
+      "subtitle_available": 13378,
+      "synopsis": 16528,
+      "professionals": 16575,
+      "release_date": 16732,
+      "trailer_url": 8932,
+      "wiki_url": 16180,
+      "genre_ratings": 10205
+    }
+  }
+}
