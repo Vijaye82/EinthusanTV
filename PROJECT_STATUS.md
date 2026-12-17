@@ -16,6 +16,13 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Director landing poster sizing fix — 17 December 2026
+
+- Reviewed the supplied TV video. The mismatch is limited to the unselected Director landing state, while a selected director's result posters already use the correct frame.
+- Removed the special short `0.78f` landing-only frame override. Director landing posters now use the same standard 2:3 portrait frame as selected-director results; the existing `ContentScale.Fit` behaviour remains, so artwork is not cropped or stretched.
+- This does not change the selected Director layout, poster grid, or Composer shelf. Composer already uses the standard 2:3 frame for its unselected movie set.
+- Android source fix: `a9da018`. APK verification pending.
+
 ## Composer discovery page — 17 December 2026
 
 - Composer is being implemented as an isolated copy of the working Director discovery page. The Director UI, data state, focus requesters, selection behaviour and pagination logic remain untouched.
