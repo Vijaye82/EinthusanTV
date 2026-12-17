@@ -1021,13 +1021,9 @@ class EinthusanCatalogRepository(
                     hasSubtitles = movie.hasSubtitles
                 )
             }
-            // Some results pages provide only a lazy/blocked thumbnail. For the visible
-            // page, ask the artwork service for a verified poster before leaving a blank tile.
-            // Do not assume a non-empty result-card image is a film poster: the
-            // screenshot showed cast portraits being used as thumbnails. Ask the strict
-            // title/year/language matcher for verified artwork for every visible title,
-            // and let a confident TMDB poster replace the ambiguous card image.
-            val artworkCandidates = withWebsiteMetadata.take(30)
+            // TMDB is a fallback only when Einthusan's result card and watch page
+            // both failed to provide a poster. Preserve every nonblank website poster.
+            val artworkCandidates = withWebsiteMetadata.filter { it.posterUrl.isNullOrBlank() }.take(30)
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank() || artworkCandidates.isEmpty()) return@coroutineScope withWebsiteMetadata
             val artwork = artworkCandidates.map { movie ->
@@ -1047,7 +1043,7 @@ class EinthusanCatalogRepository(
                 val poster = artwork[movie.id]
                 if (!poster.isNullOrBlank()) {
                     Log.i("EinthusanCatalog", "SEARCH verified artwork poster applied title=${movie.title}")
-                    movie.copy(posterUrl = poster)
+                    movie.copy(posterUrl = movie.posterUrl?.takeIf { it.isNotBlank() } ?: poster)
                 } else movie
             }
         }
