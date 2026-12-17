@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isConfidentMovieMatch, compareMovieCandidates } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle } from "./match-policy.mjs";
 
 const haikuTamil2026 = {
   title: "Haiku",
@@ -9,6 +9,33 @@ const haikuTamil2026 = {
   original_language: "ta",
   poster_path: "/haiku-poster.jpg",
 };
+
+
+test("normalises ampersand and the word and to the same title in both directions", () => {
+  const tmdbAmpersandTitle = normaliseMovieTitle("Vishwanath & Sons");
+  const einthusanAndTitle = normaliseMovieTitle("Vishwanath and Sons");
+  const einthusanAmpersandTitle = normaliseMovieTitle("Vishwanath & Sons");
+  const tmdbAndTitle = normaliseMovieTitle("Vishwanath and Sons");
+
+  assert.equal(tmdbAmpersandTitle, einthusanAndTitle);
+  assert.equal(einthusanAmpersandTitle, tmdbAndTitle);
+  assert.equal(tmdbAmpersandTitle, "vishwanath and sons");
+});
+
+test("canonical ampersand spelling retains the existing confident-match safeguards", () => {
+  const movie = {
+    ...haikuTamil2026,
+    title: "Vishwanath & Sons",
+    original_title: "Vishwanath & Sons",
+  };
+  assert.equal(normaliseMovieTitle(movie.title), normaliseMovieTitle("Vishwanath and Sons"));
+  assert.equal(isConfidentMovieMatch(movie, {
+    similarity: 1, year: 2026, language: "Tamil",
+  }), true);
+  assert.equal(isConfidentMovieMatch({ ...movie, release_date: "2025-01-01" }, {
+    similarity: 1, year: 2026, language: "Tamil",
+  }), false);
+});
 
 test("accepts exact title, year and Tamil original-language match", () => {
   assert.equal(isConfidentMovieMatch(haikuTamil2026, {
