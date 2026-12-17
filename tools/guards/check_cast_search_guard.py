@@ -51,8 +51,8 @@ require(main, 'overflow = TextOverflow.Ellipsis, lineHeight = 9.sp',
 # Protect the Cast movie-card poster treatment and D-pad/pagination wiring.
 require(main, 'compactCastPoster: Boolean = false',
         "Cast cards must retain their dedicated poster layout option.")
-require(main, 'aspectRatio(if (compactDirectorLandingPoster) 0.78f else if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)',
-        "Director landing, Cast and Popularity poster frames must retain their compact full-artwork fit.")
+require(main, 'aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)',
+        "Cast and Popularity must retain their compact full-artwork fit while Director uses the standard portrait frame.")
 require(main, 'PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)',
         "Cast posters must show the complete artwork without cropping.")
 require(main, 'compactCastPoster = selectedOption == "Cast"',
