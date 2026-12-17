@@ -23,7 +23,7 @@ require(main, 'containerColor = Color(0xFF292929)', "Dropdown menus must retain 
 require(main, 'val ratingPageSize = 30', "Rating results must retain 30 movies per page.")
 require(main, 'selectedOption == "Rating" -> displayedMovies.drop(alphabetPage * ratingPageSize).take(ratingPageSize)', "Rating pagination must use its 30-item local page window.")
 require(main, 'ratingBesideLanguage = selectedOption == "Rating"', "Ratings must remain beside language on Rating cards.")
-require(main, '(selectedOption == "Alphabet" || selectedOption == "Rating") && index >= lastRowStart -> alphabetPaginationFocusRequester', "D-pad navigation from the last Rating row must reach pagination.")
+require(main, '(selectedOption == "Alphabet" || selectedOption == "Rating" || selectedOption == "Composer") && index >= lastRowStart -> alphabetPaginationFocusRequester', "D-pad navigation from the last Rating and Composer rows must reach their shared pagination target.")
 require(main, 'ratingActionFocusRequester.requestFocus()', "Entering Rating search must focus the first filter.")
 require(main, 'val displayLanguage = movie.language.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }', "Rating cards must capitalize the first language letter.")
 print("Rating search regression guard passed (filters, Atleast semantics, ordering, grey dropdowns, single-row layout, paging, card metadata and D-pad focus).")
