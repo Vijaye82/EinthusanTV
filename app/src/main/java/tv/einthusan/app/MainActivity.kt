@@ -3435,7 +3435,8 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast" || selectedOption == "Director"
+                                compactCastPoster = selectedOption == "Cast" || selectedOption == "Director",
+                                compactSearchPoster = selectedOption == "Search"
                             )
                         }
                     }
@@ -3491,6 +3492,7 @@ private fun SearchMovieTile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     compactCastPoster: Boolean = false,
+    compactSearchPoster: Boolean = false,
     compactPopularityPoster: Boolean = false,
     ratingBesideLanguage: Boolean = false,
     stableYearCardLayout: Boolean = false,
@@ -3519,7 +3521,7 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactSearchPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
@@ -3534,6 +3536,28 @@ private fun SearchMovieTile(
                 ) {
                     resolvedQualities.forEach { quality ->
                         QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
+                    }
+                }
+            }
+            // Keep Search accessibility markers on the artwork for easy TV viewing.
+            if (compactSearchPoster && (movie.isDubbed || movie.hasSubtitles)) {
+                Row(
+                    Modifier.align(Alignment.BottomStart).padding(5.dp)
+                        .background(Color(0xCC101820), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (movie.isDubbed) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_dubbed),
+                            contentDescription = "Dubbed",
+                            modifier = Modifier.width(32.dp).height(12.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (movie.hasSubtitles) {
+                        SubtitleBadge(Modifier.width(54.dp))
                     }
                 }
             }
@@ -3589,8 +3613,8 @@ private fun SearchMovieTile(
         }
         // Keep a fixed badge slot so cards stay aligned when a title has no
         // dubbed/subtitle markers.
-        Box(Modifier.fillMaxWidth().height(19.dp).clipToBounds(), contentAlignment = Alignment.CenterStart) {
-            if (movie.isDubbed || movie.hasSubtitles) {
+        Box(Modifier.fillMaxWidth().height(if (compactSearchPoster) 2.dp else 19.dp).clipToBounds(), contentAlignment = Alignment.CenterStart) {
+            if (!compactSearchPoster && (movie.isDubbed || movie.hasSubtitles)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (movie.isDubbed) {
                         Image(
