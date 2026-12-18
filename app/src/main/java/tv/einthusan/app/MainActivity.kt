@@ -2822,9 +2822,9 @@ private fun SearchPage(
         }
     }
     Column(
-        Modifier.fillMaxWidth().then(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") Modifier.fillMaxHeight() else Modifier),
+        Modifier.fillMaxWidth().then(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Director" || selectedOption == "Composer") Modifier.fillMaxHeight() else Modifier),
         // Keep discovery headers compact and give Search the same full-height results viewport as Alphabet.
-        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") 5.dp else 14.dp)
+        verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Search" || selectedOption == "Alphabet" || selectedOption == "Year" || selectedOption == "Cast" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Director" || selectedOption == "Composer") 5.dp else 14.dp)
     ) {
         if (selectedOption == null) {
             Column(
