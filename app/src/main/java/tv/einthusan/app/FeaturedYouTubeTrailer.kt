@@ -265,6 +265,12 @@ internal fun FeaturedYouTubeTrailer(
             // The player is initialized once per video ID; callbacks remain current
             // through rememberUpdatedState and do not restart playback on recomposition.
         },
-        modifier = modifier
+        // Keep a small black safety margin around the YouTube iframe. Some source
+        // videos/subtitle tracks sit very close to the frame edge; this avoids clipping
+        // their bottom captions on TV while retaining the surrounding player border.
+        modifier.graphicsLayer {
+            scaleX = 0.94f
+            scaleY = 0.94f
+        }
     )
 }
