@@ -16,7 +16,7 @@ Working branch: `feature/live-artwork-service`
 - [ ] **Composer search:** Build and verify the Composer search experience.
   - [ ] Current parser follow-up accepts Einthusan `role=Music Director` credits as official Composer entries as well as `role=Composer`; blank-role links remain restricted to the Top Composers section. Source commit `ff3b995`; build and device verification pending.
   - [ ] Confirm composer names and links are loaded correctly.
-  - [ ] Latest parser hardening commit `ddd4fe9` adds visible “Top Composers” heading fallback and a heading-scoped wrapper fallback for blank-role official Composer links. Build and TV confirmation pending.
+  - [ ] Latest parser hardening commit `ddd4fe9` adds visible “Top Composers” heading fallback and a heading-scoped wrapper fallback for blank-role official Composer links. Runs #1454 and #1455 both failed at Kotlin compilation because this change referenced `Locale` without importing it; import fixed in the follow-up commit. Rebuild and TV confirmation pending.
   - [ ] Confirm selecting a composer opens the correct filmography/results.
   - [ ] Test result cards, pagination, and remote navigation.
 - [ ] **Director search:** Fix the Director search page.
