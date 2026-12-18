@@ -4779,8 +4779,8 @@ private fun MovieDetails(
                             // and cover share those same bounds, avoiding the old oversized
                             // rectangular outline around a letterboxed video.
                             Box(
-                                Modifier.fillMaxHeight()
-                                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                                Modifier.fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
                                     .onGloballyPositioned { recordDetailsBounds("trailer-frame", it) }
                                     .border(1.dp, Color.White.copy(alpha = 0.45f))
                             ) {
