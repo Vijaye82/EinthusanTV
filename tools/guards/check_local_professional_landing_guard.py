@@ -46,8 +46,12 @@ require('personLanguages.entries.groupBy({ it.value }, { it.key })',
         "Batched professional lookups must remain separated by profile language.")
 require('val previews = people.mapNotNull { person ->',
         "Local previews must retain the official website browse-person order.")
-require('professionalLandingPreviewMovies = previews',
-        "Publish the completed local preview list atomically.")
+require('professionalLandingPreviewMovies = if (resolvedPreviews.isNotEmpty()) resolvedPreviews else withContext(Dispatchers.IO)',
+        "Publish the completed audit/website previews atomically and use Home only as the final fallback.")
+require('artworkRepository.search(',
+        "Missing professional audit previews must fall back to the official Einthusan website.")
+require('catalogueMovies.sortedByDescending',
+        "Home Recently Added movies must be the final landing fallback.")
 require('if (searchSelectedOption == "Director") listOf("director") else listOf("composer", "music director")',
         "Director and Composer must retain their distinct official credit roles.")
 
