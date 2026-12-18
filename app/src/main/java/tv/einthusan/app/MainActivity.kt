@@ -1138,9 +1138,37 @@ private fun EinthusanTvApp() {
                 hasSubtitles = record.getAsInteger("has_subtitles") == 1
             )
         }
-        // If the audit has no usable person previews, fall back to Home's website-backed
-        // Recently Added titles and enrich each by exact Einthusan ID + language.
-        professionalLandingPreviewMovies = if (previews.isNotEmpty()) previews else withContext(Dispatchers.IO) {
+        // Resolve audit misses from each person's official Einthusan profile before
+        // using the Home Recently Added list as the final landing-grid fallback.
+        val resolvedPreviews = previews.toMutableList()
+        val auditPeople = recordsByPerson.keys
+        for (person in people) {
+            val profileLanguage = personLanguages[person] ?: continue
+            val key = "${profileLanguage}|${person.name.trim().lowercase()}"
+            if (key in auditPeople) continue
+            val profileQuery = runCatching {
+                java.net.URI("https://einthusan.tv/").resolve(person.href).toURL().query
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
+            val result = runCatching {
+                artworkRepository.search(
+                    CatalogQuery(language = profileLanguage, websiteQuery = profileQuery, sort = CatalogQuery.Sort.RECENT)
+                ) { }
+            }.getOrNull()
+            val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
+                ?: continue
+            resolvedPreviews += CatalogMovie(
+                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
+                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+            )
+            delay(120L)
+        }
+        // If no person produced a usable audit or website preview, fall back to Home.
+        professionalLandingPreviewMovies = if (resolvedPreviews.isNotEmpty()) resolvedPreviews else withContext(Dispatchers.IO) {
             catalogueMovies.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(18).map { movie ->
                 val audit = castSnapshotStore.findByMovieId(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language)
                 val poster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
