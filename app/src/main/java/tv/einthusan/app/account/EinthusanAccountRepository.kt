@@ -740,6 +740,29 @@ class EinthusanAccountRepository(
         Log.w("EinthusanAccount", "Account profile parse failed: \${error.javaClass.simpleName}: \${error.message}")
     }.getOrDefault(AccountProfile())
 
+    /**
+     * Safe structural diagnostics for the account response. Never record account values,
+     * email, IP address, purchaser IDs, credentials, or cookie contents.
+     */
+    private fun accountParseDiagnostic(html: String, profile: AccountProfile): String = runCatching {
+        val document = Jsoup.parse(html)
+        val account = document.getElementById("PGAccount")
+            ?: document.getAllElements().firstOrNull { it.id().equals("PGAccount", true) }
+        val details = account?.selectFirst(".profile .header .details, .profile .details")
+        val labels = details?.select("label").orEmpty().map {
+            it.text().replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
+        }.toSet()
+        val paymentRoot = account?.selectFirst(".payments, #payment, .payment")
+        val lists = paymentRoot?.select("ul.table").orEmpty()
+        val firstList = lists.firstOrNull()
+        val header = firstList?.children()?.firstOrNull { it.hasClass("th") }
+        val headerLabels = header?.children()?.map {
+            it.text().replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
+        }.orEmpty()
+        val rowCount = firstList?.children()?.count { it.tagName() == "li" && !it.hasClass("th") } ?: 0
+        "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
+    }.getOrDefault("account parse diagnostics failed")
+
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
         // The encrypted cookie store is authoritative. The in-memory flag can
         // be reset when Android recreates the app process during an APK update.
@@ -776,6 +799,8 @@ class EinthusanAccountRepository(
                 val subscriptionLabel = extractMembershipSubscriptionLabel(accountPage)
                 val expiryLabel = extractMembershipExpiryLabel(accountPage)
                 val registrationLabel = extractRegistrationLabel(accountPage)
+                val parsedProfile = extractAccountProfile(accountPage)
+                recordSessionDiagnostic(accountParseDiagnostic(accountPage, parsedProfile))
                 val paymentHistoryVisible = accountPage.contains("Payment History", true)
                 val premiumVisible = accountPage.contains("Premium", true)
                 val relativeExpiryVisible = Regex(
@@ -790,7 +815,7 @@ class EinthusanAccountRepository(
                     membershipSubscriptionLabel = subscriptionLabel,
                     membershipExpiryLabel = expiryLabel,
                     registrationLabel = registrationLabel,
-                    profile = extractAccountProfile(accountPage)
+                    profile = parsedProfile
                 )
             }
         }.getOrElse {
@@ -845,13 +870,15 @@ class EinthusanAccountRepository(
                 .find(accountPage)?.groupValues?.getOrNull(1)?.let(::cleanDisplayName)
             signedIn = true
             persistCookies()
+            val parsedProfile = extractAccountProfile(accountPage)
+            recordSessionDiagnostic(accountParseDiagnostic(accountPage, parsedProfile))
             AccountState.SignedIn(
                 displayName = cleanDisplayName(signedInName),
                 membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),
                 membershipSubscriptionLabel = extractMembershipSubscriptionLabel(accountPage),
                 membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
                 registrationLabel = extractRegistrationLabel(accountPage),
-                profile = extractAccountProfile(accountPage)
+                profile = parsedProfile
             )
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
