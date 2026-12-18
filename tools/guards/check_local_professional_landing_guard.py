@@ -40,8 +40,14 @@ require('return@LaunchedEffect',
 # Local preview data remains sourced from the installed SQLite audit catalogue.
 require('castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 1)',
         "Cast preview movies must continue to come from the local professional index.")
-require('castSnapshotStore.findMoviesByProfessionalRole(person.name, profileLanguage, roles, 1)',
-        "Director and Composer preview movies must continue to come from local role-index lookups.")
+require('castSnapshotStore.findLatestMoviesByProfessionals(',
+        "Director and Composer preview movies must continue to come from the batched local role-index lookup.")
+require('personLanguages.entries.groupBy({ it.value }, { it.key })',
+        "Batched professional lookups must remain separated by profile language.")
+require('val previews = people.mapNotNull { person ->',
+        "Local previews must retain the official website browse-person order.")
+require('professionalLandingPreviewMovies = previews',
+        "Publish the completed local preview list atomically.")
 require('if (searchSelectedOption == "Director") listOf("director") else listOf("composer", "music director")',
         "Director and Composer must retain their distinct official credit roles.")
 
