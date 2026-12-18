@@ -1654,7 +1654,15 @@ private fun EinthusanTvApp() {
         (actor.isBlank() || movie.leadActor.contains(actor, true) || movie.cast.any { it.contains(actor, true) }) &&
             (searchSelectedOption == "Director" || director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
-    val hasContinueMovies = watchProgress.any { progress -> catalogueMovies.any { it.id == progress.movieId } }
+    // Use the exact same resolved Continue Watching entries for both the
+    // featured hero's Down target and the shelf's visibility/navigation.
+    // A saved movie snapshot remains a valid shelf entry even when it is no
+    // longer present in the currently loaded catalogue.
+    val continueMovies = watchProgress.mapNotNull { progress ->
+        (catalogueMovies.firstOrNull { it.id == progress.movieId } ?: progress.movieSnapshot)
+            ?.let { it to progress }
+    }
+    val hasContinueMovies = continueMovies.isNotEmpty()
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
@@ -2196,10 +2204,6 @@ private fun EinthusanTvApp() {
                             } else {
                                 // Featured artwork is fixed above this scrolling shelf area.
                                 Spacer(Modifier.height(18.dp))
-                                val continueMovies = watchProgress.mapNotNull { progress ->
-                                    (catalogueMovies.firstOrNull { it.id == progress.movieId } ?: progress.movieSnapshot)
-                                        ?.let { it to progress }
-                                }
                                 if (continueMovies.isNotEmpty()) {
                                     ShelfHeading("Continue watching", "Pick up where you left off")
                                     MovieShelf(
