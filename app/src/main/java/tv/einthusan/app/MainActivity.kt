@@ -2045,28 +2045,36 @@ private fun EinthusanTvApp() {
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
                             Box(
-                                Modifier.fillMaxWidth().background(
+                                Modifier.fillMaxWidth().height(104.dp).background(
                                     Brush.horizontalGradient(listOf(Color(0xFF251116), Color(0xFF171717), SurfaceDark)),
                                     RoundedCornerShape(16.dp)
                                 ).border(1.dp, Color(0xFFE50914).copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 22.dp, vertical = 18.dp)
+                                    .padding(horizontal = 22.dp, vertical = 12.dp)
                             ) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("YOUR COLLECTION", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text("YOUR COLLECTION", color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                                         Text(
                                             if (saved.isEmpty()) "Build your movie night list" else "Ready when you are",
-                                            color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                                            color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             if (saved.isEmpty()) "Save films from any movie card to keep them here." else "Your saved films, all in one place.",
-                                            color = TextMuted, fontSize = 12.sp
+                                            color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Spacer(Modifier.weight(1f))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(saved.size.toString(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                                        Text(if (saved.size == 1) "SAVED FILM" else "SAVED FILMS", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(
+                                        modifier = Modifier.width(76.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(saved.size.toString(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                                        Text("SAVED", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     }
                                 }
                             }
