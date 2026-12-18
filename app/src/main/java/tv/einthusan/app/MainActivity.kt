@@ -978,12 +978,12 @@ private fun EinthusanTvApp() {
     // Cast landing previews come from the locally indexed audit snapshot whenever
     // it contains a Lead/Supporting credit. Only missing people use the existing live
     // filmography request as a fallback. Selecting a person still uses the full live search.
-    LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language, auditSnapshotReady, catalogueMovies) {
+    LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language) {
         if (page != "MOVIES" || searchSelectedOption != "Cast") {
             castDefaultMovies = emptyList()
             return@LaunchedEffect
         }
-        if (!auditSnapshotReady) return@LaunchedEffect
+        while (!auditSnapshotReady) delay(100L)
         val people = if (castBrowseRole == "Actors") einthusanBrowseData?.actors.orEmpty() else einthusanBrowseData?.actresses.orEmpty()
         if (people.isEmpty()) {
             castDefaultMovies = emptyList()
@@ -1082,12 +1082,12 @@ private fun EinthusanTvApp() {
     // Shared local preview engine: resolve every visible Director/Composer in one
     // batched audit-index query. The official browse page still owns the people and
     // their order; selecting a person continues to use its official filmography URL.
-    LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language, auditSnapshotReady, catalogueMovies) {
+    LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language) {
         if (page != "MOVIES" || searchSelectedOption !in setOf("Director", "Composer")) {
             professionalLandingPreviewMovies = emptyList()
             return@LaunchedEffect
         }
-        if (!auditSnapshotReady) return@LaunchedEffect
+        while (!auditSnapshotReady) delay(100L)
         val people = if (searchSelectedOption == "Director") {
             einthusanBrowseData?.directors.orEmpty()
         } else {
