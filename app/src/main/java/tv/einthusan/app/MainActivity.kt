@@ -5217,10 +5217,8 @@ private fun SettingsPage(
                             true
                         }
                         Key.DirectionUp -> {
-                            if (selectedSection == "App update" || selectedSection == "Diagnostics") {
-                                // These panels contain vertically arranged controls/reports.
-                                // Keep D-pad Up inside the detail panel so focus traversal can
-                                // move through the content and the scroll container can follow it.
+                            if (selectedSection == "App update" || selectedSection == "Diagnostics" || selectedSection == "Catalogue Health") {
+                                // Long report panels must retain D-pad Up for in-panel navigation.
                                 false
                             } else {
                                 runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
@@ -5372,7 +5370,41 @@ private fun SettingsPage(
                         "Dubbed marker" to "dubbed"
                     )
 
-                    Text("Catalogue Health", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    val refreshButtonFocus = remember { FocusRequester() }
+                    val healthScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
+                    Text(
+                        "Catalogue Health",
+                        Modifier.focusRequester(rightSectionFocus.getValue(selectedSection)).focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) false
+                                else when (event.key) {
+                                    Key.DirectionDown -> {
+                                        healthScope.launch {
+                                            settingsDetailScrollState.animateScrollTo(
+                                                (settingsDetailScrollState.value + healthScrollStepPx.toInt())
+                                                    .coerceAtMost(settingsDetailScrollState.maxValue)
+                                            )
+                                        }
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        healthScope.launch {
+                                            settingsDetailScrollState.animateScrollTo(
+                                                (settingsDetailScrollState.value - healthScrollStepPx.toInt())
+                                                    .coerceAtLeast(0)
+                                            )
+                                        }
+                                        true
+                                    }
+                                    Key.Enter, Key.DirectionCenter -> {
+                                        requestSettingsFocus(refreshButtonFocus)
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            },
+                        color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold
+                    )
                     Text(
                         "Health and coverage from the accepted Einthusan audit snapshot installed on this device. This page no longer launches a second full website crawl.",
                         color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp
@@ -5462,7 +5494,7 @@ private fun SettingsPage(
                                     refreshing = false
                                 }
                             },
-                            focusRequester = rightSectionFocus.getValue(selectedSection)
+                            focusRequester = refreshButtonFocus
                         )
                     } else {
                         Text("Checking the audit snapshot…", color = Color(0xFFFFD54F), fontSize = 11.sp)
