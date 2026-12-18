@@ -1202,3 +1202,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - TV screenshot confirms the Composer landing list still reports unavailable while the general movie grid renders. Root cause is in the independent Top Composers extraction path, not the shared movie grid or local poster preview.
 - Parser hardening commit `ddd4fe9` now resolves the Top Composers heading by visible text if the expected DOM id is absent, and adds a scoped wrapper fallback for official blank-role `find=Cast` links. It deliberately does not accept blank-role Cast links across the whole page.
 - Build and physical TV verification pending; Director parsing and other browse flows are left unchanged.
+
+
+## Home Continue Watching focus navigation — 18 December 2026
+
+- Resolved the Continue Watching list once and reused that same list for both the featured hero's Down-focus destination and the Home shelf rendering. This removes the previous mismatch where hero navigation checked only catalogue IDs while the shelf also accepted saved movie snapshots.
+- Source commit: `7e23a10318bdb79352666e81d14d1b8f592431ab`. Android TV CI and physical D-pad verification pending; no device behaviour is claimed as verified.
