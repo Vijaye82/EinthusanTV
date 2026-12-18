@@ -2019,8 +2019,10 @@ private fun EinthusanTvApp() {
                             onQualityChange = { selectedPlaybackQuality = it },
                             onPlay = { playerOpen = true },
                             onToggleSaved = {
-                                val title = selectedMovie!!.title
-                                favourites = if (title in favourites) favourites - title else favourites + title
+                                // Use the same stable movie identity as browse cards.
+                                // Titles can differ in punctuation/casing across catalogue sources.
+                                val movieId = selectedMovie!!.id
+                                favourites = if (movieId in favourites) favourites - movieId else favourites + movieId
                             },
                             backFocus = detailsBackFocus,
                             playFocus = detailsPlayFocus,
@@ -2078,7 +2080,9 @@ private fun EinthusanTvApp() {
                             onOpenExploreMovies = { page = "SEARCH" }
                         )
                         "MY LIST" -> {
-                            val saved = catalogueMovies.filter { it.title in favourites }
+                            // Stable IDs are the canonical watchlist keys. Accept title keys too for
+                            // entries saved by older app versions so existing lists survive upgrade.
+                            val saved = catalogueMovies.filter { it.id in favourites || it.title in favourites }
                             Box(
                                 Modifier.fillMaxWidth().height(104.dp).background(
                                     Brush.horizontalGradient(listOf(Color(0xFF251116), Color(0xFF171717), SurfaceDark)),
