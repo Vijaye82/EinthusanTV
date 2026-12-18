@@ -4772,6 +4772,7 @@ private fun MovieDetails(
     val detailContentHeight = (detailsHeaderHeight + 8 + synopsisLineCount * 20 + 6 + 44)
         .coerceAtLeast(405)
 
+    val detailPanelShape = RoundedCornerShape(18.dp)
     BoxWithConstraints(
         Modifier.fillMaxWidth()
             .heightIn(min = (detailContentHeight + 52).dp)
@@ -4789,8 +4790,11 @@ private fun MovieDetails(
                     else -> false
                 }
             }
-            .background(SurfaceDark, RoundedCornerShape(18.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+            // Clip the backdrop image and its gradient to the same rounded
+            // silhouette as the detail panel; otherwise both draw square corners.
+            .clip(detailPanelShape)
+            .background(SurfaceDark, detailPanelShape)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), detailPanelShape)
     ) {
         // Backdrop priority: verified cinematic still, then this movie's own poster,
         // then the neutral dark SurfaceDark panel. Coil persists successful image bytes
