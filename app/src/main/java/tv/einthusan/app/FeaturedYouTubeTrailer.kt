@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.LifecycleOwner
@@ -262,16 +261,10 @@ internal fun FeaturedYouTubeTrailer(
 
     AndroidView(
         factory = { playerView },
+        modifier = modifier,
         update = {
             // The player is initialized once per video ID; callbacks remain current
             // through rememberUpdatedState and do not restart playback on recomposition.
-        },
-        // Keep a small black safety margin around the YouTube iframe. Some source
-        // videos/subtitle tracks sit very close to the frame edge; this avoids clipping
-        // their bottom captions on TV while retaining the surrounding player border.
-        modifier.graphicsLayer {
-            scaleX = 0.94f
-            scaleY = 0.94f
         }
     )
 }
