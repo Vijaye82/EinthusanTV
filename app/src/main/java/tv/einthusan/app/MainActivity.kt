@@ -3551,7 +3551,11 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(when {
+            stableYearCardLayout -> 0.84f
+            compactCastPoster || compactPopularityPoster -> 0.78f
+            else -> 2f / 3f
+        })) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
@@ -3641,7 +3645,7 @@ private fun SearchMovieTile(
         // Keep the rating row when a rating exists, but avoid reserving a full
         // empty row beneath the Dubbed/CC badges on unrated alphabet results.
         if (!ratingBesideLanguage) {
-            Box(Modifier.fillMaxWidth().height(if (stableYearCardLayout || movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(if (movie.rating != null) 12.dp else 2.dp), contentAlignment = Alignment.CenterStart) {
                 movie.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFC65C), fontSize = 10.sp) }
             }
         }
