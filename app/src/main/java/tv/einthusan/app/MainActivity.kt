@@ -321,6 +321,7 @@ private data class WatchProgress(
 
 internal object TrailerDiagnostics {
     private const val FILE_NAME = "trailer-diagnostics.txt"
+    private const val LAYOUT_FILE_NAME = "trailer-layout-diagnostics.txt"
 
     fun record(context: android.content.Context, message: String) {
         runCatching {
@@ -334,9 +335,34 @@ internal object TrailerDiagnostics {
         }
     }
 
-    fun read(context: android.content.Context): String =
-        runCatching { File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(20000) }
-            .getOrNull() ?: "No trailer diagnostic events recorded yet."
+    // Keep measured Compose bounds separate so frequent player events cannot
+    // evict the layout evidence needed to diagnose Movie Details overlap.
+    fun recordLayout(context: android.content.Context, message: String) {
+        runCatching {
+            val file = File(context.filesDir, LAYOUT_FILE_NAME)
+            synchronized(this) {
+                if (file.exists() && file.length() > 12000L) {
+                    file.writeText(file.readText().takeLast(8000))
+                }
+                file.appendText("${System.currentTimeMillis()} ${message.take(700)}\n")
+            }
+        }
+    }
+
+    fun read(context: android.content.Context): String {
+        val layout = runCatching {
+            File(context.filesDir, LAYOUT_FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(10000)
+        }.getOrNull().orEmpty()
+        val events = runCatching {
+            File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(12000)
+        }.getOrNull().orEmpty()
+        return buildString {
+            append("MOVIE DETAILS LAYOUT MEASUREMENTS (most recent first)\n")
+            append(layout.ifBlank { "No Movie Details layout measurements recorded yet.\n" })
+            append("\nRECENT PLAYER EVENTS\n")
+            append(events.ifBlank { "No trailer diagnostic events recorded yet." })
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -4589,7 +4615,7 @@ private fun MovieDetails(
     fun recordDetailsBounds(region: String, coordinates: LayoutCoordinates) {
         val bounds = coordinates.boundsInRoot()
         val scale = density.density
-        TrailerDiagnostics.record(
+        TrailerDiagnostics.recordLayout(
             layoutDiagnosticContext,
             "DETAILS_LAYOUT region=$region xDp=${(bounds.left / scale).toInt()} yDp=${(bounds.top / scale).toInt()} widthDp=${(bounds.width / scale).toInt()} heightDp=${(bounds.height / scale).toInt()} title=${movie.title.take(60)}"
         )
