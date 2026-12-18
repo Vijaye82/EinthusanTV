@@ -557,8 +557,17 @@ class EinthusanAccountRepository(
             value.replace(Regex("\\s+"), " ").trim()
                 .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
-        val profile = document.selectFirst("#PGaccount .profile")
-            ?: document.selectFirst("#PGAccount .profile")
+        // Resolve the account section by its actual DOM id first. The site
+        // uses mixed-case PGAccount and has nested section#content wrappers.
+        val accountSection = document.getElementById("PGAccount")
+            ?: document.getElementById("PGaccount")
+            ?: document.getAllElements().firstOrNull {
+                it.id().equals("PGAccount", ignoreCase = true)
+            }
+        val accountContent = accountSection?.selectFirst("#content")
+            ?: accountSection?.selectFirst("section.content")
+            ?: accountSection
+        val profile = accountContent?.selectFirst(".wrapper .profile, .profile")
             ?: document.selectFirst(".profile")
             ?: document
         val detailsRoot = profile.selectFirst(".header .details")
@@ -598,11 +607,9 @@ class EinthusanAccountRepository(
         } ?: document.getAllElements().firstOrNull {
             normalized(it.text()).equals("paymenthistory")
         }
-        val paymentRoot = document.selectFirst("#PGaccount #content #payment")
-            ?: document.selectFirst("#PGAccount #content #payment")
-            ?: document.selectFirst("#payment")
-            ?: document.selectFirst(".payment")
-            ?: document.selectFirst(".payments")
+        val paymentRoot = accountContent?.selectFirst("#payment, .payment, .payments")
+            ?: accountSection?.selectFirst("#payment, .payment, .payments")
+            ?: document.selectFirst("#payment, .payment, .payments")
             ?: paymentHeading?.parents()?.firstOrNull { candidate ->
                 val sectionText = normalized(candidate.text())
                 sectionText.contains("paymenthistory") && sectionText.contains("subscription") &&
@@ -611,10 +618,16 @@ class EinthusanAccountRepository(
 
         // The current Einthusan DOM uses ul.table > li.th / li.flex. Cell
         // elements are not guaranteed to be <p>, so preserve direct-child order.
+        fun timeValue(cell: Element, preferTitle: Boolean = false): String? {
+            val time = cell.selectFirst("time") ?: return null
+            val title = time.attr("title").takeIf { it.isNotBlank() }
+                ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
+                ?.trim()
+            return if (preferTitle) title ?: clean(time.text()) else clean(time.text()) ?: title
+        }
         fun rowCells(row: Element): List<String> =
             row.children().mapNotNull { cell ->
-                val value = cell.selectFirst("time")?.text() ?: cell.text()
-                clean(value)?.takeIf(String::isNotBlank)
+                clean(timeValue(cell) ?: cell.text())?.takeIf(String::isNotBlank)
             }
 
         var paymentHeaders: List<String> = emptyList()
@@ -644,15 +657,12 @@ class EinthusanAccountRepository(
                 if (cells.size <= (indices.maxOrNull() ?: -1)) return@mapNotNull null
                 val values = indices.map { cells[it] }
                 if (values[0].isBlank()) return@mapNotNull null
-                val expiryCell = row.children().getOrNull(expiry)
-                val expiryTitle = expiryCell?.selectFirst("time")?.attr("title")
-                    ?.takeIf { it.isNotBlank() }
-                    ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
-                    ?.trim()
+                val dateValue = row.children().getOrNull(date)?.let { timeValue(it, preferTitle = true) }
+                val expiryValue = row.children().getOrNull(expiry)?.let { timeValue(it, preferTitle = true) }
                 AccountPayment(
-                    status = values[0], date = values[1], amount = values[2],
+                    status = values[0], date = dateValue ?: values[1], amount = values[2],
                     purchaserId = values[3], subscription = values[4],
-                    expiry = expiryTitle ?: values[5]
+                    expiry = expiryValue ?: values[5]
                 )
             }
         }
