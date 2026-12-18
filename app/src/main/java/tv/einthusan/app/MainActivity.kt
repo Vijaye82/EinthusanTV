@@ -570,6 +570,9 @@ private fun EinthusanTvApp() {
     var websiteBrowseQuery by remember { mutableStateOf<String?>(null) }
     var castBrowseRole by remember { mutableStateOf("Actors") }
     var castDefaultMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    // Shared local catalogue previews are provisional only; live Einthusan results remain authoritative.
+    var sharedLocalPreviewMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var professionalLandingPreviewMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     // Rating results preserve website IDs/order and resolve visible movie data from the daily audit index.
     var ratingAuditMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var ratingAuditReady by remember { mutableStateOf(false) }
@@ -1048,6 +1051,100 @@ private fun EinthusanTvApp() {
             // Keep a small pause only on the fallback path; local index hits need no
             // per-person network pacing.
             if (snapshotMovie == null) delay(120L)
+        }
+    }
+
+    // Shared local preview engine: exact official professional credits for Director/Composer.
+    // It reads only an already-installed audit index and never downloads at app startup.
+    LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language) {
+        if (page != "MOVIES" || searchSelectedOption !in setOf("Director", "Composer")) {
+            professionalLandingPreviewMovies = emptyList()
+            return@LaunchedEffect
+        }
+        val people = if (searchSelectedOption == "Director") {
+            einthusanBrowseData?.directors.orEmpty()
+        } else {
+            einthusanBrowseData?.composers.orEmpty()
+        }
+        professionalLandingPreviewMovies = emptyList()
+        val roles = if (searchSelectedOption == "Director") listOf("director") else listOf("composer", "music director")
+        val previews = mutableListOf<CatalogMovie>()
+        for (person in people) {
+            val profileUrl = runCatching {
+                java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
+            }.getOrNull()
+            val profileLanguage = profileUrl?.let {
+                Uri.parse(it.toString()).getQueryParameter("lang")?.takeIf(String::isNotBlank)
+            } ?: language.takeIf { it != "All" }?.lowercase() ?: "tamil"
+            val record = runCatching {
+                withContext(Dispatchers.IO) {
+                    castSnapshotStore.findMoviesByProfessionalRole(person.name, profileLanguage, roles, 1).firstOrNull()
+                }
+            }.getOrNull() ?: continue
+            val movieId = record.getAsString("movie_id") ?: continue
+            val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+            previews += CatalogMovie(
+                title = record.getAsString("title").orEmpty(),
+                language = record.getAsString("language") ?: profileLanguage,
+                year = record.getAsString("year") ?: "—",
+                genre = "Cinema",
+                leadActor = "",
+                director = if (searchSelectedOption == "Director") person.name else "",
+                description = "",
+                id = "einthusan_$movieId",
+                einthusanId = movieId,
+                posterUrl = poster,
+                backgroundUrl = poster,
+                cast = emptyList(),
+                languageVerified = true,
+                qualityLabel = record.getAsString("quality_label"),
+                isDubbed = record.getAsInteger("is_dubbed") == 1,
+                hasSubtitles = record.getAsInteger("has_subtitles") == 1
+            )
+            professionalLandingPreviewMovies = previews.toList()
+        }
+    }
+
+    // Title previews appear while the official website-backed text search is in flight.
+    // For All languages, search each language-specific index and keep movie identity scoped by language.
+    LaunchedEffect(page, searchSelectedOption, query, language) {
+        val isTextSearch = page == "SEARCH" || (page == "MOVIES" && searchSelectedOption == "Search")
+        val term = query.trim()
+        if (!isTextSearch || term.length < 2) {
+            sharedLocalPreviewMovies = emptyList()
+            return@LaunchedEffect
+        }
+        val selectedLanguages = if (language == "All") {
+            listOf("tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi")
+        } else listOf(language.lowercase())
+        val local = withContext(Dispatchers.IO) {
+            selectedLanguages.flatMap { selectedLanguage ->
+                castSnapshotStore.searchPreviewTitles(term, selectedLanguage, 12)
+            }
+        }
+        sharedLocalPreviewMovies = local.distinctBy {
+            "${it.getAsString("movie_id")}|${it.getAsString("language")}"
+        }.take(40).mapNotNull { record ->
+            val movieId = record.getAsString("movie_id") ?: return@mapNotNull null
+            val movieLanguage = record.getAsString("language") ?: return@mapNotNull null
+            val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+            CatalogMovie(
+                title = record.getAsString("title").orEmpty(),
+                language = movieLanguage,
+                year = record.getAsString("year") ?: "—",
+                genre = "Cinema",
+                leadActor = "",
+                director = "",
+                description = "",
+                id = "einthusan_$movieId",
+                einthusanId = movieId,
+                posterUrl = poster,
+                backgroundUrl = poster,
+                languageVerified = true,
+                qualityLabel = record.getAsString("quality_label"),
+                isDubbed = record.getAsInteger("is_dubbed") == 1,
+                hasSubtitles = record.getAsInteger("has_subtitles") == 1
+            )
         }
     }
 
@@ -1547,7 +1644,13 @@ private fun EinthusanTvApp() {
             (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
             (director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
-    val searchFiltered = remoteSearchMovies.filter { movie ->
+    val searchFiltered = (when {
+        page == "MOVIES" && searchSelectedOption in setOf("Director", "Composer") &&
+            websiteBrowseQuery == null && professionalLandingPreviewMovies.isNotEmpty() -> professionalLandingPreviewMovies
+        (page == "SEARCH" || (page == "MOVIES" && searchSelectedOption == "Search")) &&
+            query.trim().length > 1 && remoteSearchMovies.isEmpty() && searchLoading -> sharedLocalPreviewMovies
+        else -> remoteSearchMovies
+    }).filter { movie ->
         (actor.isBlank() || movie.leadActor.contains(actor, true) || movie.cast.any { it.contains(actor, true) }) &&
             (searchSelectedOption == "Director" || director.isBlank() || movie.director.contains(director, true))
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
