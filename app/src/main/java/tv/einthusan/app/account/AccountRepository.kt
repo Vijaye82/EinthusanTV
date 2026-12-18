@@ -9,7 +9,8 @@ data class AccountPayment(
     val amount: String = "",
     val purchaserId: String = "",
     val subscription: String = "",
-    val expiry: String = ""
+    val expiry: String = "",
+    val isActive: Boolean = false
 )
 
 data class AccountProfile(
