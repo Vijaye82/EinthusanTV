@@ -56,6 +56,12 @@ _Last documentation update: 17 December 2026._
 - The active Movies discovery page no longer receives the outer vertical scroll container when a discovery mode is selected. The Year results grid now fills the available viewport with `weight(1f)` rather than a separate fixed-height scroll area. This removes the competing vertical scroll owners while retaining the five-column grid, year filters, and existing focus links.
 - Source commit: `93744d32954a3907e08bd1355ae4441029742bb1`. No Actions run was returned for this commit; Android build and physical TV verification remain pending.
 
+## Director landing poster presentation — 18 December 2026
+
+- Added Director mode to the full-height results viewport and compact discovery spacing. The initial five-column grid now has the same bounded layout as filtered results; poster aspect ratio and focus/pagination wiring remain unchanged.
+- Badge metadata note: `SearchMovieTile` only renders quality/Dubbed/CC badges when the underlying `CatalogMovie` has the corresponding fields. Initial Director landing records can have these fields empty/defaulted, unlike website-filtered results. This layout-only change does not invent badge metadata; a metadata-source/enrichment fix remains separate.
+- Source commit: `3fa81b8b5fbcf78d73ce3be96119847ad14fd83f`. Build and physical TV verification pending.
+
 ## Roadmap and session-start reading order
 
 Every new development chat/session must read these three files before proposing or starting implementation:
