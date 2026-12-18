@@ -1,5 +1,17 @@
 # EinthusanTV — Current Project Status
 
+_Last documentation update: 18 December 2026._
+
+## Live checkpoint — 18 December 2026
+
+- Active development branch: `feature/live-artwork-service`.
+- Current branch HEAD at handover: `d1eb2fd5e3df7f748df97d8fa9c836930d1f34a3`.
+- Movie Details Large Trailer: the existing single YouTube player remains composed in the details panel while its layout changes between the compact preview and expanded panel. The expanded view leaves the top app banner outside the player area. A TV focus target handles remote Back and restores focus to the Large Trailer action; trailer end/error returns to the normal detail layout. No second player is created, preserving playback position in principle; this requires physical device verification.
+- Android TV CI: runs #1470 and #1471 passed before this feature. Runs #1472/#1473 were triggered by intermediate implementation commits; latest code commit #d1eb2fd still requires a fresh build result. CI proves compilation/package only, not continuous playback or remote Back behaviour.
+- Physical Fire TV / Google TV verification for Large Trailer: pending.
+- Do not modify or merge into `main` without explicit permission. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+
+
 _Last documentation update: 17 December 2026._
 
 ## Live checkpoint — 17 December 2026
