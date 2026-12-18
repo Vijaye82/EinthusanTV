@@ -3345,6 +3345,9 @@ private fun SearchPage(
                                 onSave = { onToggleSaved(movie.id) },
                                 upFocusRequester = if (index < 5) yearChipFocusRequester else null,
                                 downFocusRequester = if (index >= lastRowStart) yearPaginationFocusRequester else null,
+                                // Use the same compact poster frame as Cast so Year cards
+                                // fit the available TV results viewport without clipping.
+                                compactCastPoster = true,
                                 stableYearCardLayout = true
                             )
                         }
