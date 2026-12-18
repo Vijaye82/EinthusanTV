@@ -1286,20 +1286,32 @@ private fun EinthusanTvApp() {
                 val result = artworkRepository.search(effectiveQuery) { partialSnapshot ->
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                     remoteSearchTotalResults = partialSnapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
-                    remoteSearchMovies = partialSnapshot.sections.flatMap { it.movies }.map { movie ->
-                        // A stale/cache partial may arrive after a details lookup has
-                        // already recovered this title's year. Never regress verified
-                        // in-memory metadata back to the placeholder.
+                    val websiteMovies = partialSnapshot.sections.flatMap { it.movies }
+                    val useCastAudit = page == "MOVIES" && searchSelectedOption == "Cast" && websiteBrowseQuery != null
+                    val auditById = if (useCastAudit) withContext(Dispatchers.IO) {
+                        websiteMovies.associate { movie ->
+                            val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                            movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
+                        }
+                    } else emptyMap()
+                    remoteSearchMovies = websiteMovies.map { movie ->
                         val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
                             ?.takeIf { it.isNotBlank() && it != "—" }
+                        val audit = auditById[movie.id]
+                        val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                         CatalogMovie(
-                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: knownYear ?: "—",
+                            title = movie.title, language = movie.language,
+                            year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year?.toString() ?: knownYear ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
-                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            director = movie.director.orEmpty(),
+                            description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.synopsis.orEmpty(),
+                            id = movie.id, einthusanId = movie.einthusanId,
+                            posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
                             rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                            languageVerified = movie.languageVerified,
+                            qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
+                            isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
+                            hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
                         )
                     }
                     searchStatus = "Loading more catalogue pages…"
@@ -1308,19 +1320,32 @@ private fun EinthusanTvApp() {
                     is CatalogResult.Success -> {
                         remoteSearchTotalPages = result.snapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                         remoteSearchTotalResults = result.snapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
-                        remoteSearchMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                            // The final network snapshot can be older than a year
-                            // recovered while the viewer was in the details screen.
+                        val websiteMovies = result.snapshot.sections.flatMap { it.movies }
+                        val useCastAudit = page == "MOVIES" && searchSelectedOption == "Cast" && websiteBrowseQuery != null
+                        val auditById = if (useCastAudit) withContext(Dispatchers.IO) {
+                            websiteMovies.associate { movie ->
+                                val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                                movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
+                            }
+                        } else emptyMap()
+                        remoteSearchMovies = websiteMovies.map { movie ->
                             val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
                                 ?.takeIf { it.isNotBlank() && it != "—" }
+                            val audit = auditById[movie.id]
+                            val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                             CatalogMovie(
-                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: knownYear ?: "—",
+                                title = movie.title, language = movie.language,
+                                year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year?.toString() ?: knownYear ?: "—",
                                 genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
-                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                                director = movie.director.orEmpty(),
+                                description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.synopsis.orEmpty(),
+                                id = movie.id, einthusanId = movie.einthusanId,
+                                posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
                                 rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                                languageVerified = movie.languageVerified,
+                                qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
+                                isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
+                                hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
                             )
                         }
                         searchStatus = "Catalogue search complete"
