@@ -558,6 +558,7 @@ private fun EinthusanTvApp() {
     val languages = listOf("All", "Tamil", "Telugu", "Hindi", "Malayalam", "Kannada", "Bengali", "Punjabi", "Marathi")
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
+    var auditSnapshotReady by remember { mutableStateOf(false) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var remoteSearchTotalPages by remember { mutableIntStateOf(1) }
@@ -955,6 +956,12 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Check/download the daily audit once per app session; unchanged snapshots are cheap.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() }
+        auditSnapshotReady = true
+    }
+
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
     // This is independent of the Alphabet search path and refreshes on entry/language change.
     LaunchedEffect(page, searchSelectedOption, language) {
@@ -971,11 +978,12 @@ private fun EinthusanTvApp() {
     // Cast landing previews come from the locally indexed audit snapshot whenever
     // it contains a Lead/Supporting credit. Only missing people use the existing live
     // filmography request as a fallback. Selecting a person still uses the full live search.
-    LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language) {
+    LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language, auditSnapshotReady, catalogueMovies) {
         if (page != "MOVIES" || searchSelectedOption != "Cast") {
             castDefaultMovies = emptyList()
             return@LaunchedEffect
         }
+        if (!auditSnapshotReady) return@LaunchedEffect
         val people = if (castBrowseRole == "Actors") einthusanBrowseData?.actors.orEmpty() else einthusanBrowseData?.actresses.orEmpty()
         if (people.isEmpty()) {
             castDefaultMovies = emptyList()
@@ -1053,16 +1061,33 @@ private fun EinthusanTvApp() {
             // per-person network pacing.
             if (snapshotMovie == null) delay(120L)
         }
+        if (previews.isEmpty() && catalogueMovies.isNotEmpty()) {
+            castDefaultMovies = withContext(Dispatchers.IO) {
+                catalogueMovies.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(18).map { movie ->
+                    val audit = castSnapshotStore.findByMovieId(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language)
+                    val poster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                    movie.copy(
+                        year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year,
+                        description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.description,
+                        posterUrl = poster ?: movie.posterUrl, backgroundUrl = poster ?: movie.backgroundUrl,
+                        qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
+                        isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
+                        hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
+                    )
+                }
+            }
+        }
     }
 
     // Shared local preview engine: resolve every visible Director/Composer in one
     // batched audit-index query. The official browse page still owns the people and
     // their order; selecting a person continues to use its official filmography URL.
-    LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language) {
+    LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language, auditSnapshotReady, catalogueMovies) {
         if (page != "MOVIES" || searchSelectedOption !in setOf("Director", "Composer")) {
             professionalLandingPreviewMovies = emptyList()
             return@LaunchedEffect
         }
+        if (!auditSnapshotReady) return@LaunchedEffect
         val people = if (searchSelectedOption == "Director") {
             einthusanBrowseData?.directors.orEmpty()
         } else {
@@ -1113,8 +1138,22 @@ private fun EinthusanTvApp() {
                 hasSubtitles = record.getAsInteger("has_subtitles") == 1
             )
         }
-        // Publish once, in website browse order; never expose a partially built shelf.
-        professionalLandingPreviewMovies = previews
+        // If the audit has no usable person previews, fall back to Home's website-backed
+        // Recently Added titles and enrich each by exact Einthusan ID + language.
+        professionalLandingPreviewMovies = if (previews.isNotEmpty()) previews else withContext(Dispatchers.IO) {
+            catalogueMovies.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(18).map { movie ->
+                val audit = castSnapshotStore.findByMovieId(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language)
+                val poster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                movie.copy(
+                    year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year,
+                    description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.description,
+                    posterUrl = poster ?: movie.posterUrl, backgroundUrl = poster ?: movie.backgroundUrl,
+                    qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
+                    isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
+                    hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
+                )
+            }
+        }
     }
 
     // Title previews appear while the official website-backed text search is in flight.
