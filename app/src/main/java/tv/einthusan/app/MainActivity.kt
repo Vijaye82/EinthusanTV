@@ -3644,8 +3644,11 @@ private fun SearchMovieTile(
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
 ) {
     var focused by remember { mutableStateOf(false) }
+    val tileBringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val tileFocusScope = rememberCoroutineScope()
     Column(
         modifier.focusRequester(focusRequester)
+            .bringIntoViewRequester(tileBringIntoView)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false
                 else when (event.key) {
@@ -3656,7 +3659,10 @@ private fun SearchMovieTile(
             }
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) onFocused()
+                if (it.isFocused) {
+                    onFocused()
+                    tileFocusScope.launch { tileBringIntoView.bringIntoView() }
+                }
             }
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF17191C))
