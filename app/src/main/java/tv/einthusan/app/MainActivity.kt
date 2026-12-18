@@ -4555,6 +4555,7 @@ private fun MovieDetails(
     var trailerExpanded by remember(movie.id) { mutableStateOf(false) }
     var restoreLargeTrailerFocus by remember(movie.id) { mutableStateOf(false) }
     val largeTrailerFocus = remember(movie.id) { FocusRequester() }
+    val expandedTrailerFocus = remember(movie.id) { FocusRequester() }
     val deviceModel = android.os.Build.MODEL.trim().uppercase()
     val isFireTv4kMax = android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
         deviceModel in setOf("AFTKA", "AFTKRT")
@@ -4608,7 +4609,12 @@ private fun MovieDetails(
         }
     }
     LaunchedEffect(trailerExpanded) {
-        if (!trailerExpanded && restoreLargeTrailerFocus) {
+        if (trailerExpanded) {
+            // The embedded YouTube surface is deliberately non-focusable on TV.
+            // Give the expanded panel a transparent Compose focus target for Back.
+            delay(50L)
+            runCatching { expandedTrailerFocus.requestFocus() }
+        } else if (restoreLargeTrailerFocus) {
             delay(80L)
             runCatching { largeTrailerFocus.requestFocus() }
             restoreLargeTrailerFocus = false
@@ -5047,6 +5053,13 @@ private fun MovieDetails(
                         Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
                     }
                 }
+            }
+            if (trailerExpanded) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .focusRequester(expandedTrailerFocus)
+                        .focusable()
+                )
             }
         }
     }
