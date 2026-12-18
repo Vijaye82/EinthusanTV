@@ -3499,7 +3499,7 @@ private fun SearchPage(
                         state = gridState,
                         columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth()
-                            .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
+                            .then(if (selectedOption == "Alphabet" || selectedOption == "Popularity" || selectedOption == "Rating" || selectedOption == "Composer") Modifier.weight(1f) else Modifier.heightIn(min = 360.dp, max = 680.dp))
                             .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (selectedOption == "Popularity") 6.dp else 8.dp),
