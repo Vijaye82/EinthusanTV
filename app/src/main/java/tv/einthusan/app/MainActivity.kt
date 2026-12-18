@@ -4385,7 +4385,7 @@ private fun QualityPlayButton(
     var focused by remember { mutableStateOf(false) }
     Button(
         onClick = onClick,
-        modifier = modifier.height(50.dp).width(112.dp)
+        modifier = modifier.height(50.dp).width(136.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged {
