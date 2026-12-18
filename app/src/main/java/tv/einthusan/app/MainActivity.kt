@@ -3350,8 +3350,10 @@ private fun SearchPage(
                         columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(start = 8.dp, top = 18.dp, end = 8.dp, bottom = 6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // Recover vertical room for the complete Year cards above the
+                        // pagination row; keep the poster/card dimensions unchanged.
+                        contentPadding = PaddingValues(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 2.dp)
                     ) {
                         itemsIndexed(visibleMovies, key = { _, movie -> movie.id }) { index, movie ->
                             val qualityKey = "${movie.einthusanId ?: movie.id}|${movie.language.lowercase()}"
