@@ -30,8 +30,14 @@ require(main, 'val effectiveQuery = if (page == "MOVIES" && searchSelectedOption
         "Composer paging must use a copied query so Alphabet's protected page expression stays independent.")
 require(main, 'alphabetical = alphabetical, onAlphabetical = { alphabetical = it }',
         "The Alphabet selector must remain wired to the discovery screen.")
-require(main, 'val searchFiltered = remoteSearchMovies.filter',
-        "Alphabet results must continue to use the independent remote search result set.")
+require(main, 'val searchFiltered = (when {',
+        "Search result selection must remain an explicit, isolated provisional-preview decision.")
+require(main, 'else -> remoteSearchMovies',
+        "Final Alphabet and website-backed results must continue to use the independent remote search result set.")
+require(main, 'page == "MOVIES" && searchSelectedOption in setOf("Director", "Composer")',
+        "Local professional previews must remain limited to the Director and Composer landing states.")
+require(main, '(page == "SEARCH" || (page == "MOVIES" && searchSelectedOption == "Search"))',
+        "Local text previews must remain limited to the active text Search page.")
 require(main, '// Movie Search owns the query/alphabet state. Never apply that transient value',
         "Alphabet state must remain isolated from Home shelf filtering.")
 
