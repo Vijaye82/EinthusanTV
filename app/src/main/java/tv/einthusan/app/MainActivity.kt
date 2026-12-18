@@ -3395,8 +3395,12 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        // Match the working Alphabet results viewport and spacing.
-                        modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                        // Match Composer's bounded landing-grid height only for the
+                        // unselected Director landing state; selected Director results
+                        // retain the full weighted results viewport.
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (selectedOption == "Director" && director.isBlank()) Modifier.heightIn(min = 360.dp, max = 680.dp) else Modifier.weight(1f))
+                            .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
