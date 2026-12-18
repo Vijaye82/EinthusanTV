@@ -21,6 +21,7 @@ import java.net.URLDecoder
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 /**
  * Adapter for the Stremio-compatible Einthusan addon catalogue routes.
