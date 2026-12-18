@@ -585,7 +585,7 @@ class EinthusanAccountRepository(
                 ?.replace(Regex("\\s+"), " ")?.trim()
                 ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
-                return value?.takeIf { it.matches(Regex("""(?i)(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f:]{3,}""")) }
+                return value?.takeIf { it.matches(Regex("""(?i)(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]{3,}""")) }
             }
             return value
         }
