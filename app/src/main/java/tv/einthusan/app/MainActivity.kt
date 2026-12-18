@@ -1941,7 +1941,6 @@ private fun EinthusanTvApp() {
                         )
                         "MY LIST" -> {
                             val saved = catalogueMovies.filter { it.title in favourites }
-                            PageHeading("My List", "Your personal collection of saved Einthusan films")
                             Box(
                                 Modifier.fillMaxWidth().background(
                                     Brush.horizontalGradient(listOf(Color(0xFF251116), Color(0xFF171717), SurfaceDark)),
