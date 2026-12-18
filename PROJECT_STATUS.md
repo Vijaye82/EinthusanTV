@@ -1,5 +1,14 @@
 # EinthusanTV — Current Project Status
 
+## Live checkpoint — 18 December 2026 (My List identity fix)
+
+- Reported issue: films saved from the Alphabet browse cards did not appear on My List.
+- Root cause confirmed in code: browse cards pass `movie.id` into the saved set, but My List filtered `catalogueMovies` by `movie.title`. The preferences persistence itself stores the set correctly.
+- Fix in `MainActivity.kt`: My List now checks stable movie IDs and also accepts legacy title keys so older saved entries remain visible. Movie Details save/unsave now toggles the same stable movie ID used by browse cards.
+- Source commit: `786bc831250c20603d6e72de734ee635adfaa634`.
+- Android CI and physical TV verification are pending. Test: save a film from Alphabet, navigate to My List, confirm it appears; leave/reopen the app and confirm persistence; unsave it and confirm it disappears. Also verify an existing title-keyed legacy saved item remains visible.
+
+
 ## Live checkpoint — 18 December 2026 (Director/Composer and trailer follow-up)
 
 - Active branch: `feature/live-artwork-service`; work remains isolated from `main` and the protected recovery branch.
