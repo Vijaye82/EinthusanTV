@@ -2531,16 +2531,8 @@ private fun FeaturedHero(
                 }
                 movie.rating?.let { Text("★ " + String.format("%.1f", it), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            // Keep the Dubbed artwork on the featured hero, but do not show
-            // the CC/Subtitles badge in this shelf.
-            if (movie.isDubbed) {
-                Image(
-                    painter = painterResource(R.drawable.badge_dubbed),
-                    contentDescription = "Dubbed",
-                    modifier = Modifier.width(38.dp).height(15.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
+            // The featured hero keeps the DUBBED text beside the year;
+            // the separate Dubbed artwork badge is intentionally omitted here.
             if (movie.description.isNotBlank()) {
                 // Compact synopsis fades in after the trailer layout has settled.
                 // Its width stays fixed while visible, avoiding moving/reflowing text.
