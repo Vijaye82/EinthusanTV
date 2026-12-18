@@ -115,20 +115,36 @@ def main():
     core_fields=("title","year","poster_url","source_url")
     metadata_fields=("dubbed","dubbed_status","quality_indicators","hd_indicator","subtitle_available","subtitle_status","synopsis","professionals","release_date","rating_count","comment_count","genre_ratings","wiki_url","trailer_url")
     core_changed=metadata_changed=0
+    language_changes={}
     for key in common:
         old,new=old_by_key[key],new_by_key[key]
+        language=key[0]
+        bucket=language_changes.setdefault(language,{"core_listing_records_changed":0,"metadata_records_changed":0})
         if any(old.get(field)!=new.get(field) for field in core_fields):
             core_changed+=1
+            bucket["core_listing_records_changed"]+=1
         if any(old.get(field)!=new.get(field) for field in metadata_fields):
             metadata_changed+=1
+            bucket["metadata_records_changed"]+=1
 
     old_lang={k:int(v.get("unique_listings",0)) for k,v in previous_catalogue.get("languages",{}).items()} if previous else {}
     new_lang={k:int(v.get("unique_listings",0)) for k,v in by_language.items()}
     per_language={}
-    for language in sorted(set(old_lang)|set(new_lang)):
+    for language in sorted(set(old_lang)|set(new_lang)|set(language_changes)):
         before=old_lang.get(language,0)
         after=new_lang.get(language,0)
-        per_language[language]={"previous":before if previous else None,"current":after,"delta":after-before if previous else None}
+        language_added=sum(1 for key in added if key[0]==language)
+        language_removed=sum(1 for key in removed if key[0]==language)
+        changed=language_changes.get(language,{})
+        per_language[language]={
+            "previous":before if previous else None,
+            "current":after,
+            "delta":after-before if previous else None,
+            "new_listings":language_added if previous else None,
+            "removed_listings":language_removed if previous else None,
+            "core_listing_records_changed":changed.get("core_listing_records_changed",0) if previous else None,
+            "metadata_records_changed":changed.get("metadata_records_changed",0) if previous else None
+        }
 
     decision="ACCEPTED_FIRST_SNAPSHOT" if previous is None else "ACCEPTED"
     reason="No previous accepted snapshot exists; this is the initial baseline." if previous is None else "Listing count is higher or has not fallen by more than 1%."
@@ -155,10 +171,17 @@ def main():
         f"- Decrease: {decrease_pct:.3f}%",f"- New listings: {len(added)}",f"- Removed listings: {len(removed)}",
         f"- Existing records with core listing changes: {core_changed}",
         f"- Existing records with enriched metadata changes: {metadata_changed}",
-        f"- Count mismatches (warnings): {comparison['expected_count_mismatches']}","","## Per-language comparison","","| Language | Previous | Current | Change |","|---|---:|---:|---:|"
+        f"- Count mismatches (warnings): {comparison['expected_count_mismatches']}","","## Per-language comparison","","| Language | Previous | Current | Change | New | Removed | Core changes | Metadata changes |","|---|---:|---:|---:|---:|---:|---:|---:|"
     ]
     for language,values in per_language.items():
-        lines.append(f"| {language} | {values['previous'] if values['previous'] is not None else '—'} | {values['current']} | {values['delta'] if values['delta'] is not None else '—'} |")
+        lines.append(
+            f"| {language} | {values['previous'] if values['previous'] is not None else '—'} | {values['current']} | "
+            f"{values['delta'] if values['delta'] is not None else '—'} | "
+            f"{values['new_listings'] if values['new_listings'] is not None else '—'} | "
+            f"{values['removed_listings'] if values['removed_listings'] is not None else '—'} | "
+            f"{values['core_listing_records_changed'] if values['core_listing_records_changed'] is not None else '—'} | "
+            f"{values['metadata_records_changed'] if values['metadata_records_changed'] is not None else '—'} |"
+        )
     lines += ["","## Listing-page metadata coverage","","| Field | Records with value |","|---|---:|"]
     for field,count in comparison["metadata_records_with_field"].items():
         lines.append(f"| {field} | {count:,} |")
