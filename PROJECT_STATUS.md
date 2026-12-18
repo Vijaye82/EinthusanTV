@@ -62,6 +62,11 @@ _Last documentation update: 17 December 2026._
 - Badge metadata note: `SearchMovieTile` only renders quality/Dubbed/CC badges when the underlying `CatalogMovie` has the corresponding fields. Initial Director landing records can have these fields empty/defaulted, unlike website-filtered results. This layout-only change does not invent badge metadata; a metadata-source/enrichment fix remains separate.
 - Source commit: `3fa81b8b5fbcf78d73ce3be96119847ad14fd83f`. Build and physical TV verification pending.
 
+## Search-by-text landing poster badges — 18 December 2026
+
+- Blank-query Search catalogue results now pass through the existing browse-index enrichment and then the existing identity-keyed Einthusan Search-results marker enrichment. This supplies authoritative `qualityLabel`, `isDubbed`, and `hasSubtitles` fields to landing cards when an exact title/year/language result is found; unmatched entries retain browse-index metadata. No badges are fabricated.
+- Source commit: `a8e002f20f88852dec67cf8d63b7d86a560c106c`. No Actions run was returned for this commit; APK build and physical TV verification remain pending.
+
 ## Roadmap and session-start reading order
 
 Every new development chat/session must read these three files before proposing or starting implementation:
