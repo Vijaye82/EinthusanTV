@@ -493,12 +493,12 @@ class EinthusanCatalogRepository(
             ) ?: document.selectFirst("#_composer_top + .innertab")
             val composerLinks = composerTab?.select("a[href]")?.filter { anchor ->
                 val params = decodedQueryParams(anchor.attr("href"))
+                // The official Top Composers panel itself is the role scope.
+                // Current Einthusan markup uses role=MUSIC DIRECTOR (and may
+                // change the role label again), so validate the Cast route + ID
+                // here and do not reject a link based on role text.
                 params["find"].equals("Cast", true) &&
-                    params["id"].orEmpty().isNotBlank() &&
-                    (params["role"].isNullOrBlank() ||
-                        params["role"].equals("Composer", true) ||
-                        params["role"].equals("Music Director", true) ||
-                        params["role"].equals("MusicDirector", true))
+                    params["id"].orEmpty().isNotBlank()
             }.orEmpty().distinctBy { anchor ->
                 decodedQueryParams(anchor.attr("href"))["id"].orEmpty()
             }
