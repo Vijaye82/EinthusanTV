@@ -15,15 +15,18 @@ def require(fragment: str, message: str) -> None:
 
 
 # Initial landing grids must not launch the general/live catalogue search.
-require('val localProfessionalLanding = page == "MOVIES" && when (searchSelectedOption)',
+require('val localProfessionalLanding = page == "MOVIES" &&',
         "The local-first decision must be scoped to the Movies discovery page.")
-require('"Cast" -> selectedCastPersonId == null && websiteBrowseQuery == null',
-        "Unselected Cast landing movies must stay local.")
-require('"Director" -> director.isBlank() && websiteBrowseQuery == null',
-        "Unselected Director landing movies must stay local.")
-require('"Composer" -> composerQuery.isBlank() && websiteBrowseQuery == null',
-        "Unselected Composer landing movies must stay local.")
-require('if (localProfessionalLanding) {\n            remoteSearchMovies = emptyList()',
+require('searchSelectedOption in setOf("Cast", "Director", "Composer")',
+        "The local-first decision must cover exactly Cast, Director and Composer.")
+require('websiteBrowseQuery == null',
+        "Unselected professional landing pages must stay local until a person URL is selected.")
+landing_block = main.split("val localProfessionalLanding =", 1)[1].split("if (localProfessionalLanding)", 1)[0]
+for out_of_scope_state in ("selectedCastPersonId", "composerQuery", "director.isBlank()"):
+    if out_of_scope_state in landing_block:
+        print(f"LOCAL LANDING GUARD FAILED: landing decision references out-of-scope state {out_of_scope_state}", file=sys.stderr)
+        raise SystemExit(1)
+require('if (localProfessionalLanding) {\\n            remoteSearchMovies = emptyList()',
         "Local landing entry must bypass and clear live search results.")
 require('searchStatus = "Showing locally cached catalogue previews."',
         "Local landing state must not display the live-search loading message.")
