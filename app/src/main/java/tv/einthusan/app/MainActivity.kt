@@ -1055,8 +1055,9 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // Shared local preview engine: exact official professional credits for Director/Composer.
-    // It reads only an already-installed audit index and never downloads at app startup.
+    // Shared local preview engine: resolve every visible Director/Composer in one
+    // batched audit-index query. The official browse page still owns the people and
+    // their order; selecting a person continues to use its official filmography URL.
     LaunchedEffect(page, searchSelectedOption, einthusanBrowseData, language) {
         if (page != "MOVIES" || searchSelectedOption !in setOf("Director", "Composer")) {
             professionalLandingPreviewMovies = emptyList()
@@ -1067,24 +1068,33 @@ private fun EinthusanTvApp() {
         } else {
             einthusanBrowseData?.composers.orEmpty()
         }
-        professionalLandingPreviewMovies = emptyList()
+        if (people.isEmpty()) {
+            professionalLandingPreviewMovies = emptyList()
+            return@LaunchedEffect
+        }
         val roles = if (searchSelectedOption == "Director") listOf("director") else listOf("composer", "music director")
-        val previews = mutableListOf<CatalogMovie>()
-        for (person in people) {
-            val profileUrl = runCatching {
-                java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
-            }.getOrNull()
-            val profileLanguage = profileUrl?.let {
-                Uri.parse(it.toString()).getQueryParameter("lang")?.takeIf(String::isNotBlank)
-            } ?: language.takeIf { it != "All" }?.lowercase() ?: "tamil"
-            val record = runCatching {
-                withContext(Dispatchers.IO) {
-                    castSnapshotStore.findMoviesByProfessionalRole(person.name, profileLanguage, roles, 1).firstOrNull()
-                }
-            }.getOrNull() ?: continue
-            val movieId = record.getAsString("movie_id") ?: continue
+        val personLanguages = people.associateWith { person ->
+            runCatching {
+                val profile = java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
+                Uri.parse(profile.toString()).getQueryParameter("lang")?.takeIf(String::isNotBlank)
+            }.getOrNull() ?: language.takeIf { it != "All" }?.lowercase() ?: "tamil"
+        }
+        val recordsByLanguage = withContext(Dispatchers.IO) {
+            personLanguages.entries.groupBy({ it.value }, { it.key }).flatMap { (profileLanguage, languagePeople) ->
+                castSnapshotStore.findLatestMoviesByProfessionals(
+                    languagePeople.map { it.name }, profileLanguage, roles
+                ).map { profileLanguage to it }
+            }
+        }
+        val recordsByPerson = recordsByLanguage.associate { (profileLanguage, record) ->
+            "${profileLanguage}|${record.getAsString("name_folded")}" to record
+        }
+        val previews = people.mapNotNull { person ->
+            val profileLanguage = personLanguages[person] ?: return@mapNotNull null
+            val record = recordsByPerson["${profileLanguage}|${person.name.trim().lowercase()}"] ?: return@mapNotNull null
+            val movieId = record.getAsString("movie_id") ?: return@mapNotNull null
             val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
-            previews += CatalogMovie(
+            CatalogMovie(
                 title = record.getAsString("title").orEmpty(),
                 language = record.getAsString("language") ?: profileLanguage,
                 year = record.getAsString("year") ?: "—",
@@ -1102,8 +1112,9 @@ private fun EinthusanTvApp() {
                 isDubbed = record.getAsInteger("is_dubbed") == 1,
                 hasSubtitles = record.getAsInteger("has_subtitles") == 1
             )
-            professionalLandingPreviewMovies = previews.toList()
         }
+        // Publish once, in website browse order; never expose a partially built shelf.
+        professionalLandingPreviewMovies = previews
     }
 
     // Title previews appear while the official website-backed text search is in flight.
