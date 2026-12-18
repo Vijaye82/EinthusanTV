@@ -477,16 +477,25 @@ class EinthusanCatalogRepository(
             val composerHeading = document.getElementById("_cast_top_composer")
             val composerTab = nextDirectorTab(composerHeading)
                 ?: nextDirectorTab(composerHeading?.parent())
-            val composerLinks = composerTab?.select("a[href]")?.filter { anchor ->
-                val params = anchor.attr("href").substringAfter('?', "").split('&').associate { part ->
-                    val key = part.substringBefore('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
-                    val value = part.substringAfter('=', "").let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+            // Composer links have appeared outside the heading's immediate
+            // innertab on some language pages. Scan all anchors and compare decoded
+            // query parameters instead of relying on a case-sensitive CSS substring.
+            fun decodedQueryParams(href: String): Map<String, String> =
+                href.substringAfter('?', "").substringBefore('#').split('&').mapNotNull { part ->
+                    if (part.isBlank()) return@mapNotNull null
+                    val key = part.substringBefore('=', "").let {
+                        runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                    }
+                    val value = part.substringAfter('=', "").let {
+                        runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                    }
                     key.lowercase() to value
-                }
-                params["find"].equals("Cast", true) && params["role"].equals("Composer", true) &&
+                }.toMap()
+            val composerLinks = document.select("a[href]").filter { anchor ->
+                val params = decodedQueryParams(anchor.attr("href"))
+                params["find"].equals("Cast", true) &&
+                    params["role"].equals("Composer", true) &&
                     params["id"].orEmpty().isNotBlank()
-            }.orEmpty().ifEmpty {
-                document.select("a[href*=\"find=Cast\"][href*=\"role=Composer\"]")
             }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
@@ -533,7 +542,9 @@ class EinthusanCatalogRepository(
                         if (key.equals("id", true)) value else null
                     }
                     val id = params.firstOrNull().orEmpty()
-                    val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() } ?: anchor.text().trim()
+                    val label = anchor.selectFirst("label")?.text()?.trim()?.takeIf { it.isNotBlank() }
+                        ?: anchor.text().trim().takeIf { it.isNotBlank() }
+                        ?: anchor.selectFirst("img")?.let { it.attr("alt").ifBlank { it.attr("title") } }?.trim().orEmpty()
                     val image = anchor.selectFirst("img")?.let { it.absUrl("src").ifBlank { it.absUrl("data-src") } }.orEmpty()
                     if (id.isBlank() || label.isBlank() || href.isBlank()) null else EinthusanBrowsePerson(id, label, image, href)
                 }.distinctBy { it.href },
@@ -564,7 +575,7 @@ class EinthusanCatalogRepository(
                 fresh.popularityRates.isNotEmpty()
             Log.i(
                 "EinthusanCatalog",
-                "BROWSE_OPTIONS language=$language actors=${fresh.actors.size} actresses=${fresh.actresses.size} directors=${fresh.directors.size} composers=${fresh.composers.size} decades=${fresh.decades.size} years=${fresh.years.size} directorSample=${fresh.directors.take(3).joinToString { it.name + ":" + it.href }}"
+                "BROWSE_OPTIONS language=$language actors=${fresh.actors.size} actresses=${fresh.actresses.size} directors=${fresh.directors.size} composers=${fresh.composers.size} decades=${fresh.decades.size} years=${fresh.years.size} composerSample=${fresh.composers.take(3).joinToString { it.name + ":" + it.href }} directorSample=${fresh.directors.take(3).joinToString { it.name + ":" + it.href }}"
             )
             if (!hasAnyBrowseOptions) {
                 throw IllegalStateException("Einthusan browse page did not contain usable filter options")
