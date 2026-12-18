@@ -1170,4 +1170,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Added the guard to the Android TV APK workflow alongside the existing Alphabet, Cast and Rating safeguards.
 - Android TV APK run #1291 passed this new Popularity guard, as well as the Alphabet, Cast and Rating safeguards, then built and uploaded the universal APK. The run used the exact current branch head `c4b8e94e8297ea0631f6b23affb757c507129fd6`.
 - Physical TV verification remains outstanding. Changes remain on `feature/live-artwork-service`; `main` and the protected recovery branch remain untouched.
+## My List banner sizing — 18 December 2026
 
+- Made the collection banner a fixed 104dp height with tighter vertical padding and smaller typography. The saved-count area has a fixed width and uses a stable `SAVED` label, so changing the number of saved films cannot resize the banner or shift its contents horizontally.
+- Source commit: `c2c2bfd5536e6294cf0841e3a1a152b57c9b9c9c`. Build and physical TV verification are pending; this is a layout stabilization change only.
