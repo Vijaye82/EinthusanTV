@@ -1187,3 +1187,11 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 - Made the collection banner a fixed 104dp height with tighter vertical padding and smaller typography. The saved-count area has a fixed width and uses a stable `SAVED` label, so changing the number of saved films cannot resize the banner or shift its contents horizontally.
 - Source commit: `c2c2bfd5536e6294cf0841e3a1a152b57c9b9c9c`. Build and physical TV verification are pending; this is a layout stabilization change only.
+
+
+## Account profile and payment history parser follow-up — 18 December 2026
+
+- Aligned account parsing with the supplied current Einthusan DOM: Active and Registration values are read from their own labelled profile detail blocks; payment column labels come directly from `.payments ul.table > li.th`; transaction rows are read from the corresponding list items.
+- The TV payment table now uses those source-provided headings and shows only the latest three rows. Expiry uses the nested `time[title]` value with the trailing GMT offset removed, instead of the relative text (for example, “in 1 year”).
+- Registration displays the source relative value without an added “Registered” prefix. No account email, purchaser ID or IP value was added to project documentation.
+- Source commits: `d88b006` (model), `c6083bb` (parser), `eebf349` (UI). CI and physical TV validation pending.
