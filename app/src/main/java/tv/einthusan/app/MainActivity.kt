@@ -5622,15 +5622,37 @@ private fun SettingsPage(
                             }
                         }
 
-                        Text("LISTINGS BY LANGUAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text("LISTINGS & CHANGES BY LANGUAGE", color = Color(0xFFFF6972), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        var expandedLanguage by remember { mutableStateOf("") }
                         languages?.keys()?.asSequence()?.toList()?.sorted()?.forEach { language ->
                             val entry = languages.optJSONObject(language)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(language.replaceFirstChar { it.uppercase() }, color = TextMuted, fontSize = 11.sp)
-                                Text(
-                                    (entry?.optInt("current", 0) ?: 0).toString() + " listings • change " + (entry?.optInt("delta", 0) ?: 0),
-                                    color = Color.White, fontSize = 11.sp
-                                )
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (expandedLanguage == language) Color(0x332D8CFF) else Color.Transparent)
+                                    .clickable { expandedLanguage = if (expandedLanguage == language) "" else language }
+                                    .focusable()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        (if (expandedLanguage == language) "▾ " else "› ") + language.replaceFirstChar { it.uppercase() },
+                                        color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        (entry?.optInt("current", 0) ?: 0).toString() + " listings • net " + (entry?.optInt("delta", 0) ?: 0),
+                                        color = Color.White, fontSize = 11.sp
+                                    )
+                                }
+                                if (expandedLanguage == language) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("New " + (entry?.opt("new_listings")?.takeUnless { it == JSONObject.NULL }?.toString() ?: "—"), color = Color(0xFF7ED6A5), fontSize = 10.sp)
+                                        Text("Removed " + (entry?.opt("removed_listings")?.takeUnless { it == JSONObject.NULL }?.toString() ?: "—"), color = Color(0xFFFFA0A0), fontSize = 10.sp)
+                                        Text("Core " + (entry?.opt("core_listing_records_changed")?.takeUnless { it == JSONObject.NULL }?.toString() ?: "—"), color = TextMuted, fontSize = 10.sp)
+                                        Text("Metadata " + (entry?.opt("metadata_records_changed")?.takeUnless { it == JSONObject.NULL }?.toString() ?: "—"), color = TextMuted, fontSize = 10.sp)
+                                    }
+                                }
                             }
                         }
                     } else {
