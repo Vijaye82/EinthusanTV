@@ -1,5 +1,15 @@
 # EinthusanTV — Current Project Status
 
+## Live checkpoint — 18 December 2026 (Director/Composer and trailer follow-up)
+
+- Active branch: `feature/live-artwork-service`; work remains isolated from `main` and the protected recovery branch.
+- Director/Composer landing preview lookup now batches all visible people into one indexed SQLite audit query per language instead of issuing one query per person. It keeps official Einthusan browse ordering and only publishes the complete preview list after the local query finishes. Selecting a person still uses the official website filmography URL. This does not remove the current website browse-options dependency for obtaining the people list.
+- Trailer iframe is scaled to 94% inside its existing black player surface to add a small safety margin for bottom-edge subtitles. This is a visual adjustment only; the YouTube player instance and playback callbacks are unchanged.
+- Source commits: `48b4f7719a77eae31a27213e43bd3defa8484d02` (batched DB query), `3c095a4cb37bf2fd2003c368c4847043cf34dab0` (store API), `fbbaaa1ca005e270cda74f4648814512af4a4585` (landing effect), `8fdd0676ab2f0b641e940df0933ee5fdace59996` (trailer inset).
+- Android TV workflow runs #1509–#1512 were queued/in progress at the time of this checkpoint; no pass is claimed yet. Verify the exact latest source SHA and APK artifact after the workflow completes.
+- Physical Fire TV / Google TV checks are still required to confirm Director/Composer landing speed, focus navigation, and subtitle visibility. Do not mark these TV behaviours complete from CI alone.
+
+
 _Last documentation update: 18 December 2026._
 
 ## Live checkpoint — 18 December 2026
