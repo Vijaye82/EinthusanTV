@@ -19,6 +19,7 @@ Working branch: `feature/live-artwork-service`
   - [ ] Check remote-control focus and keyboard behaviour.
   - [ ] Confirm the existing Alphabet page and its pagination still work unchanged.
   - [ ] Review Search pagination; it may still need a dedicated page-state path.
+- [ ] **Local-first Cast / Director / Composer landing performance:** initial movie grids now bypass the general live catalogue search and use the installed SQLite professional-credit index; selecting a person still enters the existing official Einthusan website-backed filmography path. Added CI guard `check_local_professional_landing_guard.py`. Source commit `ccae230`; CI and physical TV timing verification pending.
 - [ ] **Composer search:** Build and verify the Composer search experience.
   - [ ] Current parser follow-up accepts Einthusan `role=Music Director` credits as official Composer entries as well as `role=Composer`; blank-role links remain restricted to the Top Composers section. Source commit `ff3b995`; build and device verification pending.
   - [ ] Confirm composer names and links are loaded correctly.
