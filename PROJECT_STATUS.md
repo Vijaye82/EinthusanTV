@@ -20,6 +20,10 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Composer browse link compatibility — 18 December 2026
+
+- The live Tamil Einthusan browse page exposes Top Composers person links as `find=Cast&id=…&role=` with an empty role parameter. The previous parser accepted only `role=Composer`, so it discarded the current official Composer list. It now accepts blank-role links only when they are inside the Top Composers section; older explicit `role=Composer` links remain supported by the fallback. Source commit `d87287f35cf6fae6adc71628e0bffd2cdef907b3`. Android CI and physical TV validation pending.
+
 ## Catalogue Health per-language change breakdown — 18 December 2026
 
 - Extended the audit publisher comparison to calculate new and removed listings plus core-listing and metadata-changed records independently for each language, using the stable `(language, movie_id)` key. The existing global counters remain unchanged.
