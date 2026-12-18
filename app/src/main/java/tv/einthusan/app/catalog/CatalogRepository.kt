@@ -175,9 +175,15 @@ class EinthusanCatalogRepository(
                 }.awaitAll().flatten()
             }.distinctBy { it.id }
 
-            val indexedMovies = if (isWebsiteQuery) movies else enrichWithBrowseIndex(movies)
-            // Website result batches already carry their watch-page and verified poster
-            // enrichment. Home/non-search discovery uses the daily browse index instead.
+            val indexedMovies = if (isWebsiteQuery) movies else {
+                // The blank Search landing page is built from addon catalogue metas, just
+                // like Home. Reuse Home’s identity-keyed Search-results marker cache so
+                // its first-render cards receive the same real quality/Dubbed/CC labels
+                // as typed website searches. The browse index remains the fallback source.
+                enrichHomeWithSearchResults(enrichWithBrowseIndex(movies))
+            }
+            // Website result batches already carry their own parsed Einthusan result-card
+            // markers and verified poster enrichment.
             val finalTotalPages = partialPageCounts.values.maxOrNull()
             val finalSnapshot = filterAndSort(indexedMovies, query).toSnapshot(finalTotalPages, partialResultCounts.values.sum().takeIf { it > 0 })
             if (isWebsiteQuery) {
