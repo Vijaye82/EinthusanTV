@@ -557,25 +557,35 @@ class EinthusanAccountRepository(
             value.replace(Regex("\\s+"), " ").trim()
                 .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
-        val profile = document.selectFirst("#PGAccount .profile") ?: document.selectFirst(".profile") ?: document
-        val detailsRoot = profile.selectFirst(".header .details") ?: profile.selectFirst(".details") ?: profile
+        val profile = document.selectFirst("#PGaccount .profile")
+            ?: document.selectFirst("#PGAccount .profile")
+            ?: document.selectFirst(".profile")
+            ?: document
+        val detailsRoot = profile.selectFirst(".header .details")
+            ?: profile.selectFirst(".details")
+            ?: profile
         fun detail(label: String): String? {
             val wanted = normalized(label)
-            // The supplied Einthusan HTML uses one direct div per detail:
-            // <div><label>Active</label><p><time>...</time></p></div>.
-            // Read the value from that same block rather than walking neighbouring
-            // labels or relying on a brittle sibling/ancestor relationship.
-            val block = detailsRoot.children().firstOrNull { candidate ->
-                candidate.children().firstOrNull { it.tagName() == "label" }?.let { normalized(it.text()) } == wanted
-            } ?: detailsRoot.select("div").firstOrNull { candidate ->
-                candidate.children().any { it.tagName() == "label" && normalized(it.text()) == wanted }
+            // Einthusan's account details have changed wrapper depth between
+            // language/account layouts. Find the label first, then read its own
+            // containing detail block rather than assuming the block is a div.
+            val labelNode = detailsRoot.select("label").firstOrNull {
+                normalized(it.text()) == wanted
             } ?: return null
-            val valueNode = block.selectFirst(":scope > p") ?: block.selectFirst("p")
-            val value = (valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
+            val block = labelNode.parent() ?: return null
+            val valueNode = block.children().firstOrNull {
+                it !== labelNode && (it.tagName() == "p" || it.tagName() == "time")
+            } ?: block.selectFirst("p, time")
+                ?: block.nextElementSibling()?.let { sibling ->
+                    sibling.takeIf { it.tagName() == "p" || it.tagName() == "time" }
+                }
+            val value = (valueNode?.selectFirst("time")?.text()
+                ?: valueNode?.text()
+                ?: labelNode.nextElementSibling()?.text())
                 ?.replace(Regex("\\s+"), " ")?.trim()
                 ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
-                return value?.takeIf { it.matches(Regex("""(?i)(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]{3,}""")) }
+                return value?.takeIf { it.matches(Regex("""(?i)(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f:]{3,}""")) }
             }
             return value
         }
@@ -588,22 +598,30 @@ class EinthusanAccountRepository(
         } ?: document.getAllElements().firstOrNull {
             normalized(it.text()).equals("paymenthistory")
         }
-        val paymentRoot = document.selectFirst(".payments") ?: paymentHeading?.parents()?.firstOrNull { candidate ->
-            val sectionText = normalized(candidate.text())
-            sectionText.contains("paymenthistory") && sectionText.contains("subscription") &&
-                (sectionText.contains("expiry") || sectionText.contains("expires") || sectionText.contains("validuntil"))
-        } ?: paymentHeading?.parent()
+        val paymentRoot = document.selectFirst("#PGaccount #content #payment")
+            ?: document.selectFirst("#PGAccount #content #payment")
+            ?: document.selectFirst("#payment")
+            ?: document.selectFirst(".payment")
+            ?: document.selectFirst(".payments")
+            ?: paymentHeading?.parents()?.firstOrNull { candidate ->
+                val sectionText = normalized(candidate.text())
+                sectionText.contains("paymenthistory") && sectionText.contains("subscription") &&
+                    (sectionText.contains("expiry") || sectionText.contains("expires") || sectionText.contains("validuntil"))
+            } ?: paymentHeading?.parent()
 
+        // The current Einthusan DOM uses ul.table > li.th / li.flex. Cell
+        // elements are not guaranteed to be <p>, so preserve direct-child order.
         fun rowCells(row: Element): List<String> =
-            row.children().filter { it.tagName() == "p" }
-                .mapNotNull { cell ->
-                    val value = cell.selectFirst("time")?.text() ?: cell.text()
-                    clean(value)?.takeIf(String::isNotBlank)
-                }
+            row.children().mapNotNull { cell ->
+                val value = cell.selectFirst("time")?.text() ?: cell.text()
+                clean(value)?.takeIf(String::isNotBlank)
+            }
 
         var paymentHeaders: List<String> = emptyList()
         fun paymentRowsFromList(list: Element): List<AccountPayment> {
-            val headerRow = list.children().firstOrNull { it.hasClass("th") } ?: return emptyList()
+            val headerRow = list.children().firstOrNull { it.hasClass("th") }
+                ?: list.selectFirst("li.th")
+                ?: return emptyList()
             val headers = rowCells(headerRow)
             if (headers.isNotEmpty()) paymentHeaders = headers
             val keys = headers.map(::normalized)
@@ -619,13 +637,14 @@ class EinthusanAccountRepository(
                 return emptyList()
             }
             val indices = listOf(status, date, amount, purchaser, subscription, expiry)
-            val rows = list.children().filter { it.tagName() == "li" && !it.hasClass("th") }
+            val rows = list.children().filter { it.tagName() == "li" && it.hasClass("flex") }
+                .ifEmpty { list.children().filter { it.tagName() == "li" && !it.hasClass("th") } }
             return rows.mapNotNull { row ->
                 val cells = rowCells(row)
                 if (cells.size <= (indices.maxOrNull() ?: -1)) return@mapNotNull null
                 val values = indices.map { cells[it] }
                 if (values[0].isBlank()) return@mapNotNull null
-                val expiryCell = row.children().filter { it.tagName() == "p" }.getOrNull(expiry)
+                val expiryCell = row.children().getOrNull(expiry)
                 val expiryTitle = expiryCell?.selectFirst("time")?.attr("title")
                     ?.takeIf { it.isNotBlank() }
                     ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
@@ -640,7 +659,6 @@ class EinthusanAccountRepository(
 
         val payments = mutableListOf<AccountPayment>()
         val paymentLists = paymentRoot?.select("ul.table").orEmpty()
-        // Current account markup: .payments > ul.table > li.th headings + li flex rows.
         paymentLists.forEach { list -> payments += paymentRowsFromList(list) }
 
         // Keep support for older semantic table markup if the flex-list layout is absent.
