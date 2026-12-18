@@ -5081,6 +5081,12 @@ private fun MovieDetails(
                                 )
                             }
                         }
+                    } else {
+                        // Reserve the trailer's right-hand column while its player is
+                        // overlaid at the details-panel level. Without this spacer the
+                        // title column expands to the full row width and can run beneath
+                        // the inline trailer preview.
+                        Spacer(Modifier.weight(1.25f).height(trailerBandHeight))
                     }
                 }
                 // Keep the synopsis below the title/trailer-or-credits row so the playback controls remain visible.
