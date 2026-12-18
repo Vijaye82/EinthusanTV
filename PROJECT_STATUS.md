@@ -20,6 +20,13 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Catalogue Health per-language change breakdown — 18 December 2026
+
+- Extended the audit publisher comparison to calculate new and removed listings plus core-listing and metadata-changed records independently for each language, using the stable `(language, movie_id)` key. The existing global counters remain unchanged.
+- Extended the comparison markdown report with the same per-language change columns.
+- Catalogue Health now presents each language's current listing count and net change; selecting a language row expands its new, removed, core-change and metadata-change counts. Missing comparison baselines display as unavailable (`—`), not zero.
+- Source commits: `abaf1d69f778a49f22c0e11f19751344b60a8823` (publisher), `61328e537f9607685660df7f1f94e515e37dae29` (TV UI). CI and the next audit comparison are pending; TV layout/D-pad validation remains required.
+
 ## Shared local previews — 18 December 2026
 
 - Added a shared SQLite-backed local preview path for Director, Composer and text Search. The importer now retains official professional role labels (rather than dropping everything except Lead/Supporting); the store exposes exact role lookup and bounded local title-substring lookup.
