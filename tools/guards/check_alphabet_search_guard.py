@@ -18,7 +18,7 @@ def require(source: str, fragment: str, description: str) -> None:
 main = MAIN.read_text(encoding="utf-8")
 catalog = CATALOG.read_text(encoding="utf-8")
 
-require(main, 'LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating")',
+require(main, 'LaunchedEffect(page, searchSelectedOption, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating")',
         "Alphabet state must remain a dependency of the search request effect.")
 require(main, 'alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) }',
         "A selected letter (including #) must be sent as the Alphabet query, not text search.")
