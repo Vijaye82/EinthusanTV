@@ -491,11 +491,26 @@ class EinthusanCatalogRepository(
                     }
                     key.lowercase() to value
                 }.toMap()
-            val composerLinks = document.select("a[href]").filter { anchor ->
+            // Einthusan's current Top Composers section emits person links with
+            // find=Cast&id=...&role= (blank role) on some language pages. Scope those
+            // links to the official Composer tab so we do not mistake ordinary Cast
+            // links for composers. Older pages that explicitly set role=Composer are
+            // accepted as well.
+            val composerSectionLinks = composerTab?.select("a[href]").orEmpty().filter { anchor ->
                 val params = decodedQueryParams(anchor.attr("href"))
                 params["find"].equals("Cast", true) &&
-                    params["role"].equals("Composer", true) &&
+                    (params["role"].isNullOrBlank() || params["role"].equals("Composer", true)) &&
                     params["id"].orEmpty().isNotBlank()
+            }
+            val composerLinks = composerSectionLinks.ifEmpty {
+                // Compatibility fallback for pages that expose role=Composer links
+                // outside the heading's immediate section.
+                document.select("a[href]").filter { anchor ->
+                    val params = decodedQueryParams(anchor.attr("href"))
+                    params["find"].equals("Cast", true) &&
+                        params["role"].equals("Composer", true) &&
+                        params["id"].orEmpty().isNotBlank()
+                }
             }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
