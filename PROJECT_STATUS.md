@@ -20,6 +20,14 @@ _Last documentation update: 17 December 2026._
 - Continue only with the next task agreed with the user. Keep work on `feature/live-artwork-service`; do not modify or merge into `main` without explicit permission.
 - Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
 
+## Shared local previews — 18 December 2026
+
+- Added a shared SQLite-backed local preview path for Director, Composer and text Search. The importer now retains official professional role labels (rather than dropping everything except Lead/Supporting); the store exposes exact role lookup and bounded local title-substring lookup.
+- Director and Composer landing grids can show a local one-film-per-person preview when the installed snapshot contains a matching official credit. Text Search can show local title matches while the website-backed request is in flight. These are provisional previews only: selecting a person and the final live Einthusan search retain their existing official website query, IDs, order and pagination.
+- No automatic catalogue download was added to app startup. The schema migration invalidates the old local import metadata; the next explicit catalogue refresh must re-import the currently accepted snapshot before Director/Composer role previews can appear. Until then, the existing live paths remain available.
+- Source commits: `e9bb62f14b2856f551e6c766fd7ae3a8f7af0647`, `9f6a18383d68ae6a9326ec67866147a2b0810f49`, `24993e7db26f1c54dc49199fe24b86387309acc8`.
+- Android Actions #1435–#1437 are pending. The Director/Composer browse-name lists still load from Einthusan live, so this does not remove that initial browse-page network wait. Verify role-label coverage, local snapshot refresh, APK installation and D-pad navigation on device before marking the roadmap items complete.
+
 ## Director landing poster sizing fix — 17 December 2026
 
 - Reviewed the supplied TV video. The mismatch is limited to the unselected Director landing state, while a selected director's result posters already use the correct frame.
