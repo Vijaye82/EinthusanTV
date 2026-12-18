@@ -1214,3 +1214,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 - Composer and Cast portrait shelves now use the same circular image and image-level focus/selection ring as Director. Person labels remain below the image. Cast focus callbacks and browse selection behaviour are retained.
 - Source commit: `6e7312ac9fa4b894a778eebd8f3d8768c9fc9197`. Android TV CI and physical TV visual/focus verification pending.
+
+
+## Account DOM parsing follow-up — 18 December 2026
+
+- The user's supplied DOM screenshots identify `section#PGAccount > section#content > .wrapper > .profile` and `.payments > ul.table > li.th/li.flex` as the source structure. Updated the account parser to anchor on that mixed-case account section, resolve its nested content/profile, locate the payment list under `.payments`, and prefer `<time title>` values for payment date/expiry while stripping the GMT suffix.
+- Active and Registration continue to be read from their own labelled detail blocks (including nested `<time>` text); the UI's membership summary remains only a fallback when Active is absent.
+- Source commit: `be0939c31d3cda00991d17ddf8008badd58719e2`. CI and physical TV validation pending.
