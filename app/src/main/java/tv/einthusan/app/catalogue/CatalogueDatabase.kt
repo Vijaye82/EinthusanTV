@@ -414,6 +414,59 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /**
+     * Resolves the newest audit-backed preview for many browse people in one indexed
+     * SQLite query. This avoids serial per-person database round trips on TV hardware.
+     * The returned name_folded field lets callers preserve the official website order.
+     */
+    fun findLatestMoviesByProfessionals(
+        names: List<String>,
+        language: String,
+        roles: List<String>
+    ): List<ContentValues> {
+        val foldedNames = names.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+        val foldedLanguage = language.trim().lowercase()
+        val normalizedRoles = roles.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+        if (foldedNames.isEmpty() || foldedLanguage.isEmpty() || normalizedRoles.isEmpty()) return emptyList()
+        val namePlaceholders = foldedNames.joinToString(",") { "?" }
+        val rolePlaceholders = normalizedRoles.joinToString(",") { "?" }
+        val args = listOf(foldedLanguage) + foldedNames + normalizedRoles + normalizedRoles
+        return readableDatabase.rawQuery(
+            """
+                SELECT p.name_folded, m.movie_id, m.language, m.title, m.year, m.poster_url,
+                    m.source_url, m.quality_label, m.is_dubbed, m.has_subtitles
+                FROM catalogue_professionals p
+                INNER JOIN catalogue_records m
+                    ON m.movie_id = p.movie_id AND m.language = p.language
+                WHERE p.language = ?
+                    AND p.name_folded IN ($namePlaceholders)
+                    AND LOWER(TRIM(p.role)) IN ($rolePlaceholders)
+                    AND m.movie_id = (
+                        SELECT p2.movie_id
+                        FROM catalogue_professionals p2
+                        INNER JOIN catalogue_records m2
+                            ON m2.movie_id = p2.movie_id AND m2.language = p2.language
+                        WHERE p2.language = p.language
+                            AND p2.name_folded = p.name_folded
+                            AND LOWER(TRIM(p2.role)) IN ($rolePlaceholders)
+                        ORDER BY COALESCE(m2.year, 0) DESC, m2.title COLLATE NOCASE ASC
+                        LIMIT 1
+                    )
+                GROUP BY p.name_folded
+                ORDER BY p.name_folded COLLATE NOCASE ASC
+            """.trimIndent(),
+            args.toTypedArray()
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    for (index in cursor.columnNames.indices) {
+                        if (!cursor.isNull(index)) put(cursor.getColumnName(index), cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
+
     /** Local title matches used only as an immediate preview while live search loads. */
     fun searchPreviewTitles(query: String, language: String, limit: Int = 20): List<ContentValues> {
         val term = query.trim().lowercase()
