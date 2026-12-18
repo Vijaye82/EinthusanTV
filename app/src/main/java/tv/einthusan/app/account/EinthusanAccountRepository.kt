@@ -620,6 +620,21 @@ class EinthusanAccountRepository(
         // elements are not guaranteed to be <p>, so preserve direct-child order.
         fun timeValue(cell: Element, preferTitle: Boolean = false): String? {
             val time = cell.selectFirst("time") ?: return null
+            if (preferTitle) {
+                // The account page supplies an ISO datetime for payment dates.
+                // Format that instant as a concise date without relying on the
+                // relative text ("14 years ago") or a locale-dependent GMT title.
+                val iso = time.attr("datetime").takeIf { it.isNotBlank() }
+                val parsed = iso?.let { value ->
+                    runCatching {
+                        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                            timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            isLenient = false
+                        }.parse(value)
+                    }.getOrNull()
+                }
+                if (parsed != null) return SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(parsed)
+            }
             val title = time.attr("title").takeIf { it.isNotBlank() }
                 ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
                 ?.trim()
