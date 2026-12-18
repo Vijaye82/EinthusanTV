@@ -3581,7 +3581,7 @@ private fun SearchPage(
                                     selectedOption == "Director" && index >= ((visibleMovies.lastIndex.coerceAtLeast(0) / 5) * 5) -> directorPaginationFocusRequester
                                     else -> null
                                 },
-                                compactCastPoster = selectedOption == "Cast"
+                                compactCastPoster = selectedOption == "Cast" || selectedOption == "Composer"
                             )
                         }
                     }
