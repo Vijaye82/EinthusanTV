@@ -1755,7 +1755,7 @@ private fun EinthusanTvApp() {
                                     selectedMovie == null &&
                                     page != "SETTINGS" &&
                                     page != "HOME DIAGNOSTICS" &&
-                                    !(page == "MOVIES" && searchSelectedOption != null && searchSelectedOption != "Year")
+                                    !(page == "MOVIES" && searchSelectedOption != null)
                                 ) Modifier.verticalScroll(homeContentScrollState) else Modifier
                             ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -3320,7 +3320,7 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 680.dp).focusGroup(),
+                        modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(start = 8.dp, top = 18.dp, end = 8.dp, bottom = 6.dp)
