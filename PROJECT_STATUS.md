@@ -1195,3 +1195,10 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - The TV payment table now uses those source-provided headings and shows only the latest three rows. Expiry uses the nested `time[title]` value with the trailing GMT offset removed, instead of the relative text (for example, “in 1 year”).
 - Registration displays the source relative value without an added “Registered” prefix. No account email, purchaser ID or IP value was added to project documentation.
 - Source commits: `d88b006` (model), `c6083bb` (parser), `eebf349` (UI). CI and physical TV validation pending.
+
+
+## Composer browse list follow-up — 18 December 2026
+
+- TV screenshot confirms the Composer landing list still reports unavailable while the general movie grid renders. Root cause is in the independent Top Composers extraction path, not the shared movie grid or local poster preview.
+- Parser hardening commit `ddd4fe9` now resolves the Top Composers heading by visible text if the expected DOM id is absent, and adds a scoped wrapper fallback for official blank-role `find=Cast` links. It deliberately does not accept blank-role Cast links across the whole page.
+- Build and physical TV verification pending; Director parsing and other browse flows are left unchanged.
