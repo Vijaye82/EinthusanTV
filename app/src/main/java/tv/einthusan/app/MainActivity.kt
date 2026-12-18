@@ -5181,7 +5181,7 @@ private fun AccountProfilePanel(
         }
         Text("Payment History", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (profile.payments.isNotEmpty()) {
-            AccountPaymentTable(profile.payments)
+            AccountPaymentTable(profile.paymentHeaders, profile.payments)
         } else if (!subscription.isNullOrBlank() || !expiry.isNullOrBlank()) {
             Text("Latest membership record", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5216,15 +5216,11 @@ private fun AccountInlineDetail(label: String, value: String) {
 }
 
 @Composable
-private fun AccountPaymentTable(payments: List<AccountPayment>) {
-    val columns = listOf(
-        "STATUS" to 0.78f,
-        "DATE" to 1.0f,
-        "AMOUNT" to 0.72f,
-        "PURCHASER ID" to 1.12f,
-        "SUBSCRIPTION" to 1.18f,
-        "EXPIRY" to 0.95f
-    )
+private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPayment>) {
+    val columnWeights = listOf(0.78f, 1.0f, 0.72f, 1.12f, 1.18f, 0.95f)
+    val columns = headers.mapIndexed { index, label ->
+        label.uppercase(Locale.ROOT) to columnWeights.getOrElse(index) { 1f }
+    }
     Column(
         Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(10.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(8.dp),
@@ -5235,7 +5231,7 @@ private fun AccountPaymentTable(payments: List<AccountPayment>) {
                 Text(label, Modifier.weight(weight), color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 9.sp)
             }
         }
-        payments.take(4).forEach { payment ->
+        payments.take(3).forEach { payment ->
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF292E38), RoundedCornerShape(6.dp)).padding(vertical = 7.dp, horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
