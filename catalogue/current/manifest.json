@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "catalogue_version": 4,
-  "content_sha256": "cf6eda124e8a5fae2ec35cb3c6015bb356df5687e136feb7546e31f0da038dec",
+  "catalogue_version": 5,
+  "content_sha256": "20e3648cfe903801d4075979fbaf7dbe76dfdb5c747a0c2dce6700f492f6a7e1",
   "fingerprint_algorithm": "sha256-canonical-json-v1",
-  "file_sha256": "632296b09d5b4a62b4ebdc8f2e25dae8b514a1e69334a5e660f0d017a3e60dab",
-  "date_utc": "2026-12-17",
-  "generated_at_utc": "2026-12-17T18:54:52.991676+00:00",
+  "file_sha256": "7322d30aca7c8322d17f5ba037fcd11d6087f11e171d79d1efd5aafae0d47220",
+  "date_utc": "2026-12-18",
+  "generated_at_utc": "2026-12-18T07:26:30.548823+00:00",
   "record_count": 16732,
   "unique_movie_ids_across_languages": 16727,
   "catalogue_file": "catalogue.json",
   "decision": "ACCEPTED",
   "comparison": {
-    "date_utc": "2026-12-17",
-    "generated_at_utc": "2026-12-17T18:54:52.991676+00:00",
+    "date_utc": "2026-12-18",
+    "generated_at_utc": "2026-12-18T07:26:30.548823+00:00",
     "decision": "ACCEPTED",
     "reason": "Listing count is higher or has not fallen by more than 1%.",
     "previous_record_count": 16732,
@@ -26,48 +26,80 @@
       "bengali": {
         "previous": 874,
         "current": 874,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 1
       },
       "hindi": {
         "previous": 4410,
         "current": 4410,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 9
       },
       "kannada": {
         "previous": 1530,
         "current": 1530,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 3
       },
       "malayalam": {
         "previous": 2706,
         "current": 2706,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 4
       },
       "marathi": {
         "previous": 394,
         "current": 394,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 0
       },
       "punjabi": {
         "previous": 352,
         "current": 352,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 0
       },
       "tamil": {
         "previous": 3494,
         "current": 3494,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 22
       },
       "telugu": {
         "previous": 2972,
         "current": 2972,
-        "delta": 0
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 5
       }
     },
     "new_listings": 0,
     "removed_listings": 0,
     "core_listing_records_changed": 0,
-    "metadata_records_changed": 2,
+    "metadata_records_changed": 44,
     "metadata_records_with_field": {
       "dubbed": 3321,
       "hd_indicator": 14949,
@@ -77,7 +109,7 @@
       "release_date": 16732,
       "trailer_url": 8932,
       "wiki_url": 16180,
-      "genre_ratings": 10205
+      "genre_ratings": 10207
     }
   }
 }
