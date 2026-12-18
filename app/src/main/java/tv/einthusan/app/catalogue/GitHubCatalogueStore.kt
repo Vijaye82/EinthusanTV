@@ -104,6 +104,14 @@ class GitHubCatalogueStore(context: Context) {
     fun findMoviesByProfessional(name: String, language: String, limit: Int = 1) =
         database.findMoviesByProfessional(name, language, limit)
 
+    /** Shared local preview lookup for exact Director/Composer credits. */
+    fun findMoviesByProfessionalRole(name: String, language: String, roles: List<String>, limit: Int = 1) =
+        database.findMoviesByProfessionalRole(name, language, roles, limit)
+
+    /** Immediate local title matches; never used as final website search results. */
+    fun searchPreviewTitles(query: String, language: String, limit: Int = 20) =
+        database.searchPreviewTitles(query, language, limit)
+
     /** All audit records for a language, used by the local Rating filter. */
     fun findAllByLanguage(language: String) = database.findAllByLanguage(language)
 
