@@ -109,6 +109,8 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import tv.einthusan.app.catalog.CatalogSearchCache
 import tv.einthusan.app.catalog.CatalogResult
@@ -4576,6 +4578,15 @@ private fun MovieDetails(
     var synopsisLineCount by remember(movie.id) { mutableIntStateOf(1) }
     var detailsHeaderHeight by remember(movie.id) { mutableIntStateOf(180) }
     val density = LocalDensity.current
+    val layoutDiagnosticContext = LocalContext.current
+    fun recordDetailsBounds(region: String, coordinates: LayoutCoordinates) {
+        val bounds = coordinates.boundsInRoot()
+        val scale = density.density
+        TrailerDiagnostics.record(
+            layoutDiagnosticContext,
+            "DETAILS_LAYOUT region=$region xDp=${(bounds.left / scale).toInt()} yDp=${(bounds.top / scale).toInt()} widthDp=${(bounds.width / scale).toInt()} heightDp=${(bounds.height / scale).toInt()} title=${movie.title.take(60)}"
+        )
+    }
     val detailContentHeight = (detailsHeaderHeight + 8 + synopsisLineCount * 20 + 6 + 44)
         .coerceAtLeast(405)
 
@@ -4648,7 +4659,8 @@ private fun MovieDetails(
                 // always follows the video rather than enclosing spare letterbox space.
                 val trailerBandHeight = 180.dp
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = trailerBandHeight),
+                    Modifier.fillMaxWidth().heightIn(min = trailerBandHeight)
+                        .onGloballyPositioned { recordDetailsBounds("header-row", it) },
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -4656,6 +4668,7 @@ private fun MovieDetails(
                         Modifier.weight(0.92f)
                             .heightIn(min = trailerBandHeight)
                             .onGloballyPositioned { coordinates ->
+                                recordDetailsBounds("title-column", coordinates)
                                 val measuredHeight = with(density) { coordinates.size.height.toDp().value.toInt() }
                                 if (measuredHeight > 0 && detailsHeaderHeight != measuredHeight) {
                                     detailsHeaderHeight = measuredHeight
@@ -4673,6 +4686,7 @@ private fun MovieDetails(
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
+                                .onGloballyPositioned { recordDetailsBounds("title-text", it) }
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -4724,7 +4738,8 @@ private fun MovieDetails(
                     // been resolved. No trailer means no empty outlined placeholder.
                     if (trailerId != null && !trailerEnded && !trailerFailed) {
                         Box(
-                            Modifier.weight(1.25f).height(trailerBandHeight),
+                            Modifier.weight(1.25f).height(trailerBandHeight)
+                                .onGloballyPositioned { recordDetailsBounds("trailer-slot", it) },
                             contentAlignment = Alignment.TopStart
                         ) {
                             // Apply the border to the exact 16:9 video bounds. The player
@@ -4733,6 +4748,7 @@ private fun MovieDetails(
                             Box(
                                 Modifier.fillMaxHeight()
                                     .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                                    .onGloballyPositioned { recordDetailsBounds("trailer-frame", it) }
                                     .border(1.dp, Color.White.copy(alpha = 0.45f))
                             ) {
                                 FeaturedYouTubeTrailer(
