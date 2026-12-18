@@ -2610,9 +2610,8 @@ private fun FeaturedHero(
                     // Compose otherwise prefers the available width, which can leave
                     // the WebView visibly letterboxed inside a taller outline.
                     .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
-                    // Square-corner outline matches the 16:9 player exactly.
-                    // Do not clip or round the WebView surface; that can break Fire TV playback.
-                    .border(1.dp, Color.White.copy(alpha = 0.35f))
+                    // Keep the YouTube WebView edge-to-edge with no decorative frame.
+                    // Do not clip or round the surface; that can break Fire TV playback.
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
