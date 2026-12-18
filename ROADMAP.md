@@ -50,6 +50,7 @@ Working branch: `feature/live-artwork-service`
 - [ ] Polish the Movie Details page and its navigation.
 - [ ] **Movie Details — Large Trailer:** added a Large Trailer action after the available stream buttons. The existing inline YouTube player remains a single AndroidView while its layout expands to fill the Movie Details panel; the top app banner stays outside the panel. Remote Back returns to the compact preview and restores focus to the Large Trailer action; trailer completion returns to the regular details layout. Source commit `d1eb2fd`; CI and physical TV playback/remote verification pending.
 - [ ] **Movie Details backdrop corner alignment:** clip the cinematic backdrop image and gradient to the same 18dp rounded shape as the detail panel. Source commit `c11b16f`; CI and physical TV visual verification pending.
+- [ ] **Movie Details — expanded trailer border:** remove the thin white outline and 1dp inset from the expanded/large trailer only; retain the subtle outline on the compact inline preview. Source commit `01014dd`; CI and physical TV visual verification pending.
 - [ ] Improve Continue Watching presentation and resume behaviour.
 - [ ] Review My List experience.
 - [ ] Check consistent remote navigation and focus feedback across pages.
