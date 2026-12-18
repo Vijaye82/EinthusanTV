@@ -5092,7 +5092,10 @@ private fun MovieDetails(
                         trailerLoading = false
                         trailerExpanded = false
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    // Leave a slim border around expanded playback so the full
+                    // cinematic frame is visible on TV without clipping its edges.
+                    videoScale = if (trailerExpanded) 0.92f else 1f
                 )
                 if (!trailerPrepared) {
                     Box(
