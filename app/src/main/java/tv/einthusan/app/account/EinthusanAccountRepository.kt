@@ -662,7 +662,10 @@ class EinthusanAccountRepository(
                 AccountPayment(
                     status = values[0], date = dateValue ?: values[1], amount = values[2],
                     purchaserId = values[3], subscription = values[4],
-                    expiry = expiryValue ?: values[5]
+                    expiry = expiryValue ?: values[5],
+                    // Einthusan marks the current transaction on its individual cells,
+                    // not necessarily on the containing <li>.
+                    isActive = row.hasClass("active") || row.select(".active").isNotEmpty()
                 )
             }
         }
