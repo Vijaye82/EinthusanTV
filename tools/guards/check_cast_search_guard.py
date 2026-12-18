@@ -35,12 +35,16 @@ require(main, 'onBrowseHref(person.href)',
         "Selecting a person must continue to use the person's Einthusan browse URL.")
 
 # Protect the TV portrait shelf dimensions and readable actor-name treatment.
-require(main, 'modifier = modifier.height(72.dp)',
+require(main, 'modifier = modifier.height(62.dp)',
         "The Cast portrait shelf must retain its compact fixed-height layout.")
 require(main, 'Modifier.width(66.dp).fillMaxHeight()',
         "Portrait tiles must retain the width that allows names to be shown.")
-require(main, 'Modifier.size(width = 30.dp, height = 34.dp)',
-        "Portrait photos must remain compact enough to leave room for actor names.")
+require(main, 'Modifier.size(40.dp)',
+        "Cast portraits must use the circular Director-sized portrait treatment.")
+require(main, '.clip(CircleShape)',
+        "Cast portrait photos must be circular.")
+require(main, 'CircleShape\n                                )',
+        "Cast focus and selection borders must wrap the circular portrait rather than the tile.")
 require(main, 'person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White',
         "Actor names must remain visible in the portrait tiles.")
 require(main, 'modifier = Modifier.fillMaxWidth(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,',
