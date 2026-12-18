@@ -3531,6 +3531,7 @@ private fun SearchPage(
                                     (selectedOption == "Alphabet" || selectedOption == "Rating" || selectedOption == "Composer") && index >= lastRowStart -> alphabetPaginationFocusRequester
                                     else -> null
                                 },
+                                compactCastPoster = selectedOption == "Composer",
                                 compactPopularityPoster = selectedOption == "Popularity",
                                 ratingBesideLanguage = selectedOption == "Rating"
                             )
