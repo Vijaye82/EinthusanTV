@@ -6,6 +6,8 @@ Working branch: `feature/live-artwork-service`
 
 ## Phase 1 — Search, catalogue lookup and verification
 
+- [ ] **Account profile and payment history parsing:** updated extraction to anchor on the actual mixed-case `PGAccount` section and its nested content/profile structure; read Active and Registration values from their labelled detail blocks; locate the `.payments` list; and prefer the source `<time title>` dates for payment rows. Source commit `be0939c`; CI and physical TV validation pending.
+
 - [ ] **Composer and Cast portrait styling:** both browse shelves now match Director's circular portraits, with focus/selection rings around the circle and names underneath. Source commit `6e7312a`; CI and physical TV verification pending.
 
 - [ ] **Search page:** Test the new website-backed Search page on the TV app.
