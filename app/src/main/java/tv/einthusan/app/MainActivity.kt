@@ -3540,9 +3540,8 @@ private fun SearchPage(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(5),
-                        // Match Composer's bounded landing-grid height only for the
-                        // unselected Director landing state; selected Director results
-                        // retain the full weighted results viewport.
+                        // Bound only the unselected Director landing grid; selected
+                        // Director results retain the full weighted results viewport.
                         modifier = Modifier.fillMaxWidth()
                             .then(if (selectedOption == "Director" && director.isBlank()) Modifier.heightIn(min = 360.dp, max = 680.dp) else Modifier.weight(1f))
                             .focusGroup(),
