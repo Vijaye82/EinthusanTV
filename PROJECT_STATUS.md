@@ -1221,3 +1221,8 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - The user's supplied DOM screenshots identify `section#PGAccount > section#content > .wrapper > .profile` and `.payments > ul.table > li.th/li.flex` as the source structure. Updated the account parser to anchor on that mixed-case account section, resolve its nested content/profile, locate the payment list under `.payments`, and prefer `<time title>` values for payment date/expiry while stripping the GMT suffix.
 - Active and Registration continue to be read from their own labelled detail blocks (including nested `<time>` text); the UI's membership summary remains only a fallback when Active is absent.
 - Source commit: `be0939c31d3cda00991d17ddf8008badd58719e2`. CI and physical TV validation pending.
+
+
+## Account parsing and Cast guard follow-up — 18 December 2026
+
+- Account parser source commit `be0939c31d3cda00991d17ddf8008badd58719e2` is in CI run #1468, which failed before compilation because the existing Cast regression guard still expected the previous rectangular 72dp tile. The guard is updated in `40a0d932598dd61e62c8e0992ab61ee87034fd9d` to assert the intended 62dp circular portrait layout while preserving its other Cast behaviour checks. Fresh CI pending.
