@@ -26,8 +26,12 @@ for out_of_scope_state in ("selectedCastPersonId", "composerQuery", "director.is
     if out_of_scope_state in landing_block:
         print(f"LOCAL LANDING GUARD FAILED: landing decision references out-of-scope state {out_of_scope_state}", file=sys.stderr)
         raise SystemExit(1)
-require('if (localProfessionalLanding) {\\n            remoteSearchMovies = emptyList()',
-        "Local landing entry must bypass and clear live search results.")
+require('if (localProfessionalLanding) {',
+        "Local landing entry must bypass the general live search.")
+landing_bypass = main.split("if (localProfessionalLanding) {", 1)[1].split("if (page == \\"MOVIES\\" && searchSelectedOption == \\"Rating\\")", 1)[0]
+if "remoteSearchMovies = emptyList()" not in landing_bypass or "return@LaunchedEffect" not in landing_bypass:
+    print("LOCAL LANDING GUARD FAILED: local landing bypass must clear live results and return.", file=sys.stderr)
+    raise SystemExit(1)
 require('searchStatus = "Showing locally cached catalogue previews."',
         "Local landing state must not display the live-search loading message.")
 require('return@LaunchedEffect',
