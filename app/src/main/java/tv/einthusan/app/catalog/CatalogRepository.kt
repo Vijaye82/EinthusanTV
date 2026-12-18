@@ -474,9 +474,19 @@ class EinthusanCatalogRepository(
             }
             // Top Composers are parsed independently from Top Directors. They use
             // Einthusan's person filmography route with role=Composer.
+            // The browse template has used both the stable id and a plain
+            // "Top Composers" heading. Resolve by visible heading text as a fallback,
+            // otherwise the Composer tab is missed while the Director tab still parses.
+            fun normalizedHeading(value: String): String =
+                value.replace(Regex("\\s+"), " ").trim()
+                    .replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
             val composerHeading = document.getElementById("_cast_top_composer")
+                ?: document.getAllElements().firstOrNull {
+                    normalizedHeading(it.ownText()) == "topcomposers"
+                }
             val composerTab = nextDirectorTab(composerHeading)
                 ?: nextDirectorTab(composerHeading?.parent())
+                ?: composerHeading?.parent()?.parent()?.selectFirst(".innertab")
             // Composer links have appeared outside the heading's immediate
             // innertab on some language pages. Scan all anchors and compare decoded
             // query parameters instead of relying on a case-sensitive CSS substring.
@@ -517,7 +527,17 @@ class EinthusanCatalogRepository(
                     params["role"].isNullOrBlank() &&
                     params["id"].orEmpty().isNotBlank()
             }
-            val composerLinks = (composerSectionLinks + composerCreditLinks)
+            // If the template wraps the composer heading and its innertab in an
+            // extra container, search that heading's local container as a final,
+            // still-scoped fallback. Never accept blank-role Cast links page-wide.
+            val composerContainerLinks = composerHeading?.parent()?.parent()
+                ?.select("a[href]")?.filter { anchor ->
+                    val params = decodedQueryParams(anchor.attr("href"))
+                    params["find"].equals("Cast", true) &&
+                        params["role"].isNullOrBlank() &&
+                        params["id"].orEmpty().isNotBlank()
+                }.orEmpty()
+            val composerLinks = (composerSectionLinks + composerContainerLinks + composerCreditLinks)
                 .distinctBy { anchor -> decodedQueryParams(anchor.attr("href"))["id"].orEmpty() }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
