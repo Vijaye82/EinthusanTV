@@ -46,6 +46,11 @@ _Last documentation update: 17 December 2026._
 - Android TV APK workflow #1376 was queued against this exact source commit at the time of the update: [run #1376](https://github.com/Vijaye82/EinthusanTV/actions/runs/50133192635). Build and regression safeguards must pass before device testing; the user must verify the final layout on TV.
 - No changes to Alphabet behaviour were made.
 
+## Featured Home hero Dubbed badge refinement — 18 December 2026
+
+- Removed the standalone Dubbed image badge from `FeaturedHero`; retained the `DUBBED` text in the language/year metadata row as requested. Other badge placements (movie cards and Movie Details) are unchanged.
+- Source commit: `816633ea4ece279ce3437c08e78d26076315db36`. No Actions run was associated with this source commit at the time checked; APK and physical TV verification remain pending.
+
 ## Roadmap and session-start reading order
 
 Every new development chat/session must read these three files before proposing or starting implementation:
