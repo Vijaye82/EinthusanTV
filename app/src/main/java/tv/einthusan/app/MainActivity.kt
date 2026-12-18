@@ -4489,7 +4489,7 @@ private fun QualityPlayButton(
     var focused by remember { mutableStateOf(false) }
     Button(
         onClick = onClick,
-        modifier = modifier.height(50.dp).width(136.dp)
+        modifier = modifier.height(44.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
             .onFocusChanged {
@@ -4503,7 +4503,7 @@ private fun QualityPlayButton(
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QualityBadge(isUhd = isUhd, modifier = Modifier.height(28.dp), large = false,
+            QualityBadge(isUhd = isUhd, modifier = Modifier.height(24.dp), large = false,
                 contentDescription = contentDescription, qualityLabel = qualityLabel)
             Text("▶  $label", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
@@ -4968,8 +4968,8 @@ private fun MovieDetails(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Bottom) {
-                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.width(112.dp).height(44.dp))
+                Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SecondaryButton(if (saved) "♥  In My List" else "+  My List", onToggleSaved, focusRequester = saveFocus, modifier = Modifier.height(44.dp))
                     // Play choices mirror the exact quality tiers extracted from
                     // Einthusan Search-result HTML; playback probes do not rewrite the list.
                     val playOptions = catalogueQualities
@@ -5007,7 +5007,7 @@ private fun MovieDetails(
                                 "Large Trailer",
                                 onClick = { trailerExpanded = true },
                                 focusRequester = largeTrailerFocus,
-                                modifier = Modifier.width(132.dp).height(44.dp)
+                                modifier = Modifier.height(44.dp)
                             )
                         }
                     }
@@ -5028,8 +5028,10 @@ private fun MovieDetails(
             }
             Box(
                 playerModifier
-                    .onGloballyPositioned { recordDetailsBounds(if (trailerExpanded) "trailer-expanded" else "trailer-preview", it) }
-                    .border(1.dp, Color.White.copy(alpha = 0.45f))
+                     .onGloballyPositioned { recordDetailsBounds(if (trailerExpanded) "trailer-expanded" else "trailer-preview", it) }
+                    // Draw the frame outside the video surface, not over its pixels.
+                    .background(Color.White.copy(alpha = 0.45f))
+                    .padding(1.dp)
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
