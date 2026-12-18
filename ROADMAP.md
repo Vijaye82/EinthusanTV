@@ -10,6 +10,8 @@ Working branch: `feature/live-artwork-service`
 
 - [ ] **Composer and Cast portrait styling:** both browse shelves now match Director's circular portraits, with focus/selection rings around the circle and names underneath. Source commit `6e7312a`; CI and physical TV verification pending.
 
+- [ ] CI guard follow-up: the Cast regression guard initially failed because it still enforced the old rectangular 72dp tile treatment. Updated the guard to require the approved 62dp shelf, 40dp circular portraits and circle-shaped focus ring while retaining existing Cast role, selection, names, poster and D-pad safeguards. Rerun pending.
+
 - [ ] **Search page:** Test the new website-backed Search page on the TV app.
   - [ ] Confirm the Search tile opens the dedicated Search page.
   - [ ] Confirm search queries return the expected Einthusan website results.
