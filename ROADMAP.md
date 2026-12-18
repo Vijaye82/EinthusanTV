@@ -70,6 +70,8 @@ Working branch: `feature/live-artwork-service`
 
 ## Working notes
 
+- My List collection banner: fixed its height at 104dp, tightened vertical padding and typography, and gave the saved-count column a fixed width with a stable `SAVED` label. The banner no longer changes size when the saved-film count changes; visual verification on the TV is pending. Source commit `c2c2bfd`.
+
 - Search implementation is committed, and the latest checked workflow compiled the app and uploaded an APK artifact. The workflow itself ended with a GitHub release-publishing error, so the feature still needs installation and device testing.
 - Account profile and payment-history parsing changes are implemented; device verification is still pending.
 - Popularity currently gets its ordered result cards and movie IDs from Einthusan's live website. The daily-audit snapshot matching code exists, but the main repository provider is currently disabled (`approvedCatalogueProvider = { null }`), so Popularity is not yet using the audit snapshot for metadata lookup.
