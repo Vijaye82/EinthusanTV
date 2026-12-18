@@ -5014,7 +5014,7 @@ private fun MovieDetails(
         // same Compose parent while the modifier changes between preview and expanded.
         if (trailerId != null && !trailerEnded && !trailerFailed) {
             val playerModifier = if (trailerExpanded) {
-                Modifier.fillMaxSize()
+                Modifier.fillMaxWidth().height((detailContentHeight + 52).dp)
             } else {
                 Modifier.align(Alignment.TopEnd)
                     .padding(top = 26.dp, end = 26.dp)
