@@ -4948,6 +4948,7 @@ private fun HomeMarkerDiagnosticsPage(report: String, onBack: () -> Unit) {
 private fun AccountProfilePanel(
     displayName: String?,
     profile: AccountProfile,
+    registration: String?,
     subscription: String?,
     expiry: String?
 ) {
@@ -4998,10 +4999,14 @@ private fun AccountProfilePanel(
                 Text(profile.email ?: "Email not provided by Einthusan", color = TextMuted, fontSize = 11.sp, maxLines = 1)
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
+                val membershipSummary = listOfNotNull(
+                    subscription?.takeIf { it.isNotBlank() },
+                    expiry?.takeIf { it.isNotBlank() }
+                ).joinToString(" · ").takeIf { it.isNotBlank() }
+                AccountInlineDetail("ACTIVE", profile.active ?: membershipSummary ?: "Not available")
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                AccountInlineDetail("REGISTRATION", profile.registration ?: "Not available")
+                AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5009,10 +5014,17 @@ private fun AccountProfilePanel(
             AccountDetailCard("IP ADDRESS", profile.ipAddress ?: "Not available", Modifier.weight(1f))
         }
         Text("Payment History", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (profile.payments.isEmpty()) {
-            Text("Einthusan did not return any payment-history entries.", color = TextMuted, fontSize = 12.sp)
-        } else {
+        if (profile.payments.isNotEmpty()) {
             AccountPaymentTable(profile.payments)
+        } else if (!subscription.isNullOrBlank() || !expiry.isNullOrBlank()) {
+            Text("Latest membership record", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccountDetailCard("SUBSCRIPTION", subscription ?: "Not available", Modifier.weight(1f))
+                AccountDetailCard("EXPIRY", expiry ?: "Not available", Modifier.weight(1f))
+            }
+            Text("Detailed transaction rows were not available in Einthusan's account response.", color = TextMuted, fontSize = 11.sp)
+        } else {
+            Text("Einthusan did not return payment-history details.", color = TextMuted, fontSize = 12.sp)
         }
     }
 }
@@ -5232,6 +5244,7 @@ private fun SettingsPage(
                             AccountProfilePanel(
                                 displayName = state.displayName,
                                 profile = state.profile,
+                                registration = state.registrationLabel,
                                 subscription = state.membershipSubscriptionLabel,
                                 expiry = state.membershipExpiresAtEpochMs?.let { value ->
                                     SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(value))
