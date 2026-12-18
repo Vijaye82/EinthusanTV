@@ -6,6 +6,8 @@ Working branch: `feature/live-artwork-service`
 
 ## Phase 1 — Search, catalogue lookup and verification
 
+- [ ] **Composer and Cast portrait styling:** both browse shelves now match Director's circular portraits, with focus/selection rings around the circle and names underneath. Source commit `6e7312a`; CI and physical TV verification pending.
+
 - [ ] **Search page:** Test the new website-backed Search page on the TV app.
   - [ ] Confirm the Search tile opens the dedicated Search page.
   - [ ] Confirm search queries return the expected Einthusan website results.
