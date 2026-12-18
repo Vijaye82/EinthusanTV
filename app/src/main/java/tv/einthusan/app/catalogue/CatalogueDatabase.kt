@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
  * is never materialised as a String, JSONObject, or in-memory collection.
  */
 internal class CatalogueDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 3) {
+    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -79,6 +79,11 @@ internal class CatalogueDatabase(context: Context) :
             db.execSQL("ALTER TABLE catalogue_records ADD COLUMN trailer_url TEXT")
             db.execSQL("ALTER TABLE catalogue_records ADD COLUMN wiki_url TEXT")
             // Force one verified re-import so existing v2 rows receive the new audit fields.
+            db.delete("catalogue_meta", null, null)
+        }
+        if (oldVersion < 4) {
+            // Re-import the accepted snapshot once so the expanded professional-role
+            // index includes Director and Composer credits as well as Cast roles.
             db.delete("catalogue_meta", null, null)
         }
     }
@@ -278,12 +283,12 @@ internal class CatalogueDatabase(context: Context) :
             }
         }
         reader.endObject()
-        val normalizedRole = role.trim().lowercase()
-        if (name.isBlank() || normalizedRole !in setOf("lead", "supporting")) return null
+        val normalizedRole = role.trim().replace(Regex("\\s+"), " ")
+        if (name.isBlank() || normalizedRole.isBlank()) return null
         return ContentValues().apply {
             put("name", name.trim())
             put("name_folded", name.trim().lowercase())
-            put("role", if (normalizedRole == "lead") "Lead" else "Supporting")
+            put("role", normalizedRole)
             if (imageUrl == null) putNull("image_url") else put("image_url", imageUrl)
         }
     }
@@ -362,6 +367,71 @@ internal class CatalogueDatabase(context: Context) :
                 while (cursor.moveToNext()) add(ContentValues().apply {
                     for (index in cursor.columnNames.indices) {
                         if (!cursor.isNull(index)) put(cursor.getColumnName(index), cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
+
+    /**
+     * Finds an exact professional credit in the local audit index. Role matching is
+     * case-insensitive and accepts only the requested credit category.
+     */
+    fun findMoviesByProfessionalRole(
+        name: String,
+        language: String,
+        roles: List<String>,
+        limit: Int = 1
+    ): List<ContentValues> {
+        val foldedName = name.trim().lowercase()
+        val foldedLanguage = language.trim().lowercase()
+        val normalizedRoles = roles.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+        if (foldedName.isEmpty() || foldedLanguage.isEmpty() || normalizedRoles.isEmpty()) return emptyList()
+        val placeholders = normalizedRoles.joinToString(",") { "?" }
+        val args = listOf(foldedLanguage, foldedName) + normalizedRoles
+        return readableDatabase.rawQuery(
+            """
+                SELECT DISTINCT
+                    m.movie_id, m.language, m.title, m.year, m.poster_url, m.source_url,
+                    m.quality_label, m.is_dubbed, m.has_subtitles
+                FROM catalogue_records m
+                INNER JOIN catalogue_professionals p
+                    ON p.movie_id = m.movie_id AND p.language = m.language
+                WHERE p.language = ? AND p.name_folded = ?
+                    AND LOWER(TRIM(p.role)) IN ($placeholders)
+                ORDER BY COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC
+                LIMIT ?
+            """.trimIndent(),
+            (args + limit.coerceIn(1, 20).toString()).toTypedArray()
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    for (index in cursor.columnNames.indices) {
+                        if (!cursor.isNull(index)) put(cursor.getColumnName(index), cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
+
+    /** Local title matches used only as an immediate preview while live search loads. */
+    fun searchPreviewTitles(query: String, language: String, limit: Int = 20): List<ContentValues> {
+        val term = query.trim().lowercase()
+        val foldedLanguage = language.trim().lowercase()
+        if (term.length < 2 || foldedLanguage.isBlank()) return emptyList()
+        return readableDatabase.query(
+            "catalogue_records",
+            arrayOf("movie_id", "language", "title", "year", "poster_url", "source_url",
+                "quality_label", "is_dubbed", "has_subtitles"),
+            "language=? AND title_folded LIKE ?",
+            arrayOf(foldedLanguage, "%$term%"),
+            null, null, "title_folded ASC", limit.coerceIn(1, 40).toString()
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    cursor.columnNames.forEach { column ->
+                        val index = cursor.getColumnIndex(column)
+                        if (index >= 0 && !cursor.isNull(index)) put(column, cursor.getString(index))
                     }
                 })
             }
