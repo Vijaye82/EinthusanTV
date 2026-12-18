@@ -4552,6 +4552,9 @@ private fun MovieDetails(
     var trailerStarted by remember(movie.id) { mutableStateOf(false) }
     var trailerPrepared by remember(movie.id) { mutableStateOf(false) }
     var trailerEnded by remember(movie.id) { mutableStateOf(false) }
+    var trailerExpanded by remember(movie.id) { mutableStateOf(false) }
+    var restoreLargeTrailerFocus by remember(movie.id) { mutableStateOf(false) }
+    val largeTrailerFocus = remember(movie.id) { FocusRequester() }
     val deviceModel = android.os.Build.MODEL.trim().uppercase()
     val isFireTv4kMax = android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
         deviceModel in setOf("AFTKA", "AFTKRT")
@@ -4601,6 +4604,14 @@ private fun MovieDetails(
         if (trailerId == activeId && !trailerStarted) {
             trailerFailed = true
             trailerLoading = false
+            trailerExpanded = false
+        }
+    }
+    LaunchedEffect(trailerExpanded) {
+        if (!trailerExpanded && restoreLargeTrailerFocus) {
+            delay(80L)
+            runCatching { largeTrailerFocus.requestFocus() }
+            restoreLargeTrailerFocus = false
         }
     }
 
@@ -4730,13 +4741,22 @@ private fun MovieDetails(
     val detailContentHeight = (detailsHeaderHeight + 8 + synopsisLineCount * 20 + 6 + 44)
         .coerceAtLeast(405)
 
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxWidth()
             .heightIn(min = (detailContentHeight + 52).dp)
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                    runCatching { upFocusRequester.requestFocus(); true }.getOrDefault(false)
-                } else false
+                when {
+                    event.type == KeyEventType.KeyDown &&
+                        event.key == androidx.compose.ui.input.key.Key.Back && trailerExpanded -> {
+                        restoreLargeTrailerFocus = true
+                        trailerExpanded = false
+                        true
+                    }
+                    event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp -> {
+                        runCatching { upFocusRequester.requestFocus(); true }.getOrDefault(false)
+                    }
+                    else -> false
+                }
             }
             .background(SurfaceDark, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
@@ -4776,6 +4796,7 @@ private fun MovieDetails(
                     )
             )
         }
+        if (!trailerExpanded) {
         Row(
             Modifier.fillMaxWidth().padding(26.dp),
             horizontalArrangement = Arrangement.spacedBy(30.dp),
@@ -4874,42 +4895,9 @@ private fun MovieDetails(
                             }
                         }
                     }
-                    // Only create the trailer surface once a real video ID has
-                    // been resolved. No trailer means no empty outlined placeholder.
-                    if (trailerId != null && !trailerEnded && !trailerFailed) {
-                        Box(
-                            Modifier.weight(1.25f).height(trailerBandHeight)
-                                .onGloballyPositioned { recordDetailsBounds("trailer-slot", it) },
-                            contentAlignment = Alignment.TopStart
-                        ) {
-                            // Apply the border to the exact 16:9 video bounds. The player
-                            // and cover share those same bounds, avoiding the old oversized
-                            // rectangular outline around a letterboxed video.
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .aspectRatio(16f / 9f)
-                                    .onGloballyPositioned { recordDetailsBounds("trailer-frame", it) }
-                                    .border(1.dp, Color.White.copy(alpha = 0.45f))
-                            ) {
-                                FeaturedYouTubeTrailer(
-                                    videoId = trailerId!!,
-                                    onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
-                                    onPlaybackReady = { trailerStarted = true; trailerLoading = false },
-                                    onPlaybackError = { trailerFailed = true; trailerLoading = false },
-                                    onPlaybackEnded = { trailerEnded = true; trailerId = null; trailerLoading = false },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                if (!trailerPrepared) {
-                                    Box(
-                                        Modifier.fillMaxSize().background(Color(0xFF090909)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
-                    } else if (movie.cast.isNotEmpty() || movie.leadActor.isNotBlank() || movie.director.isNotBlank()) {
+                    // The single player view is hosted at the details-panel level
+                    // so expanding it never recreates the underlying AndroidView.
+                    if (trailerId == null || trailerEnded || trailerFailed) {
                         // Reuse the trailer's right-hand space for credits whenever no
                         // trailer is available, rather than leaving that half of the row empty.
                         Column(
@@ -5009,6 +4997,54 @@ private fun MovieDetails(
                         if (optionsToShow.isEmpty()) {
                             Text("Stream qualities unavailable", color = TextMuted, fontSize = 11.sp)
                         }
+                        if (trailerId != null && !trailerEnded && !trailerFailed) {
+                            SecondaryButton(
+                                "Large Trailer",
+                                onClick = { trailerExpanded = true },
+                                focusRequester = largeTrailerFocus,
+                                modifier = Modifier.width(132.dp).height(44.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        }
+        // This is the only trailer player instance. Its AndroidView remains in the
+        // same Compose parent while the modifier changes between preview and expanded.
+        if (trailerId != null && !trailerEnded && !trailerFailed) {
+            val playerModifier = if (trailerExpanded) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.align(Alignment.TopEnd)
+                    .padding(top = 26.dp, end = 26.dp)
+                    .width(maxWidth * 0.37f)
+                    .height(180.dp)
+            }
+            Box(
+                playerModifier
+                    .onGloballyPositioned { recordDetailsBounds(if (trailerExpanded) "trailer-expanded" else "trailer-preview", it) }
+                    .border(1.dp, Color.White.copy(alpha = 0.45f))
+            ) {
+                FeaturedYouTubeTrailer(
+                    videoId = trailerId!!,
+                    onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
+                    onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                    onPlaybackError = { trailerFailed = true; trailerLoading = false; trailerExpanded = false },
+                    onPlaybackEnded = {
+                        trailerEnded = true
+                        trailerId = null
+                        trailerLoading = false
+                        trailerExpanded = false
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (!trailerPrepared) {
+                    Box(
+                        Modifier.fillMaxSize().background(Color(0xFF090909)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Preparing trailer…", color = TextMuted, fontSize = 12.sp)
                     }
                 }
             }
