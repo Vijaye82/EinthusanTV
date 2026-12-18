@@ -22,6 +22,8 @@ _Last documentation update: 17 December 2026._
 
 ## Composer browse link compatibility — 18 December 2026
 
+- Follow-up after the TV still showed an empty Composer shelf: current Einthusan browse HTML exposes composer credits under the role label `Music Director`, not consistently `Composer`. Parser now accepts official `find=Cast` links with either `role=Music Director` or `role=Composer`, and only accepts blank-role links when they occur inside the Top Composers section. This collects official linked IDs/URLs from the browse page's music-director credits without fabricating names. Source commit `ff3b99563b1ac2fab1dc8e9f38b143fab9c87821`; CI/device validation pending.
+
 - The live Tamil Einthusan browse page exposes Top Composers person links as `find=Cast&id=…&role=` with an empty role parameter. The previous parser accepted only `role=Composer`, so it discarded the current official Composer list. It now accepts blank-role links only when they are inside the Top Composers section; older explicit `role=Composer` links remain supported by the fallback. Source commit `d87287f35cf6fae6adc71628e0bffd2cdef907b3`. Android CI and physical TV validation pending.
 
 ## Catalogue Health per-language change breakdown — 18 December 2026
