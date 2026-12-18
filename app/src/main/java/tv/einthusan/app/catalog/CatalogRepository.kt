@@ -496,22 +496,29 @@ class EinthusanCatalogRepository(
             // links to the official Composer tab so we do not mistake ordinary Cast
             // links for composers. Older pages that explicitly set role=Composer are
             // accepted as well.
+            fun isComposerRole(role: String?): Boolean =
+                role.equals("Composer", true) || role.equals("Music Director", true) ||
+                    role.equals("MusicDirector", true)
+
+            // Depending on the current Einthusan page template, composer credits are
+            // linked with role=Music Director rather than role=Composer. These links
+            // appear beside movie-credit entries outside the Top Composers heading.
+            // Accept both official role spellings globally. A blank role is accepted
+            // only inside the Top Composers section, to avoid collecting unrelated cast.
+            val composerCreditLinks = document.select("a[href]").filter { anchor ->
+                val params = decodedQueryParams(anchor.attr("href"))
+                params["find"].equals("Cast", true) &&
+                    isComposerRole(params["role"]) &&
+                    params["id"].orEmpty().isNotBlank()
+            }
             val composerSectionLinks = composerTab?.select("a[href]").orEmpty().filter { anchor ->
                 val params = decodedQueryParams(anchor.attr("href"))
                 params["find"].equals("Cast", true) &&
-                    (params["role"].isNullOrBlank() || params["role"].equals("Composer", true)) &&
+                    params["role"].isNullOrBlank() &&
                     params["id"].orEmpty().isNotBlank()
             }
-            val composerLinks = composerSectionLinks.ifEmpty {
-                // Compatibility fallback for pages that expose role=Composer links
-                // outside the heading's immediate section.
-                document.select("a[href]").filter { anchor ->
-                    val params = decodedQueryParams(anchor.attr("href"))
-                    params["find"].equals("Cast", true) &&
-                        params["role"].equals("Composer", true) &&
-                        params["id"].orEmpty().isNotBlank()
-                }
-            }
+            val composerLinks = (composerSectionLinks + composerCreditLinks)
+                .distinctBy { anchor -> decodedQueryParams(anchor.attr("href"))["id"].orEmpty() }
             fun popularityLinks(type: String): List<EinthusanBrowseLink> =
                 document.select("a[href*=\"find=Popularity\"]")
                     .mapNotNull { anchor ->
