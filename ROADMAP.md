@@ -71,6 +71,7 @@ Working branch: `feature/live-artwork-service`
 ## Working notes
 
 - My List collection banner: fixed its height at 104dp, tightened vertical padding and typography, and gave the saved-count column a fixed width with a stable `SAVED` label. The banner no longer changes size when the saved-film count changes; visual verification on the TV is pending. Source commit `c2c2bfd`.
+- Catalogue Health per-language audit breakdown: the publisher now records new, removed, core-changed and metadata-changed record counts per language, keyed by language + Einthusan movie ID. The TV screen shows each language's listing total/net change and lets the row expand to show those four change counts. First-snapshot comparisons show unavailable change counts as — rather than inventing a zero. Publisher source `abaf1d6`; TV UI source `61328e5`; CI/audit and device verification pending.
 
 - Search implementation is committed, and the latest checked workflow compiled the app and uploaded an APK artifact. The workflow itself ended with a GitHub release-publishing error, so the feature still needs installation and device testing.
 - Account profile and payment-history parsing changes are implemented; device verification is still pending.
