@@ -5056,12 +5056,18 @@ private fun MovieDetails(
                     .width(maxWidth * 0.37f)
                     .height(180.dp)
             }
+            val playerFrameModifier = if (trailerExpanded) {
+                // The expanded trailer is cinematic/full-panel: do not draw the
+                // thin preview outline or inset the video with frame padding.
+                Modifier
+            } else {
+                // Keep the subtle outline around the compact inline preview only.
+                Modifier.background(Color.White.copy(alpha = 0.45f)).padding(1.dp)
+            }
             Box(
                 playerModifier
-                     .onGloballyPositioned { recordDetailsBounds(if (trailerExpanded) "trailer-expanded" else "trailer-preview", it) }
-                    // Draw the frame outside the video surface, not over its pixels.
-                    .background(Color.White.copy(alpha = 0.45f))
-                    .padding(1.dp)
+                    .onGloballyPositioned { recordDetailsBounds(if (trailerExpanded) "trailer-expanded" else "trailer-preview", it) }
+                    .then(playerFrameModifier)
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
