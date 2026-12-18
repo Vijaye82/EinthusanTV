@@ -3551,8 +3551,12 @@ private fun SearchMovieTile(
     ) {
         // Use the poster's natural 2:3 portrait frame on every search mode.
         // Fit keeps the full source artwork visible without cropping or stretching.
-        val yearPosterAspectRatio = if (stableYearCardLayout) 0.84f else 2f / 3f
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else yearPosterAspectRatio)) {
+        val posterFrameModifier = if (stableYearCardLayout) {
+            Modifier.fillMaxWidth().aspectRatio(0.84f)
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(if (compactCastPoster || compactPopularityPoster) 0.78f else 2f / 3f)
+        }
+        Box(posterFrameModifier) {
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
