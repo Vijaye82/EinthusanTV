@@ -3867,13 +3867,6 @@ private fun DirectorDiscoveryShelf(
                     val selected = selectedName.equals(person.name, ignoreCase = true)
                     Column(
                         Modifier.width(66.dp).fillMaxHeight()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if (selected) Color(0xFFE50914).copy(alpha = 0.20f) else Color.Transparent)
-                            .border(
-                                width = if (focused || selected) 2.dp else 1.dp,
-                                color = when { focused -> Color.White; selected -> Color(0xFFE50914); else -> Color.Transparent },
-                                shape = RoundedCornerShape(7.dp)
-                            )
                             .focusRequester(focusRequesters.getOrPut(person.id) { FocusRequester() })
                             .onFocusChanged { focused = it.isFocused }
                             .clickable { onSelect(person) }.focusable(),
@@ -3884,10 +3877,14 @@ private fun DirectorDiscoveryShelf(
                             model = person.imageUrl,
                             contentDescription = person.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 30.dp, height = 34.dp)
+                            modifier = Modifier.size(40.dp)
                                 .graphicsLayer { scaleX = if (focused) 1.06f else 1f; scaleY = if (focused) 1.06f else 1f }
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(if (focused || selected) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF3B82F6), RoundedCornerShape(6.dp))
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (focused || selected) 3.dp else 1.dp,
+                                    color = when { focused -> Color.White; selected -> Color(0xFFE50914); else -> Color(0xFF3B82F6) },
+                                    shape = CircleShape
+                                )
                         )
                         Text(
                             person.name, color = if (selected) Color(0xFFFF8A9A) else Color.White,
