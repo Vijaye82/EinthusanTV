@@ -1151,17 +1151,14 @@ private fun EinthusanTvApp() {
 
     // Search independently queries the catalogue API. Home's in-memory shelf list
     // is deliberately not used here. Debounce typing to avoid a request per key.
-    LaunchedEffect(page, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating") {
+    LaunchedEffect(page, searchSelectedOption, query, language, genre, year, alphabetical, searchAlphabetPage, websiteBrowseQuery, searchSelectedOption == "Rating") {
         // The Cast, Director and Composer landing grids are sourced from the installed
-        // local audit catalogue. Do not start an unrelated live catalogue search until
-        // the user selects a person; that selection supplies websiteBrowseQuery and
-        // deliberately re-enters this effect for authoritative live filmography results.
-        val localProfessionalLanding = page == "MOVIES" && when (searchSelectedOption) {
-            "Cast" -> selectedCastPersonId == null && websiteBrowseQuery == null
-            "Director" -> director.isBlank() && websiteBrowseQuery == null
-            "Composer" -> composerQuery.isBlank() && websiteBrowseQuery == null
-            else -> false
-        }
+        // local audit catalogue. A selected person always supplies websiteBrowseQuery,
+        // which re-enters this effect for authoritative live filmography results.
+        // Use only state owned by this scope; person-selection state lives inside MovieScreen.
+        val localProfessionalLanding = page == "MOVIES" &&
+            searchSelectedOption in setOf("Cast", "Director", "Composer") &&
+            websiteBrowseQuery == null
         if (localProfessionalLanding) {
             remoteSearchMovies = emptyList()
             remoteSearchTotalPages = 1
