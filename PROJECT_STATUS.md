@@ -1208,3 +1208,9 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 
 - Resolved the Continue Watching list once and reused that same list for both the featured hero's Down-focus destination and the Home shelf rendering. This removes the previous mismatch where hero navigation checked only catalogue IDs while the shelf also accepted saved movie snapshots.
 - Source commit: `7e23a10318bdb79352666e81d14d1b8f592431ab`. Android TV CI and physical D-pad verification pending; no device behaviour is claimed as verified.
+
+
+## Circular Composer and Cast portraits — 18 December 2026
+
+- Composer and Cast portrait shelves now use the same circular image and image-level focus/selection ring as Director. Person labels remain below the image. Cast focus callbacks and browse selection behaviour are retained.
+- Source commit: `6e7312ac9fa4b894a778eebd8f3d8768c9fc9197`. Android TV CI and physical TV visual/focus verification pending.
