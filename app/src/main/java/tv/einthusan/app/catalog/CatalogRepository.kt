@@ -473,6 +473,17 @@ class EinthusanCatalogRepository(
                 // the exact official director filmography query in the link itself.
                 document.select("a[href*=\"find=Cast\"][href*=\"role=Director\"]")
             }
+            fun decodedQueryParams(href: String): Map<String, String> =
+                href.substringAfter('?', "").substringBefore('#').split('&').mapNotNull { part ->
+                    if (part.isBlank()) return@mapNotNull null
+                    val key = part.substringBefore('=', "").let {
+                        runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                    }
+                    val value = part.substringAfter('=', "").let {
+                        runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+                    }
+                    key.lowercase() to value
+                }.toMap()
             // The live browse DOM exposes Top Composers as a radio input, not a heading:
             // <input id="_composer_top" name="composer_innertab"> followed by
             // <div class="innertab"> containing the person links. Read that exact
