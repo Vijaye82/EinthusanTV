@@ -247,7 +247,7 @@ class EinthusanAccountRepository(
         val value = block.children().firstOrNull { it.tagName() == "p" }
             ?.text()?.replace(Regex("\\s+"), " ")?.trim()
         return value?.takeIf { it.isNotBlank() && it.length <= 60 }
-            ?.let { "Registered $it" }
+            
     }
 
     private data class PaymentHistoryRow(val subscription: String, val expiry: String)
@@ -570,7 +570,8 @@ class EinthusanAccountRepository(
             } ?: detailsRoot.select("div").firstOrNull { candidate ->
                 candidate.children().any { it.tagName() == "label" && normalized(it.text()) == wanted }
             } ?: return null
-            val value = block.children().firstOrNull { it.tagName() == "p" }?.text()
+            val valueNode = block.selectFirst(":scope > p") ?: block.selectFirst("p")
+            val value = (valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
                 ?.replace(Regex("\\s+"), " ")?.trim()
                 ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
@@ -595,11 +596,16 @@ class EinthusanAccountRepository(
 
         fun rowCells(row: Element): List<String> =
             row.children().filter { it.tagName() == "p" }
-                .mapNotNull { clean(it.text())?.takeIf(String::isNotBlank) }
+                .mapNotNull { cell ->
+                    val value = cell.selectFirst("time")?.text() ?: cell.text()
+                    clean(value)?.takeIf(String::isNotBlank)
+                }
 
+        var paymentHeaders: List<String> = emptyList()
         fun paymentRowsFromList(list: Element): List<AccountPayment> {
             val headerRow = list.children().firstOrNull { it.hasClass("th") } ?: return emptyList()
             val headers = rowCells(headerRow)
+            if (headers.isNotEmpty()) paymentHeaders = headers
             val keys = headers.map(::normalized)
             fun column(vararg names: String): Int =
                 keys.indexOfFirst { key -> names.any { key == it || key.startsWith(it) } }
@@ -622,6 +628,8 @@ class EinthusanAccountRepository(
                 val expiryCell = row.children().filter { it.tagName() == "p" }.getOrNull(expiry)
                 val expiryTitle = expiryCell?.selectFirst("time")?.attr("title")
                     ?.takeIf { it.isNotBlank() }
+                    ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
+                    ?.trim()
                 AccountPayment(
                     status = values[0], date = values[1], amount = values[2],
                     purchaserId = values[3], subscription = values[4],
@@ -667,7 +675,7 @@ class EinthusanAccountRepository(
         }
         val latestPayments = payments.distinctBy {
             listOf(it.status, it.date, it.amount, it.subscription, it.expiry)
-        }.takeLast(4).asReversed()
+        }.takeLast(3).asReversed()
 
         AccountProfile(
             email = email,
@@ -675,6 +683,7 @@ class EinthusanAccountRepository(
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration") ?: extractRegistrationLabel(html),
+            paymentHeaders = paymentHeaders,
             isPremiumMember = profile.selectFirst(
                 ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
                     ".quickinfo [title=Premium Member], .premium[title*=Premium]"
