@@ -51,6 +51,11 @@ _Last documentation update: 17 December 2026._
 - Removed the standalone Dubbed image badge from `FeaturedHero`; retained the `DUBBED` text in the language/year metadata row as requested. Other badge placements (movie cards and Movie Details) are unchanged.
 - Source commit: `816633ea4ece279ce3437c08e78d26076315db36`. No Actions run was associated with this source commit at the time checked; APK and physical TV verification remain pending.
 
+## Year page scrolling refinement — 18 December 2026
+
+- The active Movies discovery page no longer receives the outer vertical scroll container when a discovery mode is selected. The Year results grid now fills the available viewport with `weight(1f)` rather than a separate fixed-height scroll area. This removes the competing vertical scroll owners while retaining the five-column grid, year filters, and existing focus links.
+- Source commit: `93744d32954a3907e08bd1355ae4441029742bb1`. No Actions run was returned for this commit; Android build and physical TV verification remain pending.
+
 ## Roadmap and session-start reading order
 
 Every new development chat/session must read these three files before proposing or starting implementation:
