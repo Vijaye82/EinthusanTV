@@ -32,6 +32,7 @@ Working branch: `feature/live-artwork-service`
   - [ ] Confirm the daily audit refresh can update the app's local lookup data without an APK update.
   - [ ] Once validated for Popularity, assess migrating other website-backed browse/search lookups to the same audit data separately.
 - [ ] **Account page:** Test profile details and payment history on device.
+  - [ ] Account parser/UI now reads Active and Registration from their labelled profile blocks, derives payment headings from `ul.table > li.th`, displays the latest three transaction rows, and uses the Expiry `<time title>` without the GMT offset. Source commits `d88b006`, `c6083bb`, `eebf349`; build and device verification pending.
   - [ ] Confirm registration and IP details display correctly.
   - [ ] Confirm the four latest payment rows display with the correct headings and expiry dates.
   - [ ] Check empty or unavailable account data states.
