@@ -5118,13 +5118,36 @@ private fun MovieDetails(
 private fun SubtitleBadge(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val bitmap = remember(context) {
-        android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.badge_subtitle).asImageBitmap()
+        val source = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.badge_subtitle)
+        // The supplied CC artwork includes transparent vertical canvas padding.
+        // Trim only fully transparent pixels so its visible lettering reaches the
+        // same 15dp badge height as the adjacent Dubbed artwork on Movie Details.
+        var left = source.width
+        var top = source.height
+        var right = -1
+        var bottom = -1
+        val row = IntArray(source.width)
+        for (y in 0 until source.height) {
+            source.getPixels(row, 0, source.width, 0, y, source.width, 1)
+            for (x in row.indices) {
+                if ((row[x] ushr 24) != 0) {
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x)
+                    bottom = maxOf(bottom, y)
+                }
+            }
+        }
+        val visible = if (right >= left && bottom >= top) {
+            android.graphics.Bitmap.createBitmap(source, left, top, right - left + 1, bottom - top + 1)
+        } else source
+        source.recycle()
+        visible.asImageBitmap()
     }
     Image(
         bitmap = bitmap,
         contentDescription = "CC subtitles",
-        // Keep the source artwork's intrinsic aspect ratio (554:108).
-        // Callers choose the display width; height is derived, never stretched.
+        // Preserve the visible artwork's aspect ratio after removing transparent padding.
         modifier = modifier.aspectRatio(bitmap.width.toFloat() / bitmap.height.toFloat()),
         contentScale = ContentScale.Fit,
         filterQuality = FilterQuality.High
