@@ -659,10 +659,15 @@ class EinthusanAccountRepository(
                 ?.trim()
             return if (preferTitle) title ?: clean(time.text()) else clean(time.text()) ?: title
         }
-        fun rowCells(row: Element): List<String> =
-            row.children().mapNotNull { cell ->
+        fun rowCells(row: Element): List<String> {
+            // Some account layouts wrap each column in an extra div. Flatten
+            // paragraph cells in DOM order so all six headings/values survive.
+            val paragraphCells = row.select("p")
+            val cells = if (paragraphCells.isNotEmpty()) paragraphCells else row.children()
+            return cells.mapNotNull { cell ->
                 clean(timeValue(cell) ?: cell.text())?.takeIf(String::isNotBlank)
             }
+        }
 
         var paymentHeaders: List<String> = emptyList()
         fun paymentRowsFromList(list: Element): List<AccountPayment> {
@@ -709,7 +714,13 @@ class EinthusanAccountRepository(
         // ".payment" match can resolve to a nested decorative/summary node
         // before the containing ".payments" list, so search the account scope
         // directly and fall back to the full document only when needed.
-        val paymentLists = (accountSection?.select("ul.table") ?: document.select("ul.table"))
+        val paymentLists = document.select("ul.table").filter { list ->
+            val header = list.children().firstOrNull { it.hasClass("th") }
+                ?: list.selectFirst("li.th")
+            val keys = header?.let(::rowCells)?.map(::normalized).orEmpty()
+            listOf("status", "date", "amount", "purchaserid", "subscription", "expiry")
+                .all { wanted -> keys.any { it == wanted || it.startsWith(wanted) } }
+        }
         paymentLists.forEach { list -> payments += paymentRowsFromList(list) }
 
         // Keep support for older semantic table markup if the flex-list layout is absent.
