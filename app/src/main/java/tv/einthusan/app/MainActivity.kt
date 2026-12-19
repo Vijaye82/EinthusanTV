@@ -2970,6 +2970,7 @@ private class SearchPageSession {
     val directorPageState = mutableIntStateOf(0)
     val ratingFiltersState = mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
     var returningFromYearDetails by mutableStateOf(false)
+    var lastDirectorQuery by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -3102,10 +3103,13 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
-    LaunchedEffect(director, restoreFocusKey) {
-        // SearchPage leaves composition for Movie Details; don't reset the Director
-        // result page while restoring a previously selected movie.
-        if (restoreFocusKey == null) directorPage = 0
+    LaunchedEffect(director) {
+        // Compare against session state so a temporary Movie Details composition
+        // cannot reset Director pagination, while a genuinely new person starts at page 1.
+        if (session.lastDirectorQuery != director) {
+            session.lastDirectorQuery = director
+            directorPage = 0
+        }
     }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
