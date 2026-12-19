@@ -277,6 +277,70 @@ private fun restoreHomeCatalogueCache(context: android.content.Context): List<Ca
         }
     }.getOrDefault(emptyList())
 
+private const val SAVED_MOVIE_SNAPSHOTS_KEY = "saved_movie_snapshots_v1"
+
+private fun restoreSavedMovieSnapshots(context: android.content.Context): List<CatalogMovie> =
+    runCatching {
+        val items = JSONArray(
+            context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                .getString(SAVED_MOVIE_SNAPSHOTS_KEY, "[]") ?: "[]"
+        )
+        (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val cast = item.optJSONArray("cast")
+            CatalogMovie(
+                title = title,
+                language = item.optString("language"),
+                year = item.optString("year", "—"),
+                genre = item.optString("genre", "Cinema"),
+                leadActor = item.optString("leadActor"),
+                director = item.optString("director"),
+                description = item.optString("description"),
+                id = item.optString("id", title),
+                einthusanId = item.optString("einthusanId").takeIf { it.isNotBlank() },
+                posterUrl = item.optString("posterUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                backgroundUrl = item.optString("backgroundUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                rating = item.optDouble("rating").takeIf { it > 0.0 },
+                cast = cast?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList(),
+                trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
+                languageVerified = item.optBoolean("languageVerified"),
+                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+                isDubbed = item.optBoolean("isDubbed"),
+                hasSubtitles = item.optBoolean("hasSubtitles")
+            )
+        }.distinctBy { it.id }
+    }.getOrDefault(emptyList())
+
+private fun persistSavedMovieSnapshots(context: android.content.Context, movies: List<CatalogMovie>) {
+    runCatching {
+        val items = JSONArray()
+        movies.distinctBy { it.id }.forEach { movie ->
+            items.put(JSONObject()
+                .put("title", movie.title)
+                .put("language", movie.language)
+                .put("year", movie.year)
+                .put("genre", movie.genre)
+                .put("leadActor", movie.leadActor)
+                .put("director", movie.director)
+                .put("description", movie.description.take(1200))
+                .put("id", movie.id)
+                .put("einthusanId", movie.einthusanId ?: "")
+                .put("posterUrl", movie.posterUrl ?: "")
+                .put("backgroundUrl", movie.backgroundUrl ?: "")
+                .put("rating", movie.rating ?: 0.0)
+                .put("cast", JSONArray(movie.cast.take(12)))
+                .put("trailerId", movie.trailerId ?: "")
+                .put("languageVerified", movie.languageVerified)
+                .put("qualityLabel", movie.qualityLabel ?: "")
+                .put("isDubbed", movie.isDubbed)
+                .put("hasSubtitles", movie.hasSubtitles))
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString(SAVED_MOVIE_SNAPSHOTS_KEY, items.toString()).apply()
+    }
+}
+
 private fun persistHomeCatalogueCache(context: android.content.Context, movies: List<CatalogMovie>) {
     runCatching {
         // Keep the most useful recent catalogue entries, not an unbounded copy of every board.
@@ -768,6 +832,11 @@ private fun EinthusanTvApp() {
             context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                 .getStringSet("favourites", emptySet())?.toSet() ?: emptySet()
         )
+    }
+    // Keep a compact movie snapshot for every saved ID so Search/remote results remain
+    // available to My List even when they are absent from the Home catalogue.
+    var savedMovieSnapshots by remember {
+        mutableStateOf(restoreSavedMovieSnapshots(context))
     }
 
     var watchProgress by remember {
@@ -1651,6 +1720,10 @@ private fun EinthusanTvApp() {
             .apply()
     }
 
+    LaunchedEffect(savedMovieSnapshots) {
+        persistSavedMovieSnapshots(context, savedMovieSnapshots)
+    }
+
     LaunchedEffect(watchProgress) {
         val json = JSONArray()
         watchProgress.take(30).forEach { progress ->
@@ -2113,8 +2186,15 @@ private fun EinthusanTvApp() {
                             onToggleSaved = {
                                 // Use the same stable movie identity as browse cards.
                                 // Titles can differ in punctuation/casing across catalogue sources.
-                                val movieId = selectedMovie!!.id
-                                favourites = if (movieId in favourites) favourites - movieId else favourites + movieId
+                                val movie = selectedMovie!!
+                                val movieId = movie.id
+                                if (movieId in favourites) {
+                                    favourites = favourites - movieId
+                                    savedMovieSnapshots = savedMovieSnapshots.filterNot { it.id == movieId }
+                                } else {
+                                    favourites = favourites + movieId
+                                    savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId } + movie)
+                                }
                             },
                             backFocus = detailsBackFocus,
                             playFocus = detailsPlayFocus,
@@ -2174,7 +2254,11 @@ private fun EinthusanTvApp() {
                         "MY LIST" -> {
                             // Stable IDs are the canonical watchlist keys. Accept title keys too for
                             // entries saved by older app versions so existing lists survive upgrade.
-                            val saved = catalogueMovies.filter { it.id in favourites || it.title in favourites }
+                            // Merge Home catalogue records with saved Search/discovery snapshots.
+                            // Stable IDs win; title matching preserves legacy favourites.
+                            val saved = (catalogueMovies + savedMovieSnapshots)
+                                .distinctBy { it.id }
+                                .filter { it.id in favourites || it.title in favourites }
                             Box(
                                 Modifier.fillMaxWidth().height(104.dp).background(
                                     Brush.horizontalGradient(listOf(Color(0xFF251116), Color(0xFF171717), SurfaceDark)),
