@@ -3102,7 +3102,11 @@ private fun SearchPage(
             onBrowseHref(latest.href)
         }
     }
-    LaunchedEffect(director) { directorPage = 0 }
+    LaunchedEffect(director, restoreFocusKey) {
+        // SearchPage leaves composition for Movie Details; don't reset the Director
+        // result page while restoring a previously selected movie.
+        if (restoreFocusKey == null) directorPage = 0
+    }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
     var ratingFilters by session.ratingFiltersState
