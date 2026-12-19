@@ -4699,14 +4699,8 @@ private fun MovieDetails(
     val isFireTv4kMax = android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
         deviceModel in setOf("AFTKA", "AFTKRT")
 
-    // On 4K Max, never leave the opaque startup cover over the player for
-    // more than two seconds. Older Fire TV models keep the safer player readiness gate.
-    LaunchedEffect(trailerId, isFireTv4kMax) {
-        if (isFireTv4kMax && trailerId != null) {
-            delay(2_000L)
-            if (!trailerPrepared) trailerPrepared = true
-        }
-    }
+    // 4K Max renders the trailer behind no startup cover; other TV models
+    // retain the readiness-gated cover until the embedded player is prepared.
 
     var yearLookupComplete by remember(movie.id) { mutableStateOf(false) }
 
@@ -5227,7 +5221,7 @@ private fun MovieDetails(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                if (!trailerPrepared) {
+                if (!trailerPrepared && !isFireTv4kMax) {
                     Box(
                         Modifier.fillMaxSize().background(Color(0xFF090909)),
                         contentAlignment = Alignment.Center
