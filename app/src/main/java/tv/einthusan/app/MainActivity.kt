@@ -5520,10 +5520,10 @@ private fun AccountProfilePanel(
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Active is the account's last-activity timestamp, never a membership fallback.
-                AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
+                AccountInlineDetail("ACTIVE", profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.active ?: "Not available")
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
+                AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5544,6 +5544,29 @@ private fun AccountProfilePanel(
             Text("Einthusan did not return payment-history details.", color = TextMuted, fontSize = 12.sp)
         }
     }
+}
+
+@Composable
+private fun rememberAccountRelativeTime(timestampMs: Long): String {
+    var now by remember(timestampMs) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timestampMs) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1_000L)
+        }
+    }
+    val seconds = ((now - timestampMs) / 1_000L)
+    val future = seconds < 0L
+    val age = kotlin.math.abs(seconds)
+    val value = when {
+        age < 60L -> "${age}s"
+        age < 3_600L -> "${age / 60L} mins"
+        age < 86_400L -> "${age / 3_600L} hours"
+        age < 2_592_000L -> "${age / 86_400L} days"
+        age < 31_536_000L -> "${age / 2_592_000L} months"
+        else -> "${age / 31_536_000L} years"
+    }
+    return if (future) "in $value" else "$value ago"
 }
 
 @Composable
