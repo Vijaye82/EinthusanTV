@@ -2960,7 +2960,6 @@ private fun ShelfHeading(title: String, subtitle: String) {
     }
 }
 
-@Composable
 private class SearchPageSession {
     val composerQueryState = mutableStateOf("")
     val popularityTypeState = mutableStateOf("view")
