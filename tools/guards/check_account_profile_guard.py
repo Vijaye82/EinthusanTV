@@ -90,4 +90,15 @@ assert "isActive: Boolean = false" in MODEL
 assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert "profile.active ?: membershipSummary" not in UI
 assert "payment.isActive" in UI
-print("Account DOM fixture passed: independent activity/registration fields, both six-column payments, active-row marker, and separate active-payment card.")
+
+# Shared search cards must expose a dedicated focusable save/remove action.
+assert "private fun SearchMovieTile(" in UI
+tile = UI[UI.index("private fun SearchMovieTile("): ]
+assert ".clickable(onClick = onSave)" in tile
+assert ".focusable()" in tile
+assert 'if (saved) "✓" else "+"' in tile
+
+# The supplied live DOM uses plain <li> transaction rows (not li.flex).
+assert 'list.children().filter { it.tagName() == "li" && !it.hasClass("th") }' in SOURCE
+assert 'val paymentLists = paymentRoot?.select("ul.table")' in SOURCE
+print("Account DOM fixture and shared search save/remove control checks passed.")
