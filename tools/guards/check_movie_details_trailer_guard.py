@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Protect the Fire TV-tested Movie Details trailer presentation and focus flow."""
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIN = (ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt").read_text(encoding="utf-8")
+PLAYER = (ROOT / "app/src/main/java/tv/einthusan/app/FeaturedYouTubeTrailer.kt").read_text(encoding="utf-8")
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        print(f"MOVIE DETAILS TRAILER GUARD FAILED: {message}", file=sys.stderr)
+        raise SystemExit(1)
+
+
+# Top navigation: the All filter is a single-line label; named languages retain
+# their English code/name and native-language label.
+nav_start = MAIN.index("private fun TopNavigation(")
+nav_end = MAIN.index("@Composable", nav_start + 20)
+nav = MAIN[nav_start:nav_end]
+require('if (selectedLanguage == "All")' in nav,
+        "All must use the dedicated single-label branch.")
+all_branch = nav.split('if (selectedLanguage == "All")', 1)[1].split("} else {", 1)[0]
+require(all_branch.count('text = "All"') == 1 and "selectedLanguage.uppercase()" not in all_branch,
+        "The All branch must render exactly one All label.")
+require("selectedLanguage.uppercase()" in nav and "nativeName ?: selectedLanguage" in nav,
+        "Named languages must retain their English and native labels.")
+
+# Movie Details panel: never put a Compose clip on the ancestor containing the
+# embedded YouTube AndroidView. Only the decorative artwork/gradient are clipped.
+details_start = MAIN.index("private fun MovieDetails(")
+details = MAIN[details_start:]
+panel_start = details.index("BoxWithConstraints(")
+panel_end = details.index(") {", panel_start)
+panel_modifier = details[panel_start:panel_end]
+require(".background(if (trailerExpanded) Color.Black else SurfaceDark, detailPanelShape)" in panel_modifier,
+        "Expanded mode must switch the details panel to black and compact mode to SurfaceDark.")
+require(".clip(detailPanelShape)" not in panel_modifier,
+        "Do not restore ancestor clipping around the embedded YouTube surface.")
+backdrop_block = details[panel_end:details.index('if (!trailerExpanded)', panel_end)]
+require(backdrop_block.count(".clip(detailPanelShape)") >= 2,
+        "Keep rounded clipping on the decorative backdrop image and gradient.")
+
+# Expanded video geometry: centred, inset 88%, and 16:9. Compact preview stays
+# on its existing independent top-right 37% / 180dp layout.
+require(".align(Alignment.Center)" in details and
+        ".width(maxWidth * 0.88f)" in details and
+        ".aspectRatio(16f / 9f)" in details,
+        "Large Trailer must remain centred in its inset 16:9 frame.")
+require(".width(maxWidth * 0.37f)" in details and ".height(180.dp)" in details,
+        "Compact preview sizing must remain unchanged.")
+require("if (trailerExpanded) Color.Black else SurfaceDark" in details,
+        "Large Trailer background must be black only while expanded.")
+
+# Focus: open on Large Trailer when available; return focus to the first quality
+# Play button when the trailer ends/fails or no trailer can be loaded.
+require("LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading)" in details,
+        "Details focus policy must react to trailer availability and completion.")
+require("largeTrailerFocus.requestFocus()" in details and
+        "playFocus.requestFocus()" in details,
+        "Focus must target Large Trailer first and the best available Play option afterward.")
+require("trailerEnded = true" in details and "trailerFailed = true" in details,
+        "Ended and failed callbacks must drive the quality-button focus fallback.")
+require("focusRequester = if (index == 0) playFocus else null" in details,
+        "The first available quality option must own the fallback Play focus requester.")
+
+# The working Fire TV compositing fix must not regress to a graphicsLayer
+# transform around the embedded YouTube view.
+require("graphicsLayer" not in PLAYER,
+        "Do not add graphicsLayer transforms to FeaturedYouTubeTrailer.")
+require("AndroidView(" in PLAYER and "modifier = modifier" in PLAYER,
+        "Keep the embedded YouTube AndroidView hosted with the caller's untransformed modifier.")
+
+print("Movie Details trailer guard passed: Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
