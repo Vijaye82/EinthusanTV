@@ -87,7 +87,10 @@ assert payments[1]["cells"][5]["title"].startswith("Dec 31, 2027")
 assert all(cell["active"] for cell in payments[1]["cells"]), "second row active-cell marker not detected"
 assert "isActive = row.hasClass(\"active\") || row.select(\".active\").isNotEmpty()" in SOURCE
 assert "isActive: Boolean = false" in MODEL
-assert 'AccountInlineDetail("ACTIVE", profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.active ?: "Not available")' in UI
+assert 'AccountInlineDetail("ACTIVE", profile.active ?: profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: "Not available")' in UI
+assert "paymentLists = (accountSection?.select(\"ul.table\") ?: document.select(\"ul.table\"))" in SOURCE
+assert 'headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID"' in UI
+assert 'headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")' in UI
 assert "activeAtEpochMs: Long? = null" in MODEL
 assert "registrationAtEpochMs: Long? = null" in MODEL
