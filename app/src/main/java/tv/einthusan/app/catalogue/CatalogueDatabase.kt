@@ -103,21 +103,54 @@ internal class CatalogueDatabase(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS catalogue_professional_lookup_idx ON catalogue_professionals(language, name_folded, role)")
     }
 
-    fun currentVersion(): String? = readableDatabase.rawQuery(
-        "SELECT value FROM catalogue_meta WHERE key='catalogue_version'", null
-    ).use { if (it.moveToFirst()) it.getString(0) else null }
+    /**
+     * Older Fire OS SQLite builds can briefly reject a read while another helper
+     * connection is committing the catalogue refresh transaction. Retry only lock
+     * contention; propagate every other database error unchanged.
+     */
+    private inline fun <T> withDatabaseLockRetry(operation: String, block: () -> T): T {
+        var lastError: android.database.sqlite.SQLiteDatabaseLockedException? = null
+        val delays = longArrayOf(40L, 100L, 220L, 400L, 700L)
+        for (attempt in 0..delays.size) {
+            try {
+                return block()
+            } catch (error: android.database.sqlite.SQLiteDatabaseLockedException) {
+                lastError = error
+                if (attempt == delays.size) break
+                try {
+                    Thread.sleep(delays[attempt])
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw error
+                }
+            }
+        }
+        throw IllegalStateException("SQLite remained locked during $operation after bounded retries", lastError)
+    }
 
-    fun currentFingerprint(): String? = readableDatabase.rawQuery(
-        "SELECT value FROM catalogue_meta WHERE key='content_sha256'", null
-    ).use { if (it.moveToFirst()) it.getString(0) else null }
+    fun currentVersion(): String? = withDatabaseLockRetry("read catalogue version") {
+        readableDatabase.rawQuery(
+            "SELECT value FROM catalogue_meta WHERE key='catalogue_version'", null
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
 
-    fun recordCount(): Long = readableDatabase.rawQuery(
-        "SELECT COUNT(*) FROM catalogue_records", null
-    ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+    fun currentFingerprint(): String? = withDatabaseLockRetry("read catalogue fingerprint") {
+        readableDatabase.rawQuery(
+            "SELECT value FROM catalogue_meta WHERE key='content_sha256'", null
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
 
-    fun professionalCreditCount(): Long = readableDatabase.rawQuery(
-        "SELECT COUNT(*) FROM catalogue_professionals", null
-    ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+    fun recordCount(): Long = withDatabaseLockRetry("count catalogue records") {
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM catalogue_records", null
+        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+    }
+
+    fun professionalCreditCount(): Long = withDatabaseLockRetry("count professional credits") {
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM catalogue_professionals", null
+        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+    }
 
     /** Replaces the index atomically. A parse/count failure rolls back to the old catalogue. */
     fun replaceFromJson(file: File, expectedCount: Int, version: String, fingerprint: String): Int {
