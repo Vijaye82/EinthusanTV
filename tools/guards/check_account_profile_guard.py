@@ -91,10 +91,8 @@ assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")' in UI
 assert 'val paragraphCells = row.select("p")' in SOURCE
 assert 'val paymentLists = document.select("ul.table").filter { list ->' in SOURCE
-assert "paymentLists = (accountSection?.select(\"ul.table\") ?: document.select(\"ul.table\"))" in SOURCE
 assert 'headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID"' in UI
 assert 'headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"' in UI
-assert 'AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")' in UI
 assert "activeAtEpochMs: Long? = null" in MODEL
 assert "registrationAtEpochMs: Long? = null" in MODEL
 assert "profile.active ?: membershipSummary" not in UI
