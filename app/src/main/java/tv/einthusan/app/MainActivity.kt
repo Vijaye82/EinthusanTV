@@ -5577,7 +5577,7 @@ private fun rememberAccountRelativeTime(timestampMs: Long): String {
     val future = seconds < 0L
     val age = kotlin.math.abs(seconds)
     val value = when {
-        age < 60L -> "${age}s"
+        age < 60L -> "${age} secs"
         age < 3_600L -> "${age / 60L} mins"
         age < 86_400L -> "${age / 3_600L} hours"
         age < 2_592_000L -> "${age / 86_400L} days"
