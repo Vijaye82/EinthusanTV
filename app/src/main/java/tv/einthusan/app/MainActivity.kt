@@ -3814,6 +3814,27 @@ private fun SearchMovieTile(
             // Cast cards use a shallower frame on TV. Fit preserves every edge of the original poster;
             // the surrounding frame may letterbox rather than cropping artwork.
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
+            // Keep save/remove available directly on every shared search tile.
+            // This is a separate TV focus target; it must not open Movie Details.
+            var saveFocused by remember(movie.id) { mutableStateOf(false) }
+            Box(
+                Modifier.align(Alignment.TopStart)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(if (saved) Color(0xFF168A58) else Color(0xDD111820), CircleShape)
+                    .border(
+                        if (saveFocused) 2.dp else 1.dp,
+                        if (saveFocused) Color.White else Color.White.copy(alpha = 0.55f),
+                        CircleShape
+                    )
+                    .size(30.dp)
+                    .onFocusChanged { saveFocused = it.isFocused }
+                    .clickable(onClick = onSave)
+                    .focusable(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (saved) "✓" else "+", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
             val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, null, null, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
