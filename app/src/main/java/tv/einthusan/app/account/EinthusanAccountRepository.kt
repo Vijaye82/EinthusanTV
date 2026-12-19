@@ -799,6 +799,40 @@ class EinthusanAccountRepository(
         "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
     }.getOrDefault("account parse diagnostics failed")
 
+    /**
+     * A partial account response must never erase previously verified fields.
+     * Einthusan can return profile markup without its detail/payment sections
+     * while its page scripts or edge response are incomplete. Treat blanks as
+     * "not supplied", not as changes to the member's account.
+     */
+    private suspend fun mergeWithCachedState(fresh: AccountState.SignedIn): AccountState.SignedIn {
+        val cached = cachedState() as? AccountState.SignedIn ?: return fresh
+        val old = cached.profile
+        val new = fresh.profile
+        val mergedProfile = new.copy(
+            email = new.email?.takeIf { it.isNotBlank() } ?: old.email,
+            active = new.active?.takeIf { it.isNotBlank() } ?: old.active,
+            activeAtEpochMs = new.activeAtEpochMs ?: old.activeAtEpochMs,
+            location = new.location?.takeIf { it.isNotBlank() } ?: old.location,
+            ipAddress = new.ipAddress?.takeIf { it.isNotBlank() } ?: old.ipAddress,
+            registration = new.registration?.takeIf { it.isNotBlank() } ?: old.registration,
+            registrationAtEpochMs = new.registrationAtEpochMs ?: old.registrationAtEpochMs,
+            isPremiumMember = new.isPremiumMember || old.isPremiumMember,
+            paymentHeaders = new.paymentHeaders.takeIf { it.isNotEmpty() } ?: old.paymentHeaders,
+            payments = new.payments.takeIf { it.isNotEmpty() } ?: old.payments
+        )
+        return fresh.copy(
+            displayName = fresh.displayName?.takeIf { it.isNotBlank() } ?: cached.displayName,
+            membershipExpiresAtEpochMs = fresh.membershipExpiresAtEpochMs ?: cached.membershipExpiresAtEpochMs,
+            membershipSubscriptionLabel = fresh.membershipSubscriptionLabel?.takeIf { it.isNotBlank() }
+                ?: cached.membershipSubscriptionLabel,
+            membershipExpiryLabel = fresh.membershipExpiryLabel?.takeIf { it.isNotBlank() }
+                ?: cached.membershipExpiryLabel,
+            registrationLabel = fresh.registrationLabel?.takeIf { it.isNotBlank() } ?: cached.registrationLabel,
+            profile = mergedProfile
+        )
+    }
+
     private fun saveAccountCache(state: AccountState.SignedIn) {
         val profile = state.profile
         val payments = org.json.JSONArray()
@@ -915,7 +949,7 @@ class EinthusanAccountRepository(
                     membershipExpiryLabel = expiryLabel,
                     registrationLabel = registrationLabel,
                     profile = parsedProfile
-                ).also { saveAccountCache(it) }
+                ).let { mergeWithCachedState(it).also(::saveAccountCache) }
             }
         }.getOrElse {
             recordSessionDiagnostic("account check failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} cookies=${cookieSummary()}")
@@ -978,7 +1012,7 @@ class EinthusanAccountRepository(
                 membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
                 registrationLabel = extractRegistrationLabel(accountPage),
                 profile = parsedProfile
-            ).also { saveAccountCache(it) }
+            ).let { mergeWithCachedState(it).also(::saveAccountCache) }
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
         } finally {
