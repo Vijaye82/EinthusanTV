@@ -2962,14 +2962,14 @@ private fun ShelfHeading(title: String, subtitle: String) {
 
 @Composable
 private class SearchPageSession {
-    var composerQuery by mutableStateOf("")
-    var popularityType by mutableStateOf("view")
-    var popularityPeriod by mutableStateOf("alltime")
-    var selectedCastPersonId by mutableStateOf<String?>(null)
-    var focusedCastPersonId by mutableStateOf<String?>(null)
-    var yearBrowseMode by mutableStateOf("Years")
-    var directorPage by mutableIntStateOf(0)
-    var ratingFilters by mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
+    val composerQueryState = mutableStateOf("")
+    val popularityTypeState = mutableStateOf("view")
+    val popularityPeriodState = mutableStateOf("alltime")
+    val selectedCastPersonIdState = mutableStateOf<String?>(null)
+    val focusedCastPersonIdState = mutableStateOf<String?>(null)
+    val yearBrowseModeState = mutableStateOf("Years")
+    val directorPageState = mutableIntStateOf(0)
+    val ratingFiltersState = mutableStateOf(mapOf("Action" to 4.0, "Comedy" to 4.0, "Romance" to 4.0, "Storyline" to 4.0, "Performance" to 4.0, "Atleast" to 0.0))
     var returningFromYearDetails by mutableStateOf(false)
 }
 
@@ -2998,9 +2998,9 @@ private fun SearchPage(
     onOpenExploreMovies: () -> Unit
 ) {
     val options = listOf("Alphabet", "Year", "Cast", "Popularity", "Rating", "Director", "Composer")
-    var composerQuery by session::composerQuery
-    var popularityType by session::popularityType
-    var popularityPeriod by session::popularityPeriod
+    var composerQuery by session.composerQueryState
+    var popularityType by session.popularityTypeState
+    var popularityPeriod by session.popularityPeriodState
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
     val directorPaginationFocusRequester = remember { FocusRequester() }
@@ -3025,11 +3025,11 @@ private fun SearchPage(
     fun requestFocusSafely(requester: FocusRequester?): Boolean =
         requester?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
     val castPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    var selectedCastPersonId by session::selectedCastPersonId
-    var focusedCastPersonId by session::focusedCastPersonId
-    var yearBrowseMode by session::yearBrowseMode
+    var selectedCastPersonId by session.selectedCastPersonIdState
+    var focusedCastPersonId by session.focusedCastPersonIdState
+    var yearBrowseMode by session.yearBrowseModeState
     // Director discovery keeps its own selection, page, and focus targets separate from Cast.
-    var directorPage by session::directorPage
+    var directorPage by session.directorPageState
     val directorPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     // Composer has independent focus targets; do not reuse or mutate Director focus state.
     val composerPersonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -3106,7 +3106,7 @@ private fun SearchPage(
     LaunchedEffect(director) { directorPage = 0 }
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
-    var ratingFilters by session::ratingFilters
+    var ratingFilters by session.ratingFiltersState
     val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingAuditMovies, ratingFilters) {
         if (selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()) castDefaultMovies else when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
