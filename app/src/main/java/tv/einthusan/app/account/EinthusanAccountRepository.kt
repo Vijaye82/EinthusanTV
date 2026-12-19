@@ -705,7 +705,11 @@ class EinthusanAccountRepository(
         }
 
         val payments = mutableListOf<AccountPayment>()
-        val paymentLists = paymentRoot?.select("ul.table").orEmpty()
+        // Prefer the actual transaction lists inside PGAccount. A broad
+        // ".payment" match can resolve to a nested decorative/summary node
+        // before the containing ".payments" list, so search the account scope
+        // directly and fall back to the full document only when needed.
+        val paymentLists = (accountSection?.select("ul.table") ?: document.select("ul.table"))
         paymentLists.forEach { list -> payments += paymentRowsFromList(list) }
 
         // Keep support for older semantic table markup if the flex-list layout is absent.
