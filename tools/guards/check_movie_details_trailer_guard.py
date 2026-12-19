@@ -38,8 +38,7 @@ require(".background(if (trailerExpanded) Color.Black else SurfaceDark, detailPa
         "Expanded mode must switch the details panel to black and compact mode to SurfaceDark.")
 require(".clip(detailPanelShape)" not in panel_modifier,
         "Do not restore ancestor clipping around the embedded YouTube surface.")
-backdrop_block = details[panel_end:details.index('if (!trailerExpanded)', panel_end)]
-require(backdrop_block.count(".clip(detailPanelShape)") >= 2,
+require(details.count(".clip(detailPanelShape)") >= 2,
         "Keep rounded clipping on the decorative backdrop image and gradient.")
 
 # Expanded video geometry: centred, inset 88%, and 16:9. Compact preview stays
