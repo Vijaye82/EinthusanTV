@@ -573,6 +573,25 @@ class EinthusanAccountRepository(
         val detailsRoot = profile.selectFirst(".header .details")
             ?: profile.selectFirst(".details")
             ?: profile
+        fun detailTime(label: String): Long? {
+            val wanted = normalized(label)
+            val labelNode = detailsRoot.select("label").firstOrNull { normalized(it.text()) == wanted } ?: return null
+            val block = labelNode.parent() ?: return null
+            val time = block.selectFirst("time[datetime]") ?: return null
+            val raw = time.attr("datetime").trim()
+            return runCatching {
+                val formats = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSX", "yyyy-MM-dd'T'HH:mm:ssX", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+                formats.firstNotNullOfOrNull { pattern ->
+                    runCatching {
+                        SimpleDateFormat(pattern, Locale.US).apply {
+                            timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            isLenient = false
+                        }.parse(raw)?.time
+                    }.getOrNull()
+                }
+            }.getOrNull()
+        }
+
         fun detail(label: String): String? {
             val wanted = normalized(label)
             // Einthusan's account details have changed wrapper depth between
@@ -726,9 +745,11 @@ class EinthusanAccountRepository(
         AccountProfile(
             email = email,
             active = detail("Active"),
+            activeAtEpochMs = detailTime("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration") ?: extractRegistrationLabel(html),
+            registrationAtEpochMs = detailTime("Registration"),
             paymentHeaders = paymentHeaders,
             isPremiumMember = profile.selectFirst(
                 ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
@@ -762,6 +783,69 @@ class EinthusanAccountRepository(
         val rowCount = firstList?.children()?.count { it.tagName() == "li" && !it.hasClass("th") } ?: 0
         "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
     }.getOrDefault("account parse diagnostics failed")
+
+    private fun saveAccountCache(state: AccountState.SignedIn) {
+        val profile = state.profile
+        val payments = org.json.JSONArray()
+        profile.payments.take(3).forEach { payment ->
+            payments.put(JSONObject()
+                .put("status", payment.status).put("date", payment.date).put("amount", payment.amount)
+                .put("purchaserId", payment.purchaserId).put("subscription", payment.subscription)
+                .put("expiry", payment.expiry).put("isActive", payment.isActive))
+        }
+        val value = JSONObject()
+            .put("displayName", state.displayName ?: JSONObject.NULL)
+            .put("membershipExpiresAtEpochMs", state.membershipExpiresAtEpochMs ?: JSONObject.NULL)
+            .put("membershipSubscriptionLabel", state.membershipSubscriptionLabel ?: JSONObject.NULL)
+            .put("membershipExpiryLabel", state.membershipExpiryLabel ?: JSONObject.NULL)
+            .put("registrationLabel", state.registrationLabel ?: JSONObject.NULL)
+            .put("email", profile.email ?: JSONObject.NULL)
+            .put("active", profile.active ?: JSONObject.NULL)
+            .put("activeAtEpochMs", profile.activeAtEpochMs ?: JSONObject.NULL)
+            .put("location", profile.location ?: JSONObject.NULL)
+            .put("ipAddress", profile.ipAddress ?: JSONObject.NULL)
+            .put("registration", profile.registration ?: JSONObject.NULL)
+            .put("registrationAtEpochMs", profile.registrationAtEpochMs ?: JSONObject.NULL)
+            .put("isPremiumMember", profile.isPremiumMember)
+            .put("paymentHeaders", org.json.JSONArray(profile.paymentHeaders))
+            .put("payments", payments).toString()
+        if (sessionPrefs.getString("account_profile_cache", null) != value) {
+            sessionPrefs.edit().putString("account_profile_cache", value).commit()
+        }
+    }
+
+    override suspend fun cachedState(): AccountState = withContext(Dispatchers.IO) {
+        if (!hasActiveSessionCookie()) return@withContext AccountState.SignedOut
+        val cached = runCatching { JSONObject(sessionPrefs.getString("account_profile_cache", "{}")) }.getOrNull()
+            ?: return@withContext AccountState.SignedIn(displayName = cleanDisplayName(signedInName))
+        fun nullableString(key: String) = cached.optString(key).takeIf { it.isNotBlank() && it != "null" }
+        fun nullableLong(key: String) = if (cached.isNull(key) || !cached.has(key)) null else cached.optLong(key).takeIf { it > 0L }
+        val paymentsJson = cached.optJSONArray("payments") ?: org.json.JSONArray()
+        val payments = (0 until paymentsJson.length()).mapNotNull { i ->
+            paymentsJson.optJSONObject(i)?.let { p -> AccountPayment(
+                status=p.optString("status"), date=p.optString("date"), amount=p.optString("amount"),
+                purchaserId=p.optString("purchaserId"), subscription=p.optString("subscription"),
+                expiry=p.optString("expiry"), isActive=p.optBoolean("isActive")
+            ) }
+        }.take(3)
+        AccountState.SignedIn(
+            displayName=nullableString("displayName"),
+            membershipExpiresAtEpochMs=nullableLong("membershipExpiresAtEpochMs"),
+            membershipSubscriptionLabel=nullableString("membershipSubscriptionLabel"),
+            membershipExpiryLabel=nullableString("membershipExpiryLabel"),
+            registrationLabel=nullableString("registrationLabel"),
+            profile=AccountProfile(
+                email=nullableString("email"), active=nullableString("active"),
+                activeAtEpochMs=nullableLong("activeAtEpochMs"), location=nullableString("location"),
+                ipAddress=nullableString("ipAddress"), registration=nullableString("registration"),
+                registrationAtEpochMs=nullableLong("registrationAtEpochMs"),
+                isPremiumMember=cached.optBoolean("isPremiumMember"),
+                paymentHeaders=(0 until (cached.optJSONArray("paymentHeaders")?.length() ?: 0))
+                    .mapNotNull { cached.optJSONArray("paymentHeaders")?.optString(it) },
+                payments=payments
+            )
+        )
+    }
 
     override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
         // The encrypted cookie store is authoritative. The in-memory flag can
@@ -816,7 +900,7 @@ class EinthusanAccountRepository(
                     membershipExpiryLabel = expiryLabel,
                     registrationLabel = registrationLabel,
                     profile = parsedProfile
-                )
+                ).also { saveAccountCache(it) }
             }
         }.getOrElse {
             recordSessionDiagnostic("account check failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} cookies=${cookieSummary()}")
@@ -879,7 +963,7 @@ class EinthusanAccountRepository(
                 membershipExpiryLabel = extractMembershipExpiryLabel(accountPage),
                 registrationLabel = extractRegistrationLabel(accountPage),
                 profile = parsedProfile
-            )
+            ).also { saveAccountCache(it) }
         } catch (error: Exception) {
             AccountState.Error(error.message ?: "Unable to sign in.")
         } finally {
