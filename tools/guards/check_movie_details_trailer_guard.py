@@ -53,6 +53,16 @@ require(".width(maxWidth * 0.37f)" in details and ".height(180.dp)" in details,
 require("if (trailerExpanded) Color.Black else SurfaceDark" in details,
         "Large Trailer background must be black only while expanded.")
 
+# Movie Details opens the trailer lookup immediately on page entry. On 4K Max,
+# do not cover the video or show a "Preparing trailer" message; other devices
+# retain their readiness-gated startup cover.
+require('LaunchedEffect(movie.id) {\n        trailerLoading = true\n        val result = runCatching { onLookupTrailer(movie) }' in details,
+        "Trailer lookup must begin as soon as Movie Details loads.")
+require('if (!trailerPrepared && !isFireTv4kMax)' in details,
+        "4K Max must not show the opaque Preparing trailer cover.")
+require('Text("Preparing trailer…"' in details,
+        "Keep the existing preparing message available for non-4K-Max devices.")
+
 # Focus: open on Large Trailer when available; return focus to the first quality
 # Play button when the trailer ends/fails or no trailer can be loaded.
 require("LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading)" in details,
