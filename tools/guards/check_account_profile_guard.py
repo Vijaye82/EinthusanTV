@@ -87,9 +87,13 @@ assert payments[1]["cells"][5]["title"].startswith("Dec 31, 2027")
 assert all(cell["active"] for cell in payments[1]["cells"]), "second row active-cell marker not detected"
 assert "isActive = row.hasClass(\"active\") || row.select(\".active\").isNotEmpty()" in SOURCE
 assert "isActive: Boolean = false" in MODEL
-assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
+assert 'AccountInlineDetail("ACTIVE", profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.active ?: "Not available")' in UI
+assert 'AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")' in UI
+assert "activeAtEpochMs: Long? = null" in MODEL
+assert "registrationAtEpochMs: Long? = null" in MODEL
 assert "profile.active ?: membershipSummary" not in UI
 assert "payment.isActive" in UI
+assert "profile.payments.take(3)" in SOURCE
 
 # Movie Details must read the same stable ID key that its toggle callback writes.
 assert "selectedMovie!!.id in favourites" in UI
