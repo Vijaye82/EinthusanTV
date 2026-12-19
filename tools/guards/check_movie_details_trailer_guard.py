@@ -81,4 +81,18 @@ require("graphicsLayer" not in PLAYER,
 require("AndroidView(" in PLAYER and "modifier = modifier" in PLAYER,
         "Keep the embedded YouTube AndroidView hosted with the caller's untransformed modifier.")
 
-print("Movie Details trailer guard passed: Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
+# Catalogue startup resilience: a transient SQLite lock must receive bounded
+# retries, and the refresh fallback must not issue an unguarded second read.
+DB = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt").read_text(encoding="utf-8")
+STORE = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/GitHubCatalogueStore.kt").read_text(encoding="utf-8")
+require("withDatabaseLockRetry" in DB and "SQLiteDatabaseLockedException" in DB,
+        "Catalogue version/count reads must retry transient SQLite lock contention.")
+require("longArrayOf(40L, 100L, 220L, 400L, 700L)" in DB,
+        "SQLite lock retries must remain bounded with backoff.")
+require("runCatching { database.recordCount() }" in STORE and
+        "runCatching { database.currentVersion() }" in STORE,
+        "Catalogue refresh recovery must tolerate a still-locked database.")
+require("Source.NO_SNAPSHOT" in STORE and "Source.CACHED" in STORE,
+        "A failed refresh must preserve cached/live-path fallback behaviour.")
+
+print("Trailer and catalogue resilience guards passed: Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
