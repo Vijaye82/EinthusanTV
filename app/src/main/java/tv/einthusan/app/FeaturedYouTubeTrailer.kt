@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.LifecycleOwner
@@ -29,8 +28,7 @@ internal fun FeaturedYouTubeTrailer(
     onPlaybackReady: () -> Unit,
     onPlaybackError: () -> Unit,
     onPlaybackEnded: () -> Unit,
-    modifier: Modifier = Modifier,
-    videoScale: Float = 1f
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val currentOnPlaybackPrepared = rememberUpdatedState(onPlaybackPrepared)
@@ -263,10 +261,7 @@ internal fun FeaturedYouTubeTrailer(
 
     AndroidView(
         factory = { playerView },
-        modifier = modifier.graphicsLayer(
-            scaleX = videoScale,
-            scaleY = videoScale
-        ),
+        modifier = modifier,
         update = {
             // The player is initialized once per video ID; callbacks remain current
             // through rememberUpdatedState and do not restart playback on recomposition.
