@@ -96,9 +96,12 @@ require("Source.NO_SNAPSHOT" in STORE and "Source.CACHED" in STORE,
         "A failed refresh must preserve cached/live-path fallback behaviour.")
 
 # Horizontal poster focus must not scale cards; scale transforms make shelves bob vertically.
-movie_card = UI[UI.index("private fun MovieCard("):UI.index("@Composable", UI.index("private fun MovieCard(") + 1)]
-assert "cardScale" not in movie_card
-assert "scaleX =" not in movie_card and "scaleY =" not in movie_card
-assert "shadowElevation = if (focused) 14f else 0f" in movie_card
+movie_card_start = MAIN.index("private fun MovieCard(")
+movie_card_end = MAIN.find("@Composable", movie_card_start + 1)
+movie_card = MAIN[movie_card_start:movie_card_end if movie_card_end >= 0 else len(MAIN)]
+require("cardScale" not in movie_card and "scaleX =" not in movie_card and "scaleY =" not in movie_card,
+        "Poster cards must not scale on focus; keep shelf geometry steady.")
+require("shadowElevation = if (focused) 14f else 0f" in movie_card,
+        "Keep the focused poster's subtle elevation highlight.")
 
 print("Trailer and catalogue resilience guards passed: Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
