@@ -1,5 +1,24 @@
 # EinthusanTV — Current Project Status
 
+## Live checkpoint — 19 December 2026 (Movie Details trailer safeguarded)
+
+- Active branch: `feature/live-artwork-service`; current source/documentation work remains isolated from `main`. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
+- Fire TV Stick 4K Max: user physically confirmed that both compact and Large Trailer video render after removing ancestor `.clip(detailPanelShape)` from the details-panel container. The rounded clipping remains on decorative artwork/gradient layers only. This was the device-specific video rendering fix.
+- Large Trailer presentation: user confirmed the centred inset 16:9 sizing and cinematic black expanded panel. Compact mode restores the normal artwork/gradient. The embedded YouTube AndroidView remains untransformed; do not add ancestor clipping or graphicsLayer transforms around it.
+- Top navigation: the `All` language filter now appears once; named languages retain English and native labels.
+- Movie Details focus policy: Large Trailer is requested when a trailer becomes available; after trailer end/failure or no trailer, focus moves to the first available quality Play button. CI source guard protects this policy; explicit remote-control verification remains pending.
+- Regression protection added: `tools/guards/check_movie_details_trailer_guard.py`, wired into `.github/workflows/android-tv-apk.yml`. It checks the Fire TV-safe no-ancestor-clip/no-graphicsLayer rule, expanded black background and centred 16:9 inset, compact preview sizing, single All label and focus lifecycle. Source guard commit `41b31e5`; workflow wiring commit `65ea6a9`; roadmap record commit `ee6774a`.
+- Most recent app presentation commit: `c223807c83ff363e51a143a392074c36957589ab`. Latest CI known before safeguard wiring: run #1535 passed for that commit. The new guard has not yet been confirmed by a workflow run for the current branch head; verify Actions before distributing another APK.
+- Physical verification confirmed: trailer video rendering and expanded visual layout on Fire TV Stick 4K Max. Still pending: remote focus on initial Large Trailer, focus transfer to best available quality after trailer ends, compact/expanded/back transitions after the new guard, and other device coverage.
+- CI success proves source guards and APK packaging only; it does not replace physical TV checks.
+- Continue only with the next user-approved task. Do not modify or merge `main` without explicit permission. Do not modify the protected recovery branch.
+
+_Last documentation update: 19 December 2026._
+
+---
+
+# EinthusanTV — Current Project Status
+
 ## Live checkpoint — 18 December 2026 (My List identity fix)
 
 - Reported issue: films saved from the Alphabet browse cards did not appear on My List.
