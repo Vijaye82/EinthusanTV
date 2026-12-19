@@ -56,4 +56,14 @@ require(catalog, 'requestWebsiteResults(\n                                langua
 require(catalog, 'pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5',
         "The established Alphabet page-size mapping must not be changed accidentally.")
 
+
+# Search detail return keeps the active page and selected item for every search mode.
+assert "val searchPageSession = remember { SearchPageSession() }" in UI
+assert "session = searchPageSession" in UI
+assert "var directorPage by session::directorPage" in UI
+assert "var selectedCastPersonId by session::selectedCastPersonId" in UI
+assert "searchPageSession.returningFromYearDetails = searchSelectedOption == \"Year\"" in UI
+assert "val restoredIndex = restoreId?.let" in UI
+assert "gridState.scrollToItem(restoredIndex)" in UI
+
 print("Alphabet search regression guard passed (UI wiring, #/letter routes, cache key, ordering, pagination, Home isolation).")
