@@ -319,6 +319,45 @@ class EinthusanAccountRepository(
         fun normalized(value: String): String =
             clean(value).replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
 
+        // The live PGAccount page uses ul.table > li > p, not table/tr
+        // or li.flex. Resolve the two membership fields by their real headings.
+        val paymentList = document.select("#PGAccount .payments ul.table, .payments ul.table")
+            .firstOrNull()
+        if (paymentList != null) {
+            val headerRow = paymentList.children().firstOrNull {
+                it.tagName() == "li" && it.hasClass("th")
+            }
+            val headers = headerRow?.children()?.filter { it.tagName() == "p" }
+                ?.map { normalized(it.text()) }.orEmpty()
+            fun column(vararg names: String): Int =
+                headers.indexOfFirst { key -> names.any { key == it || key.startsWith(it) } }
+            val subscriptionColumn = column("subscription", "membership", "plan")
+            val expiryColumn = column("expiry", "expires", "expiration", "validuntil")
+            val rows = paymentList.children().filter {
+                it.tagName() == "li" && it !== headerRow && !it.hasClass("th")
+            }
+            val latest = rows.asReversed().firstNotNullOfOrNull { row ->
+                val cells = row.children().filter { it.tagName() == "p" }
+                if (subscriptionColumn < 0 || expiryColumn < 0 ||
+                    cells.size <= maxOf(subscriptionColumn, expiryColumn)) return@firstNotNullOfOrNull null
+                fun cellValue(index: Int): String {
+                    val cell = cells[index]
+                    val time = cell.selectFirst("time")
+                    return clean(time?.attr("title")?.takeIf { it.isNotBlank() }
+                        ?: time?.text() ?: cell.text())
+                }
+                val subscription = cellValue(subscriptionColumn)
+                val expiryRaw = cellValue(expiryColumn)
+                val expiryPattern = Regex(
+                    """(?i)\b(in\s+\d+\s+(?:years?|months?|weeks?|days?)|\d{1,2}\s+(?:years?|months?|weeks?|days?)\s+ago|expired|lifetime|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b"""
+                )
+                val expiry = expiryPattern.find(expiryRaw)?.value ?: expiryRaw
+                if (subscription.isBlank() || expiry.isBlank()) null
+                else PaymentHistoryRow(subscription, expiry)
+            }
+            if (latest != null) return latest
+        }
+
         val tables = document.select("table")
         for (table in tables) {
             val rows = table.select("tr").map { row ->
