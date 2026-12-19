@@ -103,4 +103,12 @@ assert 'Text(if (saved) "✓" else "+",' not in tile
 # The supplied live DOM uses plain <li> transaction rows (not li.flex).
 assert 'list.children().filter { it.tagName() == "li" && !it.hasClass("th") }' in SOURCE
 assert 'val paymentLists = paymentRoot?.select("ul.table")' in SOURCE
+
+# My List must merge saved Search/discovery snapshots, not just the Home catalogue.
+assert "restoreSavedMovieSnapshots(context)" in UI
+assert "persistSavedMovieSnapshots(context, savedMovieSnapshots)" in UI
+assert "savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId } + movie)" in UI
+assert "(catalogueMovies + savedMovieSnapshots)" in UI
+assert "SAVED_MOVIE_SNAPSHOTS_KEY" in UI
+
 print("Account DOM fixture and shared search save/remove control checks passed.")
