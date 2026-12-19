@@ -5538,7 +5538,7 @@ private fun AccountProfilePanel(
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Active is the account's last-activity timestamp, never a membership fallback.
-                AccountInlineDetail("ACTIVE", profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.active ?: "Not available")
+                AccountInlineDetail("ACTIVE", profile.active ?: profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: "Not available")
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")
@@ -5609,6 +5609,14 @@ private fun AccountInlineDetail(label: String, value: String) {
 
 @Composable
 private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPayment>) {
+    val fields = listOf(
+        headers.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "Status",
+        headers.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Date",
+        headers.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "Amount",
+        headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID",
+        headers.getOrNull(4)?.takeIf { it.isNotBlank() } ?: "Subscription",
+        headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         payments.take(3).forEach { payment ->
             Column(
@@ -5622,35 +5630,20 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        payment.subscription.ifBlank { "Membership record" },
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        if (payment.isActive) "ACTIVE PAYMENT" else "PREVIOUS PAYMENT",
-                        color = if (payment.isActive) Color(0xFF63D69A) else TextMuted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Black
-                    )
+                if (payment.isActive) {
+                    Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccountInlineDetail("STATUS", payment.status.ifBlank { "Not available" })
-                    AccountInlineDetail("AMOUNT", payment.amount.ifBlank { "Not available" })
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        AccountInlineDetail("PURCHASE DATE", payment.date.ifBlank { "Not available" })
-                    }
-                    Column(Modifier.weight(1f)) {
-                        AccountInlineDetail("EXPIRY", payment.expiry.ifBlank { "Not available" })
+                val values = listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
+                values.chunked(2).forEachIndexed { rowIndex, rowValues ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowValues.forEachIndexed { columnIndex, value ->
+                            val index = rowIndex * 2 + columnIndex
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(fields[index].uppercase(), color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                Text(value.ifBlank { "Not available" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (rowValues.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
