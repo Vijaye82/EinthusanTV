@@ -58,12 +58,12 @@ require(catalog, 'pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5',
 
 
 # Search detail return keeps the active page and selected item for every search mode.
-assert "val searchPageSession = remember { SearchPageSession() }" in UI
-assert "session = searchPageSession" in UI
-assert "var directorPage by session.directorPageState" in UI
-assert "var selectedCastPersonId by session.selectedCastPersonIdState" in UI
-assert "searchPageSession.returningFromYearDetails = searchSelectedOption == \"Year\"" in UI
-assert "val restoredIndex = restoreId?.let" in UI
-assert "gridState.scrollToItem(restoredIndex)" in UI
+assert "val searchPageSession = remember { SearchPageSession() }" in main
+assert "session = searchPageSession" in main
+assert "var directorPage by session.directorPageState" in main
+assert "var selectedCastPersonId by session.selectedCastPersonIdState" in main
+assert "searchPageSession.returningFromYearDetails = searchSelectedOption == \"Year\"" in main
+assert "val restoredIndex = restoreId?.let" in main
+assert "gridState.scrollToItem(restoredIndex)" in main
 
 print("Alphabet search regression guard passed (UI wiring, #/letter routes, cache key, ordering, pagination, Home isolation).")
