@@ -5538,10 +5538,10 @@ private fun AccountProfilePanel(
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Active is the account's last-activity timestamp, never a membership fallback.
-                AccountInlineDetail("ACTIVE", profile.active ?: profile.activeAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: "Not available")
+                AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                AccountInlineDetail("REGISTRATION", profile.registrationAtEpochMs?.let { rememberAccountRelativeTime(it) } ?: profile.registration ?: registration ?: "Not available")
+                AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
