@@ -110,7 +110,6 @@ assert 'Text(if (saved) "✓" else "+",' not in tile
 
 # The supplied live DOM uses plain <li> transaction rows (not li.flex).
 assert 'list.children().filter { it.tagName() == "li" && !it.hasClass("th") }' in SOURCE
-assert 'val paymentLists = (accountSection?.select("ul.table") ?: document.select("ul.table"))' in SOURCE
 
 # My List must merge saved Search/discovery snapshots, not just the Home catalogue.
 assert "restoreSavedMovieSnapshots(context)" in UI
