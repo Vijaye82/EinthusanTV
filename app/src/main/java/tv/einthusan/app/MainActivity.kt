@@ -4894,9 +4894,9 @@ private fun MovieDetails(
                     else -> false
                 }
             }
-            // Clip the backdrop image and its gradient to the same rounded
-            // silhouette as the detail panel; otherwise both draw square corners.
-            .clip(detailPanelShape)
+            // Keep clipping off the panel container: the embedded YouTube
+            // AndroidView must remain outside ancestor clip layers on Fire TV.
+            // Clip only the decorative backdrop layers below.
             .background(SurfaceDark, detailPanelShape)
             .border(1.dp, Color.White.copy(alpha = 0.08f), detailPanelShape)
     ) {
@@ -4915,7 +4915,9 @@ private fun MovieDetails(
                     .build(),
                 contentDescription = movie.title + " backdrop",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height((detailContentHeight + 52).dp),
+                modifier = Modifier.fillMaxWidth()
+                    .height((detailContentHeight + 52).dp)
+                    .clip(detailPanelShape),
                 onError = {
                     if (backdropUrl == artworkMovie.backgroundUrl) {
                         backgroundFailed = true
@@ -4926,6 +4928,7 @@ private fun MovieDetails(
             )
             Box(
                 Modifier.fillMaxWidth().height((detailContentHeight + 52).dp)
+                    .clip(detailPanelShape)
                     .background(
                         Brush.horizontalGradient(
                             0f to Color(0xFF101010).copy(alpha = 0.93f),
