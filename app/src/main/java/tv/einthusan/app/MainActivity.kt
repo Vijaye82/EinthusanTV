@@ -4436,16 +4436,11 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
 @Composable
 private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSelect: () -> Unit, progress: Float? = null, onFocused: () -> Unit = {}, uhdAvailable: Boolean? = null, fourKAvailable: Boolean? = null, qualityLabel: String? = null, playbackQuality: String? = null, onRemoveFromContinue: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
-    val cardScale by animateFloatAsState(
-        targetValue = if (focused) 1.045f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-        label = "movieCardFocusScale"
-    )
     Box(
         Modifier.width(138.dp).height(204.dp)
+            // Keep the card's measured and visual bounds steady while focus moves.
+            // A scale transform made the whole shelf appear to bob vertically.
             .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
                 shadowElevation = if (focused) 14f else 0f
             }
             .focusRequester(focusRequester)
