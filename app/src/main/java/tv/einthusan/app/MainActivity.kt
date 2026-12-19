@@ -2533,21 +2533,31 @@ private fun TopNavigation(
                 modifier = Modifier.padding(start = 2.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = selectedLanguage.uppercase(),
-                    color = Color(0xFFB9C5D6).copy(alpha = 0.82f),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = nativeName ?: if (selectedLanguage == "All") "All" else selectedLanguage,
-                    color = Color(0xFFD0BBD9).copy(alpha = 0.88f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
+                if (selectedLanguage == "All") {
+                    Text(
+                        text = "All",
+                        color = Color(0xFFD0BBD9).copy(alpha = 0.88f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                } else {
+                    Text(
+                        text = selectedLanguage.uppercase(),
+                        color = Color(0xFFB9C5D6).copy(alpha = 0.82f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.9.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = nativeName ?: selectedLanguage,
+                        color = Color(0xFFD0BBD9).copy(alpha = 0.88f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             if (guestMode && !signedIn) {
@@ -4750,6 +4760,22 @@ private fun MovieDetails(
         }
     }
 
+    // Start Movie Details on the Large Trailer action when a trailer is available.
+    // If there is no trailer, or playback ends/fails, focus the first (best available)
+    // stream-quality action instead.
+    LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading) {
+        when {
+            trailerId != null && !trailerFailed && !trailerEnded -> {
+                delay(120L)
+                runCatching { largeTrailerFocus.requestFocus() }
+            }
+            trailerEnded || trailerFailed || (!trailerLoading && trailerId == null) -> {
+                delay(160L)
+                runCatching { playFocus.requestFocus() }
+            }
+        }
+    }
+
     // Wait for the Einthusan watch-page year recovery before asking TMDB.
     // Without the year, a same-title film from another release can win the artwork match.
     LaunchedEffect(movie.id, resolvedYear, yearLookupComplete) {
@@ -4897,14 +4923,15 @@ private fun MovieDetails(
             // Keep clipping off the panel container: the embedded YouTube
             // AndroidView must remain outside ancestor clip layers on Fire TV.
             // Clip only the decorative backdrop layers below.
-            .background(SurfaceDark, detailPanelShape)
+            .background(if (trailerExpanded) Color.Black else SurfaceDark, detailPanelShape)
             .border(1.dp, Color.White.copy(alpha = 0.08f), detailPanelShape)
     ) {
-        // Backdrop priority: verified cinematic still, then this movie's own poster,
-        // then the neutral dark SurfaceDark panel. Coil persists successful image bytes
-        // in its on-device disk cache so revisiting a title does not require a re-download.
-        val backdropUrl = artworkMovie.backgroundUrl?.takeIf { it.isNotBlank() && !backgroundFailed }
-            ?: artworkMovie.posterUrl?.takeIf { it.isNotBlank() && !posterBackdropFailed }
+        // Keep the cinematic artwork and gradient in compact details mode only.
+        // Expanded playback uses a clean black panel behind the video.
+        val backdropUrl = if (!trailerExpanded) {
+            artworkMovie.backgroundUrl?.takeIf { it.isNotBlank() && !backgroundFailed }
+                ?: artworkMovie.posterUrl?.takeIf { it.isNotBlank() && !posterBackdropFailed }
+        } else null
         if (backdropUrl != null) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
