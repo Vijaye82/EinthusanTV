@@ -5162,7 +5162,12 @@ private fun MovieDetails(
         // same Compose parent while the modifier changes between preview and expanded.
         if (trailerId != null && !trailerEnded && !trailerFailed) {
             val playerModifier = if (trailerExpanded) {
-                Modifier.fillMaxWidth().height((detailContentHeight + 52).dp)
+                // Keep the expanded video comfortably inside the details panel.
+                // Size the AndroidView as a centred 16:9 frame instead of letting it
+                // fill the full panel height and run up against the app banner.
+                Modifier.align(Alignment.Center)
+                    .width(maxWidth * 0.88f)
+                    .aspectRatio(16f / 9f)
             } else {
                 Modifier.align(Alignment.TopEnd)
                     .padding(top = 26.dp, end = 26.dp)
