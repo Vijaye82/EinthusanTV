@@ -95,7 +95,7 @@ dependencies {
     // Keep the parser compatible with older Fire OS runtimes (no ThreadLocal.withInitial API call).
     implementation("org.jsoup:jsoup:1.14.3")
     // Isolated experiment for the Home-screen YouTube trailer shelf.
-    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.0.0")
+    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
