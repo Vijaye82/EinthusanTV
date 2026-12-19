@@ -91,12 +91,14 @@ assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert "profile.active ?: membershipSummary" not in UI
 assert "payment.isActive" in UI
 
-# Shared search cards must expose a dedicated focusable save/remove action.
-assert "private fun SearchMovieTile(" in UI
+# Movie Details must read the same stable ID key that its toggle callback writes.
+assert "selectedMovie!!.id in favourites" in UI
+assert "selectedMovie!!.title in favourites" not in UI
+
+# My List saving belongs on Movie Details; shared poster cards stay poster-only.
 tile = UI[UI.index("private fun SearchMovieTile("): ]
-assert ".clickable(onClick = onSave)" in tile
-assert ".focusable()" in tile
-assert 'if (saved) "✓" else "+"' in tile
+assert "Keep save/remove available directly on every shared search tile." not in tile
+assert 'Text(if (saved) "✓" else "+",' not in tile
 
 # The supplied live DOM uses plain <li> transaction rows (not li.flex).
 assert 'list.children().filter { it.tagName() == "li" && !it.hasClass("th") }' in SOURCE
