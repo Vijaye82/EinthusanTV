@@ -963,7 +963,18 @@ private fun EinthusanTvApp() {
     }
 
     LaunchedEffect(Unit) {
-        accountState = accountRepository.currentState()
+        accountState = accountRepository.cachedState()
+        val cachedAccountState = accountState
+        if (cachedAccountState is AccountState.SignedIn) {
+            // Render the encrypted last-known account profile immediately, then refresh
+            // from Einthusan without blanking the visible profile on transient failure.
+            scope.launch {
+                val refreshed = accountRepository.currentState()
+                if (refreshed is AccountState.SignedIn) accountState = refreshed
+            }
+        } else {
+            accountState = accountRepository.currentState()
+        }
         if (accountState is AccountState.SignedIn) {
             guestMode = false
             appPreferences.edit().putBoolean("guest_mode", false).apply()
@@ -2378,7 +2389,14 @@ private fun EinthusanTvApp() {
                             onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
                             onShowStartupDiagnostics = { page = "STARTUP DIAGNOSTICS" },
                             onRefreshAccount = {
-                                scope.launch { accountState = accountRepository.currentState() }
+                                scope.launch {
+                                    val cached = accountRepository.cachedState()
+                                    if (cached is AccountState.SignedIn) accountState = cached
+                                    val refreshed = accountRepository.currentState()
+                                    if (refreshed is AccountState.SignedIn || cached !is AccountState.SignedIn) {
+                                        accountState = refreshed
+                                    }
+                                }
                             },
                             onClearTemporaryFiles = {
                                 runCatching {
