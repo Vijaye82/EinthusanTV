@@ -61,12 +61,19 @@ class GitHubCatalogueStore(context: Context) {
             RefreshResult(Source.DOWNLOADED, version, parsed, "Updated catalogue installed")
         } catch (error: Throwable) {
             tempFile.delete()
-            val cachedCount = database.recordCount().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            // Recovery must never repeat the same failing database operation unguarded.
+            // If SQLite remains locked after bounded retries, leave the installed file
+            // untouched and let the existing live catalogue path continue.
+            val cachedCount = runCatching { database.recordCount() }
+                .getOrDefault(0L)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
             if (cachedCount > 0) {
+                val cachedVersion = runCatching { database.currentVersion() }.getOrNull()
                 Log.w(TAG, "Catalogue refresh failed; previous indexed catalogue retained", error)
-                RefreshResult(Source.CACHED, database.currentVersion(), cachedCount, error.message)
+                RefreshResult(Source.CACHED, cachedVersion, cachedCount, error.message)
             } else {
-                Log.w(TAG, "No usable catalogue snapshot; existing live app path remains available", error)
+                Log.w(TAG, "No readable catalogue snapshot; existing live app path remains available", error)
                 RefreshResult(Source.NO_SNAPSHOT, message = error.message)
             }
         }
