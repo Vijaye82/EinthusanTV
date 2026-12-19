@@ -16,9 +16,11 @@ data class AccountPayment(
 data class AccountProfile(
     val email: String? = null,
     val active: String? = null,
+    val activeAtEpochMs: Long? = null,
     val location: String? = null,
     val ipAddress: String? = null,
     val registration: String? = null,
+    val registrationAtEpochMs: Long? = null,
     val isPremiumMember: Boolean = false,
     val paymentHeaders: List<String> = emptyList(),
     val payments: List<AccountPayment> = emptyList()
@@ -46,6 +48,7 @@ data class SignInRequest(val usernameOrEmail: String, val password: CharArray)
  * Implementations must use the approved flow, handle session expiry and clear secrets promptly.
  */
 interface AccountRepository {
+    suspend fun cachedState(): AccountState
     suspend fun currentState(): AccountState
     suspend fun signIn(request: SignInRequest): AccountState
     suspend fun signOut()
