@@ -89,8 +89,11 @@ assert "isActive = row.hasClass(\"active\") || row.select(\".active\").isNotEmpt
 assert "isActive: Boolean = false" in MODEL
 assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")' in UI
-assert 'val paragraphCells = row.select("p")' in SOURCE
+assert 'val cells = row.children().filter { it.tagName() == "p" }' in SOURCE
 assert 'val paymentLists = document.select("ul.table").filter { list ->' in SOURCE
+assert 'val valueNode = labelNode.nextElementSibling()' in SOURCE
+assert 'val paymentList = document.select("#PGAccount .payments ul.table, .payments ul.table")' in SOURCE
+assert 'val rows = paymentList.children().filter {' in SOURCE
 assert 'headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID"' in UI
 assert 'headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"' in UI
 assert "activeAtEpochMs: Long? = null" in MODEL
