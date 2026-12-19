@@ -594,24 +594,28 @@ class EinthusanAccountRepository(
 
         fun detail(label: String): String? {
             val wanted = normalized(label)
-            // Einthusan's account details have changed wrapper depth between
-            // language/account layouts. Find the label first, then read its own
-            // containing detail block rather than assuming the block is a div.
             val labelNode = detailsRoot.select("label").firstOrNull {
                 normalized(it.text()) == wanted
             } ?: return null
-            val block = labelNode.parent() ?: return null
-            val valueNode = block.children().firstOrNull {
-                it !== labelNode && (it.tagName() == "p" || it.tagName() == "time")
-            } ?: block.selectFirst("p, time")
-                ?: block.nextElementSibling()?.let { sibling ->
-                    sibling.takeIf { it.tagName() == "p" || it.tagName() == "time" }
+
+            // The live page pairs each label with a sibling paragraph containing
+            // the visible value/time. Handle both that exact layout and wrappers.
+            val parent = labelNode.parent()
+            val valueNode = labelNode.nextElementSibling()
+                ?: parent?.children()?.firstOrNull {
+                    it !== labelNode && (it.tagName() == "p" || it.tagName() == "time")
                 }
-            val value = (valueNode?.selectFirst("time")?.text()
-                ?: valueNode?.text()
-                ?: labelNode.nextElementSibling()?.text())
-                ?.replace(Regex("\\s+"), " ")?.trim()
+                ?: parent?.selectFirst("p, time")
+                ?: parent?.nextElementSibling()?.let { sibling ->
+                    sibling.takeIf { it.tagName() == "p" || it.tagName() == "time" }
+                        ?: sibling.selectFirst("p, time")
+                }
+            val value = valueNode?.let { node ->
+                node.selectFirst("time")?.text()?.takeIf { it.isNotBlank() } ?: node.text()
+            }?.replace(Regex("\\s+"), " ")?.trim()
                 ?.takeIf { it.isNotBlank() }
+                ?: labelNode.nextElementSibling()?.text()?.replace(Regex("\\s+"), " ")?.trim()
+                    ?.takeIf { it.isNotBlank() }
             if (wanted == "ipaddr" || wanted == "ipaddress") {
                 return value?.takeIf { it.matches(Regex("""(?i)(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]{3,}""")) }
             }
@@ -660,10 +664,11 @@ class EinthusanAccountRepository(
             return if (preferTitle) title ?: clean(time.text()) else clean(time.text()) ?: title
         }
         fun rowCells(row: Element): List<String> {
-            // Some account layouts wrap each column in an extra div. Flatten
-            // paragraph cells in DOM order so all six headings/values survive.
-            val paragraphCells = row.select("p")
-            val cells = if (paragraphCells.isNotEmpty()) paragraphCells else row.children()
+            // The live PGAccount markup is ul.table > li > p (plain li rows,
+            // not li.flex). Read direct paragraph cells in their DOM order.
+            val cells = row.children().filter { it.tagName() == "p" }
+                .ifEmpty { row.select("p").toList() }
+                .ifEmpty { row.children() }
             return cells.mapNotNull { cell ->
                 clean(timeValue(cell) ?: cell.text())?.takeIf(String::isNotBlank)
             }
@@ -671,9 +676,9 @@ class EinthusanAccountRepository(
 
         var paymentHeaders: List<String> = emptyList()
         fun paymentRowsFromList(list: Element): List<AccountPayment> {
-            val headerRow = list.children().firstOrNull { it.hasClass("th") }
-                ?: list.selectFirst("li.th")
-                ?: return emptyList()
+            val headerRow = list.children().firstOrNull {
+                it.tagName() == "li" && it.hasClass("th")
+            } ?: list.selectFirst("li.th") ?: return emptyList()
             val headers = rowCells(headerRow)
             if (headers.isNotEmpty()) paymentHeaders = headers
             val keys = headers.map(::normalized)
@@ -689,8 +694,9 @@ class EinthusanAccountRepository(
                 return emptyList()
             }
             val indices = listOf(status, date, amount, purchaser, subscription, expiry)
-            val rows = list.children().filter { it.tagName() == "li" && it.hasClass("flex") }
-                .ifEmpty { list.children().filter { it.tagName() == "li" && !it.hasClass("th") } }
+            val rows = list.children().filter {
+                it.tagName() == "li" && it !== headerRow && !it.hasClass("th")
+            }
             return rows.mapNotNull { row ->
                 val cells = rowCells(row)
                 if (cells.size <= (indices.maxOrNull() ?: -1)) return@mapNotNull null
