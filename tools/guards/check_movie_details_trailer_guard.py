@@ -62,15 +62,22 @@ require('if (!trailerPrepared && !isFireTv4kMax)' in details,
 require('Text("Preparing trailer…"' in details,
         "Keep the existing preparing message available for non-4K-Max devices.")
 
-# Focus: open on Large Trailer when available; return focus to the first quality
-# Play button when the trailer ends/fails or no trailer can be loaded.
-require("LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading)" in details,
-        "Details focus policy must react to trailer availability and completion.")
-require("largeTrailerFocus.requestFocus()" in details and
+# Focus: always open on the first (best available) quality action. Keep that
+# action focused while the replay button is hidden during playback.
+require("LaunchedEffect(movie.id)" in details and
         "playFocus.requestFocus()" in details,
-        "Focus must target Play Trailer first and the best available Play option afterward.")
+        "Movie Details must initially focus the best available stream-quality action.")
+require("LaunchedEffect(trailerEnded, trailerFailed)" in details,
+        "Natural trailer completion/failure must return focus to stream quality.")
+require("runCatching { playFocus.requestFocus() }" in details,
+        "Back from expanded playback must restore focus to stream quality while replay is hidden.")
 require('"Play Trailer"' in details and '"Large Trailer"' not in details,
-        "The compact-mode action must be labelled Play Trailer.")
+        "The replay action must be labelled Play Trailer.")
+require("if (trailerId != null && trailerEnded && !trailerFailed)" in details,
+        "Play Trailer must remain hidden until the trailer completes naturally.")
+require("trailerEnded = true" in details and
+        "Keep the video ID so Play Trailer can replay it after natural completion." in details,
+        "Natural completion must retain the trailer ID for replay.")
 require("trailerAutoExpandStartSecond" in details and "second - startedAt >= 5f" in details and
         "trailerAutoExpandDone" in details,
         "Compact playback must auto-expand after five seconds of actual PLAYING progress.")

@@ -4886,24 +4886,24 @@ private fun MovieDetails(
             runCatching { expandedTrailerFocus.requestFocus() }
         } else if (restoreLargeTrailerFocus) {
             delay(80L)
-            runCatching { largeTrailerFocus.requestFocus() }
+            // The replay button is hidden until natural completion, so Back from
+            // expanded playback restores focus to the stream-quality action.
+            runCatching { playFocus.requestFocus() }
             restoreLargeTrailerFocus = false
         }
     }
 
-    // Start Movie Details on the Large Trailer action when a trailer is available.
-    // If there is no trailer, or playback ends/fails, focus the first (best available)
-    // stream-quality action instead.
-    LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading) {
-        when {
-            trailerId != null && !trailerFailed && !trailerEnded -> {
-                delay(120L)
-                runCatching { largeTrailerFocus.requestFocus() }
-            }
-            trailerEnded || trailerFailed || (!trailerLoading && trailerId == null) -> {
-                delay(160L)
-                runCatching { playFocus.requestFocus() }
-            }
+    // Movie Details always opens on the best available stream-quality action.
+    // Return focus there when the trailer finishes or fails, because Play Trailer
+    // is intentionally hidden throughout playback.
+    LaunchedEffect(movie.id) {
+        delay(160L)
+        runCatching { playFocus.requestFocus() }
+    }
+    LaunchedEffect(trailerEnded, trailerFailed) {
+        if (trailerEnded || trailerFailed) {
+            delay(160L)
+            runCatching { playFocus.requestFocus() }
         }
     }
 
@@ -5303,7 +5303,7 @@ private fun MovieDetails(
                         if (optionsToShow.isEmpty()) {
                             Text("Stream qualities unavailable", color = TextMuted, fontSize = 11.sp)
                         }
-                        if (trailerId != null && !trailerEnded && !trailerFailed) {
+                        if (trailerId != null && trailerEnded && !trailerFailed) {
                             SecondaryButton(
                                 "Play Trailer",
                                 onClick = {
@@ -5380,7 +5380,7 @@ private fun MovieDetails(
                     onPlaybackError = { trailerFailed = true; trailerLoading = false; trailerExpanded = false },
                     onPlaybackEnded = {
                         trailerEnded = true
-                        trailerId = null
+                        // Keep the video ID so Play Trailer can replay it after natural completion.
                         trailerLoading = false
                         trailerExpanded = false
                     },
