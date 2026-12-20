@@ -4826,6 +4826,8 @@ private fun MovieDetails(
     var trailerPrepared by remember(movie.id) { mutableStateOf(false) }
     var trailerEnded by remember(movie.id) { mutableStateOf(false) }
     var trailerExpanded by remember(movie.id) { mutableStateOf(false) }
+    var trailerRestartToken by remember(movie.id) { mutableStateOf(0) }
+    var trailerAutoExpandStartSecond by remember(movie.id) { mutableStateOf<Float?>(null) }
     var restoreLargeTrailerFocus by remember(movie.id) { mutableStateOf(false) }
     val largeTrailerFocus = remember(movie.id) { FocusRequester() }
     val expandedTrailerFocus = remember(movie.id) { FocusRequester() }
@@ -5302,8 +5304,20 @@ private fun MovieDetails(
                         }
                         if (trailerId != null && !trailerEnded && !trailerFailed) {
                             SecondaryButton(
-                                "Large Trailer",
-                                onClick = { trailerExpanded = true },
+                                "Play Trailer",
+                                onClick = {
+                                    // Explicit replay starts a fresh player at zero and opens
+                                    // the cinematic layout immediately. Back later only changes
+                                    // the same player's layout, so compact playback continues.
+                                    trailerAutoExpandStartSecond = null
+                                    trailerPrepared = false
+                                    trailerStarted = false
+                                    trailerEnded = false
+                                    trailerFailed = false
+                                    trailerLoading = true
+                                    trailerRestartToken += 1
+                                    trailerExpanded = true
+                                },
                                 focusRequester = largeTrailerFocus,
                                 modifier = Modifier.height(44.dp)
                             )
@@ -5344,8 +5358,21 @@ private fun MovieDetails(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
+                    restartToken = trailerRestartToken,
                     onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
                     onPlaybackReady = { trailerStarted = true; trailerLoading = false },
+                    onPlaybackProgress = { second ->
+                        if (trailerStarted && !trailerExpanded && !trailerEnded && !trailerFailed) {
+                            val startedAt = trailerAutoExpandStartSecond
+                            if (startedAt == null) {
+                                // Begin counting only from real PLAYING progress after
+                                // the device-specific startup/buffer readiness gate.
+                                trailerAutoExpandStartSecond = second
+                            } else if (second - startedAt >= 5f) {
+                                trailerExpanded = true
+                            }
+                        }
+                    },
                     onPlaybackError = { trailerFailed = true; trailerLoading = false; trailerExpanded = false },
                     onPlaybackEnded = {
                         trailerEnded = true
