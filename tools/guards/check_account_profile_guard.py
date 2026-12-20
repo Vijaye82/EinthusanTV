@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "app/src/main/java/tv/einthusan/app/account/EinthusanAccountRepository.kt").read_text()
+PARSER = (ROOT / "app/src/main/java/tv/einthusan/app/account/AccountProfileHtmlParser.kt").read_text()
 MODEL = (ROOT / "app/src/main/java/tv/einthusan/app/account/AccountRepository.kt").read_text()
 UI = (ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt").read_text()
 FIXTURE = (ROOT / "tools/fixtures/einthusan_account_profile.html").read_text()
@@ -102,7 +103,9 @@ assert "payments: List<AccountPayment>" in MODEL
 assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")' in UI
 assert "profile.payments.take(3)" in SOURCE
-assert "Jsoup.parse" in SOURCE and "extractAccountProfile" in SOURCE
+assert "AccountProfileHtmlParser.parse(html)" in SOURCE
+assert "Jsoup.parse(html)" in PARSER
+assert "AccountProfileHtmlParser.parse(html)" in SOURCE
 assert "payment.isActive" in UI
 
 # Movie Details must read the same stable ID key that its toggle callback writes.
