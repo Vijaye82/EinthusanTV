@@ -453,6 +453,36 @@ internal object TrailerDiagnostics {
     @Volatile private var lastPlaybackVideoId = "none"
     @Volatile private var lastPlaybackState = "IDLE"
     @Volatile private var lastPlaybackEventAtMs = 0L
+    private val playerViewIds = java.util.concurrent.atomic.AtomicLong(0L)
+    private val activePlayerViews = mutableMapOf<String, Pair<String, Long>>()
+    private var totalPlayerViewsCreated = 0L
+    private var totalPlayerViewsDisposed = 0L
+
+    @Synchronized
+    fun playerViewCreated(context: android.content.Context, videoId: String): String {
+        val instanceId = "player-${playerViewIds.incrementAndGet()}"
+        activePlayerViews[instanceId] = videoId to android.os.SystemClock.elapsedRealtime()
+        totalPlayerViewsCreated++
+        record(context, "PLAYER_VIEW_LIFECYCLE event=created instance=$instanceId videoId=$videoId active=${activePlayerViews.size} created=$totalPlayerViewsCreated disposed=$totalPlayerViewsDisposed")
+        return instanceId
+    }
+
+    @Synchronized
+    fun playerViewDisposed(context: android.content.Context, instanceId: String, videoId: String) {
+        val startedAt = activePlayerViews.remove(instanceId)?.second
+        totalPlayerViewsDisposed++
+        val lifetimeMs = startedAt?.let { (android.os.SystemClock.elapsedRealtime() - it).coerceAtLeast(0L) } ?: -1L
+        record(context, "PLAYER_VIEW_LIFECYCLE event=disposed instance=$instanceId videoId=$videoId lifetimeMs=$lifetimeMs active=${activePlayerViews.size} created=$totalPlayerViewsCreated disposed=$totalPlayerViewsDisposed")
+    }
+
+    @Synchronized
+    private fun playerViewSnapshot(): String {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val oldestAgeMs = activePlayerViews.values.maxOfOrNull { (now - it.second).coerceAtLeast(0L) } ?: 0L
+        val ids = activePlayerViews.keys.joinToString(",").ifBlank { "none" }
+        return "playerViewsActive=${activePlayerViews.size} playerViewsCreated=$totalPlayerViewsCreated playerViewsDisposed=$totalPlayerViewsDisposed playerViewOldestAgeMs=$oldestAgeMs playerViewIds=$ids"
+    }
+
     private val threadCpuTicks = mutableMapOf<String, Long>()
     private val samplerLock = Any()
     @Volatile private var sampler: java.util.concurrent.ScheduledExecutorService? = null
@@ -560,7 +590,7 @@ internal object TrailerDiagnostics {
                 "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} busyThreads={${readBusyAppThreads()}} network={${readNetworkSnapshot(context)}}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} busyThreads={${readBusyAppThreads()}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
