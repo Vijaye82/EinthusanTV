@@ -1009,18 +1009,9 @@ private fun EinthusanTvApp() {
     }
 
     LaunchedEffect(Unit) {
+        // Restore the saved profile without contacting Einthusan. Account activity
+        // should not be refreshed simply because the user opened the app or Account tab.
         accountState = accountRepository.cachedState()
-        val cachedAccountState = accountState
-        if (cachedAccountState is AccountState.SignedIn) {
-            // Render the encrypted last-known account profile immediately, then refresh
-            // from Einthusan without blanking the visible profile on transient failure.
-            scope.launch {
-                val refreshed = accountRepository.currentState()
-                if (refreshed is AccountState.SignedIn) accountState = refreshed
-            }
-        } else {
-            accountState = accountRepository.currentState()
-        }
         if (accountState is AccountState.SignedIn) {
             guestMode = false
             appPreferences.edit().putBoolean("guest_mode", false).apply()
@@ -5807,7 +5798,6 @@ private fun SettingsPage(
     }
     LaunchedEffect(selectedSection) {
         settingsDetailScrollState.scrollTo(0)
-        if (selectedSection == "Account") onRefreshAccount()
     }
 
     Row(
