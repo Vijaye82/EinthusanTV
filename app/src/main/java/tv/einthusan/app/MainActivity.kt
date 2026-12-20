@@ -5299,7 +5299,7 @@ private fun MovieDetails(
             PosterArtwork(
                 artworkMovie,
                 Modifier.width(270.dp).height(detailContentHeight.dp)
-                    .clip(RoundedCornerShape(14.dp)),
+                    .clip(RoundedCornerShape(22.dp)),
                 contentScale = ContentScale.Fit,
                 backgroundColor = null
             )
