@@ -2,7 +2,9 @@ package tv.einthusan.app.account
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Pure HTML-to-model parser for the Einthusan PGAccount page.
@@ -32,9 +34,22 @@ internal object AccountProfileHtmlParser {
 
         fun cellText(cell: Element): String? {
             val time = cell.selectFirst("time")
-            // Relative labels are the website's visible value; retain them for the
-            // transaction list while preferring the explicit title for dated fields.
-            return clean(time?.attr("title")?.takeIf { it.isNotBlank() } ?: time?.text() ?: cell.text())
+            // Prefer the website's human-readable title. Some live responses omit
+            // that title but retain the machine-readable datetime attribute.
+            val title = time?.attr("title")?.takeIf { it.isNotBlank() }
+            val machineDate = time?.attr("datetime")?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    val iso = raw.take(19)
+                    val parsed = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }.parse(iso) ?: return@runCatching null
+                    SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                    }.format(parsed)
+                }.getOrNull()
+            }
+            return clean(title ?: machineDate ?: time?.text() ?: cell.text())
                 ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
         }
 
