@@ -4828,6 +4828,7 @@ private fun MovieDetails(
     var trailerExpanded by remember(movie.id) { mutableStateOf(false) }
     var trailerRestartToken by remember(movie.id) { mutableStateOf(0) }
     var trailerAutoExpandStartSecond by remember(movie.id) { mutableStateOf<Float?>(null) }
+    var trailerAutoExpandDone by remember(movie.id) { mutableStateOf(false) }
     var restoreLargeTrailerFocus by remember(movie.id) { mutableStateOf(false) }
     val largeTrailerFocus = remember(movie.id) { FocusRequester() }
     val expandedTrailerFocus = remember(movie.id) { FocusRequester() }
@@ -5310,6 +5311,7 @@ private fun MovieDetails(
                                     // the cinematic layout immediately. Back later only changes
                                     // the same player's layout, so compact playback continues.
                                     trailerAutoExpandStartSecond = null
+                                    trailerAutoExpandDone = true
                                     trailerPrepared = false
                                     trailerStarted = false
                                     trailerEnded = false
@@ -5362,13 +5364,14 @@ private fun MovieDetails(
                     onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
                     onPlaybackReady = { trailerStarted = true; trailerLoading = false },
                     onPlaybackProgress = { second ->
-                        if (trailerStarted && !trailerExpanded && !trailerEnded && !trailerFailed) {
+                        if (trailerStarted && !trailerAutoExpandDone && !trailerExpanded && !trailerEnded && !trailerFailed) {
                             val startedAt = trailerAutoExpandStartSecond
                             if (startedAt == null) {
                                 // Begin counting only from real PLAYING progress after
                                 // the device-specific startup/buffer readiness gate.
                                 trailerAutoExpandStartSecond = second
                             } else if (second - startedAt >= 5f) {
+                                trailerAutoExpandDone = true
                                 trailerExpanded = true
                             }
                         }
