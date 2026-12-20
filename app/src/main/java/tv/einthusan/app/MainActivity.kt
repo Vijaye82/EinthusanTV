@@ -5634,16 +5634,32 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
                     Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black)
                 }
                 val values = listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
-                values.chunked(2).forEachIndexed { rowIndex, rowValues ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        rowValues.forEachIndexed { columnIndex, value ->
-                            val index = rowIndex * 2 + columnIndex
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(fields[index].uppercase(), color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text(value.ifBlank { "Not available" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                // Keep the complete six-field transaction on one TV-friendly line.
+                // Compact type and equal-width columns prevent the fields stacking
+                // into multiple rows on narrower television layouts.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    values.forEachIndexed { index, value ->
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                fields[index].uppercase(),
+                                color = Color(0xFFFF6972),
+                                fontSize = 6.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                value.ifBlank { "Not available" },
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        if (rowValues.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
