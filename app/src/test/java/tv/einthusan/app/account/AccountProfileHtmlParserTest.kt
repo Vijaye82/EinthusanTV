@@ -136,7 +136,7 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val profile = AccountProfileHtmlParser.parse(html)
-        assertEquals("16/12/2026 09:21", profile.active)
+        assertEquals("26 mins ago", profile.active)
         assertEquals("14 years ago", profile.registration)
     }
 

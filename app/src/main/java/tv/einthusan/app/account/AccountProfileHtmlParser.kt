@@ -59,14 +59,12 @@ internal object AccountProfileHtmlParser {
             val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
             if (relativeTime && allowTimeMetadata) {
-                // Prefer the machine-readable absolute timestamp; title is a
-                // human-readable fallback, while the element text is only relative.
+                // Match the account page: display the relative text inside <time>
+                // (for example, "26 mins ago") rather than converting its timestamp.
+                if (visible != null) return clean(visible)
                 val metadata = time?.attr("datetime")?.takeIf { it.isNotBlank() }
                     ?: time?.attr("title")?.takeIf { it.isNotBlank() }
                 if (metadata != null) return formatActiveTimestamp(metadata)
-                // Older account layouts expose only relative text; preserve that
-                // value and the established title-case display in those cases.
-                if (visible != null) return clean(visible)?.let(::titleCaseWords)
             }
             val raw: String = visible
                 ?: (if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null)
