@@ -5609,15 +5609,35 @@ private fun AccountInlineDetail(label: String, value: String) {
 }
 
 @Composable
+@Composable
+private fun AccountPaymentCells(values: List<String>, header: Boolean, weights: List<Float>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        values.forEachIndexed { index, value ->
+            Box(Modifier.weight(weights[index])) {
+                Text(
+                    value.ifBlank { "Not available" },
+                    color = if (header) Color(0xFFFF6972) else Color.White,
+                    fontSize = if (header) 6.sp else 7.sp,
+                    fontWeight = if (header) FontWeight.Black else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPayment>) {
     val fields = listOf(
         headers.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "Status",
-        headers.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Date",
+        "Purchase Date",
         headers.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "Amount",
         headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID",
         headers.getOrNull(4)?.takeIf { it.isNotBlank() } ?: "Subscription",
         headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"
     )
+    val columnWeights = listOf(0.72f, 0.92f, 0.68f, 1.18f, 1.28f, 0.92f)
     Column(
         Modifier.fillMaxWidth()
             .background(Color(0xFF20242D), RoundedCornerShape(10.dp))
@@ -5625,30 +5645,7 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        val columnWeights = listOf(0.72f, 0.92f, 0.68f, 1.18f, 1.28f, 0.92f)
-        @Composable
-        fun PaymentCells(payment: AccountPayment, header: Boolean) {
-            val values = if (header) {
-                listOf("STATUS", "PURCHASE DATE", "AMOUNT", "PURCHASER ID", "SUBSCRIPTION", "EXPIRY")
-            } else {
-                listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                values.forEachIndexed { index, value ->
-                    Box(Modifier.weight(columnWeights[index])) {
-                        Text(
-                            value.ifBlank { "Not available" },
-                            color = if (header) Color(0xFFFF6972) else Color.White,
-                            fontSize = if (header) 6.sp else 7.sp,
-                            fontWeight = if (header) FontWeight.Black else FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-        PaymentCells(payments.firstOrNull() ?: AccountPayment(), header = true)
+        AccountPaymentCells(fields.map { it.uppercase() }, header = true, weights = columnWeights)
         payments.take(3).forEachIndexed { index, payment ->
             Column(
                 Modifier.fillMaxWidth()
@@ -5663,7 +5660,11 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
                 if (payment.isActive) {
                     Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
-                PaymentCells(payment, header = false)
+                AccountPaymentCells(
+                    listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
+                    header = false,
+                    weights = columnWeights
+                )
             }
             if (index < payments.take(3).lastIndex) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
@@ -5673,7 +5674,6 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
         }
     }
 }
-
 @Composable
 private fun SettingsPage(
     versionName: String,
