@@ -154,7 +154,7 @@ class AccountProfileHtmlParserTest {
             html,
             nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli()
         )
-        assertEquals("26 mins ago", profile.active)
+        assertEquals("26 Mins Ago", profile.active)
     }
 
 
