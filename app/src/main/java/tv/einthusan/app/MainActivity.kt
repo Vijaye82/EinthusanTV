@@ -660,6 +660,7 @@ internal object TrailerDiagnostics {
             append(startup)
             append("\n\nHOME / CATALOGUE MARKER EVENTS\n")
             append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
+            append("\n\nEND OF DIAGNOSTIC BUNDLE")
         }
     }
 }
