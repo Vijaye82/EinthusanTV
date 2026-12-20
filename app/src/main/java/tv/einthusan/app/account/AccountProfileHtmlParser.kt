@@ -30,13 +30,13 @@ internal object AccountProfileHtmlParser {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
             val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
-            val raw = visible
-                ?: if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null
-                ?: if (allowTimeMetadata) time?.attr("datetime")?.takeIf { it.isNotBlank() } else null
-                ?: if (allowTimeMetadata) time?.attr("aria-label")?.takeIf { it.isNotBlank() } else null
-                ?: if (allowTimeMetadata) element.attr("value").takeIf { it.isNotBlank() } else null
-                ?: if (allowTimeMetadata) element.attr("data-value").takeIf { it.isNotBlank() } else null
-                ?: if (allowTimeMetadata) element.attr("aria-label").takeIf { it.isNotBlank() } else null
+            val raw: String = visible
+                ?: (if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null)
+                ?: (if (allowTimeMetadata) time?.attr("datetime")?.takeIf { it.isNotBlank() } else null)
+                ?: (if (allowTimeMetadata) time?.attr("aria-label")?.takeIf { it.isNotBlank() } else null)
+                ?: (if (allowTimeMetadata) element.attr("value").takeIf { it.isNotBlank() } else null)
+                ?: (if (allowTimeMetadata) element.attr("data-value").takeIf { it.isNotBlank() } else null)
+                ?: (if (allowTimeMetadata) element.attr("aria-label").takeIf { it.isNotBlank() } else null)
                 ?: return null
             val iso = Regex("""^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?""").find(raw)
             if (iso != null) {
