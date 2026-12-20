@@ -626,11 +626,21 @@ internal object TrailerDiagnostics {
         val events = runCatching {
             File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(12000)
         }.getOrNull().orEmpty()
+        val homeMarkers = runCatching {
+            context.getSharedPreferences("catalogueSearchCache", android.content.Context.MODE_PRIVATE)
+                .getString("home-search-marker-diagnostics-v1", "").orEmpty().takeLast(8000)
+        }.getOrDefault("")
+        val startup = runCatching { StartupDiagnostics.read(context).takeLast(8000) }
+            .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
         return buildString {
             append("MOVIE DETAILS LAYOUT MEASUREMENTS (most recent first)\n")
             append(layout.ifBlank { "No Movie Details layout measurements recorded yet.\n" })
-            append("\nRECENT PLAYER EVENTS\n")
+            append("\nRECENT PLAYER AND WORKLOAD EVENTS\n")
             append(events.ifBlank { "No trailer diagnostic events recorded yet." })
+            append("\n\nHOME / CATALOGUE MARKER EVENTS\n")
+            append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
+            append("\n\nSTARTUP / LIFECYCLE EVENTS\n")
+            append(startup)
         }
     }
 }
@@ -2550,19 +2560,6 @@ private fun EinthusanTvApp() {
                             report = TrailerDiagnostics.read(context),
                             onBack = { page = "SETTINGS" }
                         )
-                        "HOME DIAGNOSTICS" -> HomeMarkerDiagnosticsPage(
-                            report = catalogueSearchCache.readText("home-search-marker-diagnostics-v1").orEmpty(),
-                            onBack = { page = "SETTINGS" }
-                        )
-                        "SIGN-IN DIAGNOSTICS" -> SignInDiagnosticsPage(
-                            report = File(context.filesDir, "account-session-diagnostics.txt")
-                                .takeIf { it.exists() }?.readText().orEmpty(),
-                            onBack = { page = "SETTINGS" }
-                        )
-                        "STARTUP DIAGNOSTICS" -> StartupDiagnosticsPage(
-                            report = StartupDiagnostics.read(context),
-                            onBack = { page = "SETTINGS" }
-                        )
                         "SETTINGS" -> SettingsPage(
                             versionName = BuildConfig.VERSION_NAME,
                             catalogueMovies = catalogueMovies,
@@ -2581,9 +2578,6 @@ private fun EinthusanTvApp() {
                             homeNavigationFocus = homeNavFocus,
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
-                            onShowHomeDiagnostics = { page = "HOME DIAGNOSTICS" },
-                            onShowAccountDiagnostics = { page = "SIGN-IN DIAGNOSTICS" },
-                            onShowStartupDiagnostics = { page = "STARTUP DIAGNOSTICS" },
                             onRefreshAccount = {
                                 scope.launch {
                                     val cached = accountRepository.cachedState()
@@ -5933,9 +5927,6 @@ private fun SettingsPage(
     homeNavigationFocus: FocusRequester,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
-    onShowHomeDiagnostics: () -> Unit,
-    onShowAccountDiagnostics: () -> Unit,
-    onShowStartupDiagnostics: () -> Unit,
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
@@ -6152,14 +6143,11 @@ private fun SettingsPage(
                         mutableStateOf(TrailerDiagnostics.isPerformanceCaptureEnabled(context))
                     }
                     Text("Diagnostics", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecondaryButton("Home report", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
-                        SecondaryButton("Trailer report", onShowTrailerDiagnostics)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecondaryButton("Sign-in report", onShowAccountDiagnostics)
-                        SecondaryButton("Startup / memory", onShowStartupDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    }
+                    SecondaryButton(
+                        "Open App Workload Diagnostics",
+                        onClick = onShowTrailerDiagnostics,
+                        focusRequester = rightSectionFocus.getValue(selectedSection)
+                    )
                     Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Samples every 2 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
                     SecondaryButton(
