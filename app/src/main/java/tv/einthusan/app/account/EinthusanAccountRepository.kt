@@ -625,38 +625,40 @@ class EinthusanAccountRepository(
     }.getOrDefault("account parse diagnostics failed")
 
 
-    /** Store only Active field structure; exclude identity, payment and form data. */
+
+    /** Store the full account container structure after removing personal/payment values. */
     private fun recordSanitisedActiveHtml(html: String) {
         runCatching {
             val document = Jsoup.parse(html)
             val account = document.getElementById("PGAccount")
                 ?: document.getAllElements().firstOrNull { it.id().equals("PGAccount", true) }
-            val details = account?.selectFirst(".profile .header .details, .profile .details")
-            val label = details?.select("label")?.firstOrNull {
-                it.text().replace(Regex("[^A-Za-z]+"), "").equals("active", true)
-            }
-            var field: org.jsoup.nodes.Element? = label?.parent()
-            while (field != null && field !== details) {
-                if (field.select("label").size == 1) break
-                field = field.parent()
-            }
-            val safe = field?.clone()
-            safe?.getAllElements()?.forEach { element ->
-                element.attributes().asList().map { it.key }.forEach { key ->
-                    if (key !in setOf("class", "id", "datetime", "title", "aria-label")) element.removeAttr(key)
+            val safe = account?.clone()
+            if (safe != null) {
+                safe.select("script, style, form, input, textarea, select, button, .payments, #payment, .payment").remove()
+                safe.select("h1, h2, h3, [href^=mailto]").forEach { it.text("[REDACTED]") }
+                safe.select("label").toList().forEach { label ->
+                    val key = label.text().replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
+                    if (key in setOf("email", "ipaddr", "ipaddress", "location", "purchaserid", "accountid", "username")) {
+                        label.parent()?.text(label.text() + " [REDACTED]")
+                    }
+                }
+                safe.getAllElements().forEach { element ->
+                    element.attributes().asList().map { it.key }.forEach { key ->
+                        if (key !in setOf("class", "id", "datetime", "title", "aria-label")) element.removeAttr(key)
+                    }
                 }
             }
-            val fragment = safe?.outerHtml()?.take(5000) ?: "<active-field-not-found>"
+            val fragment = safe?.outerHtml()?.take(12000) ?: "<PGAccount-not-found>"
             val file = java.io.File(appContext.filesDir, "account-active-html-diagnostics.txt")
             synchronized(this) {
                 file.writeText(
-                    "SANITISED ACTIVE FIELD HTML (identity/payment fields excluded)\\n" +
+                    "SANITISED PGAccount HTML (identity/payment values and form controls excluded)\\n" +
                     "capturedAt=" + System.currentTimeMillis() +
                     " responsePath=" + (lastResponsePath ?: "unknown") +
                     " responseBytes=" + html.length + "\\n" + fragment + "\\n"
                 )
             }
-            recordSessionDiagnostic("active html diagnostic saved fieldFound=" + (safe != null) + " fragmentBytes=" + fragment.length)
+            recordSessionDiagnostic("sanitised PGAccount html saved accountFound=" + (safe != null) + " fragmentBytes=" + fragment.length)
         }
     }
 
