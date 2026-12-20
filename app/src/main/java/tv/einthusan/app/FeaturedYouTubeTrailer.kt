@@ -28,6 +28,8 @@ internal fun FeaturedYouTubeTrailer(
     onPlaybackReady: () -> Unit,
     onPlaybackError: () -> Unit,
     onPlaybackEnded: () -> Unit,
+    onPlaybackProgress: (Float) -> Unit = {},
+    restartToken: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -35,6 +37,7 @@ internal fun FeaturedYouTubeTrailer(
     val currentOnPlaybackReady = rememberUpdatedState(onPlaybackReady)
     val currentOnPlaybackError = rememberUpdatedState(onPlaybackError)
     val currentOnPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
+    val currentOnPlaybackProgress = rememberUpdatedState(onPlaybackProgress)
 
     val model = Build.MODEL.trim().uppercase()
     val isAmazonFireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
@@ -56,7 +59,7 @@ internal fun FeaturedYouTubeTrailer(
         else -> 2f
     }
 
-    val playerView = remember(videoId) {
+    val playerView = remember(videoId, restartToken) {
         val options = IFramePlayerOptions.Builder(context)
             .controls(0)
             .autoplay(1)
@@ -217,6 +220,7 @@ internal fun FeaturedYouTubeTrailer(
 
                     override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
                         currentSecond = second
+                        if (isPlaying) currentOnPlaybackProgress.value(second)
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastProgressDiagnosticAtMs >= 5000L) {
                             lastProgressDiagnosticAtMs = now
