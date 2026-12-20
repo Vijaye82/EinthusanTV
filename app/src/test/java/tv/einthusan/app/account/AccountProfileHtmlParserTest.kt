@@ -57,4 +57,24 @@ class AccountProfileHtmlParserTest {
         assertEquals("04/03/2024 09:05", payment.date)
         assertEquals("31/12/2027 14:36", payment.expiry)
     }
+    @Test
+    fun parsesActiveAndRegistrationWhenValuesAreInSiblingWrappers() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div class="detail"><span class="label"><label>Active</label></span><span class="value">2 hours ago</span></div>
+                <div class="detail"><span class="label"><label>Registration</label></span><span class="value">12 years ago</span></div>
+                <div><label>Location</label><p>London</p></div>
+                <div><label>IP Addr</label><p>192.0.2.1</p></div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(html)
+        assertEquals("2 hours ago", profile.active)
+        assertEquals("12 years ago", profile.registration)
+        assertEquals("London", profile.location)
+        assertEquals("192.0.2.1", profile.ipAddress)
+    }
+
 }
