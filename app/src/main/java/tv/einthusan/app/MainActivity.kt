@@ -6533,10 +6533,11 @@ private fun StartupDiagnosticsPage(report: String, onBack: () -> Unit) {
 
 @Composable
 private fun SignInDiagnosticsPage(report: String, onBack: () -> Unit) {
-    // Keep the useful recent session events visible together on a TV screen.
-    // Older entries remain in the private diagnostic file for deeper investigation.
-    val recentReport = report.lineSequence().filter { it.isNotBlank() }.toList().takeLast(5)
-        .joinToString("\n")
+    // Keep the latest Active timestamp parse visible even when newer cookie events
+    // push it outside the five-event session summary.
+    val entries = report.lineSequence().filter { it.isNotBlank() }.toList()
+    val latestActiveParse = entries.lastOrNull { it.contains("account parse ") }
+    val recentReport = entries.takeLast(5).joinToString("\n")
     Column(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -6547,8 +6548,22 @@ private fun SignInDiagnosticsPage(report: String, onBack: () -> Unit) {
             color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
         )
         SecondaryButton("Back to Settings", onBack)
+        Text("ACTIVE TIMESTAMP PARSE", color = Color(0xFFFF6B7A), fontSize = 11.sp)
         Box(
-            Modifier.fillMaxWidth().height(245.dp)
+            Modifier.fillMaxWidth().height(104.dp)
+                .background(Color(0xFF101018), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+        ) {
+            Text(
+                latestActiveParse ?: "No Active timestamp parse recorded yet. Open Account and press Refresh once, then return to this report.",
+                Modifier.fillMaxWidth().padding(10.dp),
+                color = Color(0xFFECEAF4), fontSize = 9.sp, lineHeight = 12.sp
+            )
+        }
+        Text("RECENT SESSION EVENTS", color = Color(0xFFFF6B7A), fontSize = 11.sp)
+        Box(
+            Modifier.fillMaxWidth().height(190.dp)
                 .background(Color(0xFF101018), RoundedCornerShape(12.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
@@ -6560,7 +6575,7 @@ private fun SignInDiagnosticsPage(report: String, onBack: () -> Unit) {
             )
         }
         Text(
-            "Showing the 5 most recent events.",
+            "Showing the latest Active parse and 5 most recent events.",
             color = TextMuted, fontSize = 10.sp
         )
     }
