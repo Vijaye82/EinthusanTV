@@ -62,6 +62,9 @@ internal object AccountProfileHtmlParser {
                 val metadata = time?.attr("title")?.takeIf { it.isNotBlank() }
                     ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
                 if (metadata != null) return formatActiveTimestamp(metadata)
+                // Older account layouts expose only relative text; preserve that
+                // value and the established title-case display in those cases.
+                if (visible != null) return clean(visible)?.let(::titleCaseWords)
             }
             val raw: String = visible
                 ?: (if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null)
