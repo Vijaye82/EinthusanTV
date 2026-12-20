@@ -450,16 +450,77 @@ internal object TrailerDiagnostics {
         context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
             .getBoolean(PERFORMANCE_ENABLED, false)
 
+    @Volatile private var lastPlaybackVideoId = "none"
+    @Volatile private var lastPlaybackState = "IDLE"
+    @Volatile private var lastPlaybackEventAtMs = 0L
+    private val threadCpuTicks = mutableMapOf<String, Long>()
+    private val samplerLock = Any()
+    @Volatile private var sampler: java.util.concurrent.ScheduledExecutorService? = null
+
+    fun setPlaybackDiagnosticState(videoId: String, state: String) {
+        lastPlaybackVideoId = videoId
+        lastPlaybackState = state
+        lastPlaybackEventAtMs = android.os.SystemClock.elapsedRealtime()
+    }
+
+    fun startPerformanceSampling(context: android.content.Context) {
+        if (!isPerformanceCaptureEnabled(context) || sampler?.isShutdown == false) return
+        synchronized(samplerLock) {
+            if (sampler?.isShutdown == false) return
+            sampler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "Einthusan-PerfDiagnostics").apply { isDaemon = true }
+            }.also { executor ->
+                val appContext = context.applicationContext
+                executor.scheduleAtFixedRate({
+                    if (isPerformanceCaptureEnabled(appContext)) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val active = lastPlaybackEventAtMs > 0L && now - lastPlaybackEventAtMs <= 7000L
+                        recordPerformanceSample(appContext, if (active) lastPlaybackVideoId else "none", if (active) lastPlaybackState else "IDLE")
+                    }
+                }, 0L, 2L, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+    }
+
+    fun stopPerformanceSampling() {
+        synchronized(samplerLock) { sampler?.shutdownNow(); sampler = null }
+    }
+
     fun setPerformanceCaptureEnabled(context: android.content.Context, enabled: Boolean) {
         context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
             .edit().putBoolean(PERFORMANCE_ENABLED, enabled).apply()
-        record(context, "PERFORMANCE_CAPTURE enabled=$enabled")
-        lastCpuTimeMs = -1L
-        lastCpuSampleAtMs = -1L
-        lastDeviceCpuTotal = -1L
-        lastDeviceCpuIdle = -1L
+        record(context, "PERFORMANCE_CAPTURE enabled=$enabled intervalSeconds=2")
+        lastCpuTimeMs = -1L; lastCpuSampleAtMs = -1L
+        lastDeviceCpuTotal = -1L; lastDeviceCpuIdle = -1L
+        synchronized(threadCpuTicks) { threadCpuTicks.clear() }
+        if (enabled) startPerformanceSampling(context) else stopPerformanceSampling()
     }
 
+    private fun readBusyAppThreads(): String = runCatching {
+        val tasks = java.io.File("/proc/self/task").listFiles().orEmpty()
+        val ticksPerSecond = android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceAtLeast(1L)
+        val current = mutableMapOf<String, Long>()
+        val deltas = mutableListOf<Pair<String, Long>>()
+        tasks.forEach { task ->
+            val stat = java.io.File(task, "stat").readText()
+            val close = stat.lastIndexOf(')')
+            if (close > 0) {
+                val fields = stat.substring(close + 1).trim().split(Regex("\\s+"))
+                val ticks = (fields.getOrNull(11)?.toLongOrNull() ?: 0L) + (fields.getOrNull(12)?.toLongOrNull() ?: 0L)
+                val tid = task.name
+                val name = java.io.File(task, "comm").readText().trim().take(28)
+                current[tid] = ticks
+                val previous = synchronized(threadCpuTicks) { threadCpuTicks[tid] }
+                if (previous != null && ticks >= previous) deltas.add(name to (ticks - previous))
+            }
+        }
+        synchronized(threadCpuTicks) { threadCpuTicks.clear(); threadCpuTicks.putAll(current) }
+        deltas.sortedByDescending { it.second }.take(5).joinToString(";") {
+            "%.1f".format(java.util.Locale.US, it.second * 100.0 / (ticksPerSecond * 2.0)) + "% " + it.first
+        }.ifBlank { "warming-up" }
+    }.getOrDefault("unavailable")
+
+    @Synchronized
     fun recordPerformanceSample(context: android.content.Context, videoId: String, playerState: String) {
         if (!isPerformanceCaptureEnabled(context)) return
         runCatching {
@@ -6060,7 +6121,7 @@ private fun SettingsPage(
                         SecondaryButton("Startup / memory", onShowStartupDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
                     }
                     Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Samples this app's CPU, memory, device RAM and thermal status during trailer playback. Samples are timestamped with player buffering events.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    Text("Samples every 2 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
                     SecondaryButton(
                         if (performanceCapture) "Stop performance capture" else "Start performance capture",
                         onClick = {

@@ -28,6 +28,7 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
     override fun onCreate() {
         super.onCreate()
         StartupDiagnostics.beginLaunch(this)
+        if (TrailerDiagnostics.isPerformanceCaptureEnabled(this)) TrailerDiagnostics.startPerformanceSampling(this)
         scheduleCatalogueVersionCheck()
     }
 
