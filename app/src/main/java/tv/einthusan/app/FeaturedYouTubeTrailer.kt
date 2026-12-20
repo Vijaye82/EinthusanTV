@@ -109,6 +109,7 @@ internal fun FeaturedYouTubeTrailer(
                             context,
                             "PLAYER_SAMPLE reason=$reason videoId=$videoId statePlaying=$isPlaying second=$currentSecond lastSecond=$lastPlaybackSecond duration=$durationSeconds loadedFraction=$loadedFraction estimatedBufferedAhead=$bufferedAhead bufferEpisodes=$bufferingEpisodes activeBufferMs=$activeBufferMs totalBufferMs=$totalBufferingMs elapsedMs=${now - playerStartedAtMs} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
                         )
+                        TrailerDiagnostics.recordPerformanceSample(context, videoId, if (isPlaying) "PLAYING" else "BUFFERING_OR_PAUSED")
                         lastPlaybackSecond = currentSecond
                     }
 

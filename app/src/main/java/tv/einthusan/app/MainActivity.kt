@@ -400,6 +400,52 @@ internal object TrailerDiagnostics {
         }
     }
 
+    private const val PERFORMANCE_PREFS = "trailer_performance_diagnostics"
+    private const val PERFORMANCE_ENABLED = "capture_enabled"
+    @Volatile private var lastCpuTimeMs = -1L
+    @Volatile private var lastCpuSampleAtMs = -1L
+
+    fun isPerformanceCaptureEnabled(context: android.content.Context): Boolean =
+        context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
+            .getBoolean(PERFORMANCE_ENABLED, false)
+
+    fun setPerformanceCaptureEnabled(context: android.content.Context, enabled: Boolean) {
+        context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean(PERFORMANCE_ENABLED, enabled).apply()
+        record(context, "PERFORMANCE_CAPTURE enabled=$enabled")
+        lastCpuTimeMs = -1L
+        lastCpuSampleAtMs = -1L
+    }
+
+    fun recordPerformanceSample(context: android.content.Context, videoId: String, playerState: String) {
+        if (!isPerformanceCaptureEnabled(context)) return
+        runCatching {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val cpuNow = android.os.Process.getElapsedCpuTime()
+            val previousCpu = lastCpuTimeMs
+            val previousAt = lastCpuSampleAtMs
+            val cpuPercent = if (previousCpu >= 0L && previousAt >= 0L && now > previousAt) {
+                (((cpuNow - previousCpu).coerceAtLeast(0L).toDouble() / (now - previousAt)) * 100.0)
+                    .coerceIn(0.0, 100.0 * Runtime.getRuntime().availableProcessors())
+            } else null
+            lastCpuTimeMs = cpuNow
+            lastCpuSampleAtMs = now
+            val runtime = Runtime.getRuntime()
+            val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val memory = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+            val pssMb = android.os.Debug.getPss() / 1024
+            val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+                power.currentThermalStatus.toString()
+            } else "unsupported"
+            record(context,
+                "PERF_SAMPLE videoId=$videoId playerState=$playerState cpuPercent=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()}"
+            )
+        }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
+    }
+
     // Keep measured Compose bounds separate so frequent player events cannot
     // evict the layout evidence needed to diagnose Movie Details overlap.
     fun recordLayout(context: android.content.Context, message: String) {
@@ -5953,18 +5999,28 @@ private fun SettingsPage(
                 }
                 "Diagnostics" -> {
                     val context = LocalContext.current
-                    Text("Diagnostics", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Troubleshoot Home quality badges and trailer playback using reports collected by EinthusanTV.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                    SecondaryButton("Show Home page diagnostic", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    SecondaryButton("Show trailer diagnostics", onShowTrailerDiagnostics)
-                    SecondaryButton("View sign-in diagnostics", onShowAccountDiagnostics)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Startup and memory diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Open the full, scrollable startup and memory report. Use the TV remote to move through long diagnostics.", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
-                    SecondaryButton("View startup diagnostics", onShowStartupDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
-                    Spacer(Modifier.height(8.dp))
-                    Text("Catalogue lookup performance test", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Download the separate benchmark app to compare local catalogue snapshot lookups with official Einthusan watch-page lookups. It does not replace or modify this app.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    var performanceCapture by remember(context) {
+                        mutableStateOf(TrailerDiagnostics.isPerformanceCaptureEnabled(context))
+                    }
+                    Text("Diagnostics", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton("Home report", onShowHomeDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
+                        SecondaryButton("Trailer report", onShowTrailerDiagnostics)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton("Sign-in report", onShowAccountDiagnostics)
+                        SecondaryButton("Startup / memory", onShowStartupDiagnostics, focusRequester = rightSectionFocus.getValue(selectedSection))
+                    }
+                    Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Samples this app's CPU, memory, device RAM and thermal status during trailer playback. Samples are timestamped with player buffering events.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    SecondaryButton(
+                        if (performanceCapture) "Stop performance capture" else "Start performance capture",
+                        onClick = {
+                            performanceCapture = !performanceCapture
+                            TrailerDiagnostics.setPerformanceCaptureEnabled(context, performanceCapture)
+                        }
+                    )
+                    Text("Catalogue lookup benchmark", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     SecondaryButton("Download Catalogue Benchmark APK", onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vijaye82/EinthusanTV/releases/download/catalogue-benchmark-latest/Einthusan-Catalogue-Benchmark.apk")))
