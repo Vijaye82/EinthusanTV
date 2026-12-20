@@ -68,7 +68,18 @@ require("LaunchedEffect(trailerId, trailerFailed, trailerEnded, trailerLoading)"
         "Details focus policy must react to trailer availability and completion.")
 require("largeTrailerFocus.requestFocus()" in details and
         "playFocus.requestFocus()" in details,
-        "Focus must target Large Trailer first and the best available Play option afterward.")
+        "Focus must target Play Trailer first and the best available Play option afterward.")
+require('"Play Trailer"' in details and '"Large Trailer"' not in details,
+        "The compact-mode action must be labelled Play Trailer.")
+require("trailerAutoExpandStartSecond" in details and "second - startedAt >= 5f" in details,
+        "Compact playback must auto-expand after five seconds of actual PLAYING progress.")
+require("restartToken = trailerRestartToken" in details and "trailerRestartToken += 1" in details,
+        "Manual Play Trailer must recreate the single player from the beginning.")
+require("onPlaybackProgress: (Float) -> Unit = {}" in PLAYER and
+        "if (isPlaying) currentOnPlaybackProgress.value(second)" in PLAYER,
+        "Only actual playing progress may advance the auto-expand threshold.")
+require("remember(videoId, restartToken)" in PLAYER,
+        "Manual replay must restart the same single-player component from time zero.")
 require("trailerEnded = true" in details and "trailerFailed = true" in details,
         "Ended and failed callbacks must drive the quality-button focus fallback.")
 require("focusRequester = if (index == 0) playFocus else null" in details,
@@ -104,4 +115,4 @@ require("cardScale" not in movie_card and "scaleX =" not in movie_card and "scal
 require("shadowElevation = if (focused) 14f else 0f" in movie_card,
         "Keep the focused poster's subtle elevation highlight.")
 
-print("Trailer and catalogue resilience guards passed: Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
+print("Trailer and catalogue resilience guards passed: five-second playback auto-expansion, from-zero replay, Fire TV-safe clipping, centred 16:9 expansion, black expanded backdrop, compact artwork, single All label, focus lifecycle, and untransformed YouTube surface.")
