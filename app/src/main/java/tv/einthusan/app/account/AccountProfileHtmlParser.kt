@@ -24,45 +24,54 @@ internal object AccountProfileHtmlParser {
             ?: document.selectFirst(".profile") ?: document
         val details = profile.selectFirst(".header .details, .details") ?: profile
 
+        // Account detail values can be visible text or metadata on an otherwise
+        // empty <time> element. Read both forms.
+        fun elementValue(element: Element): String? {
+            val time = if (element.tagName() == "time") element else element.selectFirst("time")
+            val raw = time?.attr("title")?.takeIf { it.isNotBlank() }
+                ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                ?: time?.attr("aria-label")?.takeIf { it.isNotBlank() }
+                ?: element.attr("value").takeIf { it.isNotBlank() }
+                ?: element.attr("data-value").takeIf { it.isNotBlank() }
+                ?: element.attr("aria-label").takeIf { it.isNotBlank() }
+                ?: element.text().takeIf { it.isNotBlank() }
+                ?: return null
+            val iso = Regex("""^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?""").find(raw)
+            if (iso != null) {
+                val (_, month, day, hour, minute) = iso.destructured
+                val year = iso.groupValues[1]
+                return "$day/$month/$year $hour:$minute"
+            }
+            return clean(raw)
+        }
+
         fun detail(label: String): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
 
-            // Some live account responses put the label and value in separate
-            // nested wrappers inside one field container (rather than as direct
-            // siblings). Search the nearest ancestor containing exactly this one
-            // label before walking outward, so another profile field cannot leak in.
+            // Search the smallest ancestor containing this label and no others.
+            // Empty time nodes are included because dates may exist only in attributes.
             var field: Element? = labelNode.parent()
             while (field != null && field !== details) {
                 val fieldLabels = field.select("label")
                 if (fieldLabels.size == 1 && fieldLabels.first() === labelNode) {
-                    val valueNode = field.select("p, time, span")
-                        .firstOrNull { it !== labelNode && it.selectFirst("label") == null && it.text().isNotBlank() }
-                    val nestedValue = clean(valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
-                    if (nestedValue != null && key(nestedValue) != key(label)) return nestedValue
-
-                    val otherChild = field.children().firstOrNull {
-                        it !== labelNode && it.selectFirst("label") == null && it.text().isNotBlank()
+                    val currentField = field
+                    val value = currentField.getAllElements().firstNotNullOfOrNull { candidate ->
+                        if (candidate === currentField || candidate === labelNode || candidate.select("label").isNotEmpty()) null
+                        else elementValue(candidate)
                     }
-                    val childValue = clean(otherChild?.text())
-                    if (childValue != null && key(childValue) != key(label)) return childValue
+                    if (value != null && key(value) != key(label)) return value
                 }
                 field = field.parent()
             }
 
-            // Retain support for the original direct-sibling and sibling-wrapper
-            // layouts, while refusing to cross into the next labelled field.
+            // Also handle direct siblings and sibling wrappers, without crossing
+            // into the next labelled field.
             var current: Element? = labelNode
             while (current != null && current !== details) {
                 var sibling = current.nextElementSibling()
                 while (sibling != null) {
                     if (sibling.selectFirst("label") != null) break
-                    val valueNode = when {
-                        sibling.tagName() == "p" || sibling.tagName() == "time" || sibling.tagName() == "span" -> sibling
-                        sibling.selectFirst("p, time, span") != null -> sibling.selectFirst("p, time, span")!!
-                        sibling.text().isNotBlank() -> sibling
-                        else -> null
-                    }
-                    val value = clean(valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
+                    val value = elementValue(sibling)
                     if (value != null && key(value) != key(label)) return value
                     sibling = sibling.nextElementSibling()
                 }

@@ -103,4 +103,25 @@ class AccountProfileHtmlParserTest {
         assertEquals("192.0.2.1", profile.ipAddress)
     }
 
+
+    @Test
+    fun parsesActiveAndRegistrationFromEmptyTimeMetadata() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div class="detail"><label>Active</label><p><time title="Dec 19, 2026 08:15 GMT+00:00" datetime="2026-12-19T08:15:00Z"></time></p></div>
+                <div class="detail"><label>Registration</label><p><time datetime="2012-11-23T14:14:22Z"></time></p></div>
+                <div><label>Location</label><p>London</p></div>
+                <div><label>IP Addr</label><p>192.0.2.1</p></div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(html)
+        assertEquals("Dec 19, 2026 08:15 GMT+00:00", profile.active)
+        assertEquals("23/11/2012 14:14", profile.registration)
+        assertEquals("London", profile.location)
+        assertEquals("192.0.2.1", profile.ipAddress)
+    }
+
 }
