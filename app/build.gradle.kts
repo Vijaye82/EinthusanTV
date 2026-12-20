@@ -97,6 +97,7 @@ dependencies {
     // Isolated experiment for the Home-screen YouTube trailer shelf.
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
 
 
