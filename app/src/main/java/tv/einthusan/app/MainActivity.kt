@@ -627,8 +627,8 @@ internal object TrailerDiagnostics {
             File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(12000)
         }.getOrNull().orEmpty()
         val homeMarkers = runCatching {
-            context.getSharedPreferences("catalogueSearchCache", android.content.Context.MODE_PRIVATE)
-                .getString("home-search-marker-diagnostics-v1", "").orEmpty().takeLast(8000)
+            tv.einthusan.app.catalog.CatalogSearchCache(context.applicationContext)
+                .readTextLastKnown("home-search-marker-diagnostics-v1").orEmpty().takeLast(8000)
         }.getOrDefault("")
         val startup = runCatching { StartupDiagnostics.read(context).takeLast(8000) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
