@@ -27,40 +27,29 @@ internal object AccountProfileHtmlParser {
             ?: document.selectFirst(".profile") ?: document
         val details = profile.selectFirst(".header .details, .details") ?: profile
 
-        fun relativeActive(raw: String): String? {
+        fun formatActiveTimestamp(raw: String): String? {
+            val value = raw.replace(Regex("(?i)\\s*GMT([+-]\\d{2}:?\\d{2})\\s*$"), "$1").trim()
             val patterns = listOf(
+                "MMM dd, yyyy HH:mmX",
+                "MMM d, yyyy HH:mmX",
+                "MMMM dd, yyyy HH:mmX",
+                "MMMM d, yyyy HH:mmX",
                 "yyyy-MM-dd'T'HH:mm:ssX",
+                "yyyy-MM-dd'T'HH:mmX",
                 "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                "MMM dd, yyyy HH:mm",
-                "MMM d, yyyy HH:mm",
-                "MMMM dd, yyyy HH:mm",
-                "MMMM d, yyyy HH:mm"
+                "yyyy-MM-dd'T'HH:mm'Z'"
             )
             val parsed = patterns.firstNotNullOfOrNull { pattern ->
                 runCatching {
                     SimpleDateFormat(pattern, Locale.US).apply {
                         timeZone = TimeZone.getTimeZone("UTC")
                         isLenient = false
-                    }.parse(raw.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "").trim())?.time
+                    }.parse(value)
                 }.getOrNull()
             } ?: return null
-            val minutes = ((nowEpochMs - parsed) / 60_000L).coerceAtLeast(0L)
-            if (nowEpochMs < parsed) return "Just Now"
-            return titleCaseWords(when {
-                minutes < 1 -> "Just Now"
-                minutes < 60 -> "$minutes mins ago"
-                minutes < 24 * 60 -> {
-                    val hours = minutes / 60
-                    val remainder = minutes % 60
-                    if (remainder == 0L) "$hours hrs ago" else "$hours hrs $remainder mins ago"
-                }
-                else -> {
-                    val days = minutes / (24 * 60)
-                    val hours = (minutes % (24 * 60)) / 60
-                    val dayLabel = if (days == 1L) "day" else "days"
-                    if (hours == 0L) "$days $dayLabel ago" else "$days $dayLabel $hours hrs ago"
-                }
-            })
+            return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }.format(parsed)
         }
 
         // Account detail values can be visible text or metadata on an otherwise
@@ -69,11 +58,10 @@ internal object AccountProfileHtmlParser {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
             val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
-            if (relativeTime && visible != null) return clean(titleCaseWords(clean(visible) ?: visible))
             if (relativeTime && allowTimeMetadata) {
-                val metadata = time?.attr("datetime")?.takeIf { it.isNotBlank() }
-                    ?: time?.attr("title")?.takeIf { it.isNotBlank() }
-                if (metadata != null) return relativeActive(metadata)
+                val metadata = time?.attr("title")?.takeIf { it.isNotBlank() }
+                    ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                if (metadata != null) return formatActiveTimestamp(metadata)
             }
             val raw: String = visible
                 ?: (if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null)
@@ -210,8 +198,8 @@ internal object AccountProfileHtmlParser {
 
         return AccountProfile(
             email = email,
-            // Prefer Einthusan's visible relative text; if only a timestamp is supplied,
-            // convert it to relative age instead of displaying a calendar date.
+            // Prefer the server's machine-readable Active timestamp so opening the
+            // Account page cannot make an older activity look like "Just Now".
             active = detail("Active", allowTimeMetadata = true, relativeTime = true),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),

@@ -14,7 +14,7 @@ class AccountProfileHtmlParserTest {
 
         val profile = AccountProfileHtmlParser.parse(html)
 
-        assertEquals("1 Day 4 Hrs Ago", profile.active)
+        assertEquals("17/12/2026 11:50", profile.active)
         assertEquals("14 years ago", profile.registration)
         assertEquals(
             listOf("Status", "Date", "Amount", "Purchaser ID", "Subscription", "Expiry"),
@@ -118,7 +118,7 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val profile = AccountProfileHtmlParser.parse(html, nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli())
-        assertEquals("1 Day Ago", profile.active)
+        assertEquals("19/12/2026 08:15", profile.active)
         assertEquals("23/11/2012 14:14", profile.registration)
         assertEquals("London", profile.location)
         assertEquals("192.0.2.1", profile.ipAddress)
@@ -136,7 +136,7 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val profile = AccountProfileHtmlParser.parse(html)
-        assertEquals("26 Mins Ago", profile.active)
+        assertEquals("16/12/2026 09:21", profile.active)
         assertEquals("14 years ago", profile.registration)
     }
 
@@ -154,7 +154,7 @@ class AccountProfileHtmlParserTest {
             html,
             nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli()
         )
-        assertEquals("26 Mins Ago", profile.active)
+        assertEquals("20/12/2026 07:49", profile.active)
     }
 
 
