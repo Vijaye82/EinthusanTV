@@ -25,12 +25,12 @@ class AccountProfileHtmlParserTest {
         val latest = profile.payments.first()
         assertEquals("Completed", latest.status)
         assertEquals("Premium Three Years", latest.subscription)
-        assertEquals("Dec 31, 2027 14:36", latest.expiry)
+        assertEquals("31/12/2027 14:36", latest.expiry)
         assertTrue(latest.isActive)
 
         val older = profile.payments.last()
         assertEquals("Premium Lifetime", older.subscription)
-        assertEquals("Dec 01, 2022 00:00", older.expiry)
+        assertEquals("01/12/2022 00:00", older.expiry)
         assertFalse(older.isActive)
     }
 
@@ -54,7 +54,7 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val payment = AccountProfileHtmlParser.parse(html).payments.single()
-        assertEquals("Mar 04, 2024 09:05", payment.date)
-        assertEquals("Dec 31, 2027 14:36", payment.expiry)
+        assertEquals("04/03/2024 09:05", payment.date)
+        assertEquals("31/12/2027 14:36", payment.expiry)
     }
 }
