@@ -5642,14 +5642,14 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
             .background(Color(0xFF20242D), RoundedCornerShape(10.dp))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp))
             .padding(horizontal = 8.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         AccountPaymentCells(fields.map { it.uppercase() }, header = true, weights = columnWeights)
         payments.take(3).forEachIndexed { index, payment ->
             if (payment.isActive) {
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 3.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     Text(
                         "CURRENT PAYMENT",
