@@ -404,6 +404,47 @@ internal object TrailerDiagnostics {
     private const val PERFORMANCE_ENABLED = "capture_enabled"
     @Volatile private var lastCpuTimeMs = -1L
     @Volatile private var lastCpuSampleAtMs = -1L
+    @Volatile private var lastDeviceCpuTotal = -1L
+    @Volatile private var lastDeviceCpuIdle = -1L
+
+    private fun readDeviceCpu(): Pair<Long, Long>? = runCatching {
+        val firstLine = java.io.File("/proc/stat").useLines { lines -> lines.firstOrNull() }
+            ?: return null
+        val values = firstLine.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+        if (values.size < 4) return null
+        val total = values.sum()
+        val idle = values[3] + (values.getOrNull(4) ?: 0L)
+        total to idle
+    }.getOrNull()
+
+    private fun readCpuFrequencyMhz(): String = runCatching {
+        val paths = listOf(
+            "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
+            "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq"
+        )
+        val khz = paths.firstNotNullOfOrNull { path ->
+            runCatching { java.io.File(path).readText().trim().toLongOrNull() }.getOrNull()
+                ?.takeIf { it > 0L }
+        }
+        khz?.let { "%.0f".format(java.util.Locale.US, it / 1000.0) } ?: "unavailable"
+    }.getOrDefault("unavailable")
+
+    private fun readNetworkSnapshot(context: android.content.Context): String = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 23) return "unavailable"
+        val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as android.net.ConnectivityManager
+        val network = manager.activeNetwork ?: return "none"
+        val caps = manager.getNetworkCapabilities(network) ?: return "unknown"
+        val transport = when {
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+            else -> "other"
+        }
+        "$transport validated=${caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)} " +
+            "downKbps=${caps.linkDownstreamBandwidthKbps} upKbps=${caps.linkUpstreamBandwidthKbps}"
+    }.getOrDefault("unavailable")
 
     fun isPerformanceCaptureEnabled(context: android.content.Context): Boolean =
         context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
@@ -415,6 +456,8 @@ internal object TrailerDiagnostics {
         record(context, "PERFORMANCE_CAPTURE enabled=$enabled")
         lastCpuTimeMs = -1L
         lastCpuSampleAtMs = -1L
+        lastDeviceCpuTotal = -1L
+        lastDeviceCpuIdle = -1L
     }
 
     fun recordPerformanceSample(context: android.content.Context, videoId: String, playerState: String) {
@@ -430,6 +473,20 @@ internal object TrailerDiagnostics {
             } else null
             lastCpuTimeMs = cpuNow
             lastCpuSampleAtMs = now
+            val deviceCounters = readDeviceCpu()
+            val previousDeviceTotal = lastDeviceCpuTotal
+            val previousDeviceIdle = lastDeviceCpuIdle
+            val deviceCpuPercent = if (deviceCounters != null && previousDeviceTotal >= 0L &&
+                previousDeviceIdle >= 0L && deviceCounters.first > previousDeviceTotal) {
+                val totalDelta = deviceCounters.first - previousDeviceTotal
+                val idleDelta = deviceCounters.second - previousDeviceIdle
+                (((totalDelta - idleDelta).coerceAtLeast(0L).toDouble() / totalDelta) * 100.0)
+                    .coerceIn(0.0, 100.0)
+            } else null
+            if (deviceCounters != null) {
+                lastDeviceCpuTotal = deviceCounters.first
+                lastDeviceCpuIdle = deviceCounters.second
+            }
             val runtime = Runtime.getRuntime()
             val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val memory = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
@@ -439,9 +496,10 @@ internal object TrailerDiagnostics {
                 power.currentThermalStatus.toString()
             } else "unsupported"
             record(context,
-                "PERF_SAMPLE videoId=$videoId playerState=$playerState cpuPercent=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
