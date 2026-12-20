@@ -3370,7 +3370,7 @@ private fun SearchPage(
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     Column(Modifier.width(126.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Search", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Search", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Find movies by title", color = TextMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 11.sp)
                     }
                     OutlinedTextField(
@@ -5493,10 +5493,10 @@ private fun AccountProfilePanel(
     val initials = displayName.orEmpty().trim().split(Regex("\\s+"))
         .filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }
         .joinToString("").ifBlank { "?" }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF20242D), RoundedCornerShape(14.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(12.dp),
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(horizontal = 9.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -5504,7 +5504,7 @@ private fun AccountProfilePanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Box(Modifier.size(52.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).background(Color(0xFF555B64), CircleShape), contentAlignment = Alignment.Center) {
                     Text(initials, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
@@ -5646,19 +5646,29 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
     ) {
         AccountPaymentCells(fields.map { it.uppercase() }, header = true, weights = columnWeights)
         payments.take(3).forEachIndexed { index, payment ->
-            Column(
-                Modifier.fillMaxWidth()
-                    .then(
-                        if (payment.isActive) Modifier
+            if (payment.isActive) {
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 4.dp)
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth()
                             .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 5.dp, vertical = 4.dp)
-                        else Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
-                    ),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                if (payment.isActive) {
-                    Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            .padding(horizontal = 4.dp, vertical = 3.dp)
+                    ) {
+                        AccountPaymentCells(
+                            listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
+                            header = false,
+                            weights = columnWeights
+                        )
+                    }
+                    Text(
+                        "CURRENT PAYMENT",
+                        Modifier.align(Alignment.TopStart).offset(y = (-5).dp)
+                            .background(Color(0xFF20242D)).padding(horizontal = 4.dp),
+                        color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1
+                    )
                 }
+            } else {
                 AccountPaymentCells(
                     listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
                     header = false,
@@ -5808,10 +5818,13 @@ private fun SettingsPage(
                         else -> false
                     }
                 }
-                .padding(horizontal = 26.dp, vertical = 22.dp)
+                .padding(
+                    horizontal = if (selectedSection == "Account") 18.dp else 26.dp,
+                    vertical = if (selectedSection == "Account") 10.dp else 22.dp
+                )
                 .verticalScroll(settingsDetailScrollState)
                 .then(if (selectedSection == "Diagnostics") Modifier.focusGroup() else Modifier),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            verticalArrangement = Arrangement.spacedBy(if (selectedSection == "Account") 7.dp else 13.dp)
         ) {
             if (selectedSection != "Account") {
                 Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
