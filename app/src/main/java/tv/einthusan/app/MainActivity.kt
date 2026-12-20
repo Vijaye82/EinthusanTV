@@ -5609,7 +5609,6 @@ private fun AccountInlineDetail(label: String, value: String) {
 }
 
 @Composable
-@Composable
 private fun AccountPaymentCells(values: List<String>, header: Boolean, weights: List<Float>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         values.forEachIndexed { index, value ->
