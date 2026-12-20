@@ -60,6 +60,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Run production account parser JVM tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build universal Android TV APK
         env:
           ANDROID_KEYSTORE_ENCRYPTED_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
