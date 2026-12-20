@@ -624,41 +624,42 @@ internal object TrailerDiagnostics {
     }
 
     fun read(context: android.content.Context): String {
-        val layout = runCatching {
-            File(context.filesDir, LAYOUT_FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(10000)
-        }.getOrNull().orEmpty()
-        val events = runCatching {
-            File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeLast(12000)
-        }.getOrNull().orEmpty()
+        // Keep the evidence needed for this investigation at the front of the
+        // upload. The server issue body is bounded, so low-priority layout and
+        // catalogue history must never crowd out Account Active or player events.
+        fun tailFile(name: String, limit: Int): String = runCatching {
+            val file = File(context.filesDir, name)
+            if (!file.exists()) return@runCatching ""
+            val content = file.readText()
+            val clipped = content.length > limit
+            (if (clipped) "[older content omitted; fileChars=${content.length}; includedLast=${limit}]\\n" else "") +
+                content.takeLast(limit)
+        }.getOrDefault("")
+        val accountActiveHtml = tailFile("account-active-html-diagnostics.txt", 11000)
+        val accountSession = tailFile("account-session-diagnostics.txt", 12000)
+        val events = tailFile(FILE_NAME, 18000)
+        val layout = tailFile(LAYOUT_FILE_NAME, 5000)
         val homeMarkers = runCatching {
             context.getSharedPreferences("catalogueSearchCache", android.content.Context.MODE_PRIVATE)
-                .getString("home-search-marker-diagnostics-v1", "").orEmpty().takeLast(8000)
+                .getString("home-search-marker-diagnostics-v1", "").orEmpty().takeLast(2500)
         }.getOrDefault("")
-        val startup = runCatching { StartupDiagnostics.read(context).takeLast(8000) }
+        val startup = runCatching { StartupDiagnostics.read(context).takeLast(3500) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
-        // Bounded session metadata log; cookie values and credentials are never recorded.
-        val accountSession = runCatching {
-            File(context.filesDir, "account-session-diagnostics.txt")
-                .takeIf { it.exists() }?.readText()?.takeLast(16000)
-        }.getOrNull().orEmpty()
-        // Contains only the sanitised Active field HTML structure.
-        val accountActiveHtml = runCatching {
-            File(context.filesDir, "account-active-html-diagnostics.txt")
-                .takeIf { it.exists() }?.readText()?.takeLast(7000)
-        }.getOrNull().orEmpty()
         return buildString {
-            append("MOVIE DETAILS LAYOUT MEASUREMENTS (most recent first)\n")
-            append(layout.ifBlank { "No Movie Details layout measurements recorded yet.\n" })
-            append("\nRECENT PLAYER AND WORKLOAD EVENTS\n")
-            append(events.ifBlank { "No trailer diagnostic events recorded yet." })
-            append("\n\nHOME / CATALOGUE MARKER EVENTS\n")
-            append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
-            append("\n\nSTARTUP / LIFECYCLE EVENTS\n")
-            append(startup)
-            append("\n\nACCOUNT SESSION DIAGNOSTICS (bounded metadata log)\n")
-            append(accountSession.ifBlank { "No account session diagnostics recorded yet." })
-            append("\n\nSANITISED ACCOUNT ACTIVE HTML\n")
+            append("EINTHUSANTV DIAGNOSTIC BUNDLE v2\\n")
+            append("Priority order: Account Active HTML/session, trailer/player and CPU workload, layout, startup, Home markers.\\n")
+            append("\\nACCOUNT ACTIVE HTML STRUCTURE (sanitised)\\n")
             append(accountActiveHtml.ifBlank { "No sanitised Active HTML captured yet. Open or refresh Account after installing this build." })
+            append("\\n\\nACCOUNT SESSION / PARSER METADATA\\n")
+            append(accountSession.ifBlank { "No account session diagnostics recorded yet." })
+            append("\\n\\nTRAILER PLAYER + CPU / MEMORY / THREAD EVENTS\\n")
+            append(events.ifBlank { "No trailer diagnostic events recorded yet." })
+            append("\\n\\nMOVIE DETAILS LAYOUT MEASUREMENTS\\n")
+            append(layout.ifBlank { "No Movie Details layout measurements recorded yet." })
+            append("\\n\\nSTARTUP / LIFECYCLE EVENTS\\n")
+            append(startup)
+            append("\\n\\nHOME / CATALOGUE MARKER EVENTS\\n")
+            append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
         }
     }
 }

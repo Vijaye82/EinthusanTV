@@ -22,7 +22,7 @@ internal object CrashReportClient {
                 .put("version", version)
                 .put("deviceModel", deviceModel)
                 .put("androidVersion", androidVersion)
-                .put("diagnostic", diagnostic.take(18000))
+                .put("diagnostic", diagnostic.take(58000))
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
