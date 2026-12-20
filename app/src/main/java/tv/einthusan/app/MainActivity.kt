@@ -632,6 +632,16 @@ internal object TrailerDiagnostics {
         }.getOrDefault("")
         val startup = runCatching { StartupDiagnostics.read(context).takeLast(8000) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
+        // Include only the account Active parser's privacy-safe structural diagnostics.
+        // The full sign-in log can contain unrelated account metadata and is excluded.
+        val accountActive = runCatching {
+            File(context.filesDir, "account-session-diagnostics.txt")
+                .takeIf { it.exists() }?.readLines()
+                ?.filter { it.contains("activeTimePresent=") }
+                ?.takeLast(20)?.joinToString("\n") { line ->
+                    line.substringAfter("] ", line).take(700)
+                }.orEmpty()
+        }.getOrDefault("")
         return buildString {
             append("MOVIE DETAILS LAYOUT MEASUREMENTS (most recent first)\n")
             append(layout.ifBlank { "No Movie Details layout measurements recorded yet.\n" })
@@ -641,6 +651,8 @@ internal object TrailerDiagnostics {
             append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
             append("\n\nSTARTUP / LIFECYCLE EVENTS\n")
             append(startup)
+            append("\n\nACCOUNT ACTIVE PARSER DIAGNOSTICS (privacy-filtered)\n")
+            append(accountActive.ifBlank { "No Active parser diagnostics recorded yet." })
         }
     }
 }
