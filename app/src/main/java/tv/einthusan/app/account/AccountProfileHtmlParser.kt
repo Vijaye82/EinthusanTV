@@ -26,10 +26,29 @@ internal object AccountProfileHtmlParser {
 
         fun detail(label: String): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
-            val block = labelNode.parent() ?: return null
-            val value = block.selectFirst("p, time") ?: labelNode.nextElementSibling()
-            val time = value?.selectFirst("time")
-            return clean(time?.text() ?: value?.text())
+
+            // Einthusan's detail markup is not consistent: some values are in a
+            // sibling <p>/<time>, while others are in a sibling wrapper next to
+            // a label wrapper. Walk forward through sibling groups, then outward
+            // through ancestors, without accidentally consuming the next field.
+            var current: Element? = labelNode
+            while (current != null && current !== details) {
+                var sibling = current.nextElementSibling()
+                while (sibling != null) {
+                    if (sibling.selectFirst("label") != null) break
+                    val valueNode = when {
+                        sibling.tagName() == "p" || sibling.tagName() == "time" -> sibling
+                        sibling.selectFirst("p, time") != null -> sibling.selectFirst("p, time")!!
+                        sibling.text().isNotBlank() -> sibling
+                        else -> null
+                    }
+                    val value = clean(valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
+                    if (value != null && key(value) != key(label)) return value
+                    sibling = sibling.nextElementSibling()
+                }
+                current = current.parent()
+            }
+            return null
         }
 
         fun cellText(cell: Element): String? {
