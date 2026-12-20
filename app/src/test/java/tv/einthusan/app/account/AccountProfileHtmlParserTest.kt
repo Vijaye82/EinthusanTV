@@ -118,7 +118,7 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val profile = AccountProfileHtmlParser.parse(html, nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli())
-        assertEquals("1 days 0 hrs ago", profile.active)
+        assertEquals("1 day ago", profile.active)
         assertEquals("23/11/2012 14:14", profile.registration)
         assertEquals("London", profile.location)
         assertEquals("192.0.2.1", profile.ipAddress)

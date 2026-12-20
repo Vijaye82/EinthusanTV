@@ -54,7 +54,8 @@ internal object AccountProfileHtmlParser {
                 else -> {
                     val days = minutes / (24 * 60)
                     val hours = (minutes % (24 * 60)) / 60
-                    if (hours == 0L) "$days days ago" else "$days days $hours hrs ago"
+                    val dayLabel = if (days == 1L) "day" else "days"
+                    if (hours == 0L) "$days $dayLabel ago" else "$days $dayLabel $hours hrs ago"
                 }
             }
         }
