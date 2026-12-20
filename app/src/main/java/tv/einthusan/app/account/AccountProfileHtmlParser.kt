@@ -16,6 +16,9 @@ internal object AccountProfileHtmlParser {
         fun clean(value: String?): String? = value?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
         fun key(value: String) = value.replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
+        fun titleCaseWords(value: String): String = value.split(" ").joinToString(" ") { word ->
+            word.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+        }
 
         val account = document.getElementById("PGAccount")
             ?: document.getElementById("PGaccount")
@@ -42,9 +45,9 @@ internal object AccountProfileHtmlParser {
                 }.getOrNull()
             } ?: return null
             val minutes = ((nowEpochMs - parsed) / 60_000L).coerceAtLeast(0L)
-            if (nowEpochMs < parsed) return "just now"
-            return when {
-                minutes < 1 -> "just now"
+            if (nowEpochMs < parsed) return "Just Now"
+            return titleCaseWords(when {
+                minutes < 1 -> "Just Now"
                 minutes < 60 -> "$minutes mins ago"
                 minutes < 24 * 60 -> {
                     val hours = minutes / 60
@@ -57,7 +60,7 @@ internal object AccountProfileHtmlParser {
                     val dayLabel = if (days == 1L) "day" else "days"
                     if (hours == 0L) "$days $dayLabel ago" else "$days $dayLabel $hours hrs ago"
                 }
-            }
+            })
         }
 
         // Account detail values can be visible text or metadata on an otherwise
@@ -66,7 +69,7 @@ internal object AccountProfileHtmlParser {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
             val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
-            if (relativeTime && visible != null) return clean(visible)
+            if (relativeTime && visible != null) return clean(titleCaseWords(clean(visible) ?: visible))
             if (relativeTime && allowTimeMetadata) {
                 val metadata = time?.attr("datetime")?.takeIf { it.isNotBlank() }
                     ?: time?.attr("title")?.takeIf { it.isNotBlank() }
