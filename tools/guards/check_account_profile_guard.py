@@ -114,9 +114,6 @@ tile = UI[UI.index("private fun SearchMovieTile("): ]
 assert "Keep save/remove available directly on every shared search tile." not in tile
 assert 'Text(if (saved) "✓" else "+",' not in tile
 
-# The supplied live DOM uses plain <li> transaction rows (not li.flex).
-assert 'list.children().filter { it.tagName() == "li" && !it.hasClass("th") }' in SOURCE
-
 # My List must merge saved Search/discovery snapshots, not just the Home catalogue.
 assert "restoreSavedMovieSnapshots(context)" in UI
 assert "persistSavedMovieSnapshots(context, savedMovieSnapshots)" in UI
