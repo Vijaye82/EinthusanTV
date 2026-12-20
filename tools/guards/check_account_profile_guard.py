@@ -20,6 +20,8 @@ class FixtureParser(HTMLParser):
         self.in_details = False
         self.label = None
         self.value = None
+        self.in_label = False
+        self.in_detail_time = False
         self.in_list = False
         self.in_row = False
         self.in_cell = False
@@ -33,8 +35,10 @@ class FixtureParser(HTMLParser):
         elif self.in_details and tag == "label":
             self.label = ""
             self.value = {"text": "", "title": None}
+            self.in_label = True
         elif self.in_details and tag == "time" and self.value is not None:
             self.value["title"] = attrs.get("title")
+            self.in_detail_time = True
         if tag == "ul" and "table" in classes:
             self.in_list = True
         elif self.in_list and tag == "li":
@@ -47,15 +51,19 @@ class FixtureParser(HTMLParser):
             self.time_title = attrs.get("title")
 
     def handle_data(self, data):
-        if self.in_details and self.label is not None:
+        if self.in_label and self.label is not None:
             self.label += data
-        if self.in_details and self.value is not None:
+        if self.in_detail_time and self.value is not None:
             self.value["text"] += data
         if self.in_cell and self.cell is not None:
             self.cell["text"] += data
 
     def handle_endtag(self, tag):
-        if tag == "p" and self.in_cell:
+        if tag == "label":
+            self.in_label = False
+        elif tag == "time" and self.in_details:
+            self.in_detail_time = False
+        elif tag == "p" and self.in_cell:
             self.cell["text"] = self.cell["text"].strip()
             self.cell["title"] = self.time_title
             self.row["cells"].append(self.cell)
