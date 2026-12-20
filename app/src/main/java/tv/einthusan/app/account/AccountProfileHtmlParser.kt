@@ -36,7 +36,23 @@ internal object AccountProfileHtmlParser {
             val time = cell.selectFirst("time")
             // Prefer the website's human-readable title. Some live responses omit
             // that title but retain the machine-readable datetime attribute.
-            val title = time?.attr("title")?.takeIf { it.isNotBlank() }
+            fun displayDate(raw: String, patterns: List<String>): String? {
+                val value = raw.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "").trim()
+                val parsed = patterns.firstNotNullOfOrNull { pattern ->
+                    runCatching {
+                        SimpleDateFormat(pattern, Locale.US).apply {
+                            timeZone = TimeZone.getTimeZone("UTC")
+                            isLenient = false
+                        }.parse(value)
+                    }.getOrNull()
+                } ?: return null
+                return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }.format(parsed)
+            }
+            val title = time?.attr("title")?.takeIf { it.isNotBlank() }?.let {
+                displayDate(it, listOf("MMM dd, yyyy HH:mm", "MMM d, yyyy HH:mm", "MMMM dd, yyyy HH:mm", "MMMM d, yyyy HH:mm"))
+            }
             val machineDate = time?.attr("datetime")?.takeIf { it.isNotBlank() }?.let { raw ->
                 runCatching {
                     val iso = raw.take(19)
@@ -44,7 +60,7 @@ internal object AccountProfileHtmlParser {
                         timeZone = TimeZone.getTimeZone("UTC")
                         isLenient = false
                     }.parse(iso) ?: return@runCatching null
-                    SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.US).apply {
+                    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).apply {
                         timeZone = TimeZone.getTimeZone("UTC")
                     }.format(parsed)
                 }.getOrNull()
