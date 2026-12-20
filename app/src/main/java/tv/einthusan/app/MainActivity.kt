@@ -400,6 +400,16 @@ internal object TrailerDiagnostics {
         }
     }
 
+    fun workloadStart(context: android.content.Context, category: String, operation: String): Long {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        record(context, "WORKLOAD_START category=${category.take(40)} operation=${operation.take(80)}")
+        return startedAt
+    }
+
+    fun workloadEnd(context: android.content.Context, category: String, operation: String, startedAtMs: Long, outcome: String = "ok", itemCount: Int? = null) {
+        val durationMs = (android.os.SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+        record(context, "WORKLOAD_END category=${category.take(40)} operation=${operation.take(80)} durationMs=$durationMs outcome=${outcome.take(40)}${itemCount?.let { " itemCount=$it" } ?: ""}")
+    }
     private const val PERFORMANCE_PREFS = "trailer_performance_diagnostics"
     private const val PERFORMANCE_ENABLED = "capture_enabled"
     @Volatile private var lastCpuTimeMs = -1L
@@ -6616,53 +6626,65 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val reportFocus = remember { FocusRequester() }
-    Column(
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        PageHeading("Trailer diagnostics", "Take a clear photo of this report and send it in the chat")
-        Text(
-            "This report contains technical app events only. It does not include your Einthusan password or viewing history.",
-            color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp
+    var showSubmitConfirmation by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var submissionMessage by remember { mutableStateOf<String?>(null) }
+
+    if (showSubmitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!submitting) showSubmitConfirmation = false },
+            title = { Text("Send workload diagnostics?") },
+            text = { Text("If you confirm, the app version, device model, Android version and this technical workload report will be sent securely to EinthusanTV support and added to a GitHub issue. It does not include your password or viewing history. Only continue if you are happy to share it.") },
+            confirmButton = {
+                TextButton(enabled = !submitting, onClick = {
+                    showSubmitConfirmation = false
+                    submitting = true
+                    submissionMessage = "Sending diagnostics…"
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                CrashReportClient.submit(
+                                    endpoint = BuildConfig.CRASH_REPORT_URL,
+                                    version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                    deviceModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                                    androidVersion = "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})",
+                                    diagnostic = report
+                                )
+                            }
+                            submissionMessage = "Diagnostics sent successfully as GitHub issue #${result.issueNumber}."
+                        } catch (error: Exception) {
+                            submissionMessage = "Could not send diagnostics: ${error.message ?: "Please try again later."} The report remains on this TV."
+                        } finally { submitting = false }
+                    }
+                }) { Text("Confirm and send") }
+            },
+            dismissButton = { TextButton(enabled = !submitting, onClick = { showSubmitConfirmation = false }) { Text("Cancel") } }
         )
+    }
+
+    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeading("App Workload Diagnostics", "CPU, memory, catalogue, cache and artwork activity")
+        Text("Technical diagnostics only. No password or viewing history is included. Sending is always manual and requires confirmation.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton("Back to Settings", onBack)
             SecondaryButton("↑ Top", onClick = { scope.launch { scrollState.animateScrollTo(0) }; reportFocus.requestFocus() })
             SecondaryButton("More ↓", onClick = { scope.launch { scrollState.animateScrollBy(300f) }; reportFocus.requestFocus() })
             SecondaryButton("↓ Bottom", onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }; reportFocus.requestFocus() })
         }
-        Box(
-            Modifier.fillMaxWidth().height(330.dp)
-                .background(Color(0xFF101018), RoundedCornerShape(12.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp))
-                .focusRequester(reportFocus)
-                .focusable()
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) false
-                    else when (event.key) {
-                        Key.DirectionDown, Key.PageDown -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }
-                            true
-                        }
-                        Key.DirectionUp, Key.PageUp -> {
-                            scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }
-                            true
-                        }
-                        else -> false
-                    }
-                }
-        ) {
-            Text(
-                report,
-                Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp),
-                color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp
-            )
+        if (BuildConfig.CRASH_REPORT_URL.startsWith("https://")) {
+            SecondaryButton(if (submitting) "Sending diagnostics…" else "Send diagnostics report", onClick = { if (!submitting) showSubmitConfirmation = true })
         }
-        Text(
-            "Focus the report box, then press Up or Down. Page Up/Down moves further. You can also use the on-screen controls above.",
-            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp
-        )
+        submissionMessage?.let { Text(it, color = if (it.startsWith("Could not")) Color(0xFFFFA0A0) else Color(0xFFB8E6C1), fontSize = 12.sp, lineHeight = 17.sp) }
+        Box(Modifier.fillMaxWidth().height(330.dp).background(Color(0xFF101018), RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).focusRequester(reportFocus).focusable().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                Key.DirectionDown, Key.PageDown -> { scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageDown) 360f else 180f) }; true }
+                Key.DirectionUp, Key.PageUp -> { scope.launch { scrollState.animateScrollBy(if (event.key == Key.PageUp) -360f else -180f) }; true }
+                else -> false
+            }
+        }) {
+            Text(report, Modifier.fillMaxWidth().verticalScroll(scrollState).padding(16.dp), color = Color(0xFFECEAF4), fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        Text("Focus the report box, then press Up or Down. Page Up/Down moves further.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
