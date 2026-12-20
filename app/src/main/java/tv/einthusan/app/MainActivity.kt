@@ -632,7 +632,7 @@ internal object TrailerDiagnostics {
             if (!file.exists()) return@runCatching ""
             val content = file.readText()
             val clipped = content.length > limit
-            (if (clipped) "[older content omitted; fileChars=${content.length}; includedLast=${limit}]\\n" else "") +
+            (if (clipped) "[older content omitted; fileChars=${content.length}; includedLast=${limit}]\n" else "") +
                 content.takeLast(limit)
         }.getOrDefault("")
         val accountActiveHtml = tailFile("account-active-html-diagnostics.txt", 11000)
@@ -646,19 +646,19 @@ internal object TrailerDiagnostics {
         val startup = runCatching { StartupDiagnostics.read(context).takeLast(3500) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
         return buildString {
-            append("EINTHUSANTV DIAGNOSTIC BUNDLE v2\\n")
-            append("Priority order: Account Active HTML/session, trailer/player and CPU workload, layout, startup, Home markers.\\n")
-            append("\\nACCOUNT ACTIVE HTML STRUCTURE (sanitised)\\n")
+            append("EINTHUSANTV DIAGNOSTIC BUNDLE v2\n")
+            append("Priority order: Account Active HTML/session, trailer/player and CPU workload, layout, startup, Home markers.\n")
+            append("\nACCOUNT ACTIVE HTML STRUCTURE (sanitised)\n")
             append(accountActiveHtml.ifBlank { "No sanitised Active HTML captured yet. Open or refresh Account after installing this build." })
-            append("\\n\\nACCOUNT SESSION / PARSER METADATA\\n")
+            append("\n\nACCOUNT SESSION / PARSER METADATA\n")
             append(accountSession.ifBlank { "No account session diagnostics recorded yet." })
-            append("\\n\\nTRAILER PLAYER + CPU / MEMORY / THREAD EVENTS\\n")
+            append("\n\nTRAILER PLAYER + CPU / MEMORY / THREAD EVENTS\n")
             append(events.ifBlank { "No trailer diagnostic events recorded yet." })
-            append("\\n\\nMOVIE DETAILS LAYOUT MEASUREMENTS\\n")
+            append("\n\nMOVIE DETAILS LAYOUT MEASUREMENTS\n")
             append(layout.ifBlank { "No Movie Details layout measurements recorded yet." })
-            append("\\n\\nSTARTUP / LIFECYCLE EVENTS\\n")
+            append("\n\nSTARTUP / LIFECYCLE EVENTS\n")
             append(startup)
-            append("\\n\\nHOME / CATALOGUE MARKER EVENTS\\n")
+            append("\n\nHOME / CATALOGUE MARKER EVENTS\n")
             append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
         }
     }
