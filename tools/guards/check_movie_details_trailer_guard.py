@@ -71,7 +71,8 @@ require("largeTrailerFocus.requestFocus()" in details and
         "Focus must target Play Trailer first and the best available Play option afterward.")
 require('"Play Trailer"' in details and '"Large Trailer"' not in details,
         "The compact-mode action must be labelled Play Trailer.")
-require("trailerAutoExpandStartSecond" in details and "second - startedAt >= 5f" in details,
+require("trailerAutoExpandStartSecond" in details and "second - startedAt >= 5f" in details and
+        "trailerAutoExpandDone" in details,
         "Compact playback must auto-expand after five seconds of actual PLAYING progress.")
 require("restartToken = trailerRestartToken" in details and "trailerRestartToken += 1" in details,
         "Manual Play Trailer must recreate the single player from the beginning.")
