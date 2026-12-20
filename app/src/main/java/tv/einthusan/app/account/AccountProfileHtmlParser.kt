@@ -28,13 +28,14 @@ internal object AccountProfileHtmlParser {
         // empty <time> element. Read both forms.
         fun elementValue(element: Element): String? {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
-            val raw = time?.attr("title")?.takeIf { it.isNotBlank() }
+            val raw = time?.text()?.takeIf { it.isNotBlank() }
+                ?: element.text().takeIf { it.isNotBlank() }
+                ?: time?.attr("title")?.takeIf { it.isNotBlank() }
                 ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
                 ?: time?.attr("aria-label")?.takeIf { it.isNotBlank() }
                 ?: element.attr("value").takeIf { it.isNotBlank() }
                 ?: element.attr("data-value").takeIf { it.isNotBlank() }
                 ?: element.attr("aria-label").takeIf { it.isNotBlank() }
-                ?: element.text().takeIf { it.isNotBlank() }
                 ?: return null
             val iso = Regex("""^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?""").find(raw)
             if (iso != null) {
