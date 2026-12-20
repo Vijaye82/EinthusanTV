@@ -74,7 +74,8 @@ require('"Play Trailer"' in details and '"Large Trailer"' not in details,
 require("trailerAutoExpandStartSecond" in details and "second - startedAt >= 5f" in details and
         "trailerAutoExpandDone" in details,
         "Compact playback must auto-expand after five seconds of actual PLAYING progress.")
-require("restartToken = trailerRestartToken" in details and "trailerRestartToken += 1" in details,
+require("restartToken = trailerRestartToken" in details and "trailerRestartToken += 1" in details and
+        "key(trailerRestartToken)" in details,
         "Manual Play Trailer must recreate the single player from the beginning.")
 require("onPlaybackProgress: (Float) -> Unit = {}" in PLAYER and
         "if (isPlaying) currentOnPlaybackProgress.value(second)" in PLAYER,
