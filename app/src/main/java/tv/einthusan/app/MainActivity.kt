@@ -5591,11 +5591,12 @@ private fun rememberAccountRelativeTime(timestampMs: Long): String {
 private fun AccountDetailCard(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier.background(Color(0xFF20242D), RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp)).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(label, color = Color(0xFFFF6972), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp, maxLines = 1)
-        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp)
+        Text(label, color = Color(0xFFFF6972), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -5617,50 +5618,56 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
         headers.getOrNull(4)?.takeIf { it.isNotBlank() } ?: "Subscription",
         headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        payments.take(3).forEach { payment ->
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Color(0xFF20242D), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        val columnWeights = listOf(0.72f, 0.92f, 0.68f, 1.18f, 1.28f, 0.92f)
+        @Composable
+        fun PaymentCells(payment: AccountPayment, header: Boolean) {
+            val values = if (header) {
+                listOf("STATUS", "PURCHASE DATE", "AMOUNT", "PURCHASER ID", "SUBSCRIPTION", "EXPIRY")
+            } else {
+                listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                values.forEachIndexed { index, value ->
+                    Box(Modifier.weight(columnWeights[index])) {
+                        Text(
+                            value.ifBlank { "Not available" },
+                            color = if (header) Color(0xFFFF6972) else Color.White,
+                            fontSize = if (header) 6.sp else 7.sp,
+                            fontWeight = if (header) FontWeight.Black else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        PaymentCells(payments.firstOrNull() ?: AccountPayment(), header = true)
+        payments.take(3).forEachIndexed { index, payment ->
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Color(0xFF20242D), RoundedCornerShape(10.dp))
-                    .border(
-                        if (payment.isActive) 1.5.dp else 1.dp,
-                        if (payment.isActive) Color(0xFF63D69A) else Color.White.copy(alpha = 0.07f),
-                        RoundedCornerShape(10.dp)
-                    )
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .then(
+                        if (payment.isActive) Modifier
+                            .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 4.dp)
+                        else Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                    ),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 if (payment.isActive) {
-                    Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text("CURRENT PAYMENT", color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
-                val values = listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry)
-                // Keep the complete six-field transaction on one TV-friendly line.
-                // Compact type and equal-width columns prevent the fields stacking
-                // into multiple rows on narrower television layouts.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    values.forEachIndexed { index, value ->
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                fields[index].uppercase(),
-                                color = Color(0xFFFF6972),
-                                fontSize = 6.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                value.ifBlank { "Not available" },
-                                color = Color.White,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                PaymentCells(payment, header = false)
+            }
+            if (index < payments.take(3).lastIndex) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                    drawLine(Color.White.copy(alpha = 0.10f), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx())
                 }
             }
         }
