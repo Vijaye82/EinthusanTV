@@ -198,6 +198,13 @@ internal fun FeaturedYouTubeTrailer(
                             if (bufferingStartedAtMs == 0L) {
                                 bufferingStartedAtMs = now
                                 bufferingEpisodes++
+                                val bufferedAhead = if (durationSeconds > 0f) {
+                                    (durationSeconds * loadedFraction - currentSecond).coerceAtLeast(0f)
+                                } else 0f
+                                TrailerDiagnostics.record(
+                                    context,
+                                    "PLAYER_BUFFER_START videoId=$videoId episode=$bufferingEpisodes second=$currentSecond duration=$durationSeconds loadedFraction=$loadedFraction estimatedBufferedAhead=$bufferedAhead network=${networkTransport()}"
+                                )
                             }
                         } else if (bufferingStartedAtMs > 0L) {
                             val episodeMs = now - bufferingStartedAtMs

@@ -624,6 +624,42 @@ class EinthusanAccountRepository(
         "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} $activeTimeDiagnostic paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
     }.getOrDefault("account parse diagnostics failed")
 
+
+    /** Store only Active field structure; exclude identity, payment and form data. */
+    private fun recordSanitisedActiveHtml(html: String) {
+        runCatching {
+            val document = Jsoup.parse(html)
+            val account = document.getElementById("PGAccount")
+                ?: document.getAllElements().firstOrNull { it.id().equals("PGAccount", true) }
+            val details = account?.selectFirst(".profile .header .details, .profile .details")
+            val label = details?.select("label")?.firstOrNull {
+                it.text().replace(Regex("[^A-Za-z]+"), "").equals("active", true)
+            }
+            var field: org.jsoup.nodes.Element? = label?.parent()
+            while (field != null && field !== details) {
+                if (field.select("label").size == 1) break
+                field = field.parent()
+            }
+            val safe = field?.clone()
+            safe?.getAllElements()?.forEach { element ->
+                element.attributes().asList().map { it.key }.forEach { key ->
+                    if (key !in setOf("class", "id", "datetime", "title", "aria-label")) element.removeAttr(key)
+                }
+            }
+            val fragment = safe?.outerHtml()?.take(5000) ?: "<active-field-not-found>"
+            val file = java.io.File(appContext.filesDir, "account-active-html-diagnostics.txt")
+            synchronized(this) {
+                file.writeText(
+                    "SANITISED ACTIVE FIELD HTML (identity/payment fields excluded)\\n" +
+                    "capturedAt=" + System.currentTimeMillis() +
+                    " responsePath=" + (lastResponsePath ?: "unknown") +
+                    " responseBytes=" + html.length + "\\n" + fragment + "\\n"
+                )
+            }
+            recordSessionDiagnostic("active html diagnostic saved fieldFound=" + (safe != null) + " fragmentBytes=" + fragment.length)
+        }
+    }
+
     /**
      * A partial account response must never erase previously verified fields.
      * Einthusan can return profile markup without its detail/payment sections
@@ -760,6 +796,7 @@ class EinthusanAccountRepository(
                 val registrationLabel = extractRegistrationLabel(accountPage)
                 val parsedProfile = extractAccountProfile(accountPage)
                 recordSessionDiagnostic(accountParseDiagnostic(accountPage, parsedProfile))
+                recordSanitisedActiveHtml(accountPage)
                 val paymentHistoryVisible = accountPage.contains("Payment History", true)
                 val premiumVisible = accountPage.contains("Premium", true)
                 val relativeExpiryVisible = Regex(
@@ -831,6 +868,7 @@ class EinthusanAccountRepository(
             persistCookies()
             val parsedProfile = extractAccountProfile(accountPage)
             recordSessionDiagnostic(accountParseDiagnostic(accountPage, parsedProfile))
+                recordSanitisedActiveHtml(accountPage)
             AccountState.SignedIn(
                 displayName = cleanDisplayName(signedInName),
                 membershipExpiresAtEpochMs = extractMembershipExpiryEpochMs(accountPage),

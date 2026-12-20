@@ -555,7 +555,7 @@ internal object TrailerDiagnostics {
             }
         }
         synchronized(threadCpuTicks) { threadCpuTicks.clear(); threadCpuTicks.putAll(current) }
-        deltas.sortedByDescending { it.second }.take(5).joinToString(";") {
+        deltas.sortedByDescending { it.second }.take(12).joinToString(";") {
             "%.1f".format(java.util.Locale.US, it.second * 100.0 / (ticksPerSecond * 2.0)) + "% " + it.first
         }.ifBlank { "warming-up" }
     }.getOrDefault("unavailable")
@@ -592,6 +592,10 @@ internal object TrailerDiagnostics {
             val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val memory = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
             val pssMb = android.os.Debug.getPss() / 1024
+            val appThreadCount = java.io.File("/proc/self/task").list()?.size ?: -1
+            val gcStats = if (android.os.Build.VERSION.SDK_INT >= 23) android.os.Debug.getRuntimeStats()
+                .filterKeys { it.contains("gc", true) }.entries.joinToString(";") { it.key + "=" + it.value }
+                else "unsupported"
             val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) {
                 val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
                 power.currentThermalStatus.toString()
@@ -600,7 +604,7 @@ internal object TrailerDiagnostics {
                 "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} busyThreads={${readBusyAppThreads()}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={${readBusyAppThreads()}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
@@ -632,16 +636,16 @@ internal object TrailerDiagnostics {
         }.getOrDefault("")
         val startup = runCatching { StartupDiagnostics.read(context).takeLast(8000) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
-        // Include only the account Active parser's privacy-safe structural diagnostics.
-        // The full sign-in log can contain unrelated account metadata and is excluded.
-        val accountActive = runCatching {
+        // Bounded session metadata log; cookie values and credentials are never recorded.
+        val accountSession = runCatching {
             File(context.filesDir, "account-session-diagnostics.txt")
-                .takeIf { it.exists() }?.readLines()
-                ?.filter { it.contains("activeTimePresent=") }
-                ?.takeLast(20)?.joinToString("\n") { line ->
-                    line.substringAfter("] ", line).take(700)
-                }.orEmpty()
-        }.getOrDefault("")
+                .takeIf { it.exists() }?.readText()?.takeLast(16000)
+        }.getOrNull().orEmpty()
+        // Contains only the sanitised Active field HTML structure.
+        val accountActiveHtml = runCatching {
+            File(context.filesDir, "account-active-html-diagnostics.txt")
+                .takeIf { it.exists() }?.readText()?.takeLast(7000)
+        }.getOrNull().orEmpty()
         return buildString {
             append("MOVIE DETAILS LAYOUT MEASUREMENTS (most recent first)\n")
             append(layout.ifBlank { "No Movie Details layout measurements recorded yet.\n" })
@@ -651,8 +655,10 @@ internal object TrailerDiagnostics {
             append(homeMarkers.ifBlank { "No Home marker events recorded yet." })
             append("\n\nSTARTUP / LIFECYCLE EVENTS\n")
             append(startup)
-            append("\n\nACCOUNT ACTIVE PARSER DIAGNOSTICS (privacy-filtered)\n")
-            append(accountActive.ifBlank { "No Active parser diagnostics recorded yet." })
+            append("\n\nACCOUNT SESSION DIAGNOSTICS (bounded metadata log)\n")
+            append(accountSession.ifBlank { "No account session diagnostics recorded yet." })
+            append("\n\nSANITISED ACCOUNT ACTIVE HTML\n")
+            append(accountActiveHtml.ifBlank { "No sanitised Active HTML captured yet. Open or refresh Account after installing this build." })
         }
     }
 }
