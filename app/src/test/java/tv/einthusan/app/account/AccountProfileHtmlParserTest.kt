@@ -77,4 +77,30 @@ class AccountProfileHtmlParserTest {
         assertEquals("192.0.2.1", profile.ipAddress)
     }
 
+    @Test
+    fun parsesValuesNestedBelowSeparateLabelAndValueWrappers() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div class="detail">
+                  <div class="detail-label"><label>Active</label></div>
+                  <div class="detail-value"><span><time>3 days ago</time></span></div>
+                </div>
+                <div class="detail">
+                  <div class="detail-label"><label>Registration</label></div>
+                  <div class="detail-value"><span>23 Nov 2012</span></div>
+                </div>
+                <div class="detail"><div><label>Location</label></div><div><p>London</p></div></div>
+                <div class="detail"><div><label>IP Addr</label></div><div><p>192.0.2.1</p></div></div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(html)
+        assertEquals("3 days ago", profile.active)
+        assertEquals("23 Nov 2012", profile.registration)
+        assertEquals("London", profile.location)
+        assertEquals("192.0.2.1", profile.ipAddress)
+    }
+
 }
