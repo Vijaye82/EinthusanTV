@@ -5647,9 +5647,15 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
         AccountPaymentCells(fields.map { it.uppercase() }, header = true, weights = columnWeights)
         payments.take(3).forEachIndexed { index, payment ->
             if (payment.isActive) {
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 4.dp)
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    Text(
+                        "CURRENT PAYMENT",
+                        Modifier.padding(start = 5.dp),
+                        color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1
+                    )
                     Box(
                         Modifier.fillMaxWidth()
                             .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
@@ -5661,12 +5667,6 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
                             weights = columnWeights
                         )
                     }
-                    Text(
-                        "CURRENT PAYMENT",
-                        Modifier.align(Alignment.TopStart).offset(y = (-5).dp)
-                            .background(Color(0xFF20242D)).padding(horizontal = 4.dp),
-                        color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1
-                    )
                 }
             } else {
                 AccountPaymentCells(
@@ -5844,7 +5844,6 @@ private fun SettingsPage(
                                     ?.removePrefix("Membership expired ")
                                     ?.removePrefix("Membership ")
                             )
-                            Text("Your Einthusan account is connected on this TV.", color = TextMuted, fontSize = 11.sp)
                             SecondaryButton("Sign out", onSignOut, focusRequester = rightSectionFocus.getValue(selectedSection))
                         }
                         is AccountState.Error -> {
