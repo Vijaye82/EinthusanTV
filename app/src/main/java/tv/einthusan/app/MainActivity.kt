@@ -4651,7 +4651,8 @@ private fun PosterArtwork(
     movie: CatalogMovie,
     modifier: Modifier = Modifier,
     imageAlignment: Alignment = Alignment.Center,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    backgroundColor: Color? = SurfaceRaised
 ) {
     var posterFailed by remember(movie.posterUrl) { mutableStateOf(false) }
     if (!movie.posterUrl.isNullOrBlank() && !posterFailed) {
@@ -4660,7 +4661,10 @@ private fun PosterArtwork(
             contentDescription = movie.title,
             contentScale = contentScale,
             alignment = imageAlignment,
-            modifier = modifier.background(SurfaceRaised, RoundedCornerShape(10.dp)),
+            modifier = modifier.then(
+                if (backgroundColor != null) Modifier.background(backgroundColor, RoundedCornerShape(10.dp))
+                else Modifier
+            ),
             onError = { posterFailed = true }
         )
     } else {
@@ -5104,8 +5108,10 @@ private fun MovieDetails(
         ) {
             PosterArtwork(
                 artworkMovie,
-                Modifier.width(270.dp).height(detailContentHeight.dp),
-                contentScale = ContentScale.Fit
+                Modifier.width(270.dp).height(detailContentHeight.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+                contentScale = ContentScale.Fit,
+                backgroundColor = null
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
                 // A failed/empty detail lookup must not erase markers already carried by the catalogue card.
