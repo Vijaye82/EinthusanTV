@@ -1,0 +1,98 @@
+package tv.einthusan.app.account
+
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import java.util.Locale
+
+/**
+ * Pure HTML-to-model parser for the Einthusan PGAccount page.
+ * Kept free of Android APIs so the production parser can be exercised by JVM tests.
+ */
+internal object AccountProfileHtmlParser {
+    fun parse(html: String): AccountProfile {
+        val document = Jsoup.parse(html)
+        fun clean(value: String?): String? = value?.replace(Regex("\\s+"), " ")?.trim()
+            ?.takeIf { it.isNotBlank() }?.take(180)
+        fun key(value: String) = value.replace(Regex("[^A-Za-z]+"), "").lowercase(Locale.ROOT)
+
+        val account = document.getElementById("PGAccount")
+            ?: document.getElementById("PGaccount")
+            ?: document.getAllElements().firstOrNull { it.id().equals("PGAccount", true) }
+        val profile = account?.selectFirst(".wrapper .profile, .profile")
+            ?: document.selectFirst(".profile") ?: document
+        val details = profile.selectFirst(".header .details, .details") ?: profile
+
+        fun detail(label: String): String? {
+            val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
+            val block = labelNode.parent() ?: return null
+            val value = block.selectFirst("p, time") ?: labelNode.nextElementSibling()
+            val time = value?.selectFirst("time")
+            return clean(time?.text() ?: value?.text())
+        }
+
+        fun cellText(cell: Element): String? {
+            val time = cell.selectFirst("time")
+            // Relative labels are the website's visible value; retain them for the
+            // transaction list while preferring the explicit title for dated fields.
+            return clean(time?.attr("title")?.takeIf { it.isNotBlank() } ?: time?.text() ?: cell.text())
+                ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
+        }
+
+        var headers = emptyList<String>()
+        val payments = mutableListOf<AccountPayment>()
+        val lists = (account ?: document).select("ul.table")
+        for (list in lists) {
+            val header = list.children().firstOrNull { it.tagName() == "li" && it.hasClass("th") }
+                ?: continue
+            val headerCells = header.children().filter { it.tagName() == "p" }
+            val labels = headerCells.mapNotNull { clean(it.text()) }
+            val normalized = labels.map(::key)
+            val indices = listOf(
+                normalized.indexOfFirst { it == "status" },
+                normalized.indexOfFirst { it == "date" },
+                normalized.indexOfFirst { it == "amount" },
+                normalized.indexOfFirst { it == "purchaserid" },
+                normalized.indexOfFirst { it == "subscription" || it == "membership" || it == "plan" },
+                normalized.indexOfFirst { it == "expiry" || it == "expires" || it == "expiration" || it == "validuntil" }
+            )
+            if (indices.any { it < 0 }) continue
+            headers = labels
+            val rows = list.children().filter { it.tagName() == "li" && it !== header && !it.hasClass("th") }
+            rows.forEach { row ->
+                val cells = row.children().filter { it.tagName() == "p" }
+                    .ifEmpty { row.select("p").toList() }
+                if (cells.size <= (indices.maxOrNull() ?: -1)) return@forEach
+                val values = indices.map { index -> cellText(cells[index]).orEmpty() }
+                if (values[0].isBlank()) return@forEach
+                payments += AccountPayment(
+                    status = values[0],
+                    date = values[1],
+                    amount = values[2],
+                    purchaserId = values[3],
+                    subscription = values[4],
+                    expiry = values[5],
+                    isActive = row.hasClass("active") || row.select(".active").isNotEmpty()
+                )
+            }
+        }
+
+        val email = clean(profile.selectFirst(".quickinfo .e-addr, .e-addr")?.text())
+        val premium = profile.selectFirst(
+            ".quickinfo i.premium[title*=Premium], .quickinfo .premium[title*=Premium], " +
+                ".quickinfo [title=Premium Member], .premium[title*=Premium]"
+        ) != null
+
+        return AccountProfile(
+            email = email,
+            active = detail("Active"),
+            location = detail("Location"),
+            ipAddress = detail("IP Addr") ?: detail("IP Address"),
+            registration = detail("Registration"),
+            isPremiumMember = premium,
+            paymentHeaders = headers,
+            payments = payments.distinctBy {
+                listOf(it.status, it.date, it.amount, it.subscription, it.expiry)
+            }.takeLast(3).asReversed()
+        )
+    }
+}
