@@ -2850,7 +2850,8 @@ private fun FeaturedHero(
                     // Keep the YouTube WebView edge-to-edge with no decorative frame.
                     // Do not clip or round the surface; that can break Fire TV playback.
             ) {
-                FeaturedYouTubeTrailer(
+                key(trailerRestartToken) {
+                    FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
                     onPlaybackPrepared = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER prepared videoId=$trailerId")
@@ -5384,7 +5385,8 @@ private fun MovieDetails(
                         trailerExpanded = false
                     },
                     modifier = Modifier.fillMaxSize()
-                )
+                    )
+                }
                 if (!trailerPrepared && !isFireTv4kMax) {
                     Box(
                         Modifier.fillMaxSize().background(Color(0xFF090909)),
