@@ -624,7 +624,8 @@ class EinthusanAccountRepository(
         val new = fresh.profile
         val mergedProfile = new.copy(
             email = new.email?.takeIf { it.isNotBlank() } ?: old.email,
-            active = new.active?.takeIf { it.isNotBlank() } ?: old.active,
+            // Avoid reviving a cached absolute timestamp when no visible relative Active text was returned.
+            active = new.active?.takeIf { it.isNotBlank() },
             activeAtEpochMs = new.activeAtEpochMs ?: old.activeAtEpochMs,
             location = new.location?.takeIf { it.isNotBlank() } ?: old.location,
             ipAddress = new.ipAddress?.takeIf { it.isNotBlank() } ?: old.ipAddress,

@@ -26,16 +26,17 @@ internal object AccountProfileHtmlParser {
 
         // Account detail values can be visible text or metadata on an otherwise
         // empty <time> element. Read both forms.
-        fun elementValue(element: Element): String? {
+        fun elementValue(element: Element, allowTimeMetadata: Boolean = true): String? {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
-            val raw = time?.text()?.takeIf { it.isNotBlank() }
+            val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
-                ?: time?.attr("title")?.takeIf { it.isNotBlank() }
-                ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
-                ?: time?.attr("aria-label")?.takeIf { it.isNotBlank() }
-                ?: element.attr("value").takeIf { it.isNotBlank() }
-                ?: element.attr("data-value").takeIf { it.isNotBlank() }
-                ?: element.attr("aria-label").takeIf { it.isNotBlank() }
+            val raw = visible
+                ?: if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null
+                ?: if (allowTimeMetadata) time?.attr("datetime")?.takeIf { it.isNotBlank() } else null
+                ?: if (allowTimeMetadata) time?.attr("aria-label")?.takeIf { it.isNotBlank() } else null
+                ?: if (allowTimeMetadata) element.attr("value").takeIf { it.isNotBlank() } else null
+                ?: if (allowTimeMetadata) element.attr("data-value").takeIf { it.isNotBlank() } else null
+                ?: if (allowTimeMetadata) element.attr("aria-label").takeIf { it.isNotBlank() } else null
                 ?: return null
             val iso = Regex("""^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?""").find(raw)
             if (iso != null) {
@@ -46,7 +47,7 @@ internal object AccountProfileHtmlParser {
             return clean(raw)
         }
 
-        fun detail(label: String): String? {
+        fun detail(label: String, allowTimeMetadata: Boolean = true): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
 
             // Search the smallest ancestor containing this label and no others.
@@ -58,7 +59,7 @@ internal object AccountProfileHtmlParser {
                     val currentField = field
                     val value = currentField.getAllElements().firstNotNullOfOrNull { candidate ->
                         if (candidate === currentField || candidate === labelNode || candidate.select("label").isNotEmpty()) null
-                        else elementValue(candidate)
+                        else elementValue(candidate, allowTimeMetadata)
                     }
                     if (value != null && key(value) != key(label)) return value
                 }
@@ -72,7 +73,7 @@ internal object AccountProfileHtmlParser {
                 var sibling = current.nextElementSibling()
                 while (sibling != null) {
                     if (sibling.selectFirst("label") != null) break
-                    val value = elementValue(sibling)
+                    val value = elementValue(sibling, allowTimeMetadata)
                     if (value != null && key(value) != key(label)) return value
                     sibling = sibling.nextElementSibling()
                 }
@@ -164,7 +165,8 @@ internal object AccountProfileHtmlParser {
 
         return AccountProfile(
             email = email,
-            active = detail("Active"),
+            // Active is shown only as Einthusan's visible relative text, never a date from metadata.
+            active = detail("Active", allowTimeMetadata = false),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),

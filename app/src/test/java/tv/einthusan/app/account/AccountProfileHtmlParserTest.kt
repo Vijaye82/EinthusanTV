@@ -118,10 +118,26 @@ class AccountProfileHtmlParserTest {
         """.trimIndent()
 
         val profile = AccountProfileHtmlParser.parse(html)
-        assertEquals("Dec 19, 2026 08:15 GMT+00:00", profile.active)
+        assertEquals(null, profile.active)
         assertEquals("23/11/2012 14:14", profile.registration)
         assertEquals("London", profile.location)
         assertEquals("192.0.2.1", profile.ipAddress)
+    }
+
+    @Test
+    fun prefersVisibleRelativeActiveTextOverTimeMetadata() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div><label>Active</label><p><time datetime="2026-12-16T09:21:22Z" title="Dec 16, 2026 09:21 GMT+00:00">26 mins ago</time></p></div>
+                <div><label>Registration</label><p><time datetime="2012-11-23T14:14:22Z" title="Nov 23, 2012 14:14 GMT+00:00">14 years ago</time></p></div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(html)
+        assertEquals("26 mins ago", profile.active)
+        assertEquals("14 years ago", profile.registration)
     }
 
 }
