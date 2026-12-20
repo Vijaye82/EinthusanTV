@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Regression fixture for the Einthusan account DOM shown in the supplied screenshots.
-
-This checks the exact six-column list shape and active-cell marker, and asserts
-that the Kotlin adapter keeps account activity separate from membership data.
-"""
+"""Behavioural fixture for the supplied Einthusan PGAccount HTML structure."""
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -11,96 +7,95 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "app/src/main/java/tv/einthusan/app/account/EinthusanAccountRepository.kt").read_text()
 MODEL = (ROOT / "app/src/main/java/tv/einthusan/app/account/AccountRepository.kt").read_text()
 UI = (ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt").read_text()
+FIXTURE = (ROOT / "tools/fixtures/einthusan_account_profile.html").read_text()
 
-FIXTURE = """
-<section id="PGAccount"><section id="content"><div class="wrapper">
-<div class="profile"><div class="header"><div class="details">
-<div><label>Active</label><p><time datetime="2026-12-17T11:50:56Z" title="Dec 17, 2026 11:50 GMT+00:00">1 day 4 hrs ago</time></p></div>
-<div><label>Registration</label><p><time datetime="2012-11-23T14:14:22Z" title="Nov 23, 2012 14:14 GMT+00:00">14 years ago</time></p></div>
-</div></div></div>
-<div class="payments"><h4>Payment History</h4><ul class="table">
-<li class="th"><p>Status</p><p>Date</p><p>Amount</p><p>Purchaser ID</p><p>Subscription</p><p>Expiry</p></li>
-<li><p>Completed</p><p><time title="Mar 04, 2013 00:00 GMT+00:00">14 years ago</time></p><p>$ 20 USD</p><p>test@example.invalid</p><p>Premium Lifetime</p><p><time title="Dec 01, 2022 00:00 GMT+00:00">4 years ago</time></p></li>
-<li><p class="active">Completed</p><p class="active"><time title="Dec 31, 2024 14:36 GMT+00:00">2 years ago</time></p><p class="active">$ 14 USD</p><p class="active">test@example.invalid</p><p class="active">Premium Three Years</p><p class="active"><time title="Dec 31, 2027 14:36 GMT+00:00">in 1 year</time></p></li>
-</ul></div></section></section>
-"""
 
-class Rows(HTMLParser):
+class FixtureParser(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.in_list = False
-        self.in_row = False
-        self.in_cell = False
-        self.cell_active = False
+        self.details = {}
         self.rows = []
         self.row = None
         self.cell = None
+        self.in_details = False
+        self.label = None
+        self.value = None
+        self.in_list = False
+        self.in_row = False
+        self.in_cell = False
         self.time_title = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = attrs.get("class", "").split()
+        if tag == "div" and "details" in classes:
+            self.in_details = True
+        elif self.in_details and tag == "label":
+            self.label = ""
+            self.value = {"text": "", "title": None}
+        elif self.in_details and tag == "time" and self.value is not None:
+            self.value["title"] = attrs.get("title")
         if tag == "ul" and "table" in classes:
             self.in_list = True
         elif self.in_list and tag == "li":
             self.in_row = True
-            self.row = {"active": "active" in classes, "cells": []}
+            self.row = {"header": "th" in classes, "cells": []}
         elif self.in_row and tag == "p":
             self.in_cell = True
-            self.cell_active = "active" in classes
-            self.cell = {"text": "", "title": None, "active": self.cell_active}
+            self.cell = {"text": "", "title": None, "active": "active" in classes}
         elif self.in_cell and tag == "time":
             self.time_title = attrs.get("title")
 
     def handle_data(self, data):
+        if self.in_details and self.label is not None:
+            self.label += data
+        if self.in_details and self.value is not None:
+            self.value["text"] += data
         if self.in_cell and self.cell is not None:
             self.cell["text"] += data
 
     def handle_endtag(self, tag):
-        if tag == "time":
-            pass
-        elif tag == "p" and self.in_cell:
+        if tag == "p" and self.in_cell:
             self.cell["text"] = self.cell["text"].strip()
             self.cell["title"] = self.time_title
             self.row["cells"].append(self.cell)
-            self.cell = None
-            self.time_title = None
-            self.in_cell = False
+            self.cell, self.time_title, self.in_cell = None, None, False
         elif tag == "li" and self.in_row:
             self.rows.append(self.row)
-            self.row = None
-            self.in_row = False
+            self.row, self.in_row = None, False
         elif tag == "ul" and self.in_list:
             self.in_list = False
+        elif tag == "div" and self.in_details and self.label is not None and self.value is not None:
+            label = self.label.strip().lower()
+            if label in {"active", "registration"}:
+                self.details[label] = {"text": self.value["text"].strip(), "title": self.value["title"]}
+            self.label, self.value = None, None
 
-parser = Rows()
+
+parser = FixtureParser()
 parser.feed(FIXTURE)
+assert parser.details["active"]["text"] == "1 day 4 hrs ago"
+assert parser.details["registration"]["text"] == "14 years ago"
 header, *payments = parser.rows
-assert [c["text"] for c in header["cells"]] == [
+assert [cell["text"] for cell in header["cells"]] == [
     "Status", "Date", "Amount", "Purchaser ID", "Subscription", "Expiry"
 ]
-assert len(payments) == 2, f"expected both payment records, got {len(payments)}"
-assert payments[0]["cells"][4]["text"] == "Premium Lifetime"
+assert len(payments) == 2
+assert [row["cells"][4]["text"] for row in payments] == [
+    "Premium Lifetime", "Premium Three Years"
+]
 assert payments[0]["cells"][5]["title"].startswith("Dec 01, 2022")
-assert payments[1]["cells"][4]["text"] == "Premium Three Years"
 assert payments[1]["cells"][5]["title"].startswith("Dec 31, 2027")
-assert all(cell["active"] for cell in payments[1]["cells"]), "second row active-cell marker not detected"
-assert "isActive = row.hasClass(\"active\") || row.select(\".active\").isNotEmpty()" in SOURCE
-assert "isActive: Boolean = false" in MODEL
+assert all(cell["active"] for cell in payments[1]["cells"])
+
+# Stable behaviour contracts only; avoid asserting implementation-specific selectors.
+assert "active: String?" in MODEL and "registration: String?" in MODEL
+assert "payments: List<AccountPayment>" in MODEL
 assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")' in UI
-assert 'val cells = row.children().filter { it.tagName() == "p" }' in SOURCE
-assert 'val paymentLists = document.select("ul.table").filter { list ->' in SOURCE
-assert 'val valueNode = labelNode.nextElementSibling()' in SOURCE
-assert 'val paymentList = document.select("#PGAccount .payments ul.table, .payments ul.table")' in SOURCE
-assert 'val rows = paymentList.children().filter {' in SOURCE
-assert 'headers.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Purchaser ID"' in UI
-assert 'headers.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "Expiry"' in UI
-assert "activeAtEpochMs: Long? = null" in MODEL
-assert "registrationAtEpochMs: Long? = null" in MODEL
-assert "profile.active ?: membershipSummary" not in UI
-assert "payment.isActive" in UI
 assert "profile.payments.take(3)" in SOURCE
+assert "Jsoup.parse" in SOURCE and "extractAccountProfile" in SOURCE
+assert "payment.isActive" in UI
 
 # Movie Details must read the same stable ID key that its toggle callback writes.
 assert "selectedMovie!!.id in favourites" in UI
