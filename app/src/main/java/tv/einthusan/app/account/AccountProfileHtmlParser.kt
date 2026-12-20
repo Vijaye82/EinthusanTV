@@ -30,12 +30,12 @@ internal object AccountProfileHtmlParser {
         fun formatActiveTimestamp(raw: String): String? {
             val value = raw.replace(Regex("(?i)\\s*GMT([+-]\\d{2}:?\\d{2})\\s*$"), "$1").trim()
             val patterns = listOf(
-                "MMM dd, yyyy HH:mmX",
-                "MMM d, yyyy HH:mmX",
-                "MMMM dd, yyyy HH:mmX",
-                "MMMM d, yyyy HH:mmX",
+                "MMM dd, yyyy HH:mmXXX",
+                "MMM d, yyyy HH:mmXXX",
+                "MMMM dd, yyyy HH:mmXXX",
+                "MMMM d, yyyy HH:mmXXX",
                 "yyyy-MM-dd'T'HH:mm:ssX",
-                "yyyy-MM-dd'T'HH:mmX",
+                "yyyy-MM-dd'T'HH:mmXXX",
                 "yyyy-MM-dd'T'HH:mm:ss'Z'",
                 "yyyy-MM-dd'T'HH:mm'Z'"
             )

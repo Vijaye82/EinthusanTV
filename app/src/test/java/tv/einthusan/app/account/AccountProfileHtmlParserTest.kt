@@ -125,7 +125,7 @@ class AccountProfileHtmlParserTest {
     }
 
     @Test
-    fun prefersVisibleRelativeActiveTextOverTimeMetadata() {
+    fun prefersMachineTimestampOverVisibleRelativeActiveText() {
         val html = """
             <section id="PGAccount">
               <div class="profile"><div class="header"><div class="details">
