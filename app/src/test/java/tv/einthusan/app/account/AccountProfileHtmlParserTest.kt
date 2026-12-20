@@ -117,8 +117,8 @@ class AccountProfileHtmlParserTest {
             </section>
         """.trimIndent()
 
-        val profile = AccountProfileHtmlParser.parse(html)
-        assertEquals(null, profile.active)
+        val profile = AccountProfileHtmlParser.parse(html, nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli())
+        assertEquals("1 days 0 hrs ago", profile.active)
         assertEquals("23/11/2012 14:14", profile.registration)
         assertEquals("London", profile.location)
         assertEquals("192.0.2.1", profile.ipAddress)
@@ -139,5 +139,23 @@ class AccountProfileHtmlParserTest {
         assertEquals("26 mins ago", profile.active)
         assertEquals("14 years ago", profile.registration)
     }
+
+    @Test
+    fun convertsEmptyActiveTimeMetadataToRelativeAge() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div><label>Active</label><p><time datetime="2026-12-20T07:49:00Z" title="Dec 20, 2026 07:49 GMT+00:00"></time></p></div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(
+            html,
+            nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli()
+        )
+        assertEquals("26 mins ago", profile.active)
+    }
+
 
 }

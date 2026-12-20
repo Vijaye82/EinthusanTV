@@ -11,7 +11,7 @@ import java.util.TimeZone
  * Kept free of Android APIs so the production parser can be exercised by JVM tests.
  */
 internal object AccountProfileHtmlParser {
-    fun parse(html: String): AccountProfile {
+    fun parse(html: String, nowEpochMs: Long = System.currentTimeMillis()): AccountProfile {
         val document = Jsoup.parse(html)
         fun clean(value: String?): String? = value?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.isNotBlank() }?.take(180)
@@ -24,12 +24,53 @@ internal object AccountProfileHtmlParser {
             ?: document.selectFirst(".profile") ?: document
         val details = profile.selectFirst(".header .details, .details") ?: profile
 
+        fun relativeActive(raw: String): String? {
+            val patterns = listOf(
+                "yyyy-MM-dd'T'HH:mm:ssX",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "MMM dd, yyyy HH:mm",
+                "MMM d, yyyy HH:mm",
+                "MMMM dd, yyyy HH:mm",
+                "MMMM d, yyyy HH:mm"
+            )
+            val parsed = patterns.firstNotNullOfOrNull { pattern ->
+                runCatching {
+                    SimpleDateFormat(pattern, Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }.parse(raw.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "").trim())?.time
+                }.getOrNull()
+            } ?: return null
+            val minutes = ((nowEpochMs - parsed) / 60_000L).coerceAtLeast(0L)
+            if (nowEpochMs < parsed) return "just now"
+            return when {
+                minutes < 1 -> "just now"
+                minutes < 60 -> "$minutes mins ago"
+                minutes < 24 * 60 -> {
+                    val hours = minutes / 60
+                    val remainder = minutes % 60
+                    if (remainder == 0L) "$hours hrs ago" else "$hours hrs $remainder mins ago"
+                }
+                else -> {
+                    val days = minutes / (24 * 60)
+                    val hours = (minutes % (24 * 60)) / 60
+                    if (hours == 0L) "$days days ago" else "$days days $hours hrs ago"
+                }
+            }
+        }
+
         // Account detail values can be visible text or metadata on an otherwise
-        // empty <time> element. Read both forms.
-        fun elementValue(element: Element, allowTimeMetadata: Boolean = true): String? {
+        // empty <time> element. Active metadata is converted to relative age.
+        fun elementValue(element: Element, allowTimeMetadata: Boolean = true, relativeTime: Boolean = false): String? {
             val time = if (element.tagName() == "time") element else element.selectFirst("time")
             val visible = time?.text()?.takeIf { it.isNotBlank() }
                 ?: element.text().takeIf { it.isNotBlank() }
+            if (relativeTime && visible != null) return clean(visible)
+            if (relativeTime && allowTimeMetadata) {
+                val metadata = time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                    ?: time?.attr("title")?.takeIf { it.isNotBlank() }
+                if (metadata != null) return relativeActive(metadata)
+            }
             val raw: String = visible
                 ?: (if (allowTimeMetadata) time?.attr("title")?.takeIf { it.isNotBlank() } else null)
                 ?: (if (allowTimeMetadata) time?.attr("datetime")?.takeIf { it.isNotBlank() } else null)
@@ -47,7 +88,7 @@ internal object AccountProfileHtmlParser {
             return clean(raw)
         }
 
-        fun detail(label: String, allowTimeMetadata: Boolean = true): String? {
+        fun detail(label: String, allowTimeMetadata: Boolean = true, relativeTime: Boolean = false): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
 
             // Search the smallest ancestor containing this label and no others.
@@ -59,7 +100,7 @@ internal object AccountProfileHtmlParser {
                     val currentField = field
                     val value = currentField.getAllElements().firstNotNullOfOrNull { candidate ->
                         if (candidate === currentField || candidate === labelNode || candidate.select("label").isNotEmpty()) null
-                        else elementValue(candidate, allowTimeMetadata)
+                        else elementValue(candidate, allowTimeMetadata, relativeTime)
                     }
                     if (value != null && key(value) != key(label)) return value
                 }
@@ -73,7 +114,7 @@ internal object AccountProfileHtmlParser {
                 var sibling = current.nextElementSibling()
                 while (sibling != null) {
                     if (sibling.selectFirst("label") != null) break
-                    val value = elementValue(sibling, allowTimeMetadata)
+                    val value = elementValue(sibling, allowTimeMetadata, relativeTime)
                     if (value != null && key(value) != key(label)) return value
                     sibling = sibling.nextElementSibling()
                 }
@@ -165,8 +206,9 @@ internal object AccountProfileHtmlParser {
 
         return AccountProfile(
             email = email,
-            // Active is shown only as Einthusan's visible relative text, never a date from metadata.
-            active = detail("Active", allowTimeMetadata = false),
+            // Prefer Einthusan's visible relative text; if only a timestamp is supplied,
+            // convert it to relative age instead of displaying a calendar date.
+            active = detail("Active", allowTimeMetadata = true, relativeTime = true),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),
