@@ -560,7 +560,7 @@ internal object TrailerDiagnostics {
                 "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} network={${readNetworkSnapshot(context)}}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} busyThreads={${readBusyAppThreads()}} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
