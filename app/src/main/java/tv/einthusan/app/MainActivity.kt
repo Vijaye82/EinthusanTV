@@ -5548,7 +5548,7 @@ private fun AccountProfilePanel(
             AccountDetailCard("LOCATION", profile.location ?: "Not available", Modifier.weight(1.35f))
             AccountDetailCard("IP ADDRESS", profile.ipAddress ?: "Not available", Modifier.weight(1f))
         }
-        Text("Payment History", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("Payment History", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         if (profile.payments.isNotEmpty()) {
             AccountPaymentTable(profile.paymentHeaders, profile.payments)
         } else if (!subscription.isNullOrBlank() || !expiry.isNullOrBlank()) {
