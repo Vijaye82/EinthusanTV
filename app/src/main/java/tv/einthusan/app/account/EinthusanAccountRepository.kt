@@ -601,6 +601,18 @@ class EinthusanAccountRepository(
         val labels = details?.select("label").orEmpty().map {
             it.text().replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
         }.toSet()
+        // Log only Active's time metadata and parsed result; never profile identity,
+        // visible account text, email, IP, payment details, or credentials.
+        val activeLabel = details?.select("label")?.firstOrNull {
+            it.text().replace(Regex("[^A-Za-z]+"), "").equals("active", ignoreCase = true)
+        }
+        var activeField: org.jsoup.nodes.Element? = activeLabel?.parent()
+        while (activeField != null && activeField !== details) {
+            if (activeField.select("label").size == 1) break
+            activeField = activeField.parent()
+        }
+        val activeTime = activeField?.selectFirst("time")
+        val activeTimeDiagnostic = "activeTimePresent=${activeTime != null} activeDatetime=${activeTime?.attr("datetime")?.takeIf { it.isNotBlank() } ?: "missing"} activeTitle=${activeTime?.attr("title")?.takeIf { it.isNotBlank() } ?: "missing"} activeParsed=${profile.active ?: "missing"}"
         val paymentRoot = account?.selectFirst(".payments, #payment, .payment")
         val lists = paymentRoot?.select("ul.table").orEmpty()
         val firstList = lists.firstOrNull()
@@ -609,7 +621,7 @@ class EinthusanAccountRepository(
             it.text().replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
         }.orEmpty()
         val rowCount = firstList?.children()?.count { it.tagName() == "li" && !it.hasClass("th") } ?: 0
-        "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
+        "account parse path=${lastResponsePath ?: "unknown"} bytes=${html.length} pgAccount=${account != null} profile=${account?.selectFirst(".profile") != null} labels=${labels.contains("active")}/${labels.contains("ip addr") || labels.contains("ip address")}/${labels.contains("location")}/${labels.contains("registration")} values=${profile.active != null}/${profile.ipAddress != null}/${profile.location != null}/${profile.registration != null} $activeTimeDiagnostic paymentRoot=${paymentRoot != null} lists=${lists.size} header=${headerLabels.joinToString(",").take(100)} rows=$rowCount parsed=${profile.payments.size} activePayments=${profile.payments.count { it.isActive }}"
     }.getOrDefault("account parse diagnostics failed")
 
     /**
