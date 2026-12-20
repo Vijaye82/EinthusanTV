@@ -27,18 +27,38 @@ internal object AccountProfileHtmlParser {
         fun detail(label: String): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
 
-            // Einthusan's detail markup is not consistent: some values are in a
-            // sibling <p>/<time>, while others are in a sibling wrapper next to
-            // a label wrapper. Walk forward through sibling groups, then outward
-            // through ancestors, without accidentally consuming the next field.
+            // Some live account responses put the label and value in separate
+            // nested wrappers inside one field container (rather than as direct
+            // siblings). Search the nearest ancestor containing exactly this one
+            // label before walking outward, so another profile field cannot leak in.
+            var field: Element? = labelNode.parent()
+            while (field != null && field !== details) {
+                val fieldLabels = field.select("label")
+                if (fieldLabels.size == 1 && fieldLabels.first() === labelNode) {
+                    val valueNode = field.select("p, time, span")
+                        .firstOrNull { it !== labelNode && it.selectFirst("label") == null && it.text().isNotBlank() }
+                    val nestedValue = clean(valueNode?.selectFirst("time")?.text() ?: valueNode?.text())
+                    if (nestedValue != null && key(nestedValue) != key(label)) return nestedValue
+
+                    val otherChild = field.children().firstOrNull {
+                        it !== labelNode && it.selectFirst("label") == null && it.text().isNotBlank()
+                    }
+                    val childValue = clean(otherChild?.text())
+                    if (childValue != null && key(childValue) != key(label)) return childValue
+                }
+                field = field.parent()
+            }
+
+            // Retain support for the original direct-sibling and sibling-wrapper
+            // layouts, while refusing to cross into the next labelled field.
             var current: Element? = labelNode
             while (current != null && current !== details) {
                 var sibling = current.nextElementSibling()
                 while (sibling != null) {
                     if (sibling.selectFirst("label") != null) break
                     val valueNode = when {
-                        sibling.tagName() == "p" || sibling.tagName() == "time" -> sibling
-                        sibling.selectFirst("p, time") != null -> sibling.selectFirst("p, time")!!
+                        sibling.tagName() == "p" || sibling.tagName() == "time" || sibling.tagName() == "span" -> sibling
+                        sibling.selectFirst("p, time, span") != null -> sibling.selectFirst("p, time, span")!!
                         sibling.text().isNotBlank() -> sibling
                         else -> null
                     }
