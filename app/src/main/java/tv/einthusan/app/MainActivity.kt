@@ -6461,12 +6461,31 @@ private fun SettingsPage(
                         var expandedLanguage by remember { mutableStateOf("") }
                         languages?.keys()?.asSequence()?.toList()?.sorted()?.forEach { language ->
                             val entry = languages.optJSONObject(language)
+                            val rowFocus = remember(language) { FocusRequester() }
+                            var rowFocused by remember(language) { mutableStateOf(false) }
+                            val toggleLanguage = {
+                                expandedLanguage = if (expandedLanguage == language) "" else language
+                            }
                             Column(
                                 Modifier.fillMaxWidth()
+                                    .focusRequester(rowFocus)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (expandedLanguage == language) Color(0x332D8CFF) else Color.Transparent)
-                                    .clickable { expandedLanguage = if (expandedLanguage == language) "" else language }
-                                    .focusable()
+                                    .border(
+                                        width = if (rowFocused) 2.dp else 1.dp,
+                                        color = if (rowFocused) Color.White else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .onFocusChanged { rowFocused = it.isFocused }
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.Enter || event.key == Key.DirectionCenter)
+                                        ) {
+                                            toggleLanguage()
+                                            true
+                                        } else false
+                                    }
+                                    .clickable(onClick = toggleLanguage)
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
