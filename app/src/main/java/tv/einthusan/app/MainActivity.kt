@@ -5404,7 +5404,7 @@ private fun MovieDetails(
                             fontSize = 23.sp,
                             lineHeight = 27.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 3,
+                            maxLines = if (trailerId != null && !trailerEnded && !trailerFailed) 4 else 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                                 .onGloballyPositioned { recordDetailsBounds("title-text", it) }
