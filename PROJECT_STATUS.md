@@ -1,3 +1,12 @@
+## Live checkpoint — 21 December 2026 (daily composer Test Shelf)
+
+- Replaced the Home Test Shelf placeholder with an audit-backed composer shelf. After the existing daily audit refresh completes, the app reads unique Composer/Music Director names from the installed SQLite audit index, chooses one using a UTC-day + audit-version seed, and selects up to 20 of that composer's audited movies using a second stable shuffle seed.
+- The selection is stable across Home recompositions and app restarts for that UTC day and audit version; a new day or accepted audit version produces a new selection. If no composer credits or matching films are available, the existing Test Shelf position remains with a neutral empty state.
+- The shelf title is `Test - Musical by [Composer]`. Movie cards use the existing MovieShelf component and normal Movie Details selection/focus path. No additional website lookup, catalogue result changes, or other shelf changes.
+- Source changes: MainActivity.kt, CatalogueDatabase.kt, GitHubCatalogueStore.kt. Android Actions and physical TV verification pending; do not distribute an APK until CI passes.
+
+---
+
 ## Live checkpoint — 21 December 2026 (embedded WebView lifecycle diagnostics)
 
 - Added diagnostic-only instrumentation in FeaturedYouTubeTrailer.kt to trace the embedded YouTube WebView host lifecycle without changing playback, layout, focus, or navigation behaviour.

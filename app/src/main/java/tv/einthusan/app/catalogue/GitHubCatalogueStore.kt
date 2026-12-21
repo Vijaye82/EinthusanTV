@@ -140,6 +140,12 @@ class GitHubCatalogueStore(context: Context) {
     fun findMoviesByProfessionalRole(name: String, language: String, roles: List<String>, limit: Int = 1) =
         database.findMoviesByProfessionalRole(name, language, roles, limit)
 
+    /** Unique audited Composer / Music Director names across all language listings. */
+    fun findComposerNames() = database.findComposerNames()
+
+    /** All audit-backed movies credited to the selected composer across languages. */
+    fun findMoviesByComposer(name: String) = database.findMoviesByComposer(name)
+
     /** One indexed audit lookup for all visible people in a Director/Composer landing list. */
     fun findLatestMoviesByProfessionals(names: List<String>, language: String, roles: List<String>) =
         database.findLatestMoviesByProfessionals(names, language, roles)

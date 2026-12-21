@@ -91,6 +91,8 @@ Working branch: `feature/live-artwork-service`
 
 ## Working notes
 
+- **Test Shelf — daily random composer collection:** after the daily audit snapshot is checked/installed, read unique Composer and Music Director credits from the local audit index, select one composer deterministically at random for the UTC day + audit version, then shuffle that composer's audited films and show up to 20. Shelf title: `Test - Musical by [Composer]`. If no composer credits are available, retain a neutral empty state. Scoped to Home Test Shelf; CI and physical TV focus/card verification pending.
+
 - My List collection banner: fixed its height at 104dp, tightened vertical padding and typography, and gave the saved-count column a fixed width with a stable `SAVED` label. The banner no longer changes size when the saved-film count changes; visual verification on the TV is pending. Source commit `c2c2bfd`.
 - Catalogue Health per-language audit breakdown: the publisher now records new, removed, core-changed and metadata-changed record counts per language, keyed by language + Einthusan movie ID. The TV screen shows each language's listing total/net change and lets the row expand to show those four change counts. First-snapshot comparisons show unavailable change counts as — rather than inventing a zero. Publisher source `abaf1d6`; TV UI source `61328e5`; the Alphabet guard was aligned to preserve the final remote-results fallback while allowing the existing provisional previews (`22213a0`). CI/audit and device verification pending.
 

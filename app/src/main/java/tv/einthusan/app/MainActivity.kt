@@ -1055,6 +1055,8 @@ private fun EinthusanTvApp() {
     val homePlayFocusRequester = remember { FocusRequester() }
     val continueWatchingEntryFocus = remember { FocusRequester() }
     var testPreviewMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    var testShelfComposer by remember { mutableStateOf<String?>(null) }
+    var testShelfMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -1292,6 +1294,56 @@ private fun EinthusanTvApp() {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeededDaily() }
         auditSnapshotReady = true
+    }
+
+    // Build the Test Shelf from the installed daily audit index. The UTC day and
+    // audit version seed both choices, so the shelf remains stable across recompositions
+    // and app restarts, then rotates on the next day or accepted audit version.
+    LaunchedEffect(auditSnapshotReady) {
+        if (!auditSnapshotReady) return@LaunchedEffect
+        val selection = withContext(Dispatchers.IO) {
+            val auditVersion = castSnapshotStore.installedVersion().orEmpty()
+            val utcDay = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }.format(Date())
+            val seed = "$utcDay|$auditVersion".hashCode().toLong()
+            val composers = castSnapshotStore.findComposerNames()
+            if (composers.isEmpty()) {
+                null
+            } else {
+                val random = java.util.Random(seed)
+                val composer = composers[random.nextInt(composers.size)]
+                val movies = castSnapshotStore.findMoviesByComposer(composer)
+                    .shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))
+                    .take(20)
+                composer to movies.mapNotNull { record ->
+                    val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    val title = record.getAsString("title")?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                    CatalogMovie(
+                        title = title,
+                        language = record.getAsString("language").orEmpty(),
+                        year = record.getAsString("year")?.takeIf { it.isNotBlank() } ?: "—",
+                        genre = "Cinema",
+                        leadActor = "",
+                        director = "",
+                        description = "",
+                        id = "einthusan_$movieId",
+                        einthusanId = movieId,
+                        posterUrl = poster,
+                        backgroundUrl = poster,
+                        languageVerified = true,
+                        qualityLabel = record.getAsString("quality_label"),
+                        isDubbed = record.getAsInteger("is_dubbed") == 1,
+                        hasSubtitles = record.getAsInteger("has_subtitles") == 1
+                    )
+                }
+            }
+        }
+        testShelfComposer = selection?.first
+        testShelfMovies = selection?.second.orEmpty()
     }
 
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
@@ -2759,47 +2811,70 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
-                                val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
-                                ShelfHeading("Test Shelf", "A new shelf ready for its catalogue source")
-                                Box(
-                                    Modifier.fillMaxWidth().height(150.dp)
-                                        .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                                        .focusRequester(testShelfEntryFocus)
-                                        .onPreviewKeyEvent { event ->
-                                            if (event.type == KeyEventType.KeyDown) {
-                                                when (event.key) {
-                                                    Key.DirectionUp -> {
-                                                        // The Test Shelf is an empty placeholder, not a destination
-                                                        // for browsing. Return focus to the recommendations row
-                                                        // after bringing it back into view; otherwise focus stays
-                                                        // trapped on this box and the poster rows lose selection.
-                                                        scope.launch {
-                                                            homeContentScrollState.animateScrollBy(
-                                                                -homeShelfScrollStepPx
-                                                            )
-                                                            delay(300)
-                                                            runCatching { recommendationsEntryFocus.requestFocus() }
+                                val testShelfTitle = testShelfComposer?.let { "Test - Musical by $it" } ?: "Test Shelf"
+                                ShelfHeading(
+                                    testShelfTitle,
+                                    if (testShelfMovies.isNotEmpty()) "${testShelfMovies.size} random films from the daily audit"
+                                    else "Waiting for Composer credits in the daily audit"
+                                )
+                                if (testShelfMovies.isNotEmpty()) {
+                                    MovieShelf(
+                                        testShelfMovies,
+                                        favourites,
+                                        "home-test-musical",
+                                        movieFocusRequesters,
+                                        movieShelfStates,
+                                        returnFocusKey,
+                                        { movie, focusKey ->
+                                            returnFocusKey = focusKey
+                                            selectedMovie = movie
+                                        },
+                                        { title ->
+                                            favourites = if (title in favourites) favourites - title else favourites + title
+                                        },
+                                        upEntryFocus = recommendationsEntryFocus,
+                                        firstItemFocusRequester = testShelfEntryFocus,
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState,
+                                        fourKAvailability = fourKAvailabilityState
+                                    )
+                                } else {
+                                    val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp)
+                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                            .focusRequester(testShelfEntryFocus)
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown) {
+                                                    when (event.key) {
+                                                        Key.DirectionUp -> {
+                                                            scope.launch {
+                                                                homeContentScrollState.animateScrollBy(-homeShelfScrollStepPx)
+                                                                delay(300)
+                                                                runCatching { recommendationsEntryFocus.requestFocus() }
+                                                            }
+                                                            true
                                                         }
-                                                        true
-                                                    }
-                                                    Key.DirectionDown -> {
-                                                        scope.launch {
-                                                            homeContentScrollState.animateScrollBy(
-                                                                homeShelfScrollStepPx
-                                                            )
+                                                        Key.DirectionDown -> {
+                                                            scope.launch {
+                                                                homeContentScrollState.animateScrollBy(homeShelfScrollStepPx)
+                                                            }
+                                                            true
                                                         }
-                                                        true
+                                                        else -> false
                                                     }
-                                                    else -> false
-                                                }
-                                            } else false
+                                                } else false
+                                            }
+                                            .focusable(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Column(
+                                            Modifier.padding(horizontal = 20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(testShelfTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text("No audited composer films available yet.", color = TextMuted, fontSize = 12.sp)
                                         }
-                                        .focusable(),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("Test Shelf", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                        Text("Shelf ready — no titles loaded yet.", color = TextMuted, fontSize = 12.sp)
                                     }
                                 }
 

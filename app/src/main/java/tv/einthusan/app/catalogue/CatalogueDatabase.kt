@@ -450,6 +450,55 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /** Unique Composer / Music Director names in the installed daily audit index. */
+    fun findComposerNames(): List<String> =
+        readableDatabase.rawQuery(
+            """
+                SELECT MIN(TRIM(name)) AS composer_name
+                FROM catalogue_professionals
+                WHERE LOWER(TRIM(role)) IN ('composer', 'music director')
+                    AND TRIM(name) <> ''
+                GROUP BY LOWER(TRIM(name))
+                ORDER BY LOWER(TRIM(name)) COLLATE NOCASE ASC
+            """.trimIndent(),
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }
+
+    /** All audited films credited to a composer across languages, in stable order. */
+    fun findMoviesByComposer(name: String): List<ContentValues> {
+        val foldedName = name.trim().lowercase()
+        if (foldedName.isBlank()) return emptyList()
+        return readableDatabase.rawQuery(
+            """
+                SELECT DISTINCT
+                    m.movie_id, m.language, m.title, m.year, m.poster_url, m.source_url,
+                    m.quality_label, m.is_dubbed, m.has_subtitles
+                FROM catalogue_records m
+                INNER JOIN catalogue_professionals p
+                    ON p.movie_id = m.movie_id AND p.language = m.language
+                WHERE LOWER(TRIM(p.name)) = ?
+                    AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
+                GROUP BY m.movie_id, m.language
+                ORDER BY m.language COLLATE NOCASE ASC, m.movie_id ASC
+            """.trimIndent(),
+            arrayOf(foldedName)
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ContentValues().apply {
+                    for (index in cursor.columnNames.indices) {
+                        if (!cursor.isNull(index)) put(cursor.getColumnName(index), cursor.getString(index))
+                    }
+                })
+            }
+        }
+    }
+
     /**
      * Resolves the newest audit-backed preview for many browse people in one indexed
      * SQLite query. This avoids serial per-person database round trips on TV hardware.
