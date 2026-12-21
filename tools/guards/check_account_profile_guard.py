@@ -148,14 +148,19 @@ assert "savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId 
 assert "(catalogueMovies + savedMovieSnapshots)" in UI
 assert "SAVED_MOVIE_SNAPSHOTS_KEY" in UI
 
-# Home Test Shelf is a placeholder: moving Up must return focus to the
-# recommendations poster row, not leave focus on an empty container.
-test_shelf_start = UI.index('ShelfHeading("Test Shelf"')
-test_shelf_end = UI.index('private fun BrandMark', test_shelf_start)
+# Home Test Shelf uses the standard MovieShelf when audit-backed movies exist,
+# and retains a focusable empty state while the audit has no composer films.
+test_shelf_start = UI.index("val testShelfTitle = testShelfComposer?")
+test_shelf_end = UI.index("private fun BrandMark", test_shelf_start)
 test_shelf_block = UI[test_shelf_start:test_shelf_end]
 assert "downEntryFocus = testShelfEntryFocus" in UI
+assert "upEntryFocus = recommendationsEntryFocus" in test_shelf_block
+assert "firstItemFocusRequester = testShelfEntryFocus" in test_shelf_block
 assert "Key.DirectionUp" in test_shelf_block
 assert "recommendationsEntryFocus.requestFocus()" in test_shelf_block
 assert "homeContentScrollState.animateScrollBy(" in test_shelf_block
+assert "findComposerNames()" in UI
+assert "findMoviesByComposer(composer)" in UI
+assert '"home-test-musical"' in test_shelf_block
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
