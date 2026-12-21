@@ -155,7 +155,41 @@ internal object AccountProfileHtmlParser {
                 ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
         }
 
-        fun relativeDetail(label: String): String? {
+        fun relativeAge(raw: String, nowEpochMs: Long): String? {
+            val value = raw.trim()
+            val patterns = listOf(
+                "yyyy-MM-dd'T'HH:mm:ssX",
+                "yyyy-MM-dd'T'HH:mmXXX",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd'T'HH:mm'Z'"
+            )
+            val timestamp = patterns.firstNotNullOfOrNull { pattern ->
+                runCatching {
+                    SimpleDateFormat(pattern, Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }.parse(value)?.time
+                }.getOrNull()
+            } ?: return null
+            val elapsed = (nowEpochMs - timestamp).coerceAtLeast(0L)
+            val minute = 60_000L
+            val hour = 60L * minute
+            val day = 24L * hour
+            val week = 7L * day
+            val month = 30L * day
+            val year = 365L * day
+            return when {
+                elapsed < minute -> "Just now"
+                elapsed < hour -> "${elapsed / minute} mins ago"
+                elapsed < day -> "${elapsed / hour} hours ago"
+                elapsed < week -> "${elapsed / day} days ago"
+                elapsed < month -> "${elapsed / week} weeks ago"
+                elapsed < year -> "${elapsed / month} months ago"
+                else -> "${elapsed / year} years ago"
+            }
+        }
+
+        fun relativeDetail(label: String, nowEpochMs: Long): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
             var field: Element? = labelNode.parent()
             while (field != null && field !== details) {
@@ -164,13 +198,22 @@ internal object AccountProfileHtmlParser {
                     val relativePattern = Regex(
                         """(?i)^(?:just now|\d+\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\s+ago|yesterday)$"""
                     )
-                    return field.getAllElements().asSequence()
+                    val candidates = field.getAllElements().asSequence()
                         .filter { it !== labelNode && it.select("label").isEmpty() }
+                        .toList()
+                    val suppliedRelative = candidates.asSequence()
                         .mapNotNull { candidate ->
                             clean(candidate.selectFirst("time")?.text())
                                 ?: clean(candidate.text())
                         }
                         .firstOrNull { relativePattern.matches(it) }
+                    if (suppliedRelative != null) return suppliedRelative
+                    val time = candidates.firstNotNullOfOrNull { candidate ->
+                        candidate.takeIf { it.tagName() == "time" }
+                            ?: candidate.selectFirst("time")
+                    }
+                    return time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                        ?.let { relativeAge(it, nowEpochMs) }
                 }
                 field = field.parent()
             }
@@ -226,8 +269,8 @@ internal object AccountProfileHtmlParser {
             // Prefer the server's machine-readable Active timestamp so opening the
             // Account page cannot make an older activity look like "Just Now".
             active = detail("Active", allowTimeMetadata = true, relativeTime = true),
-            activeRelative = relativeDetail("Active"),
-            registrationRelative = relativeDetail("Registration"),
+            activeRelative = relativeDetail("Active", nowEpochMs),
+            registrationRelative = relativeDetail("Registration", nowEpochMs),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),
