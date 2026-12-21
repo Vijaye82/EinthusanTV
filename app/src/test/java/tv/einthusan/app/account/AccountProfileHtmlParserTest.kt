@@ -141,6 +141,31 @@ class AccountProfileHtmlParserTest {
     }
 
     @Test
+    fun calculatesRelativeTextWhenLabelAndTimeAreInSeparateWrappers() {
+        val html = """
+            <section id="PGAccount">
+              <div class="profile"><div class="header"><div class="details">
+                <div class="detail">
+                  <div class="detail-label"><label>Active</label></div>
+                  <div class="detail-value"><p><time datetime="2026-12-20T07:49:00Z"></time></p></div>
+                </div>
+                <div class="detail">
+                  <div class="detail-label"><label>Registration</label></div>
+                  <div class="detail-value"><p><time datetime="2012-11-23T14:14:22Z"></time></p></div>
+                </div>
+              </div></div></div>
+            </section>
+        """.trimIndent()
+
+        val profile = AccountProfileHtmlParser.parse(
+            html,
+            nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli()
+        )
+        assertEquals("26 mins ago", profile.activeRelative)
+        assertEquals("14 years ago", profile.registrationRelative)
+    }
+
+    @Test
     fun convertsEmptyActiveTimeMetadataToRelativeAge() {
         val html = """
             <section id="PGAccount">
