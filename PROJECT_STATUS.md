@@ -1,5 +1,17 @@
 # EinthusanTV — Current Project Status
 
+## Live checkpoint — 21 December 2026 (manual diagnostic ZIP integration in progress)
+
+- Active branch: `feature/live-artwork-service`; current HEAD: `dcdb65e7119fb76f538beb9f6d5d3aac81c678a6`. Protected recovery branch remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`; `main` is untouched.
+- Added the Settings → Diagnostics manual ZIP workflow: Review Diagnostics, Save Diagnostic ZIP, Send Diagnostic ZIP with explicit confirmation, upload status and links, and Clear Diagnostics with confirmation. Existing automatic JSON crash-report route and client are unchanged.
+- Added ZIP creation with `trailer-player.log`, `account-session.log`, `startup.log`, `home-layout.log`, `device-info.txt`, and `summary.txt`; archives are bounded to 8 MiB and apply client-side redaction. Added a separate HTTPS upload client and `DIAGNOSTIC_ZIP_URL` BuildConfig setting defaulting to the deployed crash reporter's `/crash-report-zip` path.
+- Backend ZIP endpoint is in CrashReporter `dd0647cab0788bf9dcdf134486a43a25c141b899`; Crash Reporter Tests run #5 passed. The private archive repository `Vijaye82/EinthusanTV-Diagnostics` exists.
+- Android Actions run #1679 for exact HEAD `dcdb65e` is pending; no APK build success is claimed yet. Earlier intermediate runs #1674–#1678 are also pending. Render deployment of the ZIP endpoint and an end-to-end upload have not been verified from this session. No physical TV test has been performed.
+- Next: wait for run #1679, fix any compile/guard failures, confirm Render is running the ZIP-enabled server commit, then perform one consented end-to-end upload and inspect the private archive. Do not mark the roadmap item complete before that test.
+- Existing automatic crash reporting, normal playback, updater, catalogue behaviour, `main`, and the recovery branch remain unchanged.
+
+---
+
 ## Live checkpoint — 19 December 2026 (Movie Details trailer safeguarded)
 
 - Active branch: `feature/live-artwork-service`; current source/documentation work remains isolated from `main`. Protected recovery branch `backup/nearly-working-app-2026-12-12` remains read-only at `1cf82f7cf7a4061a78fdbcbebd6fe07297705e17`.
