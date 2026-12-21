@@ -5,6 +5,7 @@
     <item>
         <bitmap
             android:src="@drawable/einthusantv_current_app_icon_foreground"
-            android:gravity="center" />
+            android:gravity="fill"
+            android:filter="true" />
     </item>
 </layer-list>
