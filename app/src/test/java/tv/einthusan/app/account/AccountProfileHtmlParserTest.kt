@@ -141,7 +141,7 @@ class AccountProfileHtmlParserTest {
     }
 
     @Test
-    fun calculatesRelativeTextWhenLabelAndTimeAreInSeparateWrappers() {
+    fun parsesAbsoluteDatesWhenLabelAndTimeAreInSeparateWrappers() {
         val html = """
             <section id="PGAccount">
               <div class="profile"><div class="header"><div class="details">
@@ -161,8 +161,10 @@ class AccountProfileHtmlParserTest {
             html,
             nowEpochMs = java.time.Instant.parse("2026-12-20T08:15:00Z").toEpochMilli()
         )
-        assertEquals("26 mins ago", profile.activeRelative)
-        assertEquals("14 years ago", profile.registrationRelative)
+        assertEquals("20/12/2026 07:49", profile.active)
+        assertEquals("23/11/2012 14:14", profile.registration)
+        assertEquals(null, profile.activeRelative)
+        assertEquals(null, profile.registrationRelative)
     }
 
     @Test
