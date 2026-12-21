@@ -6213,15 +6213,118 @@ private fun SettingsPage(
                 }
                 "Diagnostics" -> {
                     val context = LocalContext.current
+                    val diagnosticScope = rememberCoroutineScope()
                     var performanceCapture by remember(context) {
                         mutableStateOf(TrailerDiagnostics.isPerformanceCaptureEnabled(context))
                     }
+                    var diagnosticArchive by remember { mutableStateOf<File?>(null) }
+                    var diagnosticStatus by remember { mutableStateOf("") }
+                    var uploadedArchiveUrl by remember { mutableStateOf("") }
+                    var uploadedIssueUrl by remember { mutableStateOf("") }
+                    var diagnosticBusy by remember { mutableStateOf(false) }
+                    var confirmDiagnosticSend by remember { mutableStateOf(false) }
+                    var confirmDiagnosticClear by remember { mutableStateOf(false) }
                     Text("Diagnostics", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Review the collected evidence, save a local ZIP, or send a copy to the private diagnostics archive. Nothing is uploaded until you confirm.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     SecondaryButton(
-                        "Open App Workload Diagnostics",
+                        "Review Diagnostics",
                         onClick = onShowTrailerDiagnostics,
                         focusRequester = rightSectionFocus.getValue(selectedSection)
                     )
+                    SecondaryButton(
+                        "Save Diagnostic ZIP",
+                        onClick = {
+                            if (!diagnosticBusy) diagnosticScope.launch {
+                                diagnosticBusy = true
+                                diagnosticStatus = "Building sanitised diagnostic ZIP…"
+                                val result = runCatching { withContext(Dispatchers.IO) { ManualDiagnosticArchive.create(context) } }
+                                diagnosticArchive = result.getOrNull()
+                                diagnosticStatus = result.fold(
+                                    { "Local copy saved: ${it.name} (${"%.2f".format(Locale.US, it.length() / 1024.0)} KB)." },
+                                    { "Could not create ZIP: ${it.message ?: "unknown error"}" }
+                                )
+                                diagnosticBusy = false
+                            }
+                        }
+                    )
+                    SecondaryButton(
+                        if (diagnosticBusy) "Working…" else "Send Diagnostic ZIP",
+                        onClick = {
+                            if (!diagnosticBusy) diagnosticScope.launch {
+                                diagnosticBusy = true
+                                diagnosticStatus = "Building sanitised diagnostic ZIP…"
+                                val result = runCatching { withContext(Dispatchers.IO) { ManualDiagnosticArchive.create(context) } }
+                                diagnosticArchive = result.getOrNull()
+                                diagnosticBusy = false
+                                result.onSuccess { confirmDiagnosticSend = true }
+                                    .onFailure { diagnosticStatus = "Could not create ZIP: ${it.message ?: "unknown error"}" }
+                            }
+                        }
+                    )
+                    if (diagnosticArchive != null) {
+                        Text("Prepared archive: ${diagnosticArchive!!.name} • ${"%.2f".format(Locale.US, diagnosticArchive!!.length() / 1024.0)} KB", color = TextMuted, fontSize = 10.sp)
+                    }
+                    if (diagnosticStatus.isNotBlank()) {
+                        Text(diagnosticStatus, color = Color(0xFF9AD9B5), fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                    if (uploadedArchiveUrl.isNotBlank()) {
+                        SecondaryButton("Open uploaded private ZIP", onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uploadedArchiveUrl)))
+                        })
+                    }
+                    if (uploadedIssueUrl.isNotBlank()) {
+                        SecondaryButton("Open diagnostic GitHub issue", onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uploadedIssueUrl)))
+                        })
+                    }
+                    SecondaryButton("Clear Diagnostics", onClick = { confirmDiagnosticClear = true })
+                    if (confirmDiagnosticSend) {
+                        AlertDialog(
+                            onDismissRequest = { confirmDiagnosticSend = false },
+                            title = { Text("Send diagnostic ZIP?") },
+                            text = { Text("Upload ${diagnosticArchive?.name ?: "diagnostic archive"} (${diagnosticArchive?.length()?.let { "%.2f".format(Locale.US, it / 1024.0) } ?: "unknown"} KB) to the private EinthusanTV diagnostics repository and create a GitHub issue link? Sensitive values are redacted. Continue?") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmDiagnosticSend = false
+                                    val file = diagnosticArchive
+                                    if (file != null && !diagnosticBusy) diagnosticScope.launch {
+                                        diagnosticBusy = true
+                                        diagnosticStatus = "Uploading diagnostic ZIP…"
+                                        val result = runCatching { withContext(Dispatchers.IO) {
+                                            DiagnosticZipUploadClient.submit(BuildConfig.DIAGNOSTIC_ZIP_URL, file)
+                                        } }
+                                        result.onSuccess {
+                                            uploadedArchiveUrl = it.archiveUrl
+                                            uploadedIssueUrl = it.issueUrl
+                                            diagnosticStatus = "Upload accepted. GitHub issue #${it.issueNumber} created; private archive stored."
+                                        }.onFailure {
+                                            diagnosticStatus = "Upload failed: ${it.message ?: "unknown error"}"
+                                        }
+                                        diagnosticBusy = false
+                                    }
+                                }) { Text("Send ZIP") }
+                            },
+                            dismissButton = { TextButton(onClick = { confirmDiagnosticSend = false }) { Text("Cancel") } }
+                        )
+                    }
+                    if (confirmDiagnosticClear) {
+                        AlertDialog(
+                            onDismissRequest = { confirmDiagnosticClear = false },
+                            title = { Text("Clear diagnostic logs?") },
+                            text = { Text("This deletes the diagnostic logs and local ZIP copies stored by EinthusanTV on this device. Uploaded private archives are not deleted.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmDiagnosticClear = false
+                                    ManualDiagnosticArchive.clear(context)
+                                    diagnosticArchive = null
+                                    uploadedArchiveUrl = ""
+                                    uploadedIssueUrl = ""
+                                    diagnosticStatus = "Local diagnostic logs and ZIP copies cleared."
+                                }) { Text("Clear") }
+                            },
+                            dismissButton = { TextButton(onClick = { confirmDiagnosticClear = false }) { Text("Cancel") } }
+                        )
+                    }
                     Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Samples every 2 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
                     SecondaryButton(
