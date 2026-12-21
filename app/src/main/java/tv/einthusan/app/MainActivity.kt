@@ -1564,6 +1564,11 @@ private fun EinthusanTvApp() {
             // On page-only changes, retain the complete results while cached metadata
             // for the newly visible posters is refreshed.
             try {
+                if (page == "MOVIES" && searchSelectedOption == "Rating") {
+                    // Refresh opportunistically. A missing/stale audit must not block
+                    // the authoritative live website results.
+                    runCatching { withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() } }
+                }
                 val catalogQuery = CatalogQuery(
                         language = browseLanguage ?: language.takeIf { it != "All" },
                         genre = genre.takeIf { it != "All" },
@@ -3271,6 +3276,11 @@ private fun SearchPage(
             val popularityLanguage = selectedLanguage.lowercase().takeIf { it != "all" } ?: "tamil"
             onAlphabetPage(0)
             onBrowseHref("find=Popularity&lang=$popularityLanguage&ptype=$popularityType&tp=$popularityPeriod")
+        } else if (selectedOption == "Rating") {
+            // Rating is an official Einthusan results listing; the audit only enriches
+            // the returned movie IDs and never supplies additional films.
+            onAlphabetPage(0)
+            onBrowseHref("find=Rating")
         }
     }
     // Declared before the selection effect so Rating's initial focus target is in scope.
