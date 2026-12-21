@@ -2717,10 +2717,16 @@ private fun EinthusanTvApp() {
                                             if (event.type == KeyEventType.KeyDown) {
                                                 when (event.key) {
                                                     Key.DirectionUp -> {
+                                                        // The Test Shelf is an empty placeholder, not a destination
+                                                        // for browsing. Return focus to the recommendations row
+                                                        // after bringing it back into view; otherwise focus stays
+                                                        // trapped on this box and the poster rows lose selection.
                                                         scope.launch {
                                                             homeContentScrollState.animateScrollBy(
                                                                 -homeShelfScrollStepPx
                                                             )
+                                                            delay(300)
+                                                            runCatching { recommendationsEntryFocus.requestFocus() }
                                                         }
                                                         true
                                                     }
