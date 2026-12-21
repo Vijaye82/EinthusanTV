@@ -3,7 +3,7 @@
 ## Live checkpoint — 21 December 2026 (Cast landing preview cache)
 
 - Active branch: `feature/live-artwork-service`; baseline before this scoped task: `faee9d4490d0432a6d8bee9397f5c0c4a59359a5`. Protected recovery branch remains read-only; `main` is untouched.
-- Cast landing preview query was already newest-year-first in the indexed SQLite audit database. Added a persistent local preview cache keyed by Actors/Actresses role and language, validated against the live browse-person list and installed audit catalogue version.
+- Cast landing preview query selects the latest available release date (falling back to year) in the indexed SQLite audit database. Added a persistent local preview cache keyed by Actors/Actresses role and language, validated against the live browse-person list and installed audit catalogue version.
 - Startup audit manifest check is throttled to once per 24 hours. If the manifest is unchanged, cached previews are reused; if a newer catalogue is downloaded, the version mismatch rebuilds the previews. Failed manifest checks do not advance the daily-check timestamp.
 - Selecting an actor/actress and the live website-backed filmography/pagination path are unchanged. Physical TV verification remains pending.
 - Baseline Actions run #1687 passed for `faee9d4`; the Cast cache change requires its own CI run before APK distribution.
