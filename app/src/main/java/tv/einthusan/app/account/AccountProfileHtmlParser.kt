@@ -155,41 +155,7 @@ internal object AccountProfileHtmlParser {
                 ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
         }
 
-        fun relativeAge(raw: String, nowEpochMs: Long): String? {
-            val value = raw.trim()
-            val patterns = listOf(
-                "yyyy-MM-dd'T'HH:mm:ssX",
-                "yyyy-MM-dd'T'HH:mmXXX",
-                "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                "yyyy-MM-dd'T'HH:mm'Z'"
-            )
-            val timestamp = patterns.firstNotNullOfOrNull { pattern ->
-                runCatching {
-                    SimpleDateFormat(pattern, Locale.US).apply {
-                        timeZone = TimeZone.getTimeZone("UTC")
-                        isLenient = false
-                    }.parse(value)?.time
-                }.getOrNull()
-            } ?: return null
-            val elapsed = (nowEpochMs - timestamp).coerceAtLeast(0L)
-            val minute = 60_000L
-            val hour = 60L * minute
-            val day = 24L * hour
-            val week = 7L * day
-            val month = 30L * day
-            val year = 365L * day
-            return when {
-                elapsed < minute -> "Just now"
-                elapsed < hour -> "${elapsed / minute} mins ago"
-                elapsed < day -> "${elapsed / hour} hours ago"
-                elapsed < week -> "${elapsed / day} days ago"
-                elapsed < month -> "${elapsed / week} weeks ago"
-                elapsed < year -> "${elapsed / month} months ago"
-                else -> "${elapsed / year} years ago"
-            }
-        }
-
-        fun relativeDetail(label: String, nowEpochMs: Long): String? {
+        fun relativeDetail(label: String): String? {
             val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
             var field: Element? = labelNode.parent()
             while (field != null && field !== details) {
@@ -198,27 +164,10 @@ internal object AccountProfileHtmlParser {
                     val relativePattern = Regex(
                         """(?i)^(?:just now|\d+\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\s+ago|yesterday)$"""
                     )
-                    val candidates = field.getAllElements().asSequence()
-                        .filter { it !== labelNode && it.select("label").isEmpty() }
-                        .toList()
-                    val suppliedRelative = candidates.asSequence()
-                        .mapNotNull { candidate ->
-                            clean(candidate.selectFirst("time")?.text())
-                                ?: clean(candidate.text())
-                        }
+                    return field.getAllElements().asSequence()
+                        .filter { it !== labelNode }
+                        .mapNotNull { clean(it.ownText()) }
                         .firstOrNull { relativePattern.matches(it) }
-                    if (suppliedRelative != null) return suppliedRelative
-                    val time = candidates.firstNotNullOfOrNull { candidate ->
-                        candidate.takeIf { it.tagName() == "time" }
-                            ?: candidate.selectFirst("time")
-                    }
-                    val datetime = time?.attr("datetime")?.takeIf { it.isNotBlank() }
-                    if (datetime != null) {
-                        relativeAge(datetime, nowEpochMs)?.let { return it }
-                    }
-                    // A label can be wrapped separately from its value. In that
-                    // case this one-label ancestor has no <time>; keep walking up
-                    // until the enclosing detail row containing the timestamp.
                 }
                 field = field.parent()
             }
@@ -269,46 +218,15 @@ internal object AccountProfileHtmlParser {
                 ".quickinfo [title=Premium Member], .premium[title*=Premium]"
         ) != null
 
-        fun absoluteDateEpochMs(value: String?): Long? {
-            if (value.isNullOrBlank()) return null
-            return runCatching {
-                SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                    isLenient = false
-                }.parse(value)?.time
-            }.getOrNull()
-        }
-
-        fun absoluteDetail(label: String): String? {
-            val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) }
-                ?: return null
-            var field: Element? = labelNode.parent()
-            while (field != null && field !== details) {
-                if (field.select("label").size == 1) {
-                    val time = field.selectFirst("time")
-                    val raw = time?.attr("title")?.takeIf { it.isNotBlank() }
-                        ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
-                    if (raw != null) return formatActiveTimestamp(raw)
-                        ?: detail(label, allowTimeMetadata = true, relativeTime = false)
-                }
-                field = field.parent()
-            }
-            return detail(label, allowTimeMetadata = true, relativeTime = false)
-        }
-
-        val activeValue = absoluteDetail("Active")
-        val registrationValue = absoluteDetail("Registration")
-
         return AccountProfile(
             email = email,
             // Prefer the server's machine-readable Active timestamp so opening the
             // Account page cannot make an older activity look like "Just Now".
-            active = activeValue,
-            activeAtEpochMs = absoluteDateEpochMs(activeValue),
-            registrationAtEpochMs = absoluteDateEpochMs(registrationValue),
+            active = detail("Active", allowTimeMetadata = true, relativeTime = true),
+            activeRelative = relativeDetail("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
-            registration = registrationValue,
+            registration = detail("Registration"),
             isPremiumMember = premium,
             paymentHeaders = headers,
             payments = payments.distinctBy {
