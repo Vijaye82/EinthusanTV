@@ -5858,13 +5858,9 @@ private fun AccountProfilePanel(
 
 @Composable
 private fun rememberAccountRelativeTime(timestampMs: Long): String {
-    var now by remember(timestampMs) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(timestampMs) {
-        while (true) {
-            now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000L)
-        }
-    }
+    // Calculate once when this account detail is composed; reopening the page
+    // recalculates against the TV's current clock without a background ticker.
+    val now = remember(timestampMs) { System.currentTimeMillis() }
     val seconds = ((now - timestampMs) / 1_000L)
     val future = seconds < 0L
     val age = kotlin.math.abs(seconds)
