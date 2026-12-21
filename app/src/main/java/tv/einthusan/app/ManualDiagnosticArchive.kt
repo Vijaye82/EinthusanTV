@@ -30,7 +30,7 @@ internal object ManualDiagnosticArchive {
             if (!file.isFile) return@runCatching "No diagnostics recorded yet.\n"
             val bytes = file.readBytes()
             val start = (bytes.size - maxBytes).coerceAtLeast(0)
-            val prefix = if (start > 0) "[Older data omitted; sourceBytes=${bytes.size}; includedLastBytes=$maxBytes]\\n" else ""
+            val prefix = if (start > 0) "[Older data omitted; sourceBytes=${bytes.size}; includedLastBytes=$maxBytes]\n" else ""
             prefix + String(bytes, start, bytes.size - start, Charsets.UTF_8)
         }.getOrDefault("Could not read this diagnostic source.\n")
 
@@ -41,7 +41,7 @@ internal object ManualDiagnosticArchive {
         val archive = File(dir, "EinthusanTV-diagnostics-$stamp.zip")
         val trailer = readTail(context, "trailer-diagnostics.txt")
         val layout = readTail(context, "trailer-layout-diagnostics.txt", 128 * 1024)
-        val account = readTail(context, "account-session-diagnostics.txt")
+        val account = readTail(context, "account-session-diagnostics.txt") + "\\nACCOUNT ACTIVE HTML (sanitised)\\n" + readTail(context, "account-active-html-diagnostics.txt", 192 * 1024)
         val home = context.getSharedPreferences("catalogueSearchCache", Context.MODE_PRIVATE)
             .getString("home-search-marker-diagnostics-v1", "").orEmpty()
         val startup = runCatching { StartupDiagnostics.read(context) }
@@ -50,7 +50,7 @@ internal object ManualDiagnosticArchive {
             "trailer-player.log" to trailer,
             "account-session.log" to (account.ifBlank { "No account/session parser diagnostics recorded.\n" }),
             "startup.log" to startup,
-            "home-layout.log" to (layout + "\\nHOME / CATALOGUE MARKER EVENTS\\n" + home),
+            "home-layout.log" to (layout + "\nHOME / CATALOGUE MARKER EVENTS\n" + home),
             "device-info.txt" to buildString {
                 appendLine("Manufacturer: ${Build.MANUFACTURER}")
                 appendLine("Model: ${Build.MODEL}")
