@@ -6254,27 +6254,43 @@ private fun SettingsPage(
                     var diagnosticBusy by remember { mutableStateOf(false) }
                     var confirmDiagnosticSend by remember { mutableStateOf(false) }
                     var confirmDiagnosticClear by remember { mutableStateOf(false) }
-                    Text("Diagnostics", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Review the collected evidence, then save a local ZIP and send that same copy to the private diagnostics archive. Nothing is uploaded until you confirm.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                    SecondaryButton(
-                        "Review Diagnostics",
-                        onClick = onShowTrailerDiagnostics,
-                        focusRequester = rightSectionFocus.getValue(selectedSection)
-                    )
-                    SecondaryButton(
-                        if (diagnosticBusy) "Working…" else "Save & Send Diagnostic ZIP",
-                        onClick = {
-                            if (!diagnosticBusy) diagnosticScope.launch {
-                                diagnosticBusy = true
-                                diagnosticStatus = "Building sanitised diagnostic ZIP…"
-                                val result = runCatching { withContext(Dispatchers.IO) { ManualDiagnosticArchive.create(context) } }
-                                diagnosticArchive = result.getOrNull()
-                                diagnosticBusy = false
-                                result.onSuccess { confirmDiagnosticSend = true }
-                                    .onFailure { diagnosticStatus = "Could not create ZIP: ${it.message ?: "unknown error"}" }
-                            }
-                        }
-                    )
+                    Text("Diagnostics", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Review the evidence, then save and send the same ZIP to the private archive. Nothing uploads until you confirm.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    Row(
+                        Modifier.fillMaxWidth().focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SecondaryButton(
+                            "Review Diagnostics",
+                            onClick = onShowTrailerDiagnostics,
+                            compact = true,
+                            focusRequester = rightSectionFocus.getValue(selectedSection),
+                            modifier = Modifier.weight(1f).height(38.dp)
+                        )
+                        SecondaryButton(
+                            if (diagnosticBusy) "Working…" else "Save & Send ZIP",
+                            onClick = {
+                                if (!diagnosticBusy) diagnosticScope.launch {
+                                    diagnosticBusy = true
+                                    diagnosticStatus = "Building sanitised diagnostic ZIP…"
+                                    val result = runCatching { withContext(Dispatchers.IO) { ManualDiagnosticArchive.create(context) } }
+                                    diagnosticArchive = result.getOrNull()
+                                    diagnosticBusy = false
+                                    result.onSuccess { confirmDiagnosticSend = true }
+                                        .onFailure { diagnosticStatus = "Could not create ZIP: ${it.message ?: "unknown error"}" }
+                                }
+                            },
+                            compact = true,
+                            modifier = Modifier.weight(1f).height(38.dp)
+                        )
+                        SecondaryButton(
+                            "Clear Diagnostics",
+                            onClick = { confirmDiagnosticClear = true },
+                            compact = true,
+                            modifier = Modifier.weight(1f).height(38.dp)
+                        )
+                    }
                     if (diagnosticArchive != null) {
                         Text("Prepared archive: ${diagnosticArchive!!.name} • ${"%.2f".format(Locale.US, diagnosticArchive!!.length() / 1024.0)} KB", color = TextMuted, fontSize = 10.sp)
                     }
@@ -6291,7 +6307,6 @@ private fun SettingsPage(
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uploadedIssueUrl)))
                         })
                     }
-                    SecondaryButton("Clear Diagnostics", onClick = { confirmDiagnosticClear = true })
                     if (confirmDiagnosticSend) {
                         AlertDialog(
                             onDismissRequest = { confirmDiagnosticSend = false },
@@ -6339,8 +6354,8 @@ private fun SettingsPage(
                             dismissButton = { TextButton(onClick = { confirmDiagnosticClear = false }) { Text("Cancel") } }
                         )
                     }
-                    Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Samples every 5 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    Text("Trailer performance capture", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Every 5 seconds: app/device CPU, busiest threads, memory, CPU frequency, network and thermal status. Player state is tagged during playback.", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
                     SecondaryButton(
                         if (performanceCapture) "Stop performance capture" else "Start performance capture",
                         onClick = {
