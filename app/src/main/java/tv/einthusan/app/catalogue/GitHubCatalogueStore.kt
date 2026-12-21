@@ -31,6 +31,31 @@ class GitHubCatalogueStore(context: Context) {
 
     enum class Source { UNCHANGED, DOWNLOADED, CACHED, NO_SNAPSHOT }
 
+    /**
+     * Startup audit check used by local landing previews. Avoid another manifest request
+     * until 24 hours have elapsed; a changed manifest still triggers the normal download.
+     * Failed checks are not timestamped, so the next app launch can retry.
+     */
+    suspend fun refreshIfNeededDaily(): RefreshResult = withContext(Dispatchers.IO) {
+        val preferences = appContext.getSharedPreferences("catalogue_audit_refresh", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastCheck = preferences.getLong("last_successful_daily_check", 0L)
+        if (lastCheck > 0L && now >= lastCheck && now - lastCheck < DAILY_CHECK_INTERVAL_MS) {
+            val count = runCatching { database.recordCount() }.getOrDefault(0L)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            return@withContext RefreshResult(
+                Source.UNCHANGED, database.currentVersion(), count,
+                "Daily audit check is not due yet"
+            )
+        }
+
+        val result = refreshIfNeeded()
+        if (result.source == Source.UNCHANGED || result.source == Source.DOWNLOADED) {
+            preferences.edit().putLong("last_successful_daily_check", now).apply()
+        }
+        result
+    }
+
     suspend fun refreshIfNeeded(): RefreshResult = withContext(Dispatchers.IO) {
         try {
             val manifest = fetchManifest()
@@ -183,6 +208,7 @@ class GitHubCatalogueStore(context: Context) {
 
     companion object {
         private const val TAG = "GitHubCatalogueStore"
+        private const val DAILY_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
         private const val BASE_URL =
             "https://raw.githubusercontent.com/Vijaye82/EinthusanTV/feature/live-artwork-service/catalogue/current/"
         private const val MANIFEST_URL = BASE_URL + "manifest.json"
