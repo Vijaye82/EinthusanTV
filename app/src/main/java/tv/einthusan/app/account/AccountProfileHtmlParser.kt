@@ -212,8 +212,13 @@ internal object AccountProfileHtmlParser {
                         candidate.takeIf { it.tagName() == "time" }
                             ?: candidate.selectFirst("time")
                     }
-                    return time?.attr("datetime")?.takeIf { it.isNotBlank() }
-                        ?.let { relativeAge(it, nowEpochMs) }
+                    val datetime = time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                    if (datetime != null) {
+                        relativeAge(datetime, nowEpochMs)?.let { return it }
+                    }
+                    // A label can be wrapped separately from its value. In that
+                    // case this one-label ancestor has no <time>; keep walking up
+                    // until the enclosing detail row containing the timestamp.
                 }
                 field = field.parent()
             }
