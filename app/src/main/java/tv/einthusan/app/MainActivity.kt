@@ -6249,30 +6249,14 @@ private fun SettingsPage(
                     var confirmDiagnosticSend by remember { mutableStateOf(false) }
                     var confirmDiagnosticClear by remember { mutableStateOf(false) }
                     Text("Diagnostics", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Review the collected evidence, save a local ZIP, or send a copy to the private diagnostics archive. Nothing is uploaded until you confirm.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("Review the collected evidence, then save a local ZIP and send that same copy to the private diagnostics archive. Nothing is uploaded until you confirm.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     SecondaryButton(
                         "Review Diagnostics",
                         onClick = onShowTrailerDiagnostics,
                         focusRequester = rightSectionFocus.getValue(selectedSection)
                     )
                     SecondaryButton(
-                        "Save Diagnostic ZIP",
-                        onClick = {
-                            if (!diagnosticBusy) diagnosticScope.launch {
-                                diagnosticBusy = true
-                                diagnosticStatus = "Building sanitised diagnostic ZIP…"
-                                val result = runCatching { withContext(Dispatchers.IO) { ManualDiagnosticArchive.create(context) } }
-                                diagnosticArchive = result.getOrNull()
-                                diagnosticStatus = result.fold(
-                                    { "Local copy saved: ${it.name} (${"%.2f".format(Locale.US, it.length() / 1024.0)} KB)." },
-                                    { "Could not create ZIP: ${it.message ?: "unknown error"}" }
-                                )
-                                diagnosticBusy = false
-                            }
-                        }
-                    )
-                    SecondaryButton(
-                        if (diagnosticBusy) "Working…" else "Send Diagnostic ZIP",
+                        if (diagnosticBusy) "Working…" else "Save & Send Diagnostic ZIP",
                         onClick = {
                             if (!diagnosticBusy) diagnosticScope.launch {
                                 diagnosticBusy = true
@@ -6305,8 +6289,8 @@ private fun SettingsPage(
                     if (confirmDiagnosticSend) {
                         AlertDialog(
                             onDismissRequest = { confirmDiagnosticSend = false },
-                            title = { Text("Send diagnostic ZIP?") },
-                            text = { Text("Upload ${diagnosticArchive?.name ?: "diagnostic archive"} (${diagnosticArchive?.length()?.let { "%.2f".format(Locale.US, it / 1024.0) } ?: "unknown"} KB) to the private EinthusanTV diagnostics repository and create a GitHub issue link? Sensitive values are redacted. Continue?") },
+                            title = { Text("Save and send diagnostic ZIP?") },
+                            text = { Text("A local copy will be kept on this Fire Stick, and the same ZIP will be uploaded to the private EinthusanTV diagnostics repository with a GitHub issue link. Sensitive values are redacted. Continue?") },
                             confirmButton = {
                                 TextButton(onClick = {
                                     confirmDiagnosticSend = false
@@ -6326,7 +6310,7 @@ private fun SettingsPage(
                                         }
                                         diagnosticBusy = false
                                     }
-                                }) { Text("Send ZIP") }
+                                }) { Text("Save & Send") }
                             },
                             dismissButton = { TextButton(onClick = { confirmDiagnosticSend = false }) { Text("Cancel") } }
                         )
