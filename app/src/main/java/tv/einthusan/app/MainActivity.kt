@@ -3158,6 +3158,8 @@ private fun FeaturedHero(
             ) {
                 FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
+                    screen = "HOME_FEATURED",
+                    creationReason = "hero-trailer-visible-after-focus",
                     onPlaybackPrepared = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER prepared videoId=$trailerId")
                         trailerLoading = false
@@ -5674,6 +5676,8 @@ private fun MovieDetails(
                     FeaturedYouTubeTrailer(
                     videoId = trailerId!!,
                     restartToken = trailerRestartToken,
+                    screen = "MOVIE_DETAILS",
+                    creationReason = if (trailerRestartToken > 0) "details-replay" else "details-trailer-visible",
                     onPlaybackPrepared = { trailerPrepared = true; trailerLoading = false },
                     onPlaybackReady = { trailerStarted = true; trailerLoading = false },
                     onPlaybackProgress = { second ->
