@@ -148,4 +148,14 @@ assert "savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId 
 assert "(catalogueMovies + savedMovieSnapshots)" in UI
 assert "SAVED_MOVIE_SNAPSHOTS_KEY" in UI
 
-print("Account DOM fixture and shared search save/remove control checks passed.")
+# Home Test Shelf is a placeholder: moving Up must return focus to the
+# recommendations poster row, not leave focus on an empty container.
+test_shelf_start = UI.index('ShelfHeading("Test Shelf"')
+test_shelf_end = UI.index('private fun BrandMark', test_shelf_start)
+test_shelf_block = UI[test_shelf_start:test_shelf_end]
+assert "downEntryFocus = testShelfEntryFocus" in UI
+assert "Key.DirectionUp" in test_shelf_block
+assert "recommendationsEntryFocus.requestFocus()" in test_shelf_block
+assert "homeContentScrollState.animateScrollBy(" in test_shelf_block
+
+print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
