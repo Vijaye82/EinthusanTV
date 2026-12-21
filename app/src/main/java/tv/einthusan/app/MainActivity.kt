@@ -2707,6 +2707,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
+                                val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
                                 ShelfHeading("Test Shelf", "A new shelf ready for its catalogue source")
                                 Box(
                                     Modifier.fillMaxWidth().height(150.dp)
@@ -2718,7 +2719,7 @@ private fun EinthusanTvApp() {
                                                     Key.DirectionUp -> {
                                                         scope.launch {
                                                             homeContentScrollState.animateScrollBy(
-                                                                -with(LocalDensity.current) { 220.dp.toPx() }
+                                                                -homeShelfScrollStepPx
                                                             )
                                                         }
                                                         true
@@ -2726,7 +2727,7 @@ private fun EinthusanTvApp() {
                                                     Key.DirectionDown -> {
                                                         scope.launch {
                                                             homeContentScrollState.animateScrollBy(
-                                                                with(LocalDensity.current) { 220.dp.toPx() }
+                                                                homeShelfScrollStepPx
                                                             )
                                                         }
                                                         true
