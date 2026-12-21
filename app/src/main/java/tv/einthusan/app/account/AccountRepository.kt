@@ -17,6 +17,7 @@ data class AccountProfile(
     val email: String? = null,
     val active: String? = null,
     val activeRelative: String? = null,
+    val registrationRelative: String? = null,
     val activeAtEpochMs: Long? = null,
     val location: String? = null,
     val ipAddress: String? = null,

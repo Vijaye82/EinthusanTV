@@ -5793,6 +5793,9 @@ private fun AccountProfilePanel(
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
+                profile.registrationRelative?.let { relative ->
+                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

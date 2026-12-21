@@ -165,8 +165,11 @@ internal object AccountProfileHtmlParser {
                         """(?i)^(?:just now|\d+\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\s+ago|yesterday)$"""
                     )
                     return field.getAllElements().asSequence()
-                        .filter { it !== labelNode }
-                        .mapNotNull { clean(it.ownText()) }
+                        .filter { it !== labelNode && it.select("label").isEmpty() }
+                        .mapNotNull { candidate ->
+                            clean(candidate.selectFirst("time")?.text())
+                                ?: clean(candidate.text())
+                        }
                         .firstOrNull { relativePattern.matches(it) }
                 }
                 field = field.parent()
@@ -224,6 +227,7 @@ internal object AccountProfileHtmlParser {
             // Account page cannot make an older activity look like "Just Now".
             active = detail("Active", allowTimeMetadata = true, relativeTime = true),
             activeRelative = relativeDetail("Active"),
+            registrationRelative = relativeDetail("Registration"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),
