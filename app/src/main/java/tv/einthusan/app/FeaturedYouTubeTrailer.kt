@@ -269,13 +269,42 @@ internal fun FeaturedYouTubeTrailer(
         }
     }
 
-    androidx.compose.runtime.DisposableEffect(playerView) {
+    fun webViewSnapshot(root: android.view.View): String {
+        val webViews = mutableListOf<android.webkit.WebView>()
+        fun visit(view: android.view.View) {
+            if (view is android.webkit.WebView) webViews += view
+            if (view is android.view.ViewGroup) {
+                for (index in 0 until view.childCount) visit(view.getChildAt(index))
+            }
+        }
+        visit(root)
+        return webViews.mapIndexed { index, webView ->
+            "webView$index{class=${webView.javaClass.simpleName},attached=${webView.isAttachedToWindow},visible=${webView.visibility},shown=${webView.isShown},size=${webView.width}x${webView.height},hardwareAccelerated=${webView.isHardwareAccelerated},layerType=${webView.layerType}}"
+        }.joinToString(";").ifBlank { "none-found-in-player-view" }
+    }
+
+    val attachStateListener = remember(playerView, playerInstanceId) {
+        object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: android.view.View) {
+                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+            }
+
+            override fun onViewDetachedFromWindow(view: android.view.View) {
+                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+            }
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(playerView, attachStateListener) {
+        playerView.addOnAttachStateChangeListener(attachStateListener)
         onDispose {
             TrailerDiagnostics.setPlaybackDiagnosticState("none", "IDLE")
             TrailerDiagnostics.playerViewDisposed(context, playerInstanceId, videoId)
-            TrailerDiagnostics.record(context, "PLAYER_VIEW disposed instance=$playerInstanceId screen=$screen creationReason=$creationReason disposalReason=compose-dispose videoId=$videoId restartToken=$restartToken")
+            TrailerDiagnostics.record(context, "WEBVIEW_HOST event=compose-dispose instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshotBeforeRelease=${webViewSnapshot(playerView)}")
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
+            playerView.removeOnAttachStateChangeListener(attachStateListener)
             playerView.release()
+            TrailerDiagnostics.record(context, "WEBVIEW_HOST event=release-returned instance=$playerInstanceId screen=$screen videoId=$videoId remainingChildCount=${(playerView as? android.view.ViewGroup)?.childCount ?: -1} childSnapshotAfterRelease=${webViewSnapshot(playerView)}")
         }
     }
 
