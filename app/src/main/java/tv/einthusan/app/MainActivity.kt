@@ -1322,8 +1322,7 @@ private fun EinthusanTvApp() {
                 val composer = composers[random.nextInt(composers.size)]
                 val movies = castSnapshotStore.findMoviesByComposer(composer, shelfLanguage)
                     .shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))
-                    .take(20)
-                composer to movies.mapNotNull { record ->
+                val shelfCards = movies.mapNotNull { record ->
                     val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() }
                         ?: return@mapNotNull null
                     val title = record.getAsString("title")?.takeIf { it.isNotBlank() }
@@ -1331,7 +1330,7 @@ private fun EinthusanTvApp() {
                     val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                     CatalogMovie(
                         title = title,
-                        language = record.getAsString("language").orEmpty(),
+                        language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) },
                         year = record.getAsString("year")?.takeIf { it.isNotBlank() } ?: "—",
                         genre = "Cinema",
                         leadActor = "",
@@ -1346,7 +1345,8 @@ private fun EinthusanTvApp() {
                         isDubbed = record.getAsInteger("is_dubbed") == 1,
                         hasSubtitles = record.getAsInteger("has_subtitles") == 1
                     )
-                }
+                }.take(20)
+                composer to shelfCards
             }
         }
         testShelfComposer = selection?.first
@@ -2819,11 +2819,7 @@ private fun EinthusanTvApp() {
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
                                 val testShelfTitle = testShelfComposer?.let { "Test - Musical by $it" } ?: "Test Shelf"
-                                ShelfHeading(
-                                    testShelfTitle,
-                                    if (testShelfMovies.isNotEmpty()) "${testShelfMovies.size} random films from the daily audit"
-                                    else "Waiting for Composer credits in the daily audit"
-                                )
+                                ShelfHeading(testShelfTitle, null)
                                 if (testShelfMovies.isNotEmpty()) {
                                     MovieShelf(
                                         testShelfMovies,
@@ -3361,10 +3357,10 @@ private fun FeaturedHero(
 }
 
 @Composable
-private fun ShelfHeading(title: String, subtitle: String) {
+private fun ShelfHeading(title: String, subtitle: String?) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = TextMuted, fontSize = 11.sp)
+        if (subtitle != null) Text(subtitle, color = TextMuted, fontSize = 11.sp)
     }
 }
 

@@ -1,3 +1,12 @@
+## Live checkpoint — 21 December 2026 (Test Shelf poster metadata and count)
+
+- Test Shelf poster language labels now use an uppercase first letter (for example, Tamil).
+- The composer’s shuffled film list is validated into displayable cards before taking the first 20, so invalid audit rows do not prevent filling all 20 slots when enough valid films exist. The shelf naturally shows fewer when fewer valid films are available.
+- Removed the daily-audit random-film subtitle beneath the Test Shelf heading. Existing language selection, composer rotation, shelf cards and D-pad navigation remain unchanged.
+- CI and physical TV verification pending.
+
+---
+
 ## Live checkpoint — 21 December 2026 (Diagnostics page compact layout)
 
 - Tightened only the Settings → Diagnostics panel to fit more content within the TV viewport: reduced panel padding and inter-item spacing, shortened helper copy, reduced heading sizes, and made the capture/benchmark actions more compact.

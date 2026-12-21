@@ -172,5 +172,11 @@ assert "fun findMoviesByComposer(name: String, language: String)" in database
 assert "WHERE m.language = ? AND p.language = ?" in database
 assert "arrayOf(foldedLanguage, foldedLanguage, foldedName)" in database
 assert '"home-test-musical"' in test_shelf_block
+assert 'language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) }' in UI
+assert '.shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))' in UI
+assert '}.take(20)' in UI
+assert 'ShelfHeading(testShelfTitle, null)' in test_shelf_block
+assert 'if (subtitle != null) Text(subtitle' in UI
+assert 'random films from the daily audit' not in test_shelf_block
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
