@@ -808,7 +808,7 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                     OutlinedButton(
                         enabled = BuildConfig.CRASH_REPORT_URL.startsWith("https://") && !uploadInProgress,
                         onClick = { showUploadConfirmation = true },
-                        modifier = Modifier.weight(1f).height(38.dp),
+                        modifier = Modifier.weight(1f).height(34.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
@@ -6256,17 +6256,11 @@ private fun SettingsPage(
                 }
                 .padding(
                     horizontal = if (selectedSection == "Account" || selectedSection == "Diagnostics") 18.dp else 26.dp,
-                    vertical = when (selectedSection) {
-                        "Account" -> 10.dp
-                        "Diagnostics" -> 8.dp
-                        else -> 22.dp
-                    }
+                    vertical = when (selectedSection) { "Account" -> 10.dp; "Diagnostics" -> 8.dp; else -> 22.dp }
                 )
                 .verticalScroll(settingsDetailScrollState)
                 .then(if (selectedSection == "Diagnostics") Modifier.focusGroup() else Modifier),
-            verticalArrangement = Arrangement.spacedBy(
-                if (selectedSection == "Account" || selectedSection == "Diagnostics") 7.dp else 13.dp
-            )
+            verticalArrangement = Arrangement.spacedBy(if (selectedSection == "Account" || selectedSection == "Diagnostics") 7.dp else 13.dp)
         ) {
             if (selectedSection != "Account") {
                 Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
@@ -6380,7 +6374,7 @@ private fun SettingsPage(
                             onClick = onShowTrailerDiagnostics,
                             compact = true,
                             focusRequester = rightSectionFocus.getValue(selectedSection),
-                            modifier = Modifier.weight(1f).height(34.dp)
+                            modifier = Modifier.weight(1f).height(38.dp)
                         )
                         SecondaryButton(
                             if (diagnosticBusy) "Working…" else "Save & Send ZIP",
@@ -6402,7 +6396,7 @@ private fun SettingsPage(
                             "Clear Diagnostics",
                             onClick = { confirmDiagnosticClear = true },
                             compact = true,
-                            modifier = Modifier.weight(1f).height(34.dp)
+                            modifier = Modifier.weight(1f).height(38.dp)
                         )
                     }
                     if (diagnosticArchive != null) {
