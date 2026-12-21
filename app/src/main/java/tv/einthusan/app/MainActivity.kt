@@ -5825,14 +5825,14 @@ private fun AccountProfilePanel(
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Active is the account's last-activity timestamp, never a membership fallback.
                 AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
-                profile.activeAtEpochMs?.let { timestamp ->
-                    Text(rememberAccountRelativeTime(timestamp), color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                rememberAccountRelativeTime(profile.active)?.let { relative ->
+                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
-                profile.registrationAtEpochMs?.let { timestamp ->
-                    Text(rememberAccountRelativeTime(timestamp), color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                rememberAccountRelativeTime(profile.registration ?: registration)?.let { relative ->
+                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
         }
@@ -5857,22 +5857,30 @@ private fun AccountProfilePanel(
 }
 
 @Composable
-private fun rememberAccountRelativeTime(timestampMs: Long): String {
-    // Calculate once when this account detail is composed; reopening the page
-    // recalculates against the TV's current clock without a background ticker.
-    val now = remember(timestampMs) { System.currentTimeMillis() }
-    val seconds = ((now - timestampMs) / 1_000L)
-    val future = seconds < 0L
-    val age = kotlin.math.abs(seconds)
-    val value = when {
-        age < 60L -> "${age} secs"
-        age < 3_600L -> "${age / 60L} mins"
-        age < 86_400L -> "${age / 3_600L} hours"
-        age < 2_592_000L -> "${age / 86_400L} days"
-        age < 31_536_000L -> "${age / 2_592_000L} months"
-        else -> "${age / 31_536_000L} years"
+private fun rememberAccountRelativeTime(displayDate: String?): String? {
+    // Derive the label from the same absolute date already shown on the Account page.
+    // remember() samples the TV clock once when the page/date is composed; no ticker.
+    return remember(displayDate) {
+        val value = displayDate?.takeIf { it.isNotBlank() } ?: return@remember null
+        val timestamp = runCatching {
+            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }.parse(value)?.time
+        }.getOrNull() ?: return@remember null
+        val seconds = ((System.currentTimeMillis() - timestamp) / 1_000L)
+        val future = seconds < 0L
+        val age = kotlin.math.abs(seconds)
+        val amount = when {
+            age < 60L -> "${age} secs"
+            age < 3_600L -> "${age / 60L} mins"
+            age < 86_400L -> "${age / 3_600L} hours"
+            age < 2_592_000L -> "${age / 86_400L} days"
+            age < 31_536_000L -> "${age / 2_592_000L} months"
+            else -> "${age / 31_536_000L} years"
+        }
+        if (future) "in $amount" else "$amount ago"
     }
-    return if (future) "in $value" else "$value ago"
 }
 
 @Composable
