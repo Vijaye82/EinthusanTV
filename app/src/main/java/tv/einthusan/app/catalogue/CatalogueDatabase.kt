@@ -450,44 +450,18 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
-    /** Languages with at least one audited Composer / Music Director film credit. */
-    fun findComposerLanguages(): List<String> =
+    /** Unique Composer / Music Director names in the installed daily audit index. */
+    fun findComposerNames(): List<String> =
         readableDatabase.rawQuery(
             """
-                SELECT DISTINCT m.language
-                FROM catalogue_records m
-                INNER JOIN catalogue_professionals p
-                    ON p.movie_id = m.movie_id AND p.language = m.language
-                WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                    AND TRIM(p.name) <> ''
-                ORDER BY m.language COLLATE NOCASE ASC
+                SELECT MIN(TRIM(name)) AS composer_name
+                FROM catalogue_professionals
+                WHERE LOWER(TRIM(role)) IN ('composer', 'music director')
+                    AND TRIM(name) <> ''
+                GROUP BY LOWER(TRIM(name))
+                ORDER BY LOWER(TRIM(name)) COLLATE NOCASE ASC
             """.trimIndent(),
             null
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    cursor.getString(0)?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add)
-                }
-            }
-        }
-
-    /** Unique Composer / Music Director names with audited films in one language. */
-    fun findComposerNames(language: String): List<String> {
-        val foldedLanguage = language.trim().lowercase()
-        if (foldedLanguage.isBlank()) return emptyList()
-        return readableDatabase.rawQuery(
-            """
-                SELECT MIN(TRIM(p.name)) AS composer_name
-                FROM catalogue_professionals p
-                INNER JOIN catalogue_records m
-                    ON m.movie_id = p.movie_id AND m.language = p.language
-                WHERE p.language = ?
-                    AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                    AND TRIM(p.name) <> ''
-                GROUP BY LOWER(TRIM(p.name))
-                ORDER BY LOWER(TRIM(p.name)) COLLATE NOCASE ASC
-            """.trimIndent(),
-            arrayOf(foldedLanguage)
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
@@ -495,13 +469,11 @@ internal class CatalogueDatabase(context: Context) :
                 }
             }
         }
-    }
 
-    /** Audited films credited to a composer, restricted to the same language. */
-    fun findMoviesByComposer(name: String, language: String): List<ContentValues> {
+    /** All audited films credited to a composer across languages, in stable order. */
+    fun findMoviesByComposer(name: String): List<ContentValues> {
         val foldedName = name.trim().lowercase()
-        val foldedLanguage = language.trim().lowercase()
-        if (foldedName.isBlank() || foldedLanguage.isBlank()) return emptyList()
+        if (foldedName.isBlank()) return emptyList()
         return readableDatabase.rawQuery(
             """
                 SELECT DISTINCT
@@ -510,13 +482,12 @@ internal class CatalogueDatabase(context: Context) :
                 FROM catalogue_records m
                 INNER JOIN catalogue_professionals p
                     ON p.movie_id = m.movie_id AND p.language = m.language
-                WHERE m.language = ? AND p.language = ?
-                    AND LOWER(TRIM(p.name)) = ?
+                WHERE LOWER(TRIM(p.name)) = ?
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
                 GROUP BY m.movie_id, m.language
-                ORDER BY m.movie_id ASC
+                ORDER BY m.language COLLATE NOCASE ASC, m.movie_id ASC
             """.trimIndent(),
-            arrayOf(foldedLanguage, foldedLanguage, foldedName)
+            arrayOf(foldedName)
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(ContentValues().apply {

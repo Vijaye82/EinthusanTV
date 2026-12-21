@@ -6255,12 +6255,18 @@ private fun SettingsPage(
                     }
                 }
                 .padding(
-                    horizontal = if (selectedSection == "Account") 18.dp else 26.dp,
-                    vertical = if (selectedSection == "Account") 10.dp else 22.dp
+                    horizontal = if (selectedSection == "Account" || selectedSection == "Diagnostics") 18.dp else 26.dp,
+                    vertical = when (selectedSection) {
+                        "Account" -> 10.dp
+                        "Diagnostics" -> 8.dp
+                        else -> 22.dp
+                    }
                 )
                 .verticalScroll(settingsDetailScrollState)
                 .then(if (selectedSection == "Diagnostics") Modifier.focusGroup() else Modifier),
-            verticalArrangement = Arrangement.spacedBy(if (selectedSection == "Account") 7.dp else 13.dp)
+            verticalArrangement = Arrangement.spacedBy(
+                if (selectedSection == "Account" || selectedSection == "Diagnostics") 7.dp else 13.dp
+            )
         ) {
             if (selectedSection != "Account") {
                 Text(selectedSection.uppercase(), color = Color(0xFFFF6972), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
@@ -6362,8 +6368,8 @@ private fun SettingsPage(
                     var diagnosticBusy by remember { mutableStateOf(false) }
                     var confirmDiagnosticSend by remember { mutableStateOf(false) }
                     var confirmDiagnosticClear by remember { mutableStateOf(false) }
-                    Text("Diagnostics", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Review the evidence, then save and send the same ZIP to the private archive. Nothing uploads until you confirm.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    Text("Diagnostics", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Review evidence, then save and send the ZIP. Upload only after you confirm.", color = TextMuted, fontSize = 10.sp, lineHeight = 12.sp)
                     Row(
                         Modifier.fillMaxWidth().focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -6374,7 +6380,7 @@ private fun SettingsPage(
                             onClick = onShowTrailerDiagnostics,
                             compact = true,
                             focusRequester = rightSectionFocus.getValue(selectedSection),
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(34.dp)
                         )
                         SecondaryButton(
                             if (diagnosticBusy) "Working…" else "Save & Send ZIP",
@@ -6396,7 +6402,7 @@ private fun SettingsPage(
                             "Clear Diagnostics",
                             onClick = { confirmDiagnosticClear = true },
                             compact = true,
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(34.dp)
                         )
                     }
                     if (diagnosticArchive != null) {
@@ -6462,21 +6468,23 @@ private fun SettingsPage(
                             dismissButton = { TextButton(onClick = { confirmDiagnosticClear = false }) { Text("Cancel") } }
                         )
                     }
-                    Text("Trailer performance capture", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Every 5 seconds: app/device CPU, busiest threads, memory, CPU frequency, network and thermal status. Player state is tagged during playback.", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
+                    Text("Trailer performance capture", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("5-second samples: app/device CPU, busiest threads, memory, CPU frequency, network and thermal state. Playback state is tagged.", color = TextMuted, fontSize = 9.sp, lineHeight = 11.sp)
                     SecondaryButton(
                         if (performanceCapture) "Stop performance capture" else "Start performance capture",
                         onClick = {
                             performanceCapture = !performanceCapture
                             TrailerDiagnostics.setPerformanceCaptureEnabled(context, performanceCapture)
-                        }
+                        },
+                        compact = true,
+                        modifier = Modifier.height(34.dp)
                     )
-                    Text("Catalogue lookup benchmark", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Catalogue lookup benchmark", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     SecondaryButton("Download Catalogue Benchmark APK", onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vijaye82/EinthusanTV/releases/download/catalogue-benchmark-latest/Einthusan-Catalogue-Benchmark.apk")))
                         }
-                    })
+                    }, compact = true, modifier = Modifier.height(34.dp))
                 }
                 "Catalogue Health" -> {
                     val context = LocalContext.current

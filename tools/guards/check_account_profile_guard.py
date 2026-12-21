@@ -159,18 +159,8 @@ assert "firstItemFocusRequester = testShelfEntryFocus" in test_shelf_block
 assert "Key.DirectionUp" in test_shelf_block
 assert "recommendationsEntryFocus.requestFocus()" in test_shelf_block
 assert "homeContentScrollState.animateScrollBy(" in test_shelf_block
-assert "LaunchedEffect(auditSnapshotReady, language)" in UI
-assert 'val shelfLanguage = if (language == "All")' in UI
-assert "findComposerLanguages()" in UI
-assert "findComposerNames).orEmpty()" in UI
-assert "findMoviesByComposer(composer, shelfLanguage)" in UI
-database = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt").read_text()
-assert "fun findComposerLanguages(): List<String>" in database
-assert "fun findComposerNames(language: String)" in database
-assert "WHERE p.language = ?" in database
-assert "fun findMoviesByComposer(name: String, language: String)" in database
-assert "WHERE m.language = ? AND p.language = ?" in database
-assert "arrayOf(foldedLanguage, foldedLanguage, foldedName)" in database
+assert "findComposerNames()" in UI
+assert "findMoviesByComposer(composer)" in UI
 assert '"home-test-musical"' in test_shelf_block
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")

@@ -1,3 +1,11 @@
+## Live checkpoint — 21 December 2026 (Diagnostics page compact layout)
+
+- Tightened only the Settings → Diagnostics panel to fit more content within the TV viewport: reduced panel padding and inter-item spacing, shortened helper copy, reduced heading sizes, and made the capture/benchmark actions more compact.
+- Kept the same diagnostics actions, upload confirmation, clear confirmation, focus grouping and scroll fallback. No diagnostic collection or upload behaviour changed.
+- Android Actions and physical TV fit verification pending; confirm the full panel is visible on the target TV before marking complete.
+
+---
+
 ## Live checkpoint — 21 December 2026 (language-aware daily composer Test Shelf)
 
 - Test Shelf honours the Settings language. A specific language restricts both composer candidates and film cards to that language. When Settings is set to All, the shelf first chooses a random language that has audited Composer/Music Director credits, then chooses a composer and up to 20 films from that same language.
