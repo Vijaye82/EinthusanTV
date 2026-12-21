@@ -808,7 +808,7 @@ private fun StartupDiagnosticScreen(report: String, onClear: () -> Unit) {
                     OutlinedButton(
                         enabled = BuildConfig.CRASH_REPORT_URL.startsWith("https://") && !uploadInProgress,
                         onClick = { showUploadConfirmation = true },
-                        modifier = Modifier.weight(1f).height(34.dp),
+                        modifier = Modifier.weight(1f).height(38.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
@@ -6374,7 +6374,7 @@ private fun SettingsPage(
                             onClick = onShowTrailerDiagnostics,
                             compact = true,
                             focusRequester = rightSectionFocus.getValue(selectedSection),
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(34.dp)
                         )
                         SecondaryButton(
                             if (diagnosticBusy) "Working…" else "Save & Send ZIP",
@@ -6390,13 +6390,13 @@ private fun SettingsPage(
                                 }
                             },
                             compact = true,
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(34.dp)
                         )
                         SecondaryButton(
                             "Clear Diagnostics",
                             onClick = { confirmDiagnosticClear = true },
                             compact = true,
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(34.dp)
                         )
                     }
                     if (diagnosticArchive != null) {
