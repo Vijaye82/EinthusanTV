@@ -122,7 +122,7 @@ assert active_block in UI, "Active absolute date/relative age layout changed"
 assert registration_block in UI, "Registration absolute date/relative age layout changed"
 relative_helper_start = UI.rfind("private fun rememberAccountRelativeTime")
 assert relative_helper_start >= 0, "Account relative-date helper missing"
-relative_helper_end = UI.find("\\n@Composable", relative_helper_start)
+relative_helper_end = UI.find("private fun AccountDetailCard", relative_helper_start)
 relative_helper = UI[relative_helper_start:relative_helper_end if relative_helper_end >= 0 else None]
 assert "remember(displayDate)" in relative_helper, "Relative age must be sampled once per displayed date"
 assert 'SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK)' in relative_helper
