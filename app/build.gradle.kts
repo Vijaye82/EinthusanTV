@@ -26,6 +26,12 @@ android {
             ?: "https://einthusantv-crashreporter.onrender.com/crash-report"
         buildConfigField("String", "ARTWORK_SERVICE_BASE_URL", "\"$artworkServiceBaseUrl\"")
         buildConfigField("String", "CRASH_REPORT_URL", "\"$crashReportUrl\"")
+        val diagnosticZipUrl = providers.gradleProperty("einthusanDiagnosticZipUrl").orNull
+            ?.takeIf { it.isNotBlank() }
+            ?: providers.environmentVariable("EINTHUSAN_DIAGNOSTIC_ZIP_URL").orNull
+                ?.takeIf { it.isNotBlank() }
+            ?: "https://einthusantv-crashreporter.onrender.com/crash-report-zip"
+        buildConfigField("String", "DIAGNOSTIC_ZIP_URL", "\"$diagnosticZipUrl\"")
         applicationId = "tv.einthusan.app"
         manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
         manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_google_tv_round_icon"
