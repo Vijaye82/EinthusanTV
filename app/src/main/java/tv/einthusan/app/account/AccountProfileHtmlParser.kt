@@ -279,8 +279,25 @@ internal object AccountProfileHtmlParser {
             }.getOrNull()
         }
 
-        val activeValue = detail("Active", allowTimeMetadata = true, relativeTime = true)
-        val registrationValue = detail("Registration")
+        fun absoluteDetail(label: String): String? {
+            val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) }
+                ?: return null
+            var field: Element? = labelNode.parent()
+            while (field != null && field !== details) {
+                if (field.select("label").size == 1) {
+                    val time = field.selectFirst("time")
+                    val raw = time?.attr("title")?.takeIf { it.isNotBlank() }
+                        ?: time?.attr("datetime")?.takeIf { it.isNotBlank() }
+                    if (raw != null) return formatActiveTimestamp(raw)
+                        ?: detail(label, allowTimeMetadata = true, relativeTime = false)
+                }
+                field = field.parent()
+            }
+            return detail(label, allowTimeMetadata = true, relativeTime = false)
+        }
+
+        val activeValue = absoluteDetail("Active")
+        val registrationValue = absoluteDetail("Registration")
 
         return AccountProfile(
             email = email,
