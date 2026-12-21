@@ -162,7 +162,7 @@ internal object AccountProfileHtmlParser {
                 val labels = field.select("label")
                 if (labels.size == 1 && labels.first() === labelNode) {
                     val relativePattern = Regex(
-                        """(?i)^(?:just now|\\d+\\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\\s+ago|yesterday)$"""
+                        """(?i)^(?:just now|\d+\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\s+ago|yesterday)$"""
                     )
                     return field.getAllElements().asSequence()
                         .filter { it !== labelNode }
