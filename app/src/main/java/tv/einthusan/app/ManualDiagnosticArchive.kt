@@ -57,11 +57,11 @@ internal object ManualDiagnosticArchive {
                 appendLine("Device: ${Build.DEVICE}")
                 appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                appendLine("Collected at UTC: ${java.time.Instant.ofEpochMilli(now)}")
+                appendLine("Collected at UTC epoch ms: $now")
             },
             "summary.txt" to buildString {
                 appendLine("EinthusanTV manual diagnostic archive")
-                appendLine("Collected at UTC: ${java.time.Instant.ofEpochMilli(now)}")
+                appendLine("Collected at UTC epoch ms: $now")
                 appendLine("Files: trailer/player, account-session/parser, startup/lifecycle, Home/layout, device metadata.")
                 appendLine("Sensitive values are redacted before writing this archive.")
                 appendLine("This archive was created only after the user selected a diagnostics action.")
