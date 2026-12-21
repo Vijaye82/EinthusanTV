@@ -155,6 +155,25 @@ internal object AccountProfileHtmlParser {
                 ?.replace(Regex("(?i)\\s*GMT[+-]\\d{2}:?\\d{2}\\s*$"), "")
         }
 
+        fun relativeDetail(label: String): String? {
+            val labelNode = details.select("label").firstOrNull { key(it.text()) == key(label) } ?: return null
+            var field: Element? = labelNode.parent()
+            while (field != null && field !== details) {
+                val labels = field.select("label")
+                if (labels.size == 1 && labels.first() === labelNode) {
+                    val relativePattern = Regex(
+                        """(?i)^(?:just now|\\d+\\s*(?:secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\\s+ago|yesterday)$"""
+                    )
+                    return field.getAllElements().asSequence()
+                        .filter { it !== labelNode }
+                        .mapNotNull { clean(it.ownText()) }
+                        .firstOrNull { relativePattern.matches(it) }
+                }
+                field = field.parent()
+            }
+            return null
+        }
+
         var headers = emptyList<String>()
         val payments = mutableListOf<AccountPayment>()
         val lists = (account ?: document).select("ul.table")
@@ -204,6 +223,7 @@ internal object AccountProfileHtmlParser {
             // Prefer the server's machine-readable Active timestamp so opening the
             // Account page cannot make an older activity look like "Just Now".
             active = detail("Active", allowTimeMetadata = true, relativeTime = true),
+            activeRelative = relativeDetail("Active"),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
             registration = detail("Registration"),

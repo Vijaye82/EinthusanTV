@@ -676,6 +676,7 @@ class EinthusanAccountRepository(
             email = new.email?.takeIf { it.isNotBlank() } ?: old.email,
             // Avoid reviving a cached absolute timestamp when no visible relative Active text was returned.
             active = new.active?.takeIf { it.isNotBlank() },
+            activeRelative = new.activeRelative?.takeIf { it.isNotBlank() },
             activeAtEpochMs = new.activeAtEpochMs ?: old.activeAtEpochMs,
             location = new.location?.takeIf { it.isNotBlank() } ?: old.location,
             ipAddress = new.ipAddress?.takeIf { it.isNotBlank() } ?: old.ipAddress,
@@ -714,6 +715,7 @@ class EinthusanAccountRepository(
             .put("registrationLabel", state.registrationLabel ?: JSONObject.NULL)
             .put("email", profile.email ?: JSONObject.NULL)
             .put("active", profile.active ?: JSONObject.NULL)
+            .put("activeRelative", profile.activeRelative ?: JSONObject.NULL)
             .put("activeAtEpochMs", profile.activeAtEpochMs ?: JSONObject.NULL)
             .put("location", profile.location ?: JSONObject.NULL)
             .put("ipAddress", profile.ipAddress ?: JSONObject.NULL)
@@ -749,6 +751,7 @@ class EinthusanAccountRepository(
             registrationLabel=nullableString("registrationLabel"),
             profile=AccountProfile(
                 email=nullableString("email"), active=nullableString("active"),
+                activeRelative=nullableString("activeRelative"),
                 activeAtEpochMs=nullableLong("activeAtEpochMs"), location=nullableString("location"),
                 ipAddress=nullableString("ipAddress"), registration=nullableString("registration"),
                 registrationAtEpochMs=nullableLong("registrationAtEpochMs"),
