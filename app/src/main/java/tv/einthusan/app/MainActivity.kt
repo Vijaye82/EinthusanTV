@@ -1471,10 +1471,13 @@ private fun EinthusanTvApp() {
                 )
             }
 
-            val preview = snapshotPreview ?: run {
+            val preview = if (snapshotPreview != null) {
+                snapshotPreview
+            } else {
                 // Preserve the live filmography fallback, but also skip movies
                 // already assigned to an earlier person in this landing row.
-                val queryString = profileUrl?.query ?: continue
+                val queryString = profileUrl?.query
+                if (queryString.isNullOrBlank()) continue
                 val result = runCatching {
                     artworkRepository.search(
                         CatalogQuery(
