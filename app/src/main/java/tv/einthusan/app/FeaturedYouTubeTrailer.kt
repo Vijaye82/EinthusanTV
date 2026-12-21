@@ -30,6 +30,8 @@ internal fun FeaturedYouTubeTrailer(
     onPlaybackEnded: () -> Unit,
     onPlaybackProgress: (Float) -> Unit = {},
     restartToken: Int = 0,
+    screen: String,
+    creationReason: String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,7 +62,7 @@ internal fun FeaturedYouTubeTrailer(
     }
 
     val playerInstanceId = remember(videoId, restartToken) {
-        TrailerDiagnostics.playerViewCreated(context, videoId)
+        TrailerDiagnostics.playerViewCreated(context, videoId, screen, creationReason)
     }
     val playerView = remember(videoId, restartToken) {
         val options = IFramePlayerOptions.Builder(context)
@@ -71,7 +73,7 @@ internal fun FeaturedYouTubeTrailer(
         YouTubePlayerView(context).apply {
             TrailerDiagnostics.record(
                 context,
-                "PLAYER_VIEW created instance=$playerInstanceId videoId=$videoId model=$model fireTv=$isAmazonFireTv olderStick=$isOlderFireTvStick"
+                "PLAYER_VIEW created instance=$playerInstanceId screen=$screen reason=$creationReason videoId=$videoId restartToken=$restartToken model=$model fireTv=$isAmazonFireTv olderStick=$isOlderFireTvStick"
             )
             enableAutomaticInitialization = false
             isFocusable = false
@@ -271,7 +273,7 @@ internal fun FeaturedYouTubeTrailer(
         onDispose {
             TrailerDiagnostics.setPlaybackDiagnosticState("none", "IDLE")
             TrailerDiagnostics.playerViewDisposed(context, playerInstanceId, videoId)
-            TrailerDiagnostics.record(context, "PLAYER_VIEW disposed instance=$playerInstanceId videoId=$videoId")
+            TrailerDiagnostics.record(context, "PLAYER_VIEW disposed instance=$playerInstanceId screen=$screen creationReason=$creationReason disposalReason=compose-dispose videoId=$videoId restartToken=$restartToken")
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
             playerView.release()
         }
