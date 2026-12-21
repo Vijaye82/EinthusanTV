@@ -5,6 +5,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal object CrashReportClient {
+    // Keep the JSON request comfortably below common serverless/proxy body limits.
+    // The diagnostic bundle is priority-ordered, so its first 10k characters retain
+    // the Account Active HTML/session section before lower-priority logs.
+    private const val MAX_DIAGNOSTIC_CHARS = 10_000
+
     data class Submission(val issueNumber: Int, val issueUrl: String)
 
     fun submit(endpoint: String, version: String, deviceModel: String, androidVersion: String, diagnostic: String): Submission {
@@ -22,7 +27,13 @@ internal object CrashReportClient {
                 .put("version", version)
                 .put("deviceModel", deviceModel)
                 .put("androidVersion", androidVersion)
-                .put("diagnostic", diagnostic.take(58000))
+                .put(
+                    "diagnostic",
+                    if (diagnostic.length > MAX_DIAGNOSTIC_CHARS) {
+                        diagnostic.take(MAX_DIAGNOSTIC_CHARS) +
+                            "\\n[remaining ${diagnostic.length - MAX_DIAGNOSTIC_CHARS} diagnostic characters omitted to fit upload limit]"
+                    } else diagnostic
+                )
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
