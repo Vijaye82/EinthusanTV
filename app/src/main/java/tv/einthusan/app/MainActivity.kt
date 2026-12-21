@@ -1260,9 +1260,9 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // Check/download the daily audit once per app session; unchanged snapshots are cheap.
+    // Check the audit manifest at most once every 24 hours; download only when it changed.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() }
+        withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeededDaily() }
         auditSnapshotReady = true
     }
 
@@ -1293,8 +1293,55 @@ private fun EinthusanTvApp() {
             castDefaultMovies = emptyList()
             return@LaunchedEffect
         }
+        val auditVersion = withContext(Dispatchers.IO) {
+            castSnapshotStore.installedVersion().orEmpty()
+        }
+        val peopleSignature = people.joinToString("|") { it.name.trim().lowercase() }
+        val previewCacheKey = "cast-landing-previews|$castBrowseRole|$language"
+        val savedPreviewCache = catalogueSearchCache.readTextLastKnown(previewCacheKey)
+        if (!savedPreviewCache.isNullOrBlank()) {
+            val cached = runCatching { JSONObject(savedPreviewCache) }.getOrNull()
+            if (cached != null &&
+                cached.optString("auditVersion") == auditVersion &&
+                cached.optString("peopleSignature") == peopleSignature
+            ) {
+                val cachedRows = cached.optJSONArray("previews") ?: JSONArray()
+                val cachedByPerson = (0 until cachedRows.length()).mapNotNull { index ->
+                    cachedRows.optJSONObject(index)?.let { it.optString("personName").lowercase() to it }
+                }.toMap()
+                val restored = people.mapNotNull { person ->
+                    val row = cachedByPerson[person.name.trim().lowercase()] ?: return@mapNotNull null
+                    val movieId = row.optString("movieId").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val poster = row.optString("posterUrl").takeIf { it.startsWith("http") }
+                    CatalogMovie(
+                        title = row.optString("title"),
+                        language = row.optString("language", "Tamil"),
+                        year = row.optString("year", "—"),
+                        genre = "Cinema",
+                        leadActor = person.name,
+                        director = "",
+                        description = "",
+                        id = "einthusan_$movieId",
+                        einthusanId = movieId,
+                        posterUrl = poster,
+                        backgroundUrl = poster,
+                        cast = listOf(person.name),
+                        languageVerified = true,
+                        qualityLabel = row.optString("qualityLabel").takeIf { it.isNotBlank() },
+                        isDubbed = row.optBoolean("isDubbed"),
+                        hasSubtitles = row.optBoolean("hasSubtitles")
+                    )
+                }
+                if (restored.isNotEmpty()) {
+                    castDefaultMovies = restored
+                    return@LaunchedEffect
+                }
+            }
+        }
+
         castDefaultMovies = emptyList()
         val previews = mutableListOf<CatalogMovie>()
+        val previewCacheRows = JSONArray()
         for (person in people) {
             val profileUrl = runCatching {
                 java.net.URI("https://einthusan.tv/").resolve(person.href).toURL()
@@ -1360,10 +1407,32 @@ private fun EinthusanTvApp() {
                 )
             }
             previews += preview
+            previewCacheRows.put(
+                JSONObject()
+                    .put("personName", person.name)
+                    .put("movieId", preview.einthusanId ?: preview.id.removePrefix("einthusan_"))
+                    .put("title", preview.title)
+                    .put("language", preview.language)
+                    .put("year", preview.year)
+                    .put("posterUrl", preview.posterUrl ?: JSONObject.NULL)
+                    .put("qualityLabel", preview.qualityLabel ?: JSONObject.NULL)
+                    .put("isDubbed", preview.isDubbed)
+                    .put("hasSubtitles", preview.hasSubtitles)
+            )
             castDefaultMovies = previews.toList()
             // Keep a small pause only on the fallback path; local index hits need no
             // per-person network pacing.
             if (snapshotMovie == null) delay(120L)
+        }
+        if (previewCacheRows.length() > 0) {
+            catalogueSearchCache.writeText(
+                previewCacheKey,
+                JSONObject()
+                    .put("auditVersion", auditVersion)
+                    .put("peopleSignature", peopleSignature)
+                    .put("previews", previewCacheRows)
+                    .toString()
+            )
         }
         if (previews.isEmpty() && catalogueMovies.isNotEmpty()) {
             castDefaultMovies = withContext(Dispatchers.IO) {
