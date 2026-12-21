@@ -1,3 +1,11 @@
+## Live checkpoint — 21 December 2026 (unique Cast landing previews)
+
+- Cast landing previews now choose the latest available movie per actor/actress while preventing a movie from appearing twice in the same actor/actress row. When a candidate is already assigned to an earlier person, the next person's ordered filmography is scanned for their next most recent unused movie.
+- The uniqueness check applies to both local audit-index filmographies and the existing live fallback. The preview cache key is versioned so cached duplicate rows from the previous selection logic are not reused.
+- Actor/actress order, role selection, selected-person full filmography, and other catalogue flows remain unchanged. CI and physical TV verification pending.
+
+---
+
 ## Live checkpoint — 21 December 2026 (Test Shelf poster metadata and count)
 
 - Test Shelf poster language labels now use an uppercase first letter (for example, Tamil).

@@ -1384,7 +1384,7 @@ private fun EinthusanTvApp() {
             castSnapshotStore.installedVersion().orEmpty()
         }
         val peopleSignature = people.joinToString("|") { it.name.trim().lowercase() }
-        val previewCacheKey = "cast-landing-previews|$castBrowseRole|$language"
+        val previewCacheKey = "cast-landing-previews-v2|$castBrowseRole|$language"
         val savedPreviewCache = catalogueSearchCache.readTextLastKnown(previewCacheKey)
         if (!savedPreviewCache.isNullOrBlank()) {
             val cached = runCatching { JSONObject(savedPreviewCache) }.getOrNull()
@@ -1428,6 +1428,7 @@ private fun EinthusanTvApp() {
 
         castDefaultMovies = emptyList()
         val previews = mutableListOf<CatalogMovie>()
+        val usedMovieIds = mutableSetOf<String>()
         val previewCacheRows = JSONArray()
         for (person in people) {
             val profileUrl = runCatching {
@@ -1438,20 +1439,22 @@ private fun EinthusanTvApp() {
             } ?: language.takeIf { it != "All" }?.lowercase()
             val snapshotLanguage = profileLanguage ?: "tamil"
 
-            // SQLite performs an indexed exact-name lookup off the main thread.
-            val snapshotMovie = runCatching {
+            // Fetch each person's recent audited credits, then choose the newest
+            // movie not already shown for an earlier actor/actress in this row.
+            val snapshotMovies = runCatching {
                 withContext(Dispatchers.IO) {
-                    castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 1).firstOrNull()
+                    castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 20)
                 }
-            }.getOrNull()
-
-            val preview = if (snapshotMovie != null) {
-                val movieId = snapshotMovie.getAsString("movie_id")
-                val poster = snapshotMovie.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+            }.getOrDefault(emptyList())
+            val snapshotPreview = snapshotMovies.firstNotNullOfOrNull { record ->
+                val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() }
+                    ?: return@firstNotNullOfOrNull null
+                if (movieId in usedMovieIds) return@firstNotNullOfOrNull null
+                val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                 CatalogMovie(
-                    title = snapshotMovie.getAsString("title").orEmpty(),
-                    language = snapshotMovie.getAsString("language") ?: snapshotLanguage,
-                    year = snapshotMovie.getAsString("year") ?: "—",
+                    title = record.getAsString("title").orEmpty(),
+                    language = record.getAsString("language") ?: snapshotLanguage,
+                    year = record.getAsString("year") ?: "—",
                     genre = "Cinema",
                     leadActor = person.name,
                     director = "",
@@ -1462,15 +1465,16 @@ private fun EinthusanTvApp() {
                     backgroundUrl = poster,
                     cast = listOf(person.name),
                     languageVerified = true,
-                    qualityLabel = snapshotMovie.getAsString("quality_label"),
-                    isDubbed = snapshotMovie.getAsInteger("is_dubbed") == 1,
-                    hasSubtitles = snapshotMovie.getAsInteger("has_subtitles") == 1
+                    qualityLabel = record.getAsString("quality_label"),
+                    isDubbed = record.getAsInteger("is_dubbed") == 1,
+                    hasSubtitles = record.getAsInteger("has_subtitles") == 1
                 )
-            } else {
-                // Preserve the existing live filmography path when the snapshot has no
-                // credit for this person or the snapshot has not been installed yet.
-                val queryString = profileUrl?.query
-                if (queryString.isNullOrBlank()) continue
+            }
+
+            val preview = snapshotPreview ?: run {
+                // Preserve the live filmography fallback, but also skip movies
+                // already assigned to an earlier person in this landing row.
+                val queryString = profileUrl?.query ?: continue
                 val result = runCatching {
                     artworkRepository.search(
                         CatalogQuery(
@@ -1481,8 +1485,12 @@ private fun EinthusanTvApp() {
                         )
                     ) { }
                 }.getOrNull()
-                val movie = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
-                    ?: continue
+                val candidates = (result as? CatalogResult.Success)?.snapshot?.sections?.flatMap { it.movies }.orEmpty()
+                val movie = candidates.firstOrNull { candidate ->
+                    val movieId = candidate.einthusanId?.takeIf { it.isNotBlank() }
+                        ?: candidate.id.removePrefix("einthusan_").takeIf { it.isNotBlank() }
+                    movieId != null && movieId !in usedMovieIds
+                } ?: continue
                 CatalogMovie(
                     title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
                     genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull() ?: "",
@@ -1493,6 +1501,10 @@ private fun EinthusanTvApp() {
                     isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                 )
             }
+            val chosenMovieId = preview.einthusanId?.takeIf { it.isNotBlank() }
+                ?: preview.id.removePrefix("einthusan_").takeIf { it.isNotBlank() }
+                ?: continue
+            if (!usedMovieIds.add(chosenMovieId)) continue
             previews += preview
             previewCacheRows.put(
                 JSONObject()
