@@ -494,6 +494,7 @@ internal object TrailerDiagnostics {
     }
 
     private val threadCpuTicks = mutableMapOf<String, Long>()
+    @Volatile private var lastThreadCpuSampleAtMs = -1L
     private val samplerLock = Any()
     @Volatile private var sampler: java.util.concurrent.ScheduledExecutorService? = null
 
@@ -517,7 +518,7 @@ internal object TrailerDiagnostics {
                         val active = lastPlaybackEventAtMs > 0L && now - lastPlaybackEventAtMs <= 7000L
                         recordPerformanceSample(appContext, if (active) lastPlaybackVideoId else "none", if (active) lastPlaybackState else "IDLE")
                     }
-                }, 0L, 2L, java.util.concurrent.TimeUnit.SECONDS)
+                }, 0L, 5L, java.util.concurrent.TimeUnit.SECONDS)
             }
         }
     }
@@ -529,18 +530,21 @@ internal object TrailerDiagnostics {
     fun setPerformanceCaptureEnabled(context: android.content.Context, enabled: Boolean) {
         context.getSharedPreferences(PERFORMANCE_PREFS, android.content.Context.MODE_PRIVATE)
             .edit().putBoolean(PERFORMANCE_ENABLED, enabled).apply()
-        record(context, "PERFORMANCE_CAPTURE enabled=$enabled intervalSeconds=2")
+        record(context, "PERFORMANCE_CAPTURE enabled=$enabled intervalSeconds=5")
         lastCpuTimeMs = -1L; lastCpuSampleAtMs = -1L
         lastDeviceCpuTotal = -1L; lastDeviceCpuIdle = -1L
+        lastThreadCpuSampleAtMs = -1L
         synchronized(threadCpuTicks) { threadCpuTicks.clear() }
         if (enabled) startPerformanceSampling(context) else stopPerformanceSampling()
     }
 
-    private fun readBusyAppThreads(): String = runCatching {
+    private fun readBusyAppThreads(sampleAtMs: Long): String = runCatching {
         val tasks = java.io.File("/proc/self/task").listFiles().orEmpty()
         val ticksPerSecond = android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceAtLeast(1L)
         val current = mutableMapOf<String, Long>()
         val deltas = mutableListOf<Pair<String, Long>>()
+        val previousAtMs = lastThreadCpuSampleAtMs
+        val sampleIntervalMs = if (previousAtMs >= 0L) (sampleAtMs - previousAtMs).coerceAtLeast(1L) else 0L
         tasks.forEach { task ->
             val stat = java.io.File(task, "stat").readText()
             val close = stat.lastIndexOf(')')
@@ -555,8 +559,10 @@ internal object TrailerDiagnostics {
             }
         }
         synchronized(threadCpuTicks) { threadCpuTicks.clear(); threadCpuTicks.putAll(current) }
+        lastThreadCpuSampleAtMs = sampleAtMs
         deltas.sortedByDescending { it.second }.take(12).joinToString(";") {
-            "%.1f".format(java.util.Locale.US, it.second * 100.0 / (ticksPerSecond * 2.0)) + "% " + it.first
+            val intervalSeconds = (sampleIntervalMs / 1000.0).coerceAtLeast(0.001)
+            "%.1f".format(java.util.Locale.US, it.second * 100.0 / (ticksPerSecond * intervalSeconds)) + "% " + it.first
         }.ifBlank { "warming-up" }
     }.getOrDefault("unavailable")
 
@@ -604,7 +610,7 @@ internal object TrailerDiagnostics {
                 "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={${readBusyAppThreads()}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={${readBusyAppThreads(now)}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
@@ -6334,7 +6340,7 @@ private fun SettingsPage(
                         )
                     }
                     Text("Trailer performance capture", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Samples every 2 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+                    Text("Samples every 5 seconds, including while idle: app and device CPU, busiest app threads, memory, CPU frequency, network link estimates and thermal status. Player state is tagged when active.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
                     SecondaryButton(
                         if (performanceCapture) "Stop performance capture" else "Start performance capture",
                         onClick = {
