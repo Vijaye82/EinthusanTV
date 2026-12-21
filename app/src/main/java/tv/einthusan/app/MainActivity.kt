@@ -874,9 +874,6 @@ private fun EinthusanTvApp() {
     // Shared local catalogue previews are provisional only; live Einthusan results remain authoritative.
     var sharedLocalPreviewMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var professionalLandingPreviewMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
-    // Rating results preserve website IDs/order and resolve visible movie data from the daily audit index.
-    var ratingAuditMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
-    var ratingAuditReady by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var lastSearchCriteria by remember { mutableStateOf<String?>(null) }
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
@@ -1552,13 +1549,6 @@ private fun EinthusanTvApp() {
             searchStatus = "Showing locally cached catalogue previews."
             return@LaunchedEffect
         }
-        if (page == "MOVIES" && searchSelectedOption == "Rating") {
-            remoteSearchMovies = emptyList()
-            remoteSearchTotalPages = 1
-            remoteSearchTotalResults = 0
-            searchLoading = false
-            return@LaunchedEffect
-        }
         if (page == "SEARCH" || page == "MOVIES") {
             val browseLanguage = websiteBrowseQuery?.let { Uri.parse("https://einthusan.tv/movie/results/?" + it).getQueryParameter("lang") }
             val criteria = listOf(page, query, language, genre, year, alphabetical, websiteBrowseQuery, searchSelectedOption == "Rating").joinToString("|")
@@ -1584,7 +1574,6 @@ private fun EinthusanTvApp() {
                         alphabet = query.trim().takeIf { alphabetical && (it == "#" || it.length == 1) },
                         sort = when {
                             alphabetical -> CatalogQuery.Sort.TITLE_ASC
-                            page == "MOVIES" && searchSelectedOption == "Rating" -> CatalogQuery.Sort.RATING_DESC
                             else -> CatalogQuery.Sort.RECENT
                         },
                         resultPage = if (alphabetical || (page == "MOVIES" && (searchSelectedOption == "Year" || searchSelectedOption == "Popularity" || searchSelectedOption == "Rating" || (searchSelectedOption == "Cast" && websiteBrowseQuery != null)))) searchAlphabetPage else 0
@@ -1594,8 +1583,9 @@ private fun EinthusanTvApp() {
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                     remoteSearchTotalResults = partialSnapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                     val websiteMovies = partialSnapshot.sections.flatMap { it.movies }
-                    val useCastAudit = page == "MOVIES" && searchSelectedOption == "Cast" && websiteBrowseQuery != null
-                    val auditById = if (useCastAudit) withContext(Dispatchers.IO) {
+                    val useAuditEnrichment = page == "MOVIES" &&
+                        ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) || searchSelectedOption == "Rating")
+                    val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
                         websiteMovies.associate { movie ->
                             val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
                             movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
@@ -1606,6 +1596,14 @@ private fun EinthusanTvApp() {
                             ?.takeIf { it.isNotBlank() && it != "—" }
                         val audit = auditById[movie.id]
                         val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                        val categoryRatings = if (page == "MOVIES" && searchSelectedOption == "Rating") {
+                            val ratingsJson = runCatching { JSONObject(audit?.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
+                            listOf("Action", "Comedy", "Romance", "Storyline", "Performance").mapNotNull { key ->
+                                val value = ratingsJson?.optDouble(key, Double.NaN) ?: Double.NaN
+                                if (value.isFinite() && value > 0.0) key to value else null
+                            }.toMap()
+                        } else emptyMap()
+                        val auditAverage = categoryRatings.values.takeIf { it.isNotEmpty() }?.average()
                         CatalogMovie(
                             title = movie.title, language = movie.language,
                             year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year?.toString() ?: knownYear ?: "—",
@@ -1614,11 +1612,13 @@ private fun EinthusanTvApp() {
                             description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.synopsis.orEmpty(),
                             id = movie.id, einthusanId = movie.einthusanId,
                             posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
-                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            rating = auditAverage ?: movie.rating, cast = movie.cast, trailerId = movie.trailerId,
                             languageVerified = movie.languageVerified,
                             qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
                             isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
-                            hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
+                            hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles,
+                            genreRatings = categoryRatings,
+                            ratingCount = audit?.getAsString("rating_count")?.toIntOrNull() ?: 0
                         )
                     }
                     searchStatus = "Loading more catalogue pages…"
@@ -1628,8 +1628,9 @@ private fun EinthusanTvApp() {
                         remoteSearchTotalPages = result.snapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                         remoteSearchTotalResults = result.snapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                         val websiteMovies = result.snapshot.sections.flatMap { it.movies }
-                        val useCastAudit = page == "MOVIES" && searchSelectedOption == "Cast" && websiteBrowseQuery != null
-                        val auditById = if (useCastAudit) withContext(Dispatchers.IO) {
+                        val useAuditEnrichment = page == "MOVIES" &&
+                            ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) || searchSelectedOption == "Rating")
+                        val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
                             websiteMovies.associate { movie ->
                                 val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
                                 movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
@@ -1640,6 +1641,14 @@ private fun EinthusanTvApp() {
                                 ?.takeIf { it.isNotBlank() && it != "—" }
                             val audit = auditById[movie.id]
                             val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
+                            val categoryRatings = if (page == "MOVIES" && searchSelectedOption == "Rating") {
+                                val ratingsJson = runCatching { JSONObject(audit?.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
+                                listOf("Action", "Comedy", "Romance", "Storyline", "Performance").mapNotNull { key ->
+                                    val value = ratingsJson?.optDouble(key, Double.NaN) ?: Double.NaN
+                                    if (value.isFinite() && value > 0.0) key to value else null
+                                }.toMap()
+                            } else emptyMap()
+                            val auditAverage = categoryRatings.values.takeIf { it.isNotEmpty() }?.average()
                             CatalogMovie(
                                 title = movie.title, language = movie.language,
                                 year = audit?.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: movie.year?.toString() ?: knownYear ?: "—",
@@ -1648,11 +1657,13 @@ private fun EinthusanTvApp() {
                                 description = audit?.getAsString("synopsis")?.takeIf { it.isNotBlank() } ?: movie.synopsis.orEmpty(),
                                 id = movie.id, einthusanId = movie.einthusanId,
                                 posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
-                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                                rating = auditAverage ?: movie.rating, cast = movie.cast, trailerId = movie.trailerId,
                                 languageVerified = movie.languageVerified,
                                 qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
                                 isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
-                                hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles
+                                hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles,
+                                genreRatings = categoryRatings,
+                                ratingCount = audit?.getAsString("rating_count")?.toIntOrNull() ?: 0
                             )
                         }
                         searchStatus = "Catalogue search complete"
@@ -1668,67 +1679,6 @@ private fun EinthusanTvApp() {
         }
     }
 
-
-    // Rating discovery reads the approved daily audit snapshot directly. The
-    // website's paged search is intentionally bypassed for this mode; all filtering
-    // is driven by the five audited category scores and their overall average.
-    LaunchedEffect(page, searchSelectedOption, language) {
-        if (page != "MOVIES" || searchSelectedOption != "Rating") {
-            ratingAuditReady = false
-            ratingAuditMovies = emptyList()
-            return@LaunchedEffect
-        }
-        ratingAuditReady = false
-        searchLoading = true
-        searchStatus = "Updating the daily audit catalogue…"
-        val refresh = withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() }
-        if (refresh.recordCount <= 0) {
-            ratingAuditMovies = emptyList()
-            searchStatus = "The daily audit catalogue is not available. " + refresh.message.orEmpty()
-            searchLoading = false
-            return@LaunchedEffect
-        }
-        val languages = if (language.equals("All", true)) {
-            listOf("tamil", "hindi", "telugu", "malayalam", "kannada", "bengali", "punjabi", "marathi")
-        } else listOf(language.lowercase())
-        val auditedMovies = withContext(Dispatchers.IO) {
-            languages.flatMap { selected ->
-                castSnapshotStore.findAllByLanguage(selected).mapNotNull { audit ->
-                    val movieId = audit.getAsString("movie_id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val title = audit.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val ratingsJson = runCatching { JSONObject(audit.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
-                    val categoryRatings = listOf("Action", "Comedy", "Romance", "Storyline", "Performance").mapNotNull { key ->
-                        val value = ratingsJson?.optDouble(key, Double.NaN) ?: Double.NaN
-                        if (value.isFinite() && value > 0.0) key to value else null
-                    }.toMap()
-                    val average = categoryRatings.values.takeIf { it.isNotEmpty() }?.average()
-                    CatalogMovie(
-                        title = title,
-                        language = audit.getAsString("language") ?: selected,
-                        year = audit.getAsString("year")?.takeIf { it.isNotBlank() && it != "0" } ?: "—",
-                        genre = "Cinema", leadActor = "", director = "",
-                        description = audit.getAsString("synopsis").orEmpty(),
-                        id = "einthusan_$movieId", einthusanId = movieId,
-                        posterUrl = audit.getAsString("poster_url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
-                        backgroundUrl = null, rating = average,
-                        trailerId = audit.getAsString("trailer_url")?.let { url ->
-                            Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.getOrNull(1)
-                                ?: url.substringAfterLast("/").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                        },
-                        languageVerified = true, qualityLabel = audit.getAsString("quality_label"),
-                        isDubbed = audit.getAsInteger("is_dubbed") == 1,
-                        hasSubtitles = audit.getAsInteger("has_subtitles") == 1,
-                        genreRatings = categoryRatings,
-                        ratingCount = audit.getAsString("rating_count")?.toIntOrNull() ?: 0
-                    )
-                }
-            }
-        }
-        ratingAuditMovies = auditedMovies
-        ratingAuditReady = true
-        searchStatus = "Daily audit catalogue ready • ${auditedMovies.size} movies"
-        searchLoading = false
-    }
 
     LaunchedEffect(page, language) {
         if (page == "MOVIES") {
@@ -2459,7 +2409,7 @@ private fun EinthusanTvApp() {
                             genre = genre, onGenre = { genre = it },
                             year = year, onYear = { year = it },
                             alphabetical = alphabetical, onAlphabetical = { alphabetical = it },
-                            movies = searchFiltered, ratingAuditMovies = ratingAuditMovies, totalPages = remoteSearchTotalPages, totalResults = remoteSearchTotalResults, favourites = favourites,
+                            movies = searchFiltered, totalPages = remoteSearchTotalPages, totalResults = remoteSearchTotalResults, favourites = favourites,
                             onSelect = { movie, focusKey ->
                                 returnFocusKey = focusKey
                                 searchPageSession.returningFromYearDetails = searchSelectedOption == "Year"
@@ -3254,7 +3204,7 @@ private fun SearchPage(
     query: String, onQuery: (String) -> Unit, actor: String, onActor: (String) -> Unit,
     director: String, onDirector: (String) -> Unit, genre: String, onGenre: (String) -> Unit,
     year: String, onYear: (String) -> Unit, alphabetical: Boolean, onAlphabetical: (Boolean) -> Unit,
-    movies: List<CatalogMovie>, ratingAuditMovies: List<CatalogMovie>, totalPages: Int, totalResults: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
+    movies: List<CatalogMovie>, totalPages: Int, totalResults: Int, favourites: Set<String>, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit,
     focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>,
     gridStates: MutableMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>, restoreFocusKey: String?,
     titleFocus: FocusRequester, actorFocus: FocusRequester, directorFocus: FocusRequester,
@@ -3386,7 +3336,7 @@ private fun SearchPage(
     val castLandingMovies = selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()
     val ratingFilterChoices = listOf("Action", "Comedy", "Romance", "Storyline", "Performance", "Atleast")
     var ratingFilters by session.ratingFiltersState
-    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingAuditMovies, ratingFilters) {
+    val displayedMovies = remember(movies, selectedOption, alphabetical, query, year, castDefaultMovies, selectedCastPersonId, ratingFilters) {
         if (selectedOption == "Cast" && selectedCastPersonId == null && castDefaultMovies.isNotEmpty()) castDefaultMovies else when (selectedOption) {
             "Alphabet" -> movies.filter { movie ->
                 when {
@@ -3401,17 +3351,17 @@ private fun SearchPage(
             "Year" -> movies
             // Popularity order is supplied by Einthusan. Never re-sort it using local ratings.
             "Popularity" -> movies
-            // The audit snapshot is the source of membership and category scores for Rating.
-            "Rating" -> ratingAuditMovies.filter { movie ->
+            // Keep the website's listing and order. Audit scores refine matching website
+            // films; missing audit data falls back to the website result.
+            "Rating" -> movies.filter { movie ->
                 ratingFilters.all { (category, minimum) ->
                     if (minimum <= 0.0) true
                     else {
-                        val score = if (category == "Atleast") movie.rating
-                            else movie.genreRatings[category]
-                        score != null && score >= minimum
+                        val score = if (category == "Atleast") movie.rating else movie.genreRatings[category]
+                        score == null || score >= minimum
                     }
                 }
-            }.sortedWith(compareByDescending<CatalogMovie> { it.rating ?: 0.0 }.thenByDescending { it.ratingCount }.thenBy { it.title.lowercase() })
+            }
             else -> movies
         }
     }
@@ -3419,20 +3369,15 @@ private fun SearchPage(
     // Give it the same 30-card page size as the website-backed Alphabet results.
     val castLandingPageSize = 30
     val castLandingPageCount = ((displayedMovies.size + castLandingPageSize - 1) / castLandingPageSize).coerceAtLeast(1)
-    val ratingPageSize = 30
-    val ratingPageCount = ((displayedMovies.size + ratingPageSize - 1) / ratingPageSize).coerceAtLeast(1)
     val alphabetPageCount = when {
         castLandingMovies -> castLandingPageCount
-        selectedOption == "Rating" -> ratingPageCount
         else -> totalPages.coerceAtLeast(1)
     }
-    // The repository requests server-side pages for website searches. Rating and
-    // Cast landing results are paged locally from the approved audit index.
+    // Website-backed browse modes use the repository's server-page window.
     val directorPageSize = 30
     val directorPageCount = ((displayedMovies.size + directorPageSize - 1) / directorPageSize).coerceAtLeast(1)
     val visibleMovies = when {
         castLandingMovies -> displayedMovies.drop(alphabetPage * castLandingPageSize).take(castLandingPageSize)
-        selectedOption == "Rating" -> displayedMovies.drop(alphabetPage * ratingPageSize).take(ratingPageSize)
         selectedOption == "Director" -> displayedMovies.drop(directorPage * directorPageSize).take(directorPageSize)
         else -> displayedMovies
     }
