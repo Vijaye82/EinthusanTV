@@ -38,14 +38,24 @@ require('return@LaunchedEffect',
         "The local landing branch must return before artworkRepository.search.")
 
 # Local preview data remains sourced from the installed SQLite audit catalogue.
-require('castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 1)',
-        "Cast preview movies must continue to come from the local professional index.")
+require('castSnapshotStore.findMoviesByProfessional(person.name, snapshotLanguage, 20)',
+        "Cast preview candidates must continue to come from the local professional index.")
+require('val usedMovieIds = mutableSetOf<String>()',
+        "Cast landing previews must track movie IDs already assigned to earlier people.")
+require('snapshotMovies.firstNotNullOfOrNull { record ->',
+        "Cast previews must scan each person's recent audited films until an unused movie is found.")
+require('if (movieId in usedMovieIds) return@firstNotNullOfOrNull null',
+        "Cast previews must skip a movie already assigned to an earlier person.")
+require('if (!usedMovieIds.add(chosenMovieId)) continue',
+        "Each Cast landing movie must be assigned only once.")
+require('val previewCacheKey = "cast-landing-previews-v2|$castBrowseRole|$language"',
+        "Cast preview cache must be versioned after changing the uniqueness policy.")
 require('castSnapshotStore.findLatestMoviesByProfessionals(',
         "Director and Composer preview movies must continue to come from the batched local role-index lookup.")
 require('personLanguages.entries.groupBy({ it.value }, { it.key })',
         "Batched professional lookups must remain separated by profile language.")
-require('val previews = people.mapNotNull { person ->',
-        "Local previews must retain the official website browse-person order.")
+require('for (person in people) {',
+        "Cast landing previews must preserve the official website browse-person order.")
 require('professionalLandingPreviewMovies = if (resolvedPreviews.isNotEmpty()) resolvedPreviews else withContext(Dispatchers.IO)',
         "Publish the completed audit/website previews atomically and use Home only as the final fallback.")
 require('artworkRepository.search(',
