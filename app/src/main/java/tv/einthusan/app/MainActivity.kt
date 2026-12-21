@@ -5825,14 +5825,14 @@ private fun AccountProfilePanel(
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Active is the account's last-activity timestamp, never a membership fallback.
                 AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
-                profile.activeRelative?.let { relative ->
-                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                profile.activeAtEpochMs?.let { timestamp ->
+                    Text(rememberAccountRelativeTime(timestamp), color = TextMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
-                profile.registrationRelative?.let { relative ->
-                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                profile.registrationAtEpochMs?.let { timestamp ->
+                    Text(rememberAccountRelativeTime(timestamp), color = TextMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
         }

@@ -269,16 +269,29 @@ internal object AccountProfileHtmlParser {
                 ".quickinfo [title=Premium Member], .premium[title*=Premium]"
         ) != null
 
+        fun absoluteDateEpochMs(value: String?): Long? {
+            if (value.isNullOrBlank()) return null
+            return runCatching {
+                SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    isLenient = false
+                }.parse(value)?.time
+            }.getOrNull()
+        }
+
+        val activeValue = detail("Active", allowTimeMetadata = true, relativeTime = true)
+        val registrationValue = detail("Registration")
+
         return AccountProfile(
             email = email,
             // Prefer the server's machine-readable Active timestamp so opening the
             // Account page cannot make an older activity look like "Just Now".
-            active = detail("Active", allowTimeMetadata = true, relativeTime = true),
-            activeRelative = relativeDetail("Active", nowEpochMs),
-            registrationRelative = relativeDetail("Registration", nowEpochMs),
+            active = activeValue,
+            activeAtEpochMs = absoluteDateEpochMs(activeValue),
+            registrationAtEpochMs = absoluteDateEpochMs(registrationValue),
             location = detail("Location"),
             ipAddress = detail("IP Addr") ?: detail("IP Address"),
-            registration = detail("Registration"),
+            registration = registrationValue,
             isPremiumMember = premium,
             paymentHeaders = headers,
             payments = payments.distinctBy {
