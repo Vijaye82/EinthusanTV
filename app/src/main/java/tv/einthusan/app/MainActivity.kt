@@ -3475,6 +3475,21 @@ private fun SearchPage(
             onBrowseHref("find=Rating")
         }
     }
+
+    LaunchedEffect(selectedOption) {
+        if (selectedOption == "Cast") {
+            // Re-entering Cast always returns to the actor/actress landing row.
+            // Clear any previous person's results and stale website query so the
+            // old selection cannot leave the page showing an empty "no matching" state.
+            selectedCastPersonId = null
+            focusedCastPersonId = null
+            onAlphabetPage(0)
+            onQuery("")
+            onActor("")
+            onAlphabetical(false)
+            onBrowseHref("")
+        }
+    }
     // Declared before the selection effect so Rating's initial focus target is in scope.
     val ratingActionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(selectedOption, directors.size, browseData?.composers?.size) {

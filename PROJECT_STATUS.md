@@ -1,3 +1,11 @@
+## Live checkpoint — 21 December 2026 (reset Cast landing on re-entry)
+
+- Each entry into the Cast browse option now resets to the actor/actress landing row: clears the previously selected person and focus ID, returns pagination to page zero, clears stale actor/search text and the previous website browse URL.
+- The chosen Actors/Actresses tab and Settings language are preserved. The landing preview loader then refreshes using the existing language-aware, unique-movie assignment logic.
+- Selecting a person still opens their normal filmography. Other browse modes are unchanged. CI and physical TV verification pending.
+
+---
+
 ## Live checkpoint — 21 December 2026 (unique Cast landing previews)
 
 - Cast landing previews now choose the latest available movie per actor/actress while preventing a movie from appearing twice in the same actor/actress row. When a candidate is already assigned to an earlier person, the next person's ordered filmography is scanned for their next most recent unused movie.
