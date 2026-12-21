@@ -391,7 +391,10 @@ internal class CatalogueDatabase(context: Context) :
                     ON p.movie_id = m.movie_id AND p.language = m.language
                 WHERE p.language = ? AND p.name_folded = ?
                     AND p.role IN ('Lead', 'Supporting')
-                ORDER BY COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC
+                ORDER BY CASE
+                    WHEN m.release_date IS NOT NULL AND TRIM(m.release_date) <> '' THEN m.release_date
+                    ELSE printf('%04d-12-31', COALESCE(m.year, 0))
+                END DESC, COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC
                 LIMIT ?
             """.trimIndent(),
             arrayOf(foldedLanguage, foldedName, limit.coerceIn(1, 20).toString())
