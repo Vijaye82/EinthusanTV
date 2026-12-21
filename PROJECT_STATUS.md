@@ -1,3 +1,12 @@
+## Live checkpoint — 21 December 2026 (embedded WebView lifecycle diagnostics)
+
+- Added diagnostic-only instrumentation in FeaturedYouTubeTrailer.kt to trace the embedded YouTube WebView host lifecycle without changing playback, layout, focus, or navigation behaviour.
+- Records host attach/detach events and a bounded child-WebView snapshot (class, attachment/visibility, dimensions, hardware acceleration and layer type). On Compose disposal it records the WebView snapshot before YouTubePlayerView.release(), then records the remaining child count and WebView snapshot after release returns. No page URL, cookies, JavaScript contents, or account/session data are collected.
+- Combined with the player screen/reason attribution, the next ZIP can show whether Home/Details player views detach and whether the embedded WebView remains in the host after release. This is lifecycle evidence only; it cannot directly prove that Chromium's renderer process has exited or stopped consuming CPU.
+- Source commit: d3925b1. Android Actions run for this exact commit has not yet appeared; build and physical Fire TV verification are pending. Do not distribute an APK until CI passes.
+
+---
+
 ## Live checkpoint — 21 December 2026 (trailer player lifecycle attribution)
 
 - Added explicit player ownership/creation attribution to the existing trailer lifecycle diagnostics. Each PLAYER_VIEW_LIFECYCLE event now records its screen (HOME_FEATURED or MOVIE_DETAILS), creation reason, video ID, instance ID, active count and cumulative create/dispose counts; disposal records the original screen/reason, Compose-disposal reason and lifetime.
