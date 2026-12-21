@@ -2704,8 +2704,45 @@ private fun EinthusanTvApp() {
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = recentEntryFocus, downEntryFocus = null, firstItemFocusRequester = recommendationsEntryFocus,
+                                }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+
+                                ShelfHeading("Test Shelf", "A new shelf ready for its catalogue source")
+                                Box(
+                                    Modifier.fillMaxWidth().height(150.dp)
+                                        .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                        .focusRequester(testShelfEntryFocus)
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown) {
+                                                when (event.key) {
+                                                    Key.DirectionUp -> {
+                                                        scope.launch {
+                                                            homeContentScrollState.animateScrollBy(
+                                                                -with(LocalDensity.current) { 220.dp.toPx() }
+                                                            )
+                                                        }
+                                                        true
+                                                    }
+                                                    Key.DirectionDown -> {
+                                                        scope.launch {
+                                                            homeContentScrollState.animateScrollBy(
+                                                                with(LocalDensity.current) { 220.dp.toPx() }
+                                                            )
+                                                        }
+                                                        true
+                                                    }
+                                                    else -> false
+                                                }
+                                            } else false
+                                        }
+                                        .focusable(),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("Test Shelf", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text("Shelf ready — no titles loaded yet.", color = TextMuted, fontSize = 12.sp)
+                                    }
+                                }
 
 
                             }
