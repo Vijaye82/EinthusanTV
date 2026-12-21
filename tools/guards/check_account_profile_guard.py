@@ -108,6 +108,30 @@ assert "Jsoup.parse(html)" in PARSER
 assert "AccountProfileHtmlParser.parse(html)" in SOURCE
 assert "payment.isActive" in UI
 
+# Account page regression contract: preserve absolute values and derive relative ages
+# only from those displayed values, with a one-shot TV-clock sample (no ticker).
+active_block = """AccountInlineDetail("ACTIVE", profile.active ?: "Not available")
+                rememberAccountRelativeTime(profile.active)?.let { relative ->
+                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                }"""
+registration_block = """AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")
+                rememberAccountRelativeTime(profile.registration ?: registration)?.let { relative ->
+                    Text(relative, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                }"""
+assert active_block in UI, "Active absolute date/relative age layout changed"
+assert registration_block in UI, "Registration absolute date/relative age layout changed"
+relative_helper_start = UI.rfind("private fun rememberAccountRelativeTime")
+assert relative_helper_start >= 0, "Account relative-date helper missing"
+relative_helper_end = UI.find("\\n@Composable", relative_helper_start)
+relative_helper = UI[relative_helper_start:relative_helper_end if relative_helper_end >= 0 else None]
+assert "remember(displayDate)" in relative_helper, "Relative age must be sampled once per displayed date"
+assert 'SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.UK)' in relative_helper
+assert 'TimeZone.getTimeZone("UTC")' in relative_helper
+assert "System.currentTimeMillis()" in relative_helper
+assert "delay(" not in relative_helper and "while (" not in relative_helper, "Do not add a repeating Account-page timer"
+assert 'Text("Payment History"' in UI and "AccountPaymentTable(profile.paymentHeaders, profile.payments)" in UI
+assert 'AccountDetailCard("LOCATION"' in UI and 'AccountDetailCard("IP ADDRESS"' in UI
+
 # Movie Details must read the same stable ID key that its toggle callback writes.
 assert "selectedMovie!!.id in favourites" in UI
 assert "selectedMovie!!.title in favourites" not in UI
