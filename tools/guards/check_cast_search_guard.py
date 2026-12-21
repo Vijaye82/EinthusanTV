@@ -34,6 +34,16 @@ require(main, 'onSelect = { person ->\n                            selectedCastP
 require(main, 'onBrowseHref(person.href)',
         "Selecting a person must continue to use the person's Einthusan browse URL.")
 
+# Landing previews are newest-first in the audit index and persist until the daily
+# manifest check installs a different catalogue version or the live people list changes.
+require(main, 'refreshIfNeededDaily()', "The audit manifest must be checked no more than once per day for landing previews.")
+require(main, 'catalogueSearchCache.readTextLastKnown(previewCacheKey)', "Cast landing previews must be restored from the persistent local cache.")
+require(main, 'catalogueSearchCache.writeText(', "Newly resolved Cast landing previews must be persisted.")
+require(main, 'cached.optString("auditVersion") == auditVersion', "A changed audit snapshot must invalidate cached Cast previews.")
+require(main, 'cached.optString("peopleSignature") == peopleSignature', "Changed live actor/actress lists must invalidate cached previews.")
+require(main, 'ORDER BY COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC',
+        "The one-movie audit lookup must select the newest available film first.")
+
 # Protect the TV portrait shelf dimensions and readable actor-name treatment.
 require(main, 'modifier = modifier.height(62.dp)',
         "The Cast portrait shelf must retain its compact fixed-height layout.")
