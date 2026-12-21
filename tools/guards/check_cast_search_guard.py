@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt"
+DATABASE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt"
 
 
 def require(source: str, fragment: str, description: str) -> None:
@@ -17,6 +18,7 @@ def require(source: str, fragment: str, description: str) -> None:
 
 
 main = MAIN.read_text(encoding="utf-8")
+database = DATABASE.read_text(encoding="utf-8")
 
 # Preserve the Cast landing-page source, role switching and selected-person flow.
 require(main, 'LaunchedEffect(page, searchSelectedOption, castBrowseRole, einthusanBrowseData, language)',
@@ -41,7 +43,7 @@ require(main, 'catalogueSearchCache.readTextLastKnown(previewCacheKey)', "Cast l
 require(main, 'catalogueSearchCache.writeText(', "Newly resolved Cast landing previews must be persisted.")
 require(main, 'cached.optString("auditVersion") == auditVersion', "A changed audit snapshot must invalidate cached Cast previews.")
 require(main, 'cached.optString("peopleSignature") == peopleSignature', "Changed live actor/actress lists must invalidate cached previews.")
-require(main, 'ORDER BY CASE\n                    WHEN m.release_date IS NOT NULL AND TRIM(m.release_date) <> '' THEN m.release_date\n                    ELSE printf('%04d-12-31', COALESCE(m.year, 0))\n                END DESC, COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC',
+require(database, "ORDER BY CASE" + "\n                    WHEN m.release_date IS NOT NULL AND TRIM(m.release_date) <> '' THEN m.release_date" + "\n                    ELSE printf('%04d-12-31', COALESCE(m.year, 0))" + "\n                END DESC, COALESCE(m.year, 0) DESC, m.title COLLATE NOCASE ASC",
         "The one-movie audit lookup must select the newest available film first.")
 
 # Protect the TV portrait shelf dimensions and readable actor-name treatment.
