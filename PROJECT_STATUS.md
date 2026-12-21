@@ -1,3 +1,12 @@
+## Live checkpoint — 21 December 2026 (trailer player lifecycle attribution)
+
+- Added explicit player ownership/creation attribution to the existing trailer lifecycle diagnostics. Each PLAYER_VIEW_LIFECYCLE event now records its screen (HOME_FEATURED or MOVIE_DETAILS), creation reason, video ID, instance ID, active count and cumulative create/dispose counts; disposal records the original screen/reason, Compose-disposal reason and lifetime.
+- Active-player snapshots now include active counts grouped by screen. Home creation is labelled hero-trailer-visible-after-focus; Movie Details creation is labelled details-trailer-visible or details-replay based on its restart token.
+- This is instrumentation only: no player lifecycle, focus, playback, or navigation behaviour was changed. The next diagnostic ZIP should identify whether the 18 historical creations came from Home focus re-entry, Movie Details entry/replay, or another lifecycle path.
+- Source commits: 4a9af58 (lifecycle attribution), 2d3a964 (player component tags), ca9f6dd (Home/Details ownership labels). Android TV Actions run #1701 for exact HEAD ca9f6dd is pending; do not distribute an APK until it passes. Physical TV verification is pending.
+
+---
+
 # EinthusanTV — Current Project Status
 
 ## Live checkpoint — 21 December 2026 (Cast landing preview cache)
