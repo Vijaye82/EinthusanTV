@@ -78,6 +78,10 @@ Working branch: `feature/live-artwork-service`
 
 - [ ] Complete the Premium experience.
 
+## Diagnostics — manual ZIP export and upload
+
+- [ ] **Settings → Diagnostics: manual diagnostic ZIP** — collect bounded, sanitised copies of trailer/player/performance, account-session/parser, startup/lifecycle, Home marker and Movie Details layout diagnostics; include `device-info.txt` and `summary.txt`. Provide Review Diagnostics, Save Diagnostic ZIP, Send Diagnostic ZIP (with explicit size/contents confirmation and upload progress/result), and Clear Diagnostics (confirmed). Upload only to the additive `/crash-report-zip` endpoint and retain the existing automatic `/crash-report` flow unchanged. Server ZIP endpoint is committed in CrashReporter `dd0647c`; Android integration, live Render deployment verification, CI and physical TV testing pending. Do not mark complete until the uploaded private archive can be opened and inspected.
+
 ## Phase 5 — Stability and release polish
 
 - [ ] Review app performance and loading times.
