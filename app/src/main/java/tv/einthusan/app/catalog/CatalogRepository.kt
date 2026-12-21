@@ -695,7 +695,10 @@ class EinthusanCatalogRepository(
             ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
             ?: false
         val base = "https://einthusan.tv/movie/results/"
-        val firstQuery = query.websiteQuery?.trim()?.trimStart('?')?.takeIf { it.isNotBlank() } ?: buildList {
+        val firstQuery = query.websiteQuery?.trim()?.trimStart('?')?.takeIf { it.isNotBlank() }?.let { website ->
+            if (Regex("(?i)(?:^|&)lang=").containsMatchIn(website)) website
+            else website + "&lang=" + URLEncoder.encode(language, "UTF-8")
+        } ?: buildList {
             add("lang=${URLEncoder.encode(language, "UTF-8")}")
             when {
                 alphabet == "#" -> add("find=Numbers")
