@@ -1,9 +1,11 @@
-## Live checkpoint — 21 December 2026 (daily composer Test Shelf)
+## Live checkpoint — 21 December 2026 (language-aware daily composer Test Shelf)
 
-- Replaced the Home Test Shelf placeholder with an audit-backed composer shelf. After the existing daily audit refresh completes, the app reads unique Composer/Music Director names from the installed SQLite audit index, chooses one using a UTC-day + audit-version seed, and selects up to 20 of that composer's audited movies using a second stable shuffle seed.
-- The selection is stable across Home recompositions and app restarts for that UTC day and audit version; a new day or accepted audit version produces a new selection. If no composer credits or matching films are available, the existing Test Shelf position remains with a neutral empty state.
-- The shelf title is `Test - Musical by [Composer]`. Movie cards use the existing MovieShelf component and normal Movie Details selection/focus path. No additional website lookup, catalogue result changes, or other shelf changes.
-- Source changes: MainActivity.kt, CatalogueDatabase.kt, GitHubCatalogueStore.kt. Android Actions and physical TV verification pending; do not distribute an APK until CI passes.
+- Test Shelf honours the Settings language. A specific language restricts both composer candidates and film cards to that language. When Settings is set to All, the shelf first chooses a random language that has audited Composer/Music Director credits, then chooses a composer and up to 20 films from that same language.
+- The UTC-day + audit-version + Settings-language seed keeps the selection stable across recompositions and app restarts, while a language change immediately rebuilds the shelf. A new UTC day or accepted audit version rotates the selection.
+- The SQLite queries enforce the language boundary for both composer candidates and films. Existing Home shelf position, MovieShelf cards, D-pad focus/navigation, empty state and no-extra-network-request behaviour are preserved.
+- Source changes: MainActivity.kt, CatalogueDatabase.kt, GitHubCatalogueStore.kt, and the account-profile regression guard. Android Actions and physical TV verification pending; do not distribute an APK until CI passes.
+
+---
 
 ---
 

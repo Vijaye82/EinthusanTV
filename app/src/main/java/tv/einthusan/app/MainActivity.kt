@@ -1296,24 +1296,31 @@ private fun EinthusanTvApp() {
         auditSnapshotReady = true
     }
 
-    // Build the Test Shelf from the installed daily audit index. The UTC day and
-    // audit version seed both choices, so the shelf remains stable across recompositions
-    // and app restarts, then rotates on the next day or accepted audit version.
-    LaunchedEffect(auditSnapshotReady) {
+    // Build the Test Shelf from one language in the installed daily audit index.
+    // A selected Settings language is honoured; All chooses a random language first.
+    // UTC day, audit version and language keep the selection stable across recompositions
+    // and app restarts, then rotate on the next day or accepted audit version.
+    LaunchedEffect(auditSnapshotReady, language) {
         if (!auditSnapshotReady) return@LaunchedEffect
         val selection = withContext(Dispatchers.IO) {
             val auditVersion = castSnapshotStore.installedVersion().orEmpty()
             val utcDay = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
                 timeZone = java.util.TimeZone.getTimeZone("UTC")
             }.format(Date())
-            val seed = "$utcDay|$auditVersion".hashCode().toLong()
-            val composers = castSnapshotStore.findComposerNames()
-            if (composers.isEmpty()) {
+            val seed = "$utcDay|$auditVersion|$language".hashCode().toLong()
+            val random = java.util.Random(seed)
+            val shelfLanguage = if (language == "All") {
+                val availableLanguages = castSnapshotStore.findComposerLanguages()
+                availableLanguages.takeIf { it.isNotEmpty() }?.get(random.nextInt(availableLanguages.size))
+            } else {
+                language.trim().lowercase().takeIf { it.isNotBlank() }
+            }
+            val composers = shelfLanguage?.let(castSnapshotStore::findComposerNames).orEmpty()
+            if (shelfLanguage == null || composers.isEmpty()) {
                 null
             } else {
-                val random = java.util.Random(seed)
                 val composer = composers[random.nextInt(composers.size)]
-                val movies = castSnapshotStore.findMoviesByComposer(composer)
+                val movies = castSnapshotStore.findMoviesByComposer(composer, shelfLanguage)
                     .shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))
                     .take(20)
                 composer to movies.mapNotNull { record ->
