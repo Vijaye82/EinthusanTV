@@ -45,3 +45,40 @@ export function compareMovieCandidates(a, b, expectedLanguage) {
     (b.similarity - a.similarity)
   );
 }
+
+
+// TMDB movie crew contains many departments. Keep only credits that can
+// identify the film's composer/music director; preserve the TMDB person ID
+// because it is a stronger identity signal than a display-name spelling.
+const MUSIC_CREDIT_JOBS = new Set([
+  "composer",
+  "original music composer",
+  "music director",
+  "music",
+  "original score",
+  "score",
+]);
+
+export function selectMusicCredits(crew) {
+  const rows = Array.isArray(crew) ? crew : [];
+  const seen = new Set();
+  return rows
+    .filter((person) => {
+      if (!person || String(person.department || "").toLowerCase() !== "music") return false;
+      const job = String(person.job || "").trim().toLowerCase();
+      if (!MUSIC_CREDIT_JOBS.has(job)) return false;
+      const id = String(person.id ?? "").trim();
+      const name = String(person.name ?? "").trim();
+      if (!id || !name) return false;
+      const key = id + "|" + job;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((person) => ({
+      personId: String(person.id),
+      name: String(person.name).trim(),
+      job: String(person.job).trim(),
+      department: "Music",
+    }));
+}
