@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import rahmanTamilAuditInput from "./rahman-tamil-audit-input.mjs";
 import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
@@ -222,6 +223,8 @@ async function searchMovie(item) {
 // Separate credits lookup: deliberately does not alter the artwork route or
 // require poster/backdrop availability for a confident movie match.
 const creditsCache = new Map();
+let rahmanAuditJob = null;
+const RAHMAN_TMDB_PERSON_ID = "5288";
 
 async function findMovieCredits(item) {
   const title = item.title.trim().slice(0, 160);
@@ -373,6 +376,58 @@ async function discoveryPeople(kind, language) {
   );
 }
 
+
+async function runRahmanTamilAudit(job) {
+  const results = [];
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < rahmanTamilAuditInput.length) {
+      const index = cursor++;
+      const item = rahmanTamilAuditInput[index];
+      try {
+        const result = await findMovieCredits({ title: item.title, year: item.year, language: "Tamil" });
+        const rahmanCredits = result.musicCredits.filter((credit) => credit.personId === RAHMAN_TMDB_PERSON_ID);
+        results[index] = {
+          movieId: item.movieId, title: item.title, year: item.year, sourceUrl: item.sourceUrl,
+          matched: result.matched, tmdbMovie: result.movie,
+          musicCredits: result.musicCredits, rahmanMatch: rahmanCredits.length > 0,
+          rahmanCredits,
+        };
+      } catch (error) {
+        results[index] = { movieId: item.movieId, title: item.title, year: item.year, sourceUrl: item.sourceUrl,
+          matched: false, error: error instanceof Error ? error.message : String(error), rahmanMatch: false };
+      }
+      job.processed += 1;
+      if (job.processed % 25 === 0 || job.processed === rahmanTamilAuditInput.length) {
+        job.progressUpdatedAt = new Date().toISOString();
+      }
+      // Keep the upstream request rate deliberately conservative.
+      await new Promise((resolve) => setTimeout(resolve, 180));
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: 3 }, () => worker()));
+    job.results = results;
+    job.summary = {
+      totalAuditMovies: rahmanTamilAuditInput.length,
+      processed: job.processed,
+      confidentTmdbMatches: results.filter((r) => r?.matched).length,
+      confirmedRahmanMovies: results.filter((r) => r?.rahmanMatch).length,
+      matchedWithoutRahmanCredit: results.filter((r) => r?.matched && !r?.rahmanMatch).length,
+      unmatched: results.filter((r) => !r?.matched && !r?.error).length,
+      lookupErrors: results.filter((r) => Boolean(r?.error)).length,
+      uniqueConfirmedEinthusanMovieIds: new Set(results.filter((r) => r?.rahmanMatch).map((r) => r.movieId)).size,
+      tmdbPersonId: RAHMAN_TMDB_PERSON_ID,
+    };
+    job.status = "completed";
+  } catch (error) {
+    job.status = "failed";
+    job.error = error instanceof Error ? error.message : String(error);
+  } finally {
+    job.finishedAt = new Date().toISOString();
+  }
+}
+
 const server = createServer(async (request, response) => {
   if (request.method === "OPTIONS") {
     response.writeHead(204, {
@@ -387,10 +442,31 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people", "/v1/credits"].includes(url.pathname)) {
+  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result"].includes(url.pathname)) || (request.method === "POST" && url.pathname === "/v1/audit/rahman-tamil/start"))) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
+
+
+  if (url.pathname.startsWith("/v1/audit/rahman-tamil/")) {
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many audit requests. Please retry shortly." });
+    if (request.method === "POST" && url.pathname === "/v1/audit/rahman-tamil/start") {
+      if (rahmanAuditJob) return sendJson(response, 409, { error: "The one-time Tamil Rahman audit has already been started on this service instance.", status: rahmanAuditJob.status });
+      rahmanAuditJob = { status: "running", total: rahmanTamilAuditInput.length, processed: 0, startedAt: new Date().toISOString(), progressUpdatedAt: new Date().toISOString() };
+      void runRahmanTamilAudit(rahmanAuditJob);
+      return sendJson(response, 202, { accepted: true, status: rahmanAuditJob.status, total: rahmanAuditJob.total, statusUrl: "/v1/audit/rahman-tamil/status", resultUrl: "/v1/audit/rahman-tamil/result" });
+    }
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-tamil/status") {
+      if (!rahmanAuditJob) return sendJson(response, 404, { error: "Audit has not been started." });
+      const { results, ...status } = rahmanAuditJob;
+      return sendJson(response, 200, status);
+    }
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-tamil/result") {
+      if (!rahmanAuditJob || rahmanAuditJob.status !== "completed") return sendJson(response, 409, { error: "Audit results are not ready.", status: rahmanAuditJob?.status || "not_started", processed: rahmanAuditJob?.processed || 0, total: rahmanAuditJob?.total || rahmanTamilAuditInput.length });
+      return sendJson(response, 200, { summary: rahmanAuditJob.summary, results: rahmanAuditJob.results }, "no-store");
+    }
+  }
 
   if (url.pathname === "/v1/credits") {
     const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
