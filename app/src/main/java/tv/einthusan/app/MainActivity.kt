@@ -6162,8 +6162,17 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
             if (payment.isActive) {
                 Box(
                     Modifier.fillMaxWidth()
-                        .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                        .drawBehind {
+                            val outlineShift = 4.dp.toPx()
+                            drawRoundRect(
+                                color = Color(0xFF63D69A),
+                                topLeft = androidx.compose.ui.geometry.Offset(-outlineShift, 0f),
+                                size = androidx.compose.ui.geometry.Size(size.width + outlineShift, size.height),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                            )
+                        }
+                        .padding(vertical = 3.dp)
                 ) {
                     AccountPaymentCells(
                         listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
