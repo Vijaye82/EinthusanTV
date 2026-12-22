@@ -1,0 +1,36 @@
+name: Daily Einthusan catalogue audit dispatcher
+
+on:
+  schedule:
+    - cron: "0 2,3 * * *" # Gate to 03:00 Europe/London across GMT/BST.
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: einthusan-daily-audit-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch full audit on feature branch at 03:00 UK time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ] && [ "$(TZ=Europe/London date +%H)" != "03" ]; then
+            echo "Outside 03:00 Europe/London; skipping this UTC slot."
+            exit 0
+          fi
+
+          gh api --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${GITHUB_REPOSITORY}/actions/workflows/einthusan-catalogue-audit.yml/dispatches \
+            -f ref=feature/live-artwork-service
+
+          echo "Dispatched Einthusan catalogue audit on feature/live-artwork-service."
