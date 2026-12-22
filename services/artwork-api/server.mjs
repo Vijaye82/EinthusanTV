@@ -403,7 +403,7 @@ const server = createServer(async (request, response) => {
     if (!item.title.trim()) return sendJson(response, 400, { error: "The title query parameter is required." });
     try {
       const result = await cachedCreditsLookup(item);
-      return sendJson(response, 200, result, "public, max-age=86400");
+      return sendJson(response, 200, result, "no-store");
     } catch (error) {
       console.error("TMDB credits lookup failed:", error);
       return sendJson(response, 502, { error: error instanceof Error ? error.message : "TMDB credits lookup failed." });
