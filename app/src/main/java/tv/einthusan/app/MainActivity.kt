@@ -1798,18 +1798,34 @@ private fun EinthusanTvApp() {
                     remoteSearchTotalPages = partialSnapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                     remoteSearchTotalResults = partialSnapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                     val websiteMovies = partialSnapshot.sections.flatMap { it.movies }
-                    val useAuditEnrichment = page == "MOVIES" &&
-                        ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) || searchSelectedOption == "Rating")
+                    val isYearBrowse = websiteBrowseQuery?.let {
+
+                        Regex("(?i)(?:^|[?&])find=(?:Year|Decade)(?:&|$)").containsMatchIn(it)
+
+                    } == true
+
+                    val useAuditEnrichment = (page == "MOVIES" &&
+
+                        ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) ||
+
+                            searchSelectedOption == "Rating" || isYearBrowse)) ||
+
+                        (page == "MOVIES" && alphabetical)
+
                     val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
-                        websiteMovies.associate { movie ->
-                            val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
-                            movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
-                        }
+
+                        castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->
+
+                            (movie.einthusanId ?: movie.id.removePrefix("einthusan_")) to movie.language
+
+                        })
+
                     } else emptyMap()
                     remoteSearchMovies = websiteMovies.map { movie ->
                         val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
                             ?.takeIf { it.isNotBlank() && it != "—" }
-                        val audit = auditById[movie.id]
+                        val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                            val audit = auditById["${movie.language.lowercase()}|$movieId"]
                         val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                         val categoryRatings = if (page == "MOVIES" && searchSelectedOption == "Rating") {
                             val ratingsJson = runCatching { JSONObject(audit?.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
@@ -1843,18 +1859,34 @@ private fun EinthusanTvApp() {
                         remoteSearchTotalPages = result.snapshot.totalPages?.coerceAtLeast(1) ?: remoteSearchTotalPages
                         remoteSearchTotalResults = result.snapshot.totalResults?.takeIf { it > 0 } ?: remoteSearchTotalResults
                         val websiteMovies = result.snapshot.sections.flatMap { it.movies }
-                        val useAuditEnrichment = page == "MOVIES" &&
-                            ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) || searchSelectedOption == "Rating")
+                        val isYearBrowse = websiteBrowseQuery?.let {
+
+                            Regex("(?i)(?:^|[?&])find=(?:Year|Decade)(?:&|$)").containsMatchIn(it)
+
+                        } == true
+
+                        val useAuditEnrichment = (page == "MOVIES" &&
+
+                            ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) ||
+
+                                searchSelectedOption == "Rating" || isYearBrowse)) ||
+
+                            (page == "MOVIES" && alphabetical)
+
                         val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
-                            websiteMovies.associate { movie ->
-                                val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
-                                movie.id to castSnapshotStore.findByMovieId(movieId, movie.language)
-                            }
+
+                            castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->
+
+                                (movie.einthusanId ?: movie.id.removePrefix("einthusan_")) to movie.language
+
+                            })
+
                         } else emptyMap()
                         remoteSearchMovies = websiteMovies.map { movie ->
                             val knownYear = remoteSearchMovies.firstOrNull { it.id == movie.id }?.year
                                 ?.takeIf { it.isNotBlank() && it != "—" }
-                            val audit = auditById[movie.id]
+                            val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                            val audit = auditById["${movie.language.lowercase()}|$movieId"]
                             val auditPoster = audit?.getAsString("poster_url")?.takeIf { it.startsWith("http") }
                             val categoryRatings = if (page == "MOVIES" && searchSelectedOption == "Rating") {
                                 val ratingsJson = runCatching { JSONObject(audit?.getAsString("genre_ratings_json").orEmpty()) }.getOrNull()
