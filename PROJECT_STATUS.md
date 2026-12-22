@@ -1,3 +1,14 @@
+## Live checkpoint — 22 December 2026 (Android TV CI guard repair)
+
+- Active branch: `feature/live-artwork-service`. The branch was at `3203858c9de24bbd7416513a03dad23d81963609` after the Rating guard repair; subsequent documentation commits record this checkpoint. `main` and the protected recovery branch were not modified.
+- Last confirmed successful Android TV APK workflow: [#1774](https://github.com/Vijaye82/EinthusanTV/actions/runs/51140410278), source `2e61f00b6aac5f526bb4fea11a6509a817df49eb`. Artifact `EinthusanTV-universal-apk`, ID `17582498837`, 28,478,576 bytes, SHA-256 `7528809ca8a929b4373a5b5dd5e0ab6eb9483f9facd10f517e3545320960f8bd`, expiry 21 January 2027.
+- Android TV APK runs #1775–#1779 all failed at the same source guard, `Protect verified Rating search behaviour`, with message: `Rating website results must be enriched by movie ID from the audit.` The application now uses a shared `useAuditEnrichment` decision and batched `castSnapshotStore.findByMovieIds(...)` lookup, so the old guard's exact Cast/Rating expression was stale. Alphabet and Cast guards passed in these runs; Kotlin compilation and APK packaging were skipped because the Rating guard stopped the job.
+- Fixed `tools/guards/check_rating_search_guard.py` in commit `3203858c9de24bbd7416513a03dad23d81963609`. The guard now checks that Rating remains in the shared enrichment decision and that the decision gates the batched movie-ID lookup. A new successful Android workflow for this fix has not yet been observed; CI verification remains open.
+- The earlier #1769 failure was a separate account-parser guard issue and was followed by successful run #1770; it is not the cause of #1775–#1779.
+- Alphabet/Year daily-audit enrichment remains unverified on a built APK and physical TV. Keep the roadmap CI/device checkbox open. Do not distribute a new APK until the full workflow succeeds. Live sign-in/playback and physical TV validation remain separate outstanding checks.
+
+---
+
 ## Live checkpoint — 22 December 2026 (Test Shelf minimum composer filmography)
 
 - Test Shelf composer eligibility now requires at least 8 distinct audited movies with nonblank titles in the selected language.
@@ -1386,4 +1397,4 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 - Existing live Cast filmography and Rating enrichment now share the batched lookup, removing the previous one-query-per-movie pattern.
 - The website remains authoritative for result membership, IDs, ordering, totals and pagination. Text Search, playback and watch-page resolution are not changed.
 - Commits: `205698de` (database), `2e61f00b` (store), `b5ad6dba` (UI).
-- Latest Android workflow #1775 (`51140424213`) is pending for exact source `b5ad6dba041dced358ff674ee42671ce1f6e9277`; guard and documentation follow-up will trigger another run. Physical TV verification remains outstanding.
+- Android TV APK run #1774 ([workflow](https://github.com/Vijaye82/EinthusanTV/actions/runs/51140410278)) is the latest confirmed successful APK build. It used source commit `2e61f00b6aac5f526bb4fea11a6509a817df49eb`; artifact `EinthusanTV-universal-apk` ID `17582498837`, 28,478,576 bytes, SHA-256 `7528809ca8a929b4373a5b5dd5e0ab6eb9483f9facd10f517e3545320960f8bd`, expires 21 January 2027. Runs #1775–#1779 all failed at the stale Rating regression guard before compilation/packaging. Guard repair commit `3203858c9de24bbd7416513a03dad23d81963609` updates the assertion to the shared scoped `useAuditEnrichment` + batched `findByMovieIds` path; a fresh successful CI run for this fix is not yet confirmed. Do not distribute the Alphabet/Year-enriched APK until full CI passes. Physical TV verification remains outstanding.
