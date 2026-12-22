@@ -6273,7 +6273,7 @@ private fun SettingsPage(
                             true
                         }
                         Key.DirectionUp -> {
-                            if (selectedSection == "App update" || selectedSection == "Diagnostics" || selectedSection == "Catalogue Health") {
+                            if (selectedSection == "App update" || selectedSection == "Diagnostics" || selectedSection == "Catalogue Health" || selectedSection == "Storage") {
                                 // Long report panels must retain D-pad Up for in-panel navigation.
                                 false
                             } else {
