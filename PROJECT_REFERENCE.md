@@ -76,7 +76,11 @@ EinthusanTV is a native, TV-first application for browsing the official Einthusa
 - Do not put secrets, cookies, passwords, private session values or account identifiers in project documentation or diagnostics.
 
 ### Catalogue snapshot boundary
-The audit/publisher is a separate tooling pipeline. The Android app has a snapshot download/validation/cache preload path, but the current status file says the parsed snapshot is isolated and is not consumed by Home, Alphabet, Year, Cast, Search, artwork, playback or the existing catalogue repository. Keep that boundary until the user explicitly approves integration.
+The audit/publisher remains a separate tooling pipeline, and the accepted snapshot is downloaded, validated and indexed locally in SQLite. Its use is deliberately scoped rather than universal:
+- Cast/Director/Composer landing previews use the professional-credit index.
+- Live Alphabet and Year/Decade result pages remain sourced and ordered by Einthusan; the app performs one bounded, batched SQLite lookup per published result page, keyed by exact language + Einthusan movie ID, to enrich matching cards (poster, synopsis, year, quality, dubbed/subtitle markers).
+- Missing audit matches preserve the live result unchanged. The audit index never inserts/removes results or controls ordering, totals or pagination.
+- Search text, playback/watch-page resolution and unrelated catalogue flows remain on their existing paths. Do not generalise snapshot use without explicit review.
 
 ### Repository layout confirmed
 - `app/`: Android application.
@@ -139,7 +143,7 @@ Status meanings: **Implemented** means documented as present in the source/statu
 | Separate Einthusan source IDs from IMDb/catalogue IDs | Prevent identity collisions and incorrect watch-page resolution. |
 | Listing counts are language-specific | The same film in two language listings counts twice; global unique movie IDs are tracked separately. |
 | Snapshot publisher validates before replacing current | Prevent partial/truncated scans or large unexplained drops from replacing accepted data. |
-| Snapshot preload stays isolated | Avoid changing production catalogue/search/playback behaviour without explicit approval. |
+| Snapshot use is scoped enrichment | Live Einthusan controls discovery, identity, ordering and pagination; SQLite audit data enriches only approved result/landing surfaces with exact ID + language matches. |
 | Website quality marker differs from playback availability | A 4K website badge must not be inferred from UHD stream availability, or vice versa. |
 | Preserve result IDs/order/counts/pagination during enrichment | Metadata/artwork improvements must not remove or reorder catalogue results. |
 | Keep updater and stream-quality logic out of unrelated changes | These are sensitive existing flows; inspect and obtain approval before changing. |
