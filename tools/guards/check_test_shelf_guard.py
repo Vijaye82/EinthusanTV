@@ -41,7 +41,7 @@ print("Test Shelf regression guard passed (normalised language joins, selected-l
 ALIASES = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/ComposerAliasRegistry.kt"
 alias_source = ALIASES.read_text(encoding="utf-8")
 for fragment, description in [
-    ('canonicalKey(language, name)', "Language/name canonicalisation must be explicit."),
+    ('fun canonicalKey(language: String, name: String)', "Language/name canonicalisation must be explicit."),
     ('names = setOf("Debojyoti Mishra", "Debajyoti Mishra")', "Verified Bengali/Hindi spelling aliases must be curated."),
     ('names = setOf("A. R. Rahman", "A.R. Rahman", "A.R Rahman", "A.R.Rahman")', "Tamil A. R. Rahman punctuation aliases must be curated."),
 ]:
