@@ -518,45 +518,86 @@ internal class CatalogueDatabase(context: Context) :
         return withDatabaseLockRetry("read composer diagnostic summary") {
             readableDatabase.rawQuery(
                 """
-                    WITH person_stats AS (
-                        SELECT LOWER(TRIM(p.language)) AS language, p.name_folded,
-                            COUNT(DISTINCT m.movie_id) AS film_count,
-                            SUM(CASE WHEN LOWER(TRIM(p.role)) = 'music director' THEN 1 ELSE 0 END) AS music_director_credits,
-                            SUM(CASE WHEN LOWER(TRIM(p.role)) = 'composer' THEN 1 ELSE 0 END) AS composer_credits
+                    WITH joined_rows AS (
+                        SELECT LOWER(TRIM(m.language)) AS language, p.name, p.name_folded,
+                            LOWER(TRIM(p.name)) AS sqlite_name_folded,
+                            LOWER(TRIM(p.role)) AS role,
+                            m.movie_id, m.title
                         FROM catalogue_professionals p
                         INNER JOIN catalogue_records m
                             ON m.movie_id = p.movie_id
                             AND LOWER(TRIM(m.language)) = LOWER(TRIM(p.language))
-                        WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                            AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
-                        GROUP BY LOWER(TRIM(p.language)), p.name_folded
+                    ),
+                    role_rows AS (
+                        SELECT * FROM joined_rows
+                        WHERE role IN ('composer', 'music director')
+                    ),
+                    valid_rows AS (
+                        SELECT * FROM role_rows
+                        WHERE TRIM(name) <> '' AND TRIM(title) <> ''
+                    ),
+                    folded_stats AS (
+                        SELECT language, name_folded AS person_key,
+                            COUNT(DISTINCT movie_id) AS film_count,
+                            SUM(CASE WHEN role = 'music director' THEN 1 ELSE 0 END) AS music_director_credits,
+                            SUM(CASE WHEN role = 'composer' THEN 1 ELSE 0 END) AS composer_credits
+                        FROM valid_rows
+                        GROUP BY language, name_folded
+                    ),
+                    sqlite_stats AS (
+                        SELECT language, sqlite_name_folded AS person_key,
+                            COUNT(DISTINCT movie_id) AS film_count
+                        FROM valid_rows
+                        GROUP BY language, sqlite_name_folded
+                    ),
+                    folded_totals AS (
+                        SELECT language, SUM(music_director_credits) AS music_director_credits,
+                            SUM(composer_credits) AS composer_credits,
+                            COUNT(*) AS folded_name_groups,
+                            SUM(CASE WHEN film_count >= ? THEN 1 ELSE 0 END) AS folded_eligible
+                        FROM folded_stats GROUP BY language
+                    ),
+                    sqlite_totals AS (
+                        SELECT language, COUNT(*) AS sqlite_name_groups,
+                            SUM(CASE WHEN film_count >= ? THEN 1 ELSE 0 END) AS sqlite_eligible
+                        FROM sqlite_stats GROUP BY language
+                    ),
+                    stage_totals AS (
+                        SELECT language, COUNT(*) AS joined_rows,
+                            SUM(CASE WHEN role IN ('composer', 'music director') THEN 1 ELSE 0 END) AS role_rows,
+                            SUM(CASE WHEN role IN ('composer', 'music director')
+                                AND TRIM(name) <> '' AND TRIM(title) <> '' THEN 1 ELSE 0 END) AS valid_rows,
+                            SUM(CASE WHEN role IN ('composer', 'music director')
+                                AND TRIM(name) <> '' AND name_folded <> LOWER(TRIM(name)) THEN 1 ELSE 0 END) AS folded_mismatch_rows
+                        FROM joined_rows GROUP BY language
                     )
-                    SELECT language,
-                        SUM(music_director_credits) AS music_director_credits,
-                        SUM(composer_credits) AS composer_credits,
-                        COUNT(*) AS composer_candidates,
-                        SUM(CASE WHEN film_count >= ? THEN 1 ELSE 0 END) AS eligible_candidates
-                    FROM person_stats
-                    GROUP BY language
-                    ORDER BY language COLLATE NOCASE ASC
+                    SELECT s.language, s.joined_rows, s.role_rows, s.valid_rows,
+                        COALESCE(f.music_director_credits, 0), COALESCE(f.composer_credits, 0),
+                        COALESCE(f.folded_name_groups, 0), COALESCE(q.sqlite_name_groups, 0),
+                        COALESCE(f.folded_eligible, 0), COALESCE(q.sqlite_eligible, 0),
+                        s.folded_mismatch_rows
+                    FROM stage_totals s
+                    LEFT JOIN folded_totals f ON f.language = s.language
+                    LEFT JOIN sqlite_totals q ON q.language = s.language
+                    ORDER BY s.language COLLATE NOCASE ASC
                 """.trimIndent(),
-                arrayOf(minimum.toString())
+                arrayOf(minimum.toString(), minimum.toString())
             ).use { cursor ->
                 buildList {
                     while (cursor.moveToNext()) {
                         add(
-                            "language=${cursor.getString(0)} " +
-                                "musicDirectorCredits=${cursor.getLong(1)} " +
-                                "composerCredits=${cursor.getLong(2)} " +
-                                "composerCandidates=${cursor.getLong(3)} " +
-                                "candidatesMeeting${minimum}Films=${cursor.getLong(4)}"
+                            "language=${cursor.getString(0)} joinedRows=${cursor.getLong(1)} " +
+                                "roleRows=${cursor.getLong(2)} validRows=${cursor.getLong(3)} " +
+                                "musicDirectorCredits=${cursor.getLong(4)} composerCredits=${cursor.getLong(5)} " +
+                                "foldedNameGroups=${cursor.getLong(6)} sqliteNameGroups=${cursor.getLong(7)} " +
+                                "foldedEligible=${cursor.getLong(8)} sqliteEligible=${cursor.getLong(9)} " +
+                                "foldedMismatchRows=${cursor.getLong(10)}"
                         )
                     }
                 }
             }
         }
     }
-
     /** Audited films credited to a composer, restricted to the same language. */
     fun findMoviesByComposer(name: String, language: String): List<ContentValues> {
         val foldedName = name.trim().lowercase()
