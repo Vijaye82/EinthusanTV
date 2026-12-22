@@ -170,11 +170,11 @@ assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
 assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
 assert "arrayOf(foldedLanguage, minimum.toString())" in database
 assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
-assert "WHERE p.language = ?" in database
+assert "WHERE LOWER(TRIM(p.language)) = ?" in database
 assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
 assert "arrayOf(foldedLanguage, minimum.toString())" in database
 assert "fun findMoviesByComposer(name: String, language: String)" in database
-assert "WHERE m.language = ? AND p.language = ?" in database
+assert "WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?" in database
 assert "arrayOf(foldedLanguage, foldedLanguage, foldedName)" in database
 assert '"home-test-musical"' in test_shelf_block
 assert 'language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) }' in UI
