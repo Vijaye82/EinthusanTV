@@ -13,6 +13,8 @@ This small Node.js web service looks up missing movie artwork through TMDB. The 
 
 The API route is `GET /v1/artwork?id=...&title=...&year=...&language=...`. It returns the catalogue ID and nullable `posterUrl` / `backgroundUrl` fields. It searches TMDB using both the movie-language locale and English, then ranks candidates using accent-insensitive title similarity and release year. Successful matches are cached in memory for 24 hours; misses are not cached, and identical simultaneous lookups are coalesced.
 
+A separate read-only credits route is available at `GET /v1/credits?title=...&year=...&language=Tamil`. It uses the same strict title/year/original-language matching policy, but does not require a movie poster or backdrop to exist. On a confident match it fetches TMDB's movie credits and returns the TMDB movie ID plus Music-department composer/music-director credits, including each person's TMDB ID. Confident matches are cached in memory for 24 hours; no-match responses are not cached. This endpoint is additive and does not change either existing route. It shares the service's per-IP request limit.
+
 ## Connect the Android build to the service
 
 The Android app's Gradle configuration now defaults `ARTWORK_SERVICE_BASE_URL` to `https://einthusantv-live-artwork.onrender.com`. You can override it for another environment with the Gradle property `-PartworkServiceBaseUrl=...` or the `ARTWORK_SERVICE_BASE_URL` environment variable. The catalogue client already calls `/v1/artwork` to fill missing poster and backdrop URLs (up to 40 lookups per catalogue refresh, with four requests in flight). The URL is embedded in the app at build time; no TMDB token is included in the APK.
