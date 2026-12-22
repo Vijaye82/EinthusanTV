@@ -97,7 +97,7 @@ test("prefers Tamil original-language artwork over a better-populated dubbed mat
 
 test("selects TMDB Music department composer and music director credits with person IDs", () => {
   const credits = selectMusicCredits([
-    { id: 123, name: "A. R. Rahman", department: "Music", job: "Original Music Composer" },
+    { id: 123, name: "A. R. Rahman", department: "Sound", job: "Original Music Composer" },
     { id: 123, name: "A. R. Rahman", department: "Music", job: "Composer" },
     { id: 456, name: "Someone Else", department: "Directing", job: "Director" },
     { id: 789, name: "Music Editor", department: "Editing", job: "Music Editor" },
@@ -106,9 +106,21 @@ test("selects TMDB Music department composer and music director credits with per
     { id: 654, name: "", department: "Music", job: "Composer" },
   ]);
   assert.deepEqual(credits, [
-    { personId: "123", name: "A. R. Rahman", job: "Original Music Composer", department: "Music" },
+    { personId: "123", name: "A. R. Rahman", job: "Original Music Composer", department: "Sound" },
     { personId: "123", name: "A. R. Rahman", job: "Composer", department: "Music" },
     { personId: "321", name: "Music Director", job: "Music Director", department: "Music" },
+  ]);
+});
+
+test("accepts exact composer jobs under Sound and Music but rejects unrelated Sound jobs", () => {
+  assert.deepEqual(selectMusicCredits([
+    { id: 10, name: "Composer", department: "Sound", job: "Composer" },
+    { id: 11, name: "Score Composer", department: "Sound", job: "Original Score" },
+    { id: 12, name: "Sound Editor", department: "Sound", job: "Sound Editor" },
+    { id: 13, name: "Music Editor", department: "Editing", job: "Music Editor" },
+  ]), [
+    { personId: "10", name: "Composer", job: "Composer", department: "Sound" },
+    { personId: "11", name: "Score Composer", job: "Original Score", department: "Sound" },
   ]);
 });
 
