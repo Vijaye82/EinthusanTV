@@ -15,6 +15,11 @@ def require(fragment: str, description: str) -> None:
         print(f"YEAR GUARD FAILED: {description}", file=sys.stderr)
         raise SystemExit(1)
 
+def require_main(fragment: str, description: str) -> None:
+    if fragment not in main:
+        print(f"YEAR GUARD FAILED: {description}", file=sys.stderr)
+        raise SystemExit(1)
+
 
 # Keep Year/Decade requests on the official Einthusan results endpoint.
 require('val base = "https://einthusan.tv/movie/results/"',
@@ -59,13 +64,13 @@ require('if (pageNumber == 1 && pageCount > 1 && movies.isEmpty())',
         "Reject paginated first pages with no parsed cards.")
 
 # Audit enrichment must be batched and must not replace live Year results.
-require('castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->',
+require_main('castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->',
         "Year result pages must use one batched audit lookup rather than one query per movie.")
-require('searchSelectedOption == "Rating" || isYearBrowse',
+require_main('searchSelectedOption == "Rating" || isYearBrowse',
         "Year/Decade results must opt into audit metadata enrichment.")
-require('auditById["${movie.language.lowercase()}|$movieId"]',
+require_main('auditById["${movie.language.lowercase()}|$movieId"]',
         "Audit matches must be keyed by exact language and Einthusan movie ID.")
-require('posterUrl = auditPoster ?: movie.posterUrl',
+require_main('posterUrl = auditPoster ?: movie.posterUrl',
         "Missing audit posters must fall back to the live result artwork.")
 
 # Preserve progressive Year publication independently of layout code.
