@@ -608,11 +608,16 @@ internal class CatalogueDatabase(context: Context) :
             }
         }
     }
-    /** Audited films credited to a composer, restricted to the same language. */
+    /** Audited films credited to a composer identity, including only verified aliases. */
     fun findMoviesByComposer(name: String, language: String): List<ContentValues> {
-        val foldedName = name.trim().lowercase()
         val foldedLanguage = language.trim().lowercase()
-        if (foldedName.isBlank() || foldedLanguage.isBlank()) return emptyList()
+        if (name.isBlank() || foldedLanguage.isBlank()) return emptyList()
+        val aliasNames = ComposerAliasRegistry.aliasesFor(foldedLanguage, name)
+            .map { it.trim().lowercase() }
+            .distinct()
+        if (aliasNames.isEmpty()) return emptyList()
+        val placeholders = aliasNames.joinToString(",") { "?" }
+        val args = listOf(foldedLanguage, foldedLanguage) + aliasNames
         return readableDatabase.rawQuery(
             """
                 SELECT DISTINCT
@@ -623,12 +628,12 @@ internal class CatalogueDatabase(context: Context) :
                     ON p.movie_id = m.movie_id
                     AND LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))
                 WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?
-                    AND LOWER(TRIM(p.name)) = ?
+                    AND LOWER(TRIM(p.name)) IN ($placeholders)
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
                 GROUP BY m.movie_id, m.language
                 ORDER BY m.movie_id ASC
             """.trimIndent(),
-            arrayOf(foldedLanguage, foldedLanguage, foldedName)
+            args.toTypedArray()
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(ContentValues().apply {
