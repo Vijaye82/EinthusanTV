@@ -13,6 +13,17 @@ This is the durable product and engineering reference for future development ses
 - When work is completed, reconcile the relevant `ROADMAP.md` checkboxes and working notes with the actual source, successful CI and device evidence. Do not mark TV-dependent work complete from CI alone.
 - Preserve the roadmap's explicit boundaries: keep Player Lab experimental and separate from normal playback; do not switch the default player without explicit user approval; keep the catalogue snapshot integration scoped and preserve live-site result ordering/IDs and safe fallback behaviour.
 
+## Diagnostic ZIP automation — mandatory session handover
+
+- Private diagnostic uploads are stored in the separate private repository: [Vijaye82/EinthusanTV-Diagnostics](https://github.com/Vijaye82/EinthusanTV-Diagnostics).
+- **When the user says a new diagnostic was sent/uploaded, do not ask them to attach the ZIP again.** First inspect the corresponding diagnostic GitHub issue and the private repository's GitHub Actions workflow named **Analyse private diagnostic archive**.
+- The workflow file is `.github/workflows/analyse-diagnostics.yml`. It is configured to run on pushes that change `reports/**/*.zip`, while retaining a manual `workflow_dispatch` fallback.
+- The analysis script is `tools/analyse_diagnostics.py`. It retrieves the archive using the workflow token, validates and extracts `.log`, `.txt`, `.json`, and `.csv` files, produces `analysis-output/analysis-report.md`, and uploads the extracted files/report as a private Actions artifact with 14-day retention.
+- For each new upload: check the latest workflow run and confirm it corresponds to the upload; inspect job steps/logs; retrieve the `diagnostic-analysis` artifact; read the extracted logs and report; then compare the evidence with earlier diagnostics before proposing a code change.
+- **Do not claim analysis is complete merely because an issue exists or a workflow is queued.** Verify the run completed successfully and inspect its artifact contents. If automatic triggering failed, use the manual workflow dispatch with the exact ZIP path if the available GitHub action supports it; otherwise explain the tool limitation honestly.
+- The automation change was committed in the diagnostics repository on 22 December 2026 (workflow commit `f52713a176934c1b450c6f13fdda9df5d8b61c26`). Its initial validation run was queued at last check; automatic processing of a newly uploaded ZIP has not yet been confirmed. Existing issue #15 predates the trigger change and is not retroactively processed by it.
+- Keep diagnostic archives, extracted logs and reports private. Never expose cookies, session tokens, passwords or private account values in chat or project documentation.
+
 ## 1. App blueprint
 
 ### Purpose
