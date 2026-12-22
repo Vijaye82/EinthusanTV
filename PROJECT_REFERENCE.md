@@ -186,3 +186,14 @@ Before ending a development session, update:
 - Protected recovery branch name/commit/URL and the no-main-without-permission rule.
 
 Do not copy the entire chat into this file. Record durable decisions, verified state and actionable next steps only.
+
+
+## Production promotion and branch policy — agreed 22 December 2026
+
+- Continue all Android TV development, regression fixes, CI builds and preview APK production on `feature/live-artwork-service`.
+- Do not treat APKs built from `main` as current development or production candidates while `main` remains behind the feature branch.
+- When development is complete, and only after the user explicitly approves release readiness, validate the feature branch with successful CI/regression checks and physical TV testing (including navigation, sign-in and playback).
+- Then promote the tested feature-branch app to `main` through a controlled merge/release. The feature branch remains the source of truth until that promotion is approved and completed.
+- Before promotion, separate catalogue-audit scheduling from Android APK publishing. Audit-only changes on `main` must never trigger or publish an Android APK from older app source.
+- Do not merge, replace, or otherwise modify app source on `main` as part of routine development. Do not touch the protected recovery branch.
+- No automatic promotion: completion of development or CI success alone does not authorise a merge. Obtain the user's explicit approval before promoting to `main`.
