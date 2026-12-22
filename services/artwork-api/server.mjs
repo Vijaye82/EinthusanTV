@@ -385,7 +385,7 @@ const server = createServer(async (request, response) => {
 
   const url = new URL(request.url || "/", "http://localhost");
   if (request.method === "GET" && url.pathname === "/health") {
-    return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN) });
+    return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
   if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people", "/v1/credits"].includes(url.pathname)) {
     return sendJson(response, 404, { error: "Not found" });
