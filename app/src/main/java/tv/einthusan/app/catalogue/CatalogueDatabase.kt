@@ -458,13 +458,14 @@ internal class CatalogueDatabase(context: Context) :
             """
                 SELECT DISTINCT eligible.language
                 FROM (
-                    SELECT m.language
+                    SELECT LOWER(TRIM(m.language)) AS language
                     FROM catalogue_records m
                     INNER JOIN catalogue_professionals p
-                        ON p.movie_id = m.movie_id AND p.language = m.language
+                        ON p.movie_id = m.movie_id
+                        AND LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))
                     WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
                         AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
-                    GROUP BY m.language, LOWER(TRIM(p.name))
+                    GROUP BY LOWER(TRIM(m.language)), LOWER(TRIM(p.name))
                     HAVING COUNT(DISTINCT m.movie_id) >= ?
                 ) eligible
                 ORDER BY eligible.language COLLATE NOCASE ASC
@@ -489,8 +490,9 @@ internal class CatalogueDatabase(context: Context) :
                 SELECT MIN(TRIM(p.name)) AS composer_name
                 FROM catalogue_professionals p
                 INNER JOIN catalogue_records m
-                    ON m.movie_id = p.movie_id AND m.language = p.language
-                WHERE p.language = ?
+                    ON m.movie_id = p.movie_id
+                    AND LOWER(TRIM(m.language)) = LOWER(TRIM(p.language))
+                WHERE LOWER(TRIM(p.language)) = ?
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
                     AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
                 GROUP BY LOWER(TRIM(p.name))
@@ -517,16 +519,17 @@ internal class CatalogueDatabase(context: Context) :
             readableDatabase.rawQuery(
                 """
                     WITH person_stats AS (
-                        SELECT p.language, p.name_folded,
+                        SELECT LOWER(TRIM(p.language)) AS language, p.name_folded,
                             COUNT(DISTINCT m.movie_id) AS film_count,
                             SUM(CASE WHEN LOWER(TRIM(p.role)) = 'music director' THEN 1 ELSE 0 END) AS music_director_credits,
                             SUM(CASE WHEN LOWER(TRIM(p.role)) = 'composer' THEN 1 ELSE 0 END) AS composer_credits
                         FROM catalogue_professionals p
                         INNER JOIN catalogue_records m
-                            ON m.movie_id = p.movie_id AND m.language = p.language
+                            ON m.movie_id = p.movie_id
+                            AND LOWER(TRIM(m.language)) = LOWER(TRIM(p.language))
                         WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
                             AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
-                        GROUP BY p.language, p.name_folded
+                        GROUP BY LOWER(TRIM(p.language)), p.name_folded
                     )
                     SELECT language,
                         SUM(music_director_credits) AS music_director_credits,
@@ -566,8 +569,9 @@ internal class CatalogueDatabase(context: Context) :
                     m.quality_label, m.is_dubbed, m.has_subtitles
                 FROM catalogue_records m
                 INNER JOIN catalogue_professionals p
-                    ON p.movie_id = m.movie_id AND p.language = m.language
-                WHERE m.language = ? AND p.language = ?
+                    ON p.movie_id = m.movie_id
+                    AND LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))
+                WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?
                     AND LOWER(TRIM(p.name)) = ?
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
                 GROUP BY m.movie_id, m.language
