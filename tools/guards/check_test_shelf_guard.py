@@ -26,6 +26,12 @@ if source.count(normalised_join) + source.count("LOWER(TRIM(m.language)) = LOWER
 require("WHERE LOWER(TRIM(p.language)) = ?", "Composer candidate lookup must normalise the selected language.")
 require("WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?", "Composer film lookup must constrain both sides to the selected language.")
 require("SELECT LOWER(TRIM(m.language)) AS language", "All-mode language discovery must return canonical language keys.")
-require("SELECT LOWER(TRIM(p.language)) AS language, p.name_folded", "Diagnostic grouping must report canonical language keys.")
+# The diagnostic query now computes the canonical key in its joined_rows CTE
+# and carries that value through the later grouped CTEs. Assert that projection
+# rather than requiring the previous pre-CTE SELECT shape.
+require(
+    "SELECT LOWER(TRIM(m.language)) AS language, p.name, p.name_folded",
+    "Diagnostic grouping must report canonical language keys.",
+)
 
 print("Test Shelf regression guard passed (normalised language joins, selected-language candidate lookup, film lookup and diagnostics).")
