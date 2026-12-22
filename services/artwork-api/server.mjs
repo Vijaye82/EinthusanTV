@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import rahmanTamilAuditInput from "./rahman-tamil-audit-input.mjs";
 import dailyAuditCreditsInput from "./daily-audit-credits-input.mjs";
+import dailyAuditCreditsInput from "./daily-audit-credits-input.mjs";
 import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
@@ -519,6 +520,88 @@ async function runRahmanAllAudit(job) {
   }
 }
 
+
+async function runRahmanAllAudit(job) {
+  const results = new Array(dailyAuditCreditsInput.length);
+  let cursor = 0;
+  const retryLookup = async (item) => {
+    let lastError;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try { return await findMovieCredits(item); }
+      catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        const retryable = /rate limit|HTTP 5\\d\\d|fetch failed|timed out|timeout/i.test(message);
+        if (!retryable || attempt === 4) break;
+        await new Promise((resolve) => setTimeout(resolve, /rate limit/i.test(message) ? 5000 * (attempt + 1) : 1500 * (attempt + 1)));
+      }
+    }
+    throw lastError || new Error("TMDB lookup failed.");
+  };
+  const worker = async () => {
+    while (cursor < dailyAuditCreditsInput.length) {
+      const index = cursor++;
+      const item = dailyAuditCreditsInput[index];
+      try {
+        const result = await retryLookup(item);
+        const rahmanCredits = result.musicCredits.filter((credit) => credit.personId === RAHMAN_TMDB_PERSON_ID);
+        results[index] = {
+          movieId: item.movieId, title: item.title, year: item.year, language: item.language,
+          sourceUrl: item.sourceUrl, matched: result.matched, tmdbMovie: result.movie,
+          musicCredits: result.musicCredits, rahmanMatch: rahmanCredits.length > 0, rahmanCredits,
+        };
+      } catch (error) {
+        results[index] = {
+          movieId: item.movieId, title: item.title, year: item.year, language: item.language,
+          sourceUrl: item.sourceUrl, matched: false,
+          error: error instanceof Error ? error.message : String(error), rahmanMatch: false,
+        };
+      }
+      job.processed += 1;
+      job.progressUpdatedAt = new Date().toISOString();
+      if (job.processed % 100 === 0 || job.processed === dailyAuditCreditsInput.length) {
+        job.partialResults = results.filter(Boolean);
+        job.lastCheckpoint = job.processed;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: 2 }, () => worker()));
+    job.results = results;
+    job.partialResults = undefined;
+    const byLanguage = {};
+    for (const language of Object.keys(LANGUAGE_LOCALES)) {
+      const rows = results.filter((row) => row?.language === language);
+      byLanguage[language] = {
+        totalAuditMovies: rows.length,
+        confidentTmdbMatches: rows.filter((row) => row.matched).length,
+        confirmedRahmanMovies: rows.filter((row) => row.rahmanMatch).length,
+        matchedWithoutRahmanCredit: rows.filter((row) => row.matched && !row.rahmanMatch).length,
+        unmatched: rows.filter((row) => !row.matched && !row.error).length,
+        lookupErrors: rows.filter((row) => Boolean(row.error)).length,
+        uniqueConfirmedEinthusanMovieIds: new Set(rows.filter((row) => row.rahmanMatch).map((row) => row.movieId)).size,
+      };
+    }
+    job.summary = {
+      totalAuditRecords: dailyAuditCreditsInput.length,
+      uniqueEinthusanMovieIds: new Set(dailyAuditCreditsInput.map((row) => row.movieId)).size,
+      processed: job.processed,
+      confidentTmdbMatches: results.filter((row) => row?.matched).length,
+      confirmedRahmanMovies: results.filter((row) => row?.rahmanMatch).length,
+      matchedWithoutRahmanCredit: results.filter((row) => row?.matched && !row?.rahmanMatch).length,
+      unmatched: results.filter((row) => !row?.matched && !row?.error).length,
+      lookupErrors: results.filter((row) => Boolean(row?.error)).length,
+      uniqueConfirmedEinthusanMovieIds: new Set(results.filter((row) => row?.rahmanMatch).map((row) => row.movieId)).size,
+      tmdbPersonId: RAHMAN_TMDB_PERSON_ID, byLanguage,
+    };
+    job.status = "completed";
+  } catch (error) {
+    job.status = "failed";
+    job.error = error instanceof Error ? error.message : String(error);
+  } finally { job.finishedAt = new Date().toISOString(); }
+}
+
 const server = createServer(async (request, response) => {
   if (request.method === "OPTIONS") {
     response.writeHead(204, {
@@ -533,7 +616,7 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)))) {
+  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)))) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
@@ -569,6 +652,32 @@ const server = createServer(async (request, response) => {
           processed: rahmanAllAuditJob?.processed || 0, total: rahmanAllAuditJob?.total || dailyAuditCreditsInput.length,
         });
       }
+      return sendJson(response, 200, { summary: rahmanAllAuditJob.summary, results: rahmanAllAuditJob.results }, "no-store");
+    }
+  }
+
+
+  if (url.pathname.startsWith("/v1/audit/rahman-all/")) {
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many audit requests. Please retry shortly." });
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-all/start" && url.searchParams.get("confirm") === "run") {
+      if (rahmanAllAuditJob) return sendJson(response, 409, { error: "The full multilingual Rahman audit has already been started on this service instance.", status: rahmanAllAuditJob.status });
+      rahmanAllAuditJob = {
+        status: "running", total: dailyAuditCreditsInput.length, processed: 0,
+        startedAt: new Date().toISOString(), progressUpdatedAt: new Date().toISOString(),
+        sourceCatalogueSha: "3c245a1dc475fd40ac08957b2bb46c116cde1356",
+        languages: Object.keys(LANGUAGE_LOCALES),
+      };
+      void runRahmanAllAudit(rahmanAllAuditJob);
+      return sendJson(response, 202, { accepted: true, status: "running", total: rahmanAllAuditJob.total, statusUrl: "/v1/audit/rahman-all/status", resultUrl: "/v1/audit/rahman-all/result" });
+    }
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-all/status") {
+      if (!rahmanAllAuditJob) return sendJson(response, 404, { error: "Audit has not been started." });
+      const { results, partialResults, ...status } = rahmanAllAuditJob;
+      return sendJson(response, 200, { ...status, checkpointedResults: partialResults?.length || 0 });
+    }
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-all/result") {
+      if (!rahmanAllAuditJob || rahmanAllAuditJob.status !== "completed") return sendJson(response, 409, { error: "Full audit results are not ready.", status: rahmanAllAuditJob?.status || "not_started", processed: rahmanAllAuditJob?.processed || 0, total: rahmanAllAuditJob?.total || dailyAuditCreditsInput.length });
       return sendJson(response, 200, { summary: rahmanAllAuditJob.summary, results: rahmanAllAuditJob.results }, "no-store");
     }
   }
