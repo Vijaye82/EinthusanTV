@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import { RAHMAN_TAMIL_FILMS } from "./rahman-tamil-films.mjs";
 import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
@@ -388,54 +387,10 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/credits/batch/rahman-tamil"].includes(url.pathname)) {
+  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people", "/v1/credits"].includes(url.pathname)) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
-
-  if (url.pathname === "/v1/credits/batch/rahman-tamil") {
-    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
-    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many credits requests. Please retry shortly." });
-    const results = new Array(RAHMAN_TAMIL_FILMS.length);
-    let nextIndex = 0;
-    async function worker() {
-      while (true) {
-        const index = nextIndex++;
-        if (index >= RAHMAN_TAMIL_FILMS.length) return;
-        const film = RAHMAN_TAMIL_FILMS[index];
-        try {
-          const result = await cachedCreditsLookup({ title: film.title, year: film.year, language: film.language });
-          const rahmanCredits = result.musicCredits.filter((credit) => credit.personId === "5288");
-          results[index] = {
-            ...film,
-            matched: result.matched,
-            tmdbMovie: result.movie,
-            musicCredits: result.musicCredits,
-            rahmanPersonIdMatch: rahmanCredits.length > 0,
-            status: !result.matched ? "unmatched" : rahmanCredits.length ? "rahman_person_id_5288" : result.musicCredits.length ? "other_music_credit_only" : "matched_no_music_credit",
-          };
-        } catch (error) {
-          results[index] = { ...film, matched: false, status: "lookup_error", error: error instanceof Error ? error.message : "Lookup failed" };
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: 5 }, () => worker()));
-    const summary = {
-      catalogueFilms: results.length,
-      confidentTmdbMatches: results.filter((item) => item.matched).length,
-      rahmanPersonIdMatches: results.filter((item) => item.rahmanPersonIdMatch).length,
-      matchedWithoutRahmanCredit: results.filter((item) => item.matched && !item.rahmanPersonIdMatch).length,
-      unmatched: results.filter((item) => item.status === "unmatched").length,
-      lookupErrors: results.filter((item) => item.status === "lookup_error").length,
-    };
-    return sendJson(response, 200, {
-      dataset: "Tamil Einthusan A. R. Rahman name variants",
-      catalogueSnapshot: "2026-12-22T06:46:06.379160+00:00",
-      identityRule: "TMDB person ID 5288; names alone are not treated as identity proof",
-      summary,
-      results,
-    }, "no-store");
-  }
 
   if (url.pathname === "/v1/credits") {
     const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
