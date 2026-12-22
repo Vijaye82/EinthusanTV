@@ -166,16 +166,18 @@ assert "findComposerNames(it, minimumMovieCount = 8)" in UI
 assert "findMoviesByComposer(composer, shelfLanguage)" in UI
 database = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt").read_text()
 assert "fun findComposerLanguages(minimumMovieCount: Int = 8): List<String>" in database
-assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
-assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
-assert "arrayOf(foldedLanguage, minimum.toString())" in database
+# Composer eligibility is aggregated in Kotlin because verified aliases must be
+# unioned by canonical identity. Each source row is grouped by movie ID, then
+# inserted into a Set before the minimum threshold is applied.
 assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
 assert "WHERE LOWER(TRIM(p.language)) = ?" in database
-assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
-assert "arrayOf(foldedLanguage, minimum.toString())" in database
+assert "GROUP BY TRIM(p.name), m.movie_id" in database
+assert "groups.getOrPut(language to identity) { linkedSetOf() }.add(movieId)" in database
+assert "entry.second.add(movieId)" in database
+assert "groups.values.filter { it.second.size >= minimum }" in database
 assert "fun findMoviesByComposer(name: String, language: String)" in database
 assert "WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?" in database
-assert "arrayOf(foldedLanguage, foldedLanguage, foldedName)" in database
+assert "LOWER(TRIM(p.name)) IN ($placeholders)" in database
 assert '"home-test-musical"' in test_shelf_block
 assert 'language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) }' in UI
 assert '.shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))' in UI
