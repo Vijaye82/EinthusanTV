@@ -1,8 +1,7 @@
 package tv.einthusan.app.catalogue
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ComposerAliasRegistryTest {
@@ -16,10 +15,9 @@ class ComposerAliasRegistryTest {
             setOf("Debojyoti Mishra", "Debajyoti Mishra"),
             ComposerAliasRegistry.aliasesFor("hindi", "Debojyoti Mishra")
         )
-        assertFalse(
-            ComposerAliasRegistry.canonicalKey("tamil", "Debajyoti Mishra") ==
-                ComposerAliasRegistry.canonicalKey("tamil", "Debojyoti Mishra")
-                    .takeIf { it == "debojyoti mishra" }?.plus("different")
+        assertNotEquals(
+            ComposerAliasRegistry.canonicalKey("tamil", "Debajyoti Mishra"),
+            ComposerAliasRegistry.canonicalKey("tamil", "Debojyoti Mishra")
         )
     }
 
@@ -39,6 +37,6 @@ class ComposerAliasRegistryTest {
     fun unrelatedOrUnverifiedNamesAreNotFuzzyMerged() {
         assertEquals("anand", ComposerAliasRegistry.canonicalKey("hindi", "Anand"))
         assertEquals("ravi", ComposerAliasRegistry.canonicalKey("tamil", "Ravi"))
-        assertTrue(ComposerAliasRegistry.aliasesFor("tamil", "Ilaiyaraaja").size == 1)
+        assertEquals(1, ComposerAliasRegistry.aliasesFor("tamil", "Ilaiyaraaja").size)
     }
 }
