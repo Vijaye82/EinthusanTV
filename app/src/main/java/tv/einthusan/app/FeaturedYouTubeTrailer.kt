@@ -287,10 +287,12 @@ internal fun FeaturedYouTubeTrailer(
         object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: android.view.View) {
                 TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_ATTACHED")
             }
 
             override fun onViewDetachedFromWindow(view: android.view.View) {
                 TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DETACHED")
             }
         }
     }
@@ -301,6 +303,7 @@ internal fun FeaturedYouTubeTrailer(
             TrailerDiagnostics.setPlaybackDiagnosticState("none", "IDLE")
             TrailerDiagnostics.playerViewDisposed(context, playerInstanceId, videoId)
             TrailerDiagnostics.record(context, "WEBVIEW_HOST event=compose-dispose instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshotBeforeRelease=${webViewSnapshot(playerView)}")
+            TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DISPOSING")
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
             playerView.removeOnAttachStateChangeListener(attachStateListener)
             playerView.release()
