@@ -450,44 +450,51 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
-    /** Languages with at least one audited Composer / Music Director film credit. */
-    /** Languages with at least minimumMovieCount valid films for one composer. */
+    /**
+     * Languages with at least minimumMovieCount distinct title-bearing films for at
+     * least one composer identity. Raw audit names remain untouched; verified aliases
+     * are grouped only in this read/query layer.
+     */
     fun findComposerLanguages(minimumMovieCount: Int = 8): List<String> {
         val minimum = minimumMovieCount.coerceAtLeast(1)
-        return readableDatabase.rawQuery(
+        val groups = linkedMapOf<Pair<String, String>, MutableSet<String>>()
+        readableDatabase.rawQuery(
             """
-                SELECT DISTINCT eligible.language
-                FROM (
-                    SELECT LOWER(TRIM(m.language)) AS language
-                    FROM catalogue_records m
-                    INNER JOIN catalogue_professionals p
-                        ON p.movie_id = m.movie_id
-                        AND LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))
-                    WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                        AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
-                    GROUP BY LOWER(TRIM(m.language)), LOWER(TRIM(p.name))
-                    HAVING COUNT(DISTINCT m.movie_id) >= ?
-                ) eligible
-                ORDER BY eligible.language COLLATE NOCASE ASC
-            """.trimIndent(),
-            arrayOf(minimum.toString())
+                SELECT LOWER(TRIM(m.language)) AS language, TRIM(p.name) AS name, m.movie_id
+                FROM catalogue_records m
+                INNER JOIN catalogue_professionals p
+                    ON p.movie_id = m.movie_id
+                    AND LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))
+                WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
+                    AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
+                GROUP BY LOWER(TRIM(m.language)), TRIM(p.name), m.movie_id
+            """.trimIndent(), null
         ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    cursor.getString(0)?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add)
-                }
-            }.distinct()
+            while (cursor.moveToNext()) {
+                val language = cursor.getString(0).orEmpty()
+                val name = cursor.getString(1).orEmpty()
+                val movieId = cursor.getString(2).orEmpty()
+                val identity = ComposerAliasRegistry.canonicalKey(language, name)
+                groups.getOrPut(language to identity) { linkedSetOf() }.add(movieId)
+            }
         }
+        return groups.entries.asSequence()
+            .filter { it.value.size >= minimum }
+            .map { it.key.first }
+            .distinct()
+            .sorted()
+            .toList()
     }
 
-    /** Unique Composer / Music Director names with audited films in one language. */
+    /** Composer identities meeting the threshold, with verified aliases counted once. */
     fun findComposerNames(language: String, minimumMovieCount: Int = 8): List<String> {
         val foldedLanguage = language.trim().lowercase()
         if (foldedLanguage.isBlank()) return emptyList()
         val minimum = minimumMovieCount.coerceAtLeast(1)
-        return readableDatabase.rawQuery(
+        val groups = linkedMapOf<String, Pair<String, MutableSet<String>>>()
+        readableDatabase.rawQuery(
             """
-                SELECT MIN(TRIM(p.name)) AS composer_name
+                SELECT TRIM(p.name) AS name, m.movie_id
                 FROM catalogue_professionals p
                 INNER JOIN catalogue_records m
                     ON m.movie_id = p.movie_id
@@ -495,18 +502,21 @@ internal class CatalogueDatabase(context: Context) :
                 WHERE LOWER(TRIM(p.language)) = ?
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
                     AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
-                GROUP BY LOWER(TRIM(p.name))
-                HAVING COUNT(DISTINCT m.movie_id) >= ?
-                ORDER BY LOWER(TRIM(p.name)) COLLATE NOCASE ASC
+                GROUP BY TRIM(p.name), m.movie_id
             """.trimIndent(),
-            arrayOf(foldedLanguage, minimum.toString())
+            arrayOf(foldedLanguage)
         ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(::add)
-                }
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(0).orEmpty()
+                val movieId = cursor.getString(1).orEmpty()
+                val key = ComposerAliasRegistry.canonicalKey(foldedLanguage, name)
+                val entry = groups.getOrPut(key) { ComposerAliasRegistry.displayName(foldedLanguage, name) to linkedSetOf() }
+                entry.second.add(movieId)
             }
         }
+        return groups.values.filter { it.second.size >= minimum }
+            .map { it.first }
+            .sortedBy { it.lowercase() }
     }
 
     /**
