@@ -442,7 +442,7 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result"].includes(url.pathname)) || (request.method === "POST" && url.pathname === "/v1/audit/rahman-tamil/start"))) {
+  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result"].includes(url.pathname)))) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
@@ -451,7 +451,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname.startsWith("/v1/audit/rahman-tamil/")) {
     const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
     if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many audit requests. Please retry shortly." });
-    if (request.method === "POST" && url.pathname === "/v1/audit/rahman-tamil/start") {
+    if (request.method === "GET" && url.pathname === "/v1/audit/rahman-tamil/start" && url.searchParams.get("confirm") === "run") {
       if (rahmanAuditJob) return sendJson(response, 409, { error: "The one-time Tamil Rahman audit has already been started on this service instance.", status: rahmanAuditJob.status });
       rahmanAuditJob = { status: "running", total: rahmanTamilAuditInput.length, processed: 0, startedAt: new Date().toISOString(), progressUpdatedAt: new Date().toISOString() };
       void runRahmanTamilAudit(rahmanAuditJob);
