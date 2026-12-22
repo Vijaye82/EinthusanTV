@@ -8,8 +8,8 @@ DATABASE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabas
 source = DATABASE.read_text(encoding="utf-8")
 
 
-def require(fragment: str, description: str) -> None:
-    if fragment not in source:
+def require(fragment: str, description: str, text: str = source) -> None:
+    if fragment not in text:
         print(f"TEST SHELF GUARD FAILED: {description}", file=sys.stderr)
         raise SystemExit(1)
 
@@ -26,9 +26,6 @@ if source.count(normalised_join) + source.count("LOWER(TRIM(m.language)) = LOWER
 require("WHERE LOWER(TRIM(p.language)) = ?", "Composer candidate lookup must normalise the selected language.")
 require("WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?", "Composer film lookup must constrain both sides to the selected language.")
 require("SELECT LOWER(TRIM(m.language)) AS language", "All-mode language discovery must return canonical language keys.")
-# The diagnostic query now computes the canonical key in its joined_rows CTE
-# and carries that value through the later grouped CTEs. Assert that projection
-# rather than requiring the previous pre-CTE SELECT shape.
 require(
     "SELECT LOWER(TRIM(m.language)) AS language, p.name, p.name_folded",
     "Diagnostic grouping must report canonical language keys.",
@@ -37,7 +34,8 @@ require(
 print("Test Shelf regression guard passed (normalised language joins, selected-language candidate lookup, film lookup and diagnostics).")
 
 # Verified aliases live in a separate registry; raw snapshot and imported names are
-# never rewritten. Eligibility and display counts must use unions of distinct IDs.
+# never rewritten. The current implementation unions movie IDs in Kotlin sets,
+# rather than using a SQL COUNT(DISTINCT ...) expression.
 ALIASES = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/ComposerAliasRegistry.kt"
 alias_source = ALIASES.read_text(encoding="utf-8")
 for fragment, description in [
@@ -45,19 +43,23 @@ for fragment, description in [
     ('names = setOf("Debojyoti Mishra", "Debajyoti Mishra")', "Verified Bengali/Hindi spelling aliases must be curated."),
     ('names = setOf("A. R. Rahman", "A.R. Rahman", "A.R Rahman", "A.R.Rahman")', "Tamil A. R. Rahman punctuation aliases must be curated."),
 ]:
-    if fragment not in alias_source:
-        print(f"TEST SHELF GUARD FAILED: {description}", file=sys.stderr)
-        raise SystemExit(1)
+    require(fragment, description, alias_source)
 
 for fragment, description in [
     ("ComposerAliasRegistry.canonicalKey(language, name)", "Language eligibility must group verified aliases."),
     ("ComposerAliasRegistry.canonicalKey(foldedLanguage, name)", "Composer eligibility must group verified aliases."),
-    ("COUNT(DISTINCT m.movie_id)", "Composer film counts must use distinct movie IDs."),
+    ("MutableSet<String>", "Composer film counts must accumulate distinct movie IDs in sets."),
+    ("groups.getOrPut(language to identity) { linkedSetOf() }.add(movieId)", "Language eligibility must union movie IDs per canonical identity."),
+    ("entry.second.add(movieId)", "Composer eligibility must union movie IDs per canonical identity."),
+    (".filter { it.value.size >= minimum }", "Language eligibility must apply the minimum to the distinct-ID set size."),
+    ("groups.values.filter { it.second.size >= minimum }", "Composer eligibility must apply the minimum to the distinct-ID set size."),
     ("ComposerAliasRegistry.aliasesFor(foldedLanguage, name)", "Film retrieval must include the selected identity's verified aliases."),
     ("LOWER(TRIM(p.name)) IN ($placeholders)", "Film retrieval must query all verified alias names."),
 ]:
-    if fragment not in source:
-        print(f"TEST SHELF GUARD FAILED: {description}", file=sys.stderr)
-        raise SystemExit(1)
+    require(fragment, description)
 
-print("Test Shelf verified-alias guard passed (separate registry, distinct movie-ID unions and alias-aware retrieval).")
+# The diagnostics intentionally uses SQL DISTINCT counts; verify it still
+# reports distinct movie IDs independently of the in-memory eligibility path.
+require("COUNT(DISTINCT movie_id)", "Diagnostic counts must remain distinct by movie ID.")
+
+print("Test Shelf verified-alias guard passed (separate registry, Kotlin distinct-ID unions and alias-aware retrieval).")
