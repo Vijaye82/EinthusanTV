@@ -19,7 +19,7 @@ def require(fragment: str, description: str) -> None:
 # query must compare normalised language values on both sides of the join.
 normalised_join = "LOWER(TRIM(p.language)) = LOWER(TRIM(m.language))"
 require(normalised_join, "Composer queries must match credit and movie languages case/whitespace-insensitively.")
-if source.count(normalised_join) < 3:
+if source.count(normalised_join) + source.count("LOWER(TRIM(m.language)) = LOWER(TRIM(p.language))") < 4:
     print("TEST SHELF GUARD FAILED: language-normalised joins must cover language discovery, composer candidates, diagnostics and film lookup.", file=sys.stderr)
     raise SystemExit(1)
 
