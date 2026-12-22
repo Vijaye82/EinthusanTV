@@ -6315,6 +6315,13 @@ private fun SettingsPage(
                                 runCatching { homeNavigationFocus.requestFocus(); true }.getOrDefault(false)
                             }
                         }
+                        Key.DirectionDown -> {
+                            if (selectedSection == "Storage") {
+                                // Storage has one focusable action. Keep Down from escaping
+                                // the right panel into the unrelated left Settings menu.
+                                true
+                            } else false
+                        }
                         else -> false
                     }
                 }
