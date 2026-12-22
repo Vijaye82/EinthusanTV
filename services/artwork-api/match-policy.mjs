@@ -64,7 +64,9 @@ export function selectMusicCredits(crew) {
   const seen = new Set();
   return rows
     .filter((person) => {
-      if (!person || String(person.department || "").toLowerCase() !== "music") return false;
+      if (!person) return false;
+      const department = String(person.department || "").trim().toLowerCase();
+      if (department !== "music" && department !== "sound") return false;
       const job = String(person.job || "").trim().toLowerCase();
       if (!MUSIC_CREDIT_JOBS.has(job)) return false;
       const id = String(person.id ?? "").trim();
@@ -79,6 +81,6 @@ export function selectMusicCredits(crew) {
       personId: String(person.id),
       name: String(person.name).trim(),
       job: String(person.job).trim(),
-      department: "Music",
+      department: String(person.department || "").trim(),
     }));
 }
