@@ -1309,17 +1309,51 @@ private fun EinthusanTvApp() {
             }.format(Date())
             val seed = "$utcDay|$auditVersion|$language".hashCode().toLong()
             val random = java.util.Random(seed)
+            // TEMPORARY: read-only stage-by-stage evidence for the Home Test Shelf.
+            StartupDiagnostics.record(
+                context,
+                "TestShelf start settingsLanguage=$language auditVersion=${auditVersion.ifBlank { "missing" }} " +
+                    "movieRecords=${castSnapshotStore.installedRecordCount()} " +
+                    "professionalCredits=${castSnapshotStore.installedProfessionalCreditCount()}"
+            )
+            castSnapshotStore.composerDiagnosticSummary(minimumMovieCount = 8).forEach { summary ->
+                StartupDiagnostics.record(context, "TestShelf languageStats $summary")
+            }
             val shelfLanguage = if (language == "All") {
                 val availableLanguages = castSnapshotStore.findComposerLanguages(minimumMovieCount = 8)
+                StartupDiagnostics.record(
+                    context,
+                    "TestShelf allMode eligibleLanguages=${availableLanguages.size} " +
+                        "languages=${availableLanguages.joinToString(",").take(350)}"
+                )
                 availableLanguages.takeIf { it.isNotEmpty() }?.get(random.nextInt(availableLanguages.size))
             } else {
                 language.trim().lowercase().takeIf { it.isNotBlank() }
             }
-            val composers = shelfLanguage?.let { castSnapshotStore.findComposerNames(it, minimumMovieCount = 8) }.orEmpty()
+            val candidatesAnyThreshold = shelfLanguage?.let {
+                castSnapshotStore.findComposerNames(it, minimumMovieCount = 1)
+            }.orEmpty()
+            val composers = shelfLanguage?.let {
+                castSnapshotStore.findComposerNames(it, minimumMovieCount = 8)
+            }.orEmpty()
+            StartupDiagnostics.record(
+                context,
+                "TestShelf languageStage selectedLanguage=${shelfLanguage ?: "none"} " +
+                    "candidatesAtLeast1Film=${candidatesAnyThreshold.size} " +
+                    "candidatesMeeting8Films=${composers.size}"
+            )
             if (shelfLanguage == null || composers.isEmpty()) {
+                StartupDiagnostics.record(
+                    context,
+                    "TestShelf stopped reason=${if (shelfLanguage == null) "no eligible language selected" else "no composer meets 8-film threshold"}"
+                )
                 null
             } else {
                 val composer = composers[random.nextInt(composers.size)]
+                StartupDiagnostics.record(
+                    context,
+                    "TestShelf composerSelected language=$shelfLanguage composer=$composer eligibleComposerCount=${composers.size}"
+                )
                 val movies = castSnapshotStore.findMoviesByComposer(composer, shelfLanguage)
                     .shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))
                 val shelfCards = movies.mapNotNull { record ->
@@ -1346,6 +1380,10 @@ private fun EinthusanTvApp() {
                         hasSubtitles = record.getAsInteger("has_subtitles") == 1
                     )
                 }.take(20)
+                StartupDiagnostics.record(
+                    context,
+                    "TestShelf result language=$shelfLanguage composer=$composer matchedMovieRows=${movies.size} validCards=${shelfCards.size} displayedCards=${shelfCards.size}"
+                )
                 composer to shelfCards
             }
         }

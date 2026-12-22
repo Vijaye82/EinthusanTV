@@ -108,6 +108,13 @@ class GitHubCatalogueStore(context: Context) {
 
     fun installedRecordCount(): Long = database.recordCount()
 
+    /** Temporary read-only Test Shelf diagnostic counts. */
+    fun installedProfessionalCreditCount(): Long = database.professionalCreditCount()
+
+    /** Temporary read-only per-language Composer/Music Director diagnostic counts. */
+    fun composerDiagnosticSummary(minimumMovieCount: Int = 8): List<String> =
+        database.composerDiagnosticSummary(minimumMovieCount)
+
     /** Latest accepted audit manifest saved alongside the downloaded catalogue. */
     fun readHealthManifest(): JSONObject? = runCatching {
         val file = File(appContext.filesDir, "approved_catalogue_manifest.json")

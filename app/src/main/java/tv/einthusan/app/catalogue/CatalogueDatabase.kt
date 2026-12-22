@@ -507,6 +507,53 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /**
+     * Temporary read-only Test Shelf diagnostics. Counts are derived from the same
+     * title-valid Composer/Music Director credits used by the shelf eligibility query.
+     */
+    fun composerDiagnosticSummary(minimumMovieCount: Int = 8): List<String> {
+        val minimum = minimumMovieCount.coerceAtLeast(1)
+        return withDatabaseLockRetry("read composer diagnostic summary") {
+            readableDatabase.rawQuery(
+                """
+                    WITH person_stats AS (
+                        SELECT p.language, p.name_folded,
+                            COUNT(DISTINCT m.movie_id) AS film_count,
+                            SUM(CASE WHEN LOWER(TRIM(p.role)) = 'music director' THEN 1 ELSE 0 END) AS music_director_credits,
+                            SUM(CASE WHEN LOWER(TRIM(p.role)) = 'composer' THEN 1 ELSE 0 END) AS composer_credits
+                        FROM catalogue_professionals p
+                        INNER JOIN catalogue_records m
+                            ON m.movie_id = p.movie_id AND m.language = p.language
+                        WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
+                            AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
+                        GROUP BY p.language, p.name_folded
+                    )
+                    SELECT language,
+                        SUM(music_director_credits) AS music_director_credits,
+                        SUM(composer_credits) AS composer_credits,
+                        COUNT(*) AS composer_candidates,
+                        SUM(CASE WHEN film_count >= ? THEN 1 ELSE 0 END) AS eligible_candidates
+                    FROM person_stats
+                    GROUP BY language
+                    ORDER BY language COLLATE NOCASE ASC
+                """.trimIndent(),
+                arrayOf(minimum.toString())
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            "language=${cursor.getString(0)} " +
+                                "musicDirectorCredits=${cursor.getLong(1)} " +
+                                "composerCredits=${cursor.getLong(2)} " +
+                                "composerCandidates=${cursor.getLong(3)} " +
+                                "candidatesMeeting${minimum}Films=${cursor.getLong(4)}"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     /** Audited films credited to a composer, restricted to the same language. */
     fun findMoviesByComposer(name: String, language: String): List<ContentValues> {
         val foldedName = name.trim().lowercase()
