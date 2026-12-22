@@ -6163,7 +6163,7 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
                 Box(
                     Modifier.fillMaxWidth()
                         .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
-                        .padding(vertical = 3.dp)
+                        .padding(horizontal = 4.dp, vertical = 3.dp)
                 ) {
                     AccountPaymentCells(
                         listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
