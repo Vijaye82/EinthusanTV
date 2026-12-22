@@ -35,3 +35,29 @@ require(
 )
 
 print("Test Shelf regression guard passed (normalised language joins, selected-language candidate lookup, film lookup and diagnostics).")
+
+# Verified aliases live in a separate registry; raw snapshot and imported names are
+# never rewritten. Eligibility and display counts must use unions of distinct IDs.
+ALIASES = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/ComposerAliasRegistry.kt"
+alias_source = ALIASES.read_text(encoding="utf-8")
+for fragment, description in [
+    ('canonicalKey(language, name)', "Language/name canonicalisation must be explicit."),
+    ('names = setOf("Debojyoti Mishra", "Debajyoti Mishra")', "Verified Bengali/Hindi spelling aliases must be curated."),
+    ('names = setOf("A. R. Rahman", "A.R. Rahman", "A.R Rahman", "A.R.Rahman")', "Tamil A. R. Rahman punctuation aliases must be curated."),
+]:
+    if fragment not in alias_source:
+        print(f"TEST SHELF GUARD FAILED: {description}", file=sys.stderr)
+        raise SystemExit(1)
+
+for fragment, description in [
+    ("ComposerAliasRegistry.canonicalKey(language, name)", "Language eligibility must group verified aliases."),
+    ("ComposerAliasRegistry.canonicalKey(foldedLanguage, name)", "Composer eligibility must group verified aliases."),
+    ("COUNT(DISTINCT m.movie_id)", "Composer film counts must use distinct movie IDs."),
+    ("ComposerAliasRegistry.aliasesFor(foldedLanguage, name)", "Film retrieval must include the selected identity's verified aliases."),
+    ("LOWER(TRIM(p.name)) IN ($placeholders)", "Film retrieval must query all verified alias names."),
+]:
+    if fragment not in source:
+        print(f"TEST SHELF GUARD FAILED: {description}", file=sys.stderr)
+        raise SystemExit(1)
+
+print("Test Shelf verified-alias guard passed (separate registry, distinct movie-ID unions and alias-aware retrieval).")
