@@ -169,8 +169,10 @@ assert "fun findComposerLanguages(minimumMovieCount: Int = 8): List<String>" in 
 assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
 assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
 assert "arrayOf(foldedLanguage, minimum.toString())" in database
-assert "fun findComposerNames(language: String)" in database
+assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
 assert "WHERE p.language = ?" in database
+assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
+assert "arrayOf(foldedLanguage, minimum.toString())" in database
 assert "fun findMoviesByComposer(name: String, language: String)" in database
 assert "WHERE m.language = ? AND p.language = ?" in database
 assert "arrayOf(foldedLanguage, foldedLanguage, foldedName)" in database
