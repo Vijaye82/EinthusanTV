@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
 
 const haikuTamil2026 = {
   title: "Haiku",
@@ -92,4 +92,27 @@ test("prefers Tamil original-language artwork over a better-populated dubbed mat
     similarity: 1,
   };
   assert.ok(compareMovieCandidates(tamil, teluguDub, "ta") < 0);
+});
+
+
+test("selects TMDB Music department composer and music director credits with person IDs", () => {
+  const credits = selectMusicCredits([
+    { id: 123, name: "A. R. Rahman", department: "Music", job: "Original Music Composer" },
+    { id: 123, name: "A. R. Rahman", department: "Music", job: "Composer" },
+    { id: 456, name: "Someone Else", department: "Directing", job: "Director" },
+    { id: 789, name: "Music Editor", department: "Editing", job: "Music Editor" },
+    { id: 321, name: "Music Director", department: "Music", job: "Music Director" },
+    { id: 0, name: "Missing ID", department: "Music", job: "Composer" },
+    { id: 654, name: "", department: "Music", job: "Composer" },
+  ]);
+  assert.deepEqual(credits, [
+    { personId: "123", name: "A. R. Rahman", job: "Original Music Composer", department: "Music" },
+    { personId: "123", name: "A. R. Rahman", job: "Composer", department: "Music" },
+    { personId: "321", name: "Music Director", job: "Music Director", department: "Music" },
+  ]);
+});
+
+test("returns an empty music credit list for missing or non-array crew", () => {
+  assert.deepEqual(selectMusicCredits(null), []);
+  assert.deepEqual(selectMusicCredits({}), []);
 });
