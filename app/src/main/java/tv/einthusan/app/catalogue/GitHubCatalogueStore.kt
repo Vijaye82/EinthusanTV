@@ -131,6 +131,10 @@ class GitHubCatalogueStore(context: Context) {
         }
     }
 
+    /** One bounded batched lookup for live Alphabet/Year result pages. */
+    fun findByMovieIds(identities: List<Pair<String, String>>) =
+        database.findByMovieIds(identities)
+
     /** Indexed exact lookup for a movie/language pair. */
     fun findByMovieId(movieId: String, language: String) =
         database.findByMovieId(movieId, language)
