@@ -360,6 +360,46 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /**
+     * Resolves a bounded live result page against the audit index in batched,
+     * language-scoped queries. Keys are "language|movieId"; missing rows are omitted.
+     */
+    fun findByMovieIds(identities: List<Pair<String, String>>): Map<String, ContentValues> {
+        val grouped = identities.mapNotNull { (movieId, language) ->
+            val id = movieId.trim()
+            val lang = language.trim().lowercase()
+            if (id.isBlank() || lang.isBlank()) null else lang to id
+        }.distinct().groupBy({ it.first }, { it.second })
+        if (grouped.isEmpty()) return emptyMap()
+
+        return withDatabaseLockRetry("bulk audit lookup") {
+            val result = linkedMapOf<String, ContentValues>()
+            val db = readableDatabase
+            // Stay comfortably below SQLite's historical 999 bind-parameter limit.
+            grouped.forEach { (language, ids) ->
+                ids.distinct().chunked(800).forEach { batch ->
+                    val placeholders = batch.joinToString(",") { "?" }
+                    db.rawQuery(
+                        "SELECT * FROM catalogue_records WHERE language = ? AND movie_id IN ($placeholders)",
+                        (listOf(language) + batch).toTypedArray()
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val movieId = cursor.getString(cursor.getColumnIndexOrThrow("movie_id"))
+                            val row = ContentValues().apply {
+                                cursor.columnNames.forEach { column ->
+                                    val index = cursor.getColumnIndex(column)
+                                    if (index >= 0 && !cursor.isNull(index)) put(column, cursor.getString(index))
+                                }
+                            }
+                            result["$language|$movieId"] = row
+                        }
+                    }
+                }
+            }
+            result
+        }
+    }
+
     fun findByMovieId(movieId: String, language: String): ContentValues? =
         readableDatabase.query(
             "catalogue_records", null, "movie_id=? AND language=?",
