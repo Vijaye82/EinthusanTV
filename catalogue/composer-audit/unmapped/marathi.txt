@@ -1,0 +1,175 @@
+MARATHI — UNMAPPED RAW COMPOSER NAMES
+Source: catalogue/current/catalogue.json
+Catalogue snapshot: 2026-12-22T06:46:06.379160+00:00
+Catalogue blob SHA: 3c245a1dc475fd40ac08957b2bb46c116cde1356
+Language records: 394
+Names in this list: 165
+Method: Composer/Music Director rows; distinct movie_id count per exact original name.
+Excluded: names that share a normalized key with another raw spelling after lowercasing and removing whitespace, punctuation and symbols.
+Caveat: singleton under this narrow normalization only; transliteration, abbreviated/full names and other aliases may still exist.
+
+A.R. Rahman	1
+Abhinay Jagtap	2
+Abhishek-Datta	1
+Ajay	5
+Ajay Gogavale	2
+Ajay Gogawale	1
+Ajay Naik	3
+Ajay-Atul	3
+ajit	3
+Ajit Khan	2
+Ajit Parab	7
+Akshay Hariharan	1
+Alokananda Dasgupta	2
+Amar Mohile	1
+Amar-Amit	1
+Amartya Rahut	1
+Amir Hadkar	1
+Amit Raj Sawant	1
+Anand Modak	5
+Anil Karanjavkar	1
+Anil Mohile	3
+Anu Malik	1
+Arun Paudwal	2
+Ashok Patki	6
+Atif Afzal	1
+Atul	1
+Avadhoot Gupte	3
+Avdhoot Gupte	6
+Avdhoot Gupte Sachin Pilgaonkar	1
+Avinash	2
+Avinash Chandrachud	1
+Avinash Vishwajeet	5
+Bhagwat	1
+Bhalji Pendharkar	1
+Bhaskar Chandavarkar	3
+C. Ramchandra	1
+Chaitanya adkar	2
+Chaitanya Santaram	1
+Chandroday Ghosh	1
+Datta Davjekar	1
+Dattaprasad Ranade	1
+Debarpito	1
+Deepak Krushna	1
+Devdatta Manisha Baji	1
+Devdutt Khandekar	1
+Devdutta Manisha Baji	3
+Devidas Parab	1
+Dnyaneshkumar	1
+Durga Natraj	1
+Gaurav Chati	1
+Govindrao Tembe	1
+Gulraj Singh	1
+Harsh-Vijay	1
+Hitesh Modak	1
+Hridayanath Mangeshkar	1
+Hridaynath Mangeshkar	1
+Hrishikesh	2
+Hrishikesh Datar	1
+Hrishikesh Kamerkar	1
+Imtiaz Bargir	1
+Indian Ocean	1
+Jasraj	2
+Jasraj Jayant Joshi	1
+Jitendra Abhisheki	1
+Jitendra Kulkarni	1
+K.C. Loy	1
+Kamlesh Bhadkamkar	1
+Karan Kulkarni	1
+Kaushal Inamdar	3
+Keshav Badge	1
+Keshav Vaman Bhole	1
+Keshavrao Bhole	1
+Krishna	1
+Kunal Karan	1
+Late Shri Gajanan Vatve	1
+Lesle Lewis	1
+M. Kasim Parvez	1
+Madhu Bhosale	1
+Mangesh Dhadke	2
+Mangesh Dhakde	4
+Milind Chitnavis	1
+Milind Ingale	1
+Milind Ingle	1
+Milind Wankhedkar	1
+Mithilesh Patankar	1
+N/A	6
+Nandlal Rele	1
+Nandu Ghanekar	1
+Naren Chandavakar	1
+Narendra Bhide	4
+Nilesh Moharir	7
+Nishaad	1
+Nitin Hivarkar	2
+Pandit Hridaynath Mangeshkar	1
+Pankaj Padghan	4
+Pankajj Padghan	1
+Praveen Kumar	1
+Praveen Kunwar	1
+Pravin Kunwar	1
+Pravin Kuvar	1
+Pravin More	1
+Rahul Dev Burman	1
+Rahul Ranade	4
+Ram Kadam	1
+Ram Laxman	3
+Ramdas Phutane	1
+Ranjan Patnaik	1
+Rishikesh	1
+Rishikesh Kamekar	3
+Rochak Kohli	1
+Rohan	1
+Rohan Pradhan	2
+Rohan-Rohan	2
+Roop Kumar Rathod	1
+Rupesh Gondhali	1
+Sachin Aangre	1
+Sachin Bhangare	1
+Saiprasad Nimbalkar	1
+Saket Kanetkar	1
+Saleel Kulkarni	3
+Salil Amrute	1
+Salil Chowdhury	1
+Salil Kulkarni	1
+Salim Sulaiman	1
+Sambhaji Bhagat	1
+Sameer	3
+Sameer Phaterpekar	2
+Sameer Saptiskar	2
+Samir Saptiskar	1
+Sanjay Geete	1
+Sanjeev Kohli	1
+Santosh Mulekar	1
+Santosh Muley	1
+Shailendra Barve	4
+shankar	1
+Shashank Powar	3
+Shorr	1
+Shreenath Mhatre	1
+Shreyashh Angane	1
+Shrirang Umrani	3
+Siddharth Mahadevan	1
+Sonu Nigam	1
+Souvik Phukan	1
+Sudhir Phadke	2
+Suhit Abhyankar	1
+Sunil Fadatare	1
+Sunny Subramanian	1
+Suraj	1
+Suresh Deshmane	1
+Swaroop Anand	1
+Taufiq Qureshi	1
+Troy - Arif	2
+Tyagraj Khadilkar	3
+Udbhav Ojha	1
+Vaishali Samant	2
+Vanraj Bhatia	2
+Varun Likhate	2
+Vasant Desai	1
+Vasant Pawar	1
+Vidyut Goswami	1
+Vijay Narayan Gavande	2
+Vishal	1
+Vishwajeet	1
+Vishwajith CT	1
+Vishwanath More	1

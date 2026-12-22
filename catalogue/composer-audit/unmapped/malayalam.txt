@@ -1,0 +1,546 @@
+MALAYALAM — UNMAPPED RAW COMPOSER NAMES
+Source: catalogue/current/catalogue.json
+Catalogue snapshot: 2026-12-22T06:46:06.379160+00:00
+Catalogue blob SHA: 3c245a1dc475fd40ac08957b2bb46c116cde1356
+Language records: 2711
+Names in this list: 536
+Method: Composer/Music Director rows; distinct movie_id count per exact original name.
+Excluded: names that share a normalized key with another raw spelling after lowercasing and removing whitespace, punctuation and symbols.
+Caveat: singleton under this narrow normalization only; transliteration, abbreviated/full names and other aliases may still exist.
+
+4 Musics	5
+A	3
+A J Daniel	1
+A K Rishal Sai	1
+A. H. Kaashif	2
+A. T. Ummer	11
+Aadhi	1
+Abhijit Shylanath	1
+Abhinandan Kashyap	1
+Abhirami Suresh	1
+Aby Salvin Thomas	1
+Aby Tom Cyriac	1
+Achint Thakkar	1
+Achu	1
+Achu Rajamani	1
+Adarsh Abraham	1
+Adithyan	1
+Afsal Yousuf	1
+Afzal Yusuf	6
+Ajay	1
+Ajay Arasada	3
+Ajay-Atul	2
+Ajayjoseph	1
+Ajmal Tahseen	1
+Alagappan	2
+Aleena Akbar	1
+Alex Paul	23
+Aloshya Peter	1
+Alphons Joseph	12
+Alphonse Joseph	3
+Aman Pant	1
+Amarnath	1
+Amit Trivedi	3
+Amresh Ganesh	1
+Amrit Ramnath	1
+Anand Madhusoodhanan	8
+Anil Bhaskar	1
+Anil Gopalan	1
+Anil Johnson	14
+Anil Panachooran	1
+Anil Pongumoodu	1
+Anindya Chatterjee	2
+Aniruddha Sastry	1
+Anirudh	1
+Anirudh Ravichander	21
+Ankit Menon	7
+Ankur Tiwari	1
+Anoop Rubens	1
+Antony MG	1
+Anu B Ivar	1
+Anu Malik	1
+Anudeep Dev	1
+Anup Rubens	3
+Anurag Saikia	1
+Anusha	1
+Anwar Aman	1
+Arabinda Neog	1
+arakkal Nandakumar	1
+Aravind Chandrasekhar	2
+Arjun Janya	6
+Arko Pravo Mukherjee	1
+Arrora	1
+Arun Muraleedharan	2
+Arun Raj	2
+Arun Siddharth	1
+Arun Vijay	2
+Ashirvad Luke	1
+Ashwin Aryan	2
+Ashwin Ram	1
+Ashwin Renju	1
+Athul Anand	1
+B. A. Chidambaranath	1
+B. Ajaneesh Loknath	9
+Baburaj	2
+Balachandra Menon	2
+Balagopal R	1
+Basil C.J	2
+Basil Joseph	1
+Bennet Veetraag	2
+Benny Johnson	2
+Berny	4
+Berny Ignatious	7
+Bharath Manchiraju	1
+Bharath Sankar	3
+Bharathwaj	2
+Bheems Ceciroleo	7
+Bibin Ashok	4
+Bijibal	86
+Bijibal Maniyil	1
+Bijipal	1
+Biju Narayanan	1
+Bishoy Aniyan	1
+Bobbili Suresh	1
+Bombay Ravi	5
+C S Kumar	1
+C. Sathya	2
+Chaitan Bharadwaj	1
+Chakri	1
+Chandra Varma	1
+Chandran	1
+Chandran Veyattummal	2
+Chandrasekhar	1
+Charan Raj	6
+Charles Nazarath	1
+Christo Xavier	8
+Christy Joby	1
+Cimmi George	1
+Cochin Strings Orchestra	1
+D. Imman	8
+Dabboo Malik	1
+Darbuka Siva	1
+Darsan Raman	2
+Darshan Raman	1
+David Stephen	1
+Davzand	1
+Dawn Vincent	9
+Debojyoti Mishra	1
+Deepak Dev	42
+Deepankuran	3
+Deva	1
+Devarajan	1
+Devi Sri Prasad	11
+Dharan Kumar	2
+Dhibu Ninan Thomas	5
+Donald Mathew	1
+Dr Praveen	1
+Dr. P.V Ranjith	1
+Dr. Suresh Manimala	2
+E.V.M. Ali	1
+Ehsaan Noorani	1
+Electronic Kili	2
+Euphoria	1
+Foxn	2
+G. Devarajan	25
+Gafoor M Khayyam	1
+Gagan Baderiya	1
+Gemini	1
+Gemini Unnikrishnan	1
+George Antony	1
+Ghibran	9
+Ghibran Vaibodha	1
+Gichu Joy	1
+Gireesh	1
+Giri Sadasiv	1
+Girish Surya Narayan	1
+Girishh G	1
+Girishh Gopalakrishnan	1
+GK Venkitesh	1
+Gokulam Gopalan	1
+Gopi Sundar	49
+Gopi Sunder	46
+Govind Menon	5
+Govind Vasantha	16
+GowraHari	2
+Guna Balasubramanian	1
+Hari Venu Gopal	2
+Harikrishnan	1
+Harikumar Hareram	1
+Hariprasad Chaurasia	1
+Harris Jayaraj	4
+Harsha Vardhan	1
+Harshavardhan Rameshwar	2
+Hesham Abdul Wahab	16
+Hiphop Tamizha	5
+Ignatius	7
+Ilaiyaraaja	29
+Ilaiyaraja	1
+Illayaraja	1
+Isaac Thomas	1
+Isaac Thomas Kottukapally	1
+Isaac Thomas Kottukappilly	1
+Ishaan Chhabra	1
+Ishaan Dev	2
+Issac Thomas	1
+Jackson Vijayan	1
+Jaison J. Nair	2
+Jakes Bejoy	46
+James Vasanthan	1
+Jassie Gift	11
+Jay Unnithan	1
+Jayadevan Chakkadath	1
+Jayan Pirasharady	1
+Jayan Pisharadi	2
+Jecin George	1
+Jeevan Soman	1
+Jen Martin	1
+Jerry Amaldev	8
+Jerson Antony	2
+Jinosh Antony	2
+Job Kurian	1
+Joel Jones	1
+John A.P. Varkky	1
+Johnpaul George	1
+Johnson	72
+Jonathan Bruce	1
+Jose Jimmy	1
+Joshua Sridhar	1
+Jubair Muhammed	1
+Judah Sandhy	2
+Justin Prabhakaran	11
+Justin Varghese	14
+K	1
+K. J. Yesudas	2
+K. Raghavan	5
+K.Sanan Nair	1
+Kaala Bhairava	6
+Kailas Menon	2
+Kaithapram	4
+Kaithapram Viswanathan	4
+Kalabhavan Mani	1
+Kalvoor Balan	2
+Kalyan Nayak	1
+Kannur Rajan	5
+Karthik	1
+Karthik Kodakandla	1
+Karthik Prakash	1
+Karthik Raja	1
+Karthik Thangavel	1
+Kavalam Narayana Panikkar	2
+Ketan Sodha	1
+KJ Joy	2
+Kottakkal Madhu	1
+KP Udayabhanu	1
+Krishna Kishore	1
+Krishna Kumar	2
+KV Mahadevan	2
+Laxmikant Pyarelal	1
+Leela L. Girish Kuttan	1
+Leo Tom	1
+Leon James	4
+Lfthi	1
+Loy Mendonsa	1
+LPR Varma	1
+Lydian Nadhaswaram	1
+M J Radhakrishnan	1
+M. B. Sreenivasan	12
+M. K. Arjunan	12
+M. R. Rison	1
+M. Ragu Raam	1
+Mahati Swara Sagar	1
+Mahesh Shankar	1
+Mangesh Dhakde	1
+Mani Sharma	9
+Manika Sharma	1
+Manikandan Ayyappa	5
+Manikanth Kadri	1
+Mannan Shaah	1
+Manoj George	1
+Manu Ramesan	2
+Maragadhamani	1
+Marcus M	1
+Mathews Pulickan	2
+Mejo Joseph	12
+Mena Melath	1
+Midhun Ishwor	1
+Midhun Malayalam	1
+Midhun Mukundan	3
+Mikey McCleary	1
+Minshad Zara	1
+Mohammed Rafi Tanur	1
+Mohammed Rizwan	1
+Mohan Sitara	13
+Mohan Sithara	37
+Mujeeb Majeed	11
+Mukund Suryawanshi	1
+Murali Gopy	1
+Murali Guruvayoor	1
+N/A	4
+Nadirsha	1
+Nadirshah	8
+Naga Vamshi	1
+Nagavelli Vidya Sagar	1
+Nandu Kartha	1
+Naresh Kumaran	1
+Natesh Sankar	1
+Navneet Sundar	1
+Neha Nair	4
+Nikhil J Menon	1
+Nikhil Prabha	2
+Nikhil Rajan	1
+Nisanth Thapasya	1
+Nishant Ramtake	1
+Nithin Peetambaran	1
+Nithish KTR	1
+Nivas K. Prasanna	8
+Nobin Paul	1
+OfRo	1
+Osho Venkat	1
+Ousepachan	1
+Ouseppachan	52
+P Sukumar	1
+Paravur Devarajan	1
+Pavel Areen	1
+Pawan Ch	1
+Poornachandra Tejaswi	2
+Pradeep Kumar	1
+Pradeep Nair	1
+Pradeesh Varma	1
+Prakash Alex	3
+Prakash Ulliyeri	1
+Pramod Cheruvath	1
+Pramod Nair	1
+Prasad	1
+Prasanna Kumar	1
+Prasanth Mohan MP	1
+Prashant Pillai	21
+Prashanth Pillai	2
+Prashanth R Vihari	2
+Pravin Mani	3
+Prem Kumar Vatakara	1
+Prince George	3
+Pritam	2
+PS Jayhari	1
+Pyari	1
+R. K. Shekhar	3
+R. Krishnan	1
+Radhan	2
+Rafeeq Yusaf	1
+Rafeeque Ahmed	1
+Raghavan	1
+Raghu Kumar	2
+Raghupathy S Narayanan	1
+Rahul	1
+Rahul R. Govinda	1
+Rahul Raj	22
+Rahul Subrahmanian	3
+Raja Krishnan	1
+Rajamani	14
+Rajamony	1
+Rajat Prakash	1
+Rajesh Dass	2
+Rajesh Mohan	2
+Rajesh Murugesan	7
+Rajin Raj	1
+Rakesh Kesavan	1
+Ram Surendran	1
+Ramachandra Babu	1
+Ramana Gogula	1
+Ramavarma Kilimanoor	1
+Ramavarma Thampuran	1
+Ramesh Narayan	5
+Ramesh Narayanan	4
+Ramesh Rarayanan	1
+Ranjin Raj	15
+Rasheed Muhammed	1
+Ratheesh Krishna	1
+Ratheesh Vega	4
+Ratheesh Vegha	15
+Rathish Ram	1
+Raveendran	28
+Ravi Basrur	8
+Ravi Chandran	1
+Ravindran	1
+Reejo Chakalakkal	1
+Reghu Kumar	4
+Renil Gowtham	1
+Rex Vijayan	8
+Ricky Kej	1
+Rijo Joseph	1
+Rijosh Aluva	1
+Rinil Gowtham	3
+Rinosh	1
+Rithvik Muralidhar	1
+Riyas Shah	1
+Roby Abraham	3
+Roni Raphael	1
+Ronnie Raphel	2
+Ronny Raphael	1
+RR Dhruvan	2
+S. Jayan	1
+S. P. Venkatesh	38
+S. Selvakumaar	1
+S.A. Rajkumar	1
+S.N. Prasad	1
+Sabish George	1
+Sachin Shankor Mannath	1
+Sachin Warrier	5
+Sachin-Jigar	2
+Sadhu Sushil Tiwari	1
+Sadih Kodinhi	1
+Sagar Desai	1
+Sai Abhyankkar	5
+Sai Karthik	2
+Sajan K. Ram	3
+Sajan Madhav	3
+Salil Amrute	1
+Salil Chowdhary	2
+Salil Chowdhury	2
+Sam C. S.	18
+Sam P. Francise	1
+Sanal Dev	1
+Sanand George	1
+Sandeep chowta	2
+Sandeep Narayan	1
+Sandeep Pillai	1
+Sandeep Shirodkar	1
+Sangeeth	1
+Sangeetha Varma	1
+Sanjay Chowdhury	1
+Sanjeev Babu	1
+Sanjeev Kirhsnan	1
+Sanjeev Lal	1
+Sanjeev Thomas	2
+Sanjoy Chowdhury	1
+Sankar Sharma	5
+Sanker Sharma	1
+Santhosh Narayanan	16
+Santhosh Pandit	1
+Santhosh Raj	1
+Santhosh Varma	1
+Santhu Omkar	1
+Saratchandra Marathe	1
+Sartaj	1
+Satheesh Vinod	1
+Satish Raghunathan	1
+Satish Sujit	1
+Sayan Anwar	1
+Sayanora Philip	3
+Sean Roldan	9
+Seema Behan	1
+Sejo John	5
+Sekhar Menon	1
+Shaan	1
+Shaan Rahman	45
+Shaan Rahman, Bijibal	1
+Shahabaz Aman	3
+Shaheen Abbas	2
+Shakthisree Gopalan	1
+Shamej Sreedhar	1
+Shamir Tandon	1
+Shankar Ganesh	2
+Shankar Mahadevan	1
+Shankar–Ehsaan–Loy	1
+Sharath	1
+Sharreth	9
+Sharreth Vasudevan	1
+Shashwat Sachdev	1
+Sheikh Ellahi	1
+Shekar Chandra	2
+Shemeer	1
+Shibu Thameens	1
+Shine Issai	1
+Shravan Bharadwaj	1
+Shyam	44
+Shyam Balakrishnan	1
+Shyam Dharman	7
+Shyama	1
+Sibu Sukumaran	3
+Siddharth Mahadevan	1
+Siddharth Vipin	2
+Siddhu Kumar	5
+Sidhartha Pradeep	5
+Sinjith Yerramilli	2
+Sinu Siddharth	1
+Sithara	1
+Sithara Krishnakumar	1
+Sivadas Warrier	1
+Smaran Sai	1
+Sohan Roy	1
+Sonu Sisupal	1
+Sooraj S. Kurup	3
+Sreejith-Sachin	1
+Sreekumaran Thampi	3
+Sreerag Saji	4
+Sreevalsan J. Menon	4
+Sreevatsan J Menon	1
+Sricharan Pakala	1
+Srikanth Deva	2
+Sriram Maddhury	1
+Stephen Devassy	5
+Sumedh K.	1
+Sumesh Anand	1
+Sumod Gopu	1
+Sunaad Gowtham	1
+Sunil Kashyap	1
+Sunny M.R.	1
+Suresh Peters	6
+Sushin Shyam	18
+Sweekar Agasthi	2
+T.K.Vimal	1
+T.S.Ashok Kumar	1
+Tanishk Bagchi	1
+Tej Manoj	1
+Thaman	1
+Thej	1
+Thej Mervin	4
+Thilak	1
+Thottappally Subhash Thej	1
+Titus Mathew	1
+TS Radhakrishnan	1
+Unni Nambiar	1
+V. Harikrishna	1
+V. Ravichandran	1
+V.B.K. Menon	1
+Vaasudev Shanmugharaj	1
+Varun Krishna	1
+Varun Sunil	1
+Vasanth Isaipettai	1
+Vasuki Vaibhav	1
+Venky GG	1
+Vidhyadharan master	2
+Vidyadharan	1
+Vijai Bulganin	2
+Vijay Anand	1
+Vijay Antony	5
+Vijay Siddharth	1
+Vijay Ulaganath	1
+Vijay Yesudas	1
+Vijayan Kovur	1
+Vijith Nambiar	1
+Vimal TK	1
+Vinayakan	1
+Vinod Kumar	1
+Vinu Anand	1
+Vinu Thomas	6
+Vipin Atley	1
+Vishal	1
+Vishal Bhardwaj	1
+Vishal Chandrasekhar	5
+Vishal Chandrashekhar	2
+Vishal Mishra	3
+Vishnu Mohan Sithara	2
+Vishnu Shyam	4
+Vishnu Varma	1
+Viswajith	3
+Vivek Sagar	3
+Vivek-Mervin	3
+Wazim-Murali	1
+William Francis	2
+Xavier Cheruvally	1
+Yakzan Gary Periera	1
+Yashwanth Nag	1
+Yogi Babu	1
+Yoonasco	1
+Yuvan Shankar Raja	14
+Zakir Hussain	1

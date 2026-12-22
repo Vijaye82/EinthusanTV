@@ -1,0 +1,129 @@
+PUNJABI — UNMAPPED RAW COMPOSER NAMES
+Source: catalogue/current/catalogue.json
+Catalogue snapshot: 2026-12-22T06:46:06.379160+00:00
+Catalogue blob SHA: 3c245a1dc475fd40ac08957b2bb46c116cde1356
+Language records: 352
+Names in this list: 119
+Method: Composer/Music Director rows; distinct movie_id count per exact original name.
+Excluded: names that share a normalized key with another raw spelling after lowercasing and removing whitespace, punctuation and symbols.
+Caveat: singleton under this narrow normalization only; transliteration, abbreviated/full names and other aliases may still exist.
+
+Akashdeep Pandey	1
+Aman Hayer	1
+amdaad ali	1
+Anand	1
+Anand Raj Anand	1
+Anmol Arora	1
+Arvinder Singh	1
+Atul Sharma	2
+Avishek Majumder	1
+Avvy Sra	3
+B Praak	3
+Babbal Gurmoh	1
+Babbu Maan	1
+Babbu Mann	4
+Babloo Kumar	3
+Beatrice Thiriet	1
+Bhinda Aujla	1
+Bhotu Shah	1
+Bunty Bains	2
+Catherine Lamb	1
+Daljit Singh	1
+Darshan	1
+Deep Joshi	1
+Desi Crew	3
+Dilpreet Bhatia	1
+Farzan Faaiz	1
+Gurcharan Singh	8
+Gurdeep Kakrala	1
+Gurkanwar Singh Sra	1
+Gurmeet Singh	25
+Gurmoh	3
+Gurnazar	1
+H JOGI	1
+H.M singh	2
+Hansraj Behl	1
+Harjit Guddu	2
+Ishant Pandit	1
+Jaggi Singh	2
+Jagjit Singh	2
+Jagtar Singh	1
+Jaidev Kumar	24
+Jass Manak	1
+Jassi Katyal	4
+Jatinder Shah	35
+Jatinder Singh-Shah	2
+Jawad Ahmad	1
+Jitendar Shah	1
+Joy Atul	1
+JSL Singh	2
+Kaptan Laadi	1
+Kittu	1
+Kuljit Singh	1
+KV Singh	1
+Labh Janjua	2
+Laddi Gill	5
+Mahinderjit Singh	1
+Marc Marder	1
+Mika Singh	2
+Millind Gaba	1
+Mohammad Sadiq	1
+Mohd. Sadique	1
+Money Aujla	1
+Mukhtar Sahota	1
+N/A	1
+Navi Gurmej Singh	1
+Nick Dhammu	4
+Nirmal Sidhu	1
+Onkar Minhas	1
+Onkar Singh	1
+Oye Kunaal	1
+Pamma Singh	1
+Parth Saraf	1
+Pawan Kumar	1
+Pawan Mishra	1
+R Sheen	1
+Raju K G	1
+Raju Rao	1
+Ravi Powar	1
+Ravinder Grewal	1
+Ravindra Jain	1
+Rishi Pal	1
+Rishi Singh	1
+S. Mohinder	3
+Sachin Ahuja	3
+Saikat Kumar Singha	1
+Salil Amrute	4
+Sandeep Saxena	3
+Santokh Singh	1
+Santosh Kataria	1
+Sardool Sikander	1
+Sardul Kwatra	1
+Sham Balkar	1
+Sharanjit Shanu	1
+Shashwat Sachdev	1
+Simerjit Singh	1
+Sippy Gill	1
+Sonu Nigam	1
+Suchet Bala	1
+Sukhbir Randhawa	1
+Sukhshinder Shinda	1
+Sukhwant Lovely	2
+Sukshinder Shinda	1
+Surendra Bachchan	1
+Surinder Bachan	3
+Surinder Frishta	1
+Surinder Rattan	1
+Surinder Sachan	3
+Tarun Jaitly	1
+Tarun Rishi	2
+Teenu Arora	1
+Tigerstyle	1
+Umar Sheikh	1
+Ustad Allah Rakha	1
+Uttam Singh	1
+V RAKX Music	1
+verma malik	1
+Vishal d rahi	1
+Yo Yo Honey Singh	4
+Zakir Hussain	1

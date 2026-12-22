@@ -1,0 +1,829 @@
+HINDI — UNMAPPED RAW COMPOSER NAMES
+Source: catalogue/current/catalogue.json
+Catalogue snapshot: 2026-12-22T06:46:06.379160+00:00
+Catalogue blob SHA: 3c245a1dc475fd40ac08957b2bb46c116cde1356
+Language records: 4415
+Names in this list: 819
+Method: Composer/Music Director rows; distinct movie_id count per exact original name.
+Excluded: names that share a normalized key with another raw spelling after lowercasing and removing whitespace, punctuation and symbols.
+Caveat: singleton under this narrow normalization only; transliteration, abbreviated/full names and other aliases may still exist.
+
+A J Daniel	1
+A.A. Raj	1
+A.R. Qureshi	1
+Aabfm	1
+Aadesh Shrivastav	11
+Aadesh Shrivastava	12
+Aadesh Srivastava	2
+Aadhish	3
+Abhijit Vaghani	2
+Abhinandan Kashyap	1
+Abhinav Shekhar	1
+Abhishek Ray	5
+Abhishek-Akshay	1
+Achint Thakkar	2
+Achu	1
+Achu Rajamani	2
+Aditya Pushkarna	1
+Aditya Sunny	1
+Adnan Sami	4
+Advait Nemlekar	2
+Aftab Shivdasani	1
+Agnel Roman	1
+Ajay	10
+Ajay Arasada	1
+Ajay Devgan	1
+Ajay Jayanthi	3
+Ajit Singh	1
+Ajit Varman	1
+Ajit Verman	2
+Ajmal Tahseen	1
+Akashdeep Sengupta	1
+Akbar Sami	1
+Akhil Sachdeva	2
+Akshay Bafila	1
+Alagappan	1
+Aleka Chowdary	1
+Ali Zafar	3
+Alokananda Dasgupta	5
+Altaaf Sayeed	1
+Amaal Mallik	17
+Aman Pant	4
+Amar Biswas	1
+Amar Haldipur	2
+Amar Mohile	23
+Amartya Bobo Rahut	3
+Amartya Rahut	2
+Amin Akhtar	1
+Amit Heri	1
+Amit Mishra	1
+Amit Roy	1
+Amit Trivedi	52
+Amod Bhatt	1
+Amole Gupte	1
+Amrit Ramnath	2
+Anamik Chauhan	1
+Anand	49
+Anand Chitragupth	18
+Anand Milind	15
+Anand Raj Anand	46
+Anandji	3
+Anandji Veerji Shah	19
+Andrew T. McKay	1
+Anil Arun	1
+Anil Biswas	5
+Anil Johnson	2
+Anil Mohile	3
+Anindya Chatterjee	2
+Anirban Chakraborty	1
+Aniruddha Sastry	1
+Anirudh Ravichander	21
+Aniruth	1
+Anjjan Bhattacharya	1
+Ankit Menon	2
+Ankit Tiwari	14
+Ankit Uppal	1
+Ankur Tewari	1
+Ankur Tiwari	1
+Annujj Kappoo	1
+Antony MG	1
+Anu Malik	149
+Anuj Garg	3
+Anup Rubens	4
+Anupam Roy	3
+Anuradha Paudwal	1
+Anurag Saikia	14
+Arabinda Neog	1
+Arijit Datta	1
+Arijit Singh	1
+Arjun Janya	1
+Arjunna Harjaie	1
+Arko	2
+Arko Pravo Mukherjee	5
+Arrol Corelli	2
+Arun Bhairav	1
+Arun Raj	1
+Ashirvad Luke	1
+Ashok Bose	1
+Ashok Mehta	1
+Ashok Ranade	1
+Ashutosh Gowariker	1
+Ashutosh Pathak	3
+Ashwin Hemanth	1
+Ashwin Ram	1
+Aslam Keyi	2
+Astitva	1
+Atif Afzal	1
+Atul	4
+Avishek Majumder	1
+B. Ajaneesh Loknath	9
+B. V. Karanth	1
+Baba Jagirdar	1
+Baba Sehgal	1
+Babbu Mann	1
+babla	1
+Babli	1
+Babloo Chakravorthy	1
+Babloo Chakravorty	1
+Babu Shanka	1
+Babul Bose	1
+Badshah	1
+Balamurali Balu	1
+Balkrishan Sharma	1
+Band of Bandagi	1
+Bapi	1
+Bappa Lahiri	2
+Bappi Lahari	4
+Bappi Lahiri	92
+Bappi Lahri	5
+Basu Chakravarti	1
+Basu Manohari	1
+Baylon Fonseca	1
+Benedict Taylor	2
+Bharat-Hitarth	2
+Bharath Sankar	2
+Bharathwaj	1
+Bhaskar	1
+Bhaskar Chandavarkar	1
+Bhaskar Dutta	1
+Bhavdeep Jaipurwalle	1
+Bheems Ceciroleo	5
+Bhupen Hazarika	2
+Bickram Ghosh	2
+Bijibal	2
+Bishakh Jyoti	1
+Bishakh-Kanish	1
+Bobby	1
+Bobby-Imran	1
+Bobo Shashi	1
+Bunty Bains	1
+C. Ramchandra	7
+C. Sathya	2
+Call Band	1
+Chaitan Bharadwaj	1
+Chandan Shetty	1
+Chandrabose	1
+Chandrasekhar	1
+Channi Singh	3
+Charan Arjun	1
+Charan Raj	4
+Charis Waz	1
+Chirantan Bhatt	10
+Chitra Singh	1
+Christo Xavier	5
+Clinton Cerejo	9
+Craig Pruess	1
+Cyli Khare	1
+Cyrille De Haes	1
+D. Rama Naidu	1
+Dabboo Malik	1
+Daboo Malik	10
+Daniel B. George	4
+Daniel George	1
+Darshan Rathod	1
+Dattaram	1
+Dattaram Wadkar	2
+David Stephen	1
+Dawn Vincent	1
+Debajyoti Mishra	2
+Debjit	1
+Debjyoti Mishra	1
+Debojyoti Mishra	2
+Deepak Agrawal	1
+Deepak Arora	1
+Deepak Dev	4
+Dev Sikandar	1
+Deva	3
+Dhamesh	1
+Dharam Sandeep	1
+Dharan Kumar	1
+Dharmaraj Bhatt	2
+Dhibu Ninan Thomas	1
+Dhina	2
+Dhruv Dhalla	2
+Dhruv Ghanekar	1
+Dileep Sen	1
+Dilip Chitre	1
+Dilip Sen	11
+Dilip Sen-Sameer Sen	16
+DINU	1
+Dipanjan Guha	1
+Dj Sheizwood	1
+Donn Bhat	1
+Dr. Rahi Masoom	1
+Dustin O'Halloran	1
+Eddie Avil	1
+Ehsaan Noorani	15
+ehsan	1
+Electronic Kili	2
+Faizan Hussain	1
+Falak Shabir	2
+Farukh Jaffer	1
+Firoze Patel	1
+Foxn	1
+Freddy Daruwala	1
+Froze Patel	1
+Fuzon	1
+G.S. Kohli	1
+Gajendra Verma	2
+Ganadhar Jannapalli	1
+Ganesh	2
+Gangai Amaran	1
+Gaurav Chatterji	2
+Gaurav Dayal	1
+Gaurav Godkhindi	2
+Gaurav Ratnakar	1
+Ghibran	7
+Ghulam Ali	2
+Ghulam Haider	2
+Ghulam Mohammed	2
+Girishh	1
+GJ Singh	1
+Gopi Sundar	6
+Gopi Sunder	2
+Gourav Dasgupta	1
+Gourov Dasgupta	2
+Gourov-Roshin	2
+Goutam Ghose	1
+Govind Menon	1
+Govind Naresh	1
+Govind Vasantha	10
+GowraHari	2
+Gulraj Singh	2
+Gurmeet Ram Rahim Singh	4
+Gurmoh	1
+Guru Randhawa	2
+Gururaj R. Jois	1
+Guruwant Raj	1
+Gustavo Santaolalla	1
+Gyan Dutt	2
+H.M singh	2
+Hamsalekha	1
+Hanif Shaikh	2
+Hanif Sheikh	2
+Hanif Sumra	1
+Hansal Mehta	1
+Hariharan	1
+Hariprasad	1
+Hariprasad Chaurasia	1
+Harish Sagane	3
+Haroon-Gavin	1
+Harris Jayaraj	10
+Harry Baweja	1
+Harsh Upadhyay	2
+Harshavardhan	1
+Harshit Saxena	4
+Heer	1
+Hemachandra	1
+Hemant Bhosle	2
+Hemant Kumar	3
+Hemanta Mukherjee	5
+Hesham Abdul Wahab	9
+Himesh Reshammiya	72
+Hiphop Tamizha	4
+Hitesh Modak	1
+Hitesh Sonik	5
+Honey Singh	1
+Hridayanath Mangeshkar	1
+Hridaynath Mangeshkar	3
+Husanlal Bhagatram	1
+Ilaiyaraaja	18
+Ilaiyaraja	3
+Ilayaraaja	3
+Ilayaraja	1
+Illayaraja	3
+Indian Ocean	3
+Indra	1
+Indraneel Hariharan	1
+Iqbal Qureshi	1
+Isaac Thomas Kottukappilly	1
+Ishaan Chhabra	1
+Ismail Darbar	7
+Jagjit Singh	2
+Jaidev	4
+Jaidev Kumar	5
+Jaidev Verma	3
+Jaikishan Dayabhai Panchal	12
+Jaikishen	1
+Jakes Bejoy	19
+Jam8	1
+Jani Babu	1
+Jasleen Royal	2
+Jasmine Sandlas	1
+Jassi Katyal	1
+Jatin Pandit	2
+Jatinder Shah	2
+Javed Bashir	1
+Javed Riaz	1
+Jayesh Gandhi	1
+Jeet Ganguly	6
+Jeet Gannguli	10
+Jigar	11
+Jigar Saraiya	5
+Jigardan Gadhvi	1
+Joe Wong	1
+John Altman	1
+John Stewart	1
+John Stewart Eduri	4
+John T. Hunt	1
+Jolly Mukherjee	1
+Jose Jimmy	1
+Joshua Sridhar	1
+Judah Sandhy	1
+Julius Packiam	1
+Justin Prabhakaran	8
+Justin Varghese	3
+Justin Yesudas	1
+Jyoti Swami	1
+Jyotishka Dasgupta	1
+K. M. Radha Krishnan	1
+K. Narayan	1
+Kaala Bhairava	3
+Kaali Venkat	1
+Kailash Kher	5
+Kalayanji	1
+Kalyani Malik	1
+Kalyanji Veerji Shah	5
+Kalyanji Virji Sha	2
+Kamal Kant	1
+Kamalkar	1
+Kamlesh Bhadkamkar	1
+Kanika Kapoor	1
+Kanish Sharma	1
+Kanishk Seth	1
+Kanu Roy	5
+Karan B Krupa	1
+Karan Gour	1
+Karan Kulkarni	6
+Karel Antonin	2
+Karsh Kale	1
+Karthik Raja	3
+karthik Ramalingam	1
+Karthik Rao	1
+Kartik Shah	1
+Kaustubh Tripathi	1
+Keshavrao Bhole	1
+Ketan Sodha	9
+Khamosh Shah	1
+Khayyam	13
+Khemchand Prakash	1
+Kishore Kumar	3
+Konkona Sen Sharma	1
+Koti	1
+Krishna Kishore	1
+Krishna Kumar	1
+Krishna Saurabh Surampalli	1
+Krsna Solo	3
+Kshitij Tarey	3
+Kuldeep Singh	2
+L. Subramaniam	3
+L. Vaidyanathan	2
+Lachhiram	1
+Lalit Pandit	11
+Lalit Sen	1
+Lamikant Pyarelal	2
+Lava Kumar SR	1
+Laxmikant	12
+Laxmikant Pyarelal	69
+Laxmikant Shantaram Kudalkar	113
+Leon James	3
+Louis Banks	2
+loy	1
+Loy Mendonsa	16
+Luke Kenny	1
+M. Balamuralikrishna	1
+M. G. Sreekumar	1
+M. Jayachandran	1
+M. Ragu Raam	1
+M.M. Sreelekha	1
+Madan Mohan	18
+Mahati Swara Sagar	1
+Mahesh - Kishore	2
+Mahesh Bharti	1
+Mahesh Manjrekar	1
+Mahesh Shankar	1
+Mahesh Sharma	1
+Malhar	1
+Manan Bhardwaj	1
+Mangesh Dhadke	2
+Mangesh Dhakde	7
+Mani Sharma	19
+Manik Batra	1
+Manika Sharma	1
+Manikandan Ayyappa	1
+Manna Dey	1
+Mannan Shaah	3
+Mark K. Robin	1
+Master Sonik	2
+Mathias Duplessy	2
+Max Richter	1
+Mayukh-Mainak	1
+Meer Sahib	1
+Meet Bros	8
+Meet Bros Anjan	3
+Meet Bros Anjan Ankit	1
+Meet Bros Anjjan	9
+Mickey McCleary	2
+Midhun Mukundan	2
+Midival Punditz	1
+Mika Singh	2
+Mikey McCleary	7
+Milind	3
+Milind Chitragupth	1
+Milind Sagar	1
+Minoo Katrak	1
+Mir Saheb	1
+Mithoon	25
+Mohammad Reza Darvishi	1
+Mohan	1
+Mohan Kumar	1
+Mohinderjit Singh	2
+Monty Sharma	10
+Mujeeb Majeed	6
+Mukhtar Sahota	2
+Mukund Suryawanshi	1
+Murali	2
+Mychael Danna	2
+N. Dutta	5
+N. R. Raghunanthan	1
+Nadeem Akhtar Saifi	7
+Nadeem Saifi	1
+Nadeem-Shravan	50
+Nadirshah	2
+Nakul Sharma	1
+Naren Chandavarkar	5
+Naresh Sharma	1
+Naushad	25
+Nayab	1
+Neel Dutt	1
+Neeraj Shridhar	1
+Niladri Kumar	1
+Nithin R Shankar	1
+Nitin Arora	1
+Nitin Bali	1
+Nitin kumar Gupta	3
+Nitin Raikwar	1
+Nitin Sawhney	1
+Nitish Pires	1
+Nivas K. Prasanna	5
+None	1
+Nusrat Fateh Ali Khan	4
+O. P. Nayyer	1
+Oni-Adil	1
+Onkar Singh	1
+Osho Venkat	1
+Oye Kunaal	1
+P. Ravi Shankar	1
+P. Shankar	1
+Padamshree Bhajan Lal Sopori	1
+Palash Muchhal	2
+Palash Sen	1
+Pandit Ravi Shankar	1
+Pandit Shivram	1
+Pandurang Dikshit	1
+Pankaj Awasthy	1
+Parthasaradhi	1
+Pashant Pillai	1
+Paul Intson	1
+Pavel Areen	1
+Pawan	1
+Peter Gregson	1
+Pitam Chakraborty	1
+Piyush Kanojia	3
+Piyush Mishra	1
+Poornachandra Tejaswi	1
+Pradeep Mukhopadhyay	1
+Prakash Alex	1
+Prakash Jha	1
+Pranit Gedham	1
+Prasad Sashte	1
+Prasad Sasthe	2
+Prasan Praveen Shyam	1
+Prasanna Kumar	1
+Prasanna Shekhar	1
+Prashant Pillai	5
+Prashant Vadhyar	1
+Prateek Lende	1
+Pratik Singh	1
+Praveen Bharadwaj	1
+Pravesh Mallick	1
+Pritam	95
+Pritam and Himesh	1
+Pritam Chakraborty	20
+Pundit Gobindram	1
+Puneet Dixit	1
+Pyarelal Ramprasad Sharma	5
+Pyarelal Ramprasad Sharma, Laxmikant Shantara	1
+R. Anandh	1
+R. P. Patnaik	1
+R. Venkataraman	1
+Raaj Aashoo	2
+Raajeev V. Bhalla	1
+Rabbi Shergill	1
+Rachita Arora	1
+Radhakrishnan	1
+Radhan	1
+Rafiq Ghaznavi	2
+Raghav Sachar	7
+Raghu Dixit	4
+Raghu Kunche	1
+Raghunath Seth	1
+Raheja Akshay	1
+Rahul Dev Burman	72
+Rahul Jail	1
+Rahul Laishram	1
+Rahul Mishra	1
+Rahul Raj	2
+Rahul Ranade	1
+Rahul Sharma	1
+Raj Arun	1
+Raj Kamal	5
+Raja Krishna Menon	1
+Raja Narayan Deb	4
+Raja Pandit	1
+Rajat Dholakia	4
+Rajat Prakash	1
+Rajeev V Bhalla	1
+Rajendra Bhatia	1
+Rajesh Murugesan	4
+Rajesh Prasad	1
+Rajesh Roshan	60
+Rajhesh vaidhya	1
+Raju Rao	1
+Raju Singh	10
+Ram Gangoli	1
+Ram Gopal Varma	1
+Ram Sampath	19
+Ramana Gogula	1
+Ramshanker	1
+Ramzan Hammu	2
+Rana Mazumder	1
+Ranjan Patnaik	1
+Ranjin Raj	1
+Ranjit Barot	8
+Rashid Khan	4
+Ratan Lal	1
+Ravi	30
+Ravi Basrur	10
+Ravi Chopra	1
+Ravi Powar	1
+Ravi Shankar	2
+Ravindra Jain	27
+Remo Fernandes	1
+Resul Pookutty	1
+Rex Vijayan	1
+Ripul Sharma	1
+Rochak Kohli	8
+Rohan &amp; Vinayak	1
+Rohan-Rohan	2
+Rohit Jugraj	1
+Rohit Kulkarni	3
+Rohit Sharma	5
+Rono Mukherjee	1
+Roop Kumar Rathod	3
+Roshan	7
+Roy	1
+RR Dhruvan	2
+S. Mohinder	1
+S.M.Iqbal	1
+S.N. Tripathi	3
+S.S. Thaman	1
+Sachet-Parampara	2
+Sachin	5
+Sachin Dev Burman	22
+Sachin Gupta	8
+Sachin Sanghavi	1
+Sachin Sanghvi	11
+Sachin Warrier	2
+Sadhu Sushil Tiwari	1
+Sadhu Tiwari	1
+Sagar Desai	10
+Sahil Singh Thakur	1
+Sahir Ali Bagga	1
+Sai Abhyankkar	5
+Sajay Dhakan	1
+Sajid	6
+Sajid Ali	2
+Sajid-Wajid	42
+Sajjad Hussain	1
+Salil Amrute	4
+Salil Chaudhury	2
+Salil Choudhary	2
+Salil Choudhury	15
+Salil Chowdhury	8
+Salil Kulkarni	1
+Salim Merchant	9
+Sam C. S.	16
+Sameer Anjaan	2
+Sameer Uddin	2
+Samir Tandon	1
+Samira Koppikar	2
+Samiruddin	1
+Sana	1
+Sanal Dev	1
+Sanchit Balhara	7
+Sandeep Batraa	1
+Sandeep Chatterjee	1
+Sandeep Chowtha	1
+Sandeep Shirodkar	4
+Sandeep-Surya	1
+Sandesh Shandilya	17
+Sandesh Shandliya	2
+Sangeet Siddharth	1
+Sanjay Dhakan	4
+Sanjay Leela Bhansali	5
+Sanjay Mishra	1
+Sanjay Wandrekar	1
+Sanjeev Srivastava	1
+Sanjoy Chowdhury	8
+Sanket Sane	1
+Santhosh Narayanan	17
+Santokh Singh	1
+Sapan Chakraborty	2
+Sapan Jagmohan	2
+Sardar Mallik	1
+Satinder Sartaaj	1
+Satish-Ajay	1
+Satyajit Ray	2
+Saurabh Vaibhav	1
+Sawan Dutta	1
+Sean Roldan	11
+Sen Susmit	1
+Shaan Rahman	4
+Shaarang Dev	1
+Shailendra Barve	2
+Shakthi Kanth Karthick	1
+Shakthisree Gopalan	1
+Shamir Tandon	16
+Shamji Ghanshamji	2
+Shankar Jaikishan	48
+Shankar Mahadevan	20
+Shankar&ndash;Ehsaan&ndash;Loy	1
+Shankarsingh Raghuwanshi	1
+Shantanu Moitra	23
+Sharad Joshi	1
+Sharang Dev	1
+Sharanjit Shanu	1
+Sharib	3
+Sharib - Toshi	2
+Sharib Sabri	2
+Shashi Preetam	1
+Shashi Suman	1
+Shashikant	1
+Shashwat Sachdev	10
+Sheizwood	1
+Shekar Chandra	1
+Shekhar	1
+Shekhar Ravjiani	2
+Shezan Shaikh	2
+Shibani Kashyap	1
+Shiva	1
+Shivam	1
+Shivamani	1
+Shivangi R Kashyap	1
+Shivram Krishna	1
+Shor Police	1
+Shravan Bharadwaj	1
+Shravan Kumar Rathod	6
+Shravan Rathod	1
+Shubhayu	1
+Shyam	1
+Shyam Sundar	1
+Shyamal Mitra	2
+Siddarth	1
+Siddharrth &amp; Suhas	1
+Siddhart Haldipur	1
+Siddharth	1
+Siddharth and Sangeet	1
+Siddhartth-Suhas	1
+Siddhu Kumar	4
+Sidhant Mathur	2
+Simaab Sen	1
+Sinjith Yerramilli	2
+Sirpy	1
+Smmit Jay	1
+Sneha Khanwalkar	11
+Sohail Sen	12
+Sonu Nigam	2
+Soumik Sen	1
+Soumil Shringarpure	1
+Sravan Kumar	1
+Sreenivas	1
+Sreerag Saji	2
+Sreevalsan J. Menon	1
+Sri	1
+Sri Vasant	1
+Sri Vasanth	1
+Srikanth Deva	3
+Srikrishna Sawant	2
+Sriram Maddhury	1
+Stephen Devassy	1
+Subhash Anand	1
+Subhash Ghai	1
+Subhash Sahoo	1
+Suhas	1
+Sujeet Shetty	1
+Sukhshinder Shinda	2
+Sukhwinder Singh	9
+Sukku	1
+Sunaad Gowtham	1
+Sundaramurthy KS	1
+Suneel Darshan	1
+Sunil Singh	4
+Sunny	1
+Sunny Bawra	1
+Sunny M.R.	1
+Surendra Sodhi	1
+Suresh Pai	1
+Suriya	1
+Sushin Shyam	8
+Sushmit Sen	1
+Sweekar Agasthi	1
+T. Rajendar	1
+Taba Chake	1
+Tabun Sutradhar	1
+Tajdar Junaid	2
+Tanishk Bagchi	42
+Tanishk-Vayu	1
+Tanuj Tiku	1
+Tapan	1
+Tapas Relia	4
+Taufique Qureshi	1
+Tausif Akhtar	1
+Thaman SS	1
+Three Brothers And A Violin	1
+Toshi	1
+Tralthep wongpalboon	1
+Troy - Arif	1
+Tuhin Chongder	1
+Tuhin K Biswas	1
+Tushar Bhatiah	1
+Udayan Dharmadhikari	1
+Ujjwal Kashyap	1
+Umesh Mehra	1
+Unknown	1
+Usha Khanna	22
+Utpalendu Chakraborty	1
+Uttam Singh	8
+Uttankk V. Vorra	1
+Vanraj Bhatia	21
+Varun Sunil	1
+Vasant Desai	9
+Vasanth Isaipettai	1
+Vasuda Sharma	1
+Vayu	1
+Ved Nair	3
+Ved Sethi	1
+Vedpal	2
+Venky GG	1
+Vickey Prasad	1
+Vickky Agarwal	1
+Vicky-Hardik	1
+Vijai Bulganin	2
+Vijay	1
+Vijay Antony	3
+Vijay Patil	8
+Vijay Raghav Rao	1
+Vijay Verma	1
+Vijay Yesudas	1
+Vijaya Krishnamurthy	1
+Viju Shah	15
+Vikram Joglekar and D. Wood	1
+Vikram Khajuria	1
+Vikram Montrose	3
+Vikram Singh	1
+Vikrant-Parijat	1
+Vinay	3
+Vinay Jaiswal	1
+Vinod Kumar	1
+Vipin Mishra	1
+Vipin Patwa	8
+Virag Mishra	2
+Viresh Sreevalsa	1
+Vishal	43
+Vishal Bharadwaj	6
+Vishal Bhardwaj	30
+Vishal Chandrasekhar	3
+Vishal Chandrashekhar	2
+Vishal Dadlani	5
+Vishal Khurana	4
+Vishal Mishra	22
+Vishal-Shekhar	9
+Vishnu Deva	1
+Vishnu Narayan	1
+Vishnu Shyam	2
+VishnuVijay	6
+Vishwa	1
+Vishwa Bhanu	1
+Viveck Philip	2
+Vivek Sagar	5
+Vivek-Mervin	1
+Vivienne Mort	1
+Wajid	1
+Wayne Sharpe	1
+Wig	1
+Yashwanth Nag	1
+Yo  Yo Honey Singh	1
+Yuvan Shankar Raja	15
+Zakir Hussain	3
+Zebunnisa Bangash	1

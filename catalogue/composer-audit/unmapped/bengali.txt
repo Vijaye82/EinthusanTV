@@ -1,0 +1,281 @@
+BENGALI — UNMAPPED RAW COMPOSER NAMES
+Source: catalogue/current/catalogue.json
+Catalogue snapshot: 2026-12-22T06:46:06.379160+00:00
+Catalogue blob SHA: 3c245a1dc475fd40ac08957b2bb46c116cde1356
+Language records: 874
+Names in this list: 271
+Method: Composer/Music Director rows; distinct movie_id count per exact original name.
+Excluded: names that share a normalized key with another raw spelling after lowercasing and removing whitespace, punctuation and symbols.
+Caveat: singleton under this narrow normalization only; transliteration, abbreviated/full names and other aliases may still exist.
+
+21 Grams	1
+Abhijit Bandyopadhyay	1
+Abhijit Bose	1
+Abiya Debnath	1
+Adhir Bagchi	2
+Aditya Sengupta	1
+Agradoot	1
+Ain Rasheed Khan	1
+Ajit and Samidh	1
+Ajoy Das	3
+Akash	1
+Ali Akbar Khan	3
+Ali Hossain	1
+Alokananda Dasgupta	1
+Amal Mukhopadhyay	2
+Amit Chatterjee	2
+Amit Dasgupta	1
+Amit Kumar	1
+Amit-Ishan	1
+Amlan Chakraborty	1
+Ananda Shankar	4
+Ananjan Chakraborty	1
+Anbu Selvam	1
+Anil Bagchi	3
+Anindya Chatterjee	4
+Anindya Sarkar	1
+Anirban Ray Akash	1
+Ankur Mukherjee	1
+Anupam Dutta	3
+Anupam Ghatak	3
+Anupam Mallik	1
+Anupam Mukhopadhyay	1
+Anupam Roy	21
+Aparesh Lahiri	1
+Arijit Paul	1
+Arindam Chatterjee	9
+Arindom Chatterjee	1
+Arko	1
+Arundhati Devi	1
+Arup Pranay	1
+Arvinder Singh	1
+Aryan Ashik	1
+Ashok Bhadra	5
+Ashok Raj	2
+Asima Bhattacharya	2
+Asis Khan	1
+Asish Kumar	1
+Azad Rahaman, Subir Sen	1
+B S Tirtha	1
+Babul Bose	13
+Bappaditya Bandyopadhyay	1
+Bappi Lahiri	10
+Bhaskar Chandavarkar	1
+Bhupen Hazarika	3
+Bickram Ghosh	15
+Bijoy Raghab Ray	1
+Bikram Ghosh	5
+Biswadep Dasgupta	5
+Bob Stevens	1
+Bonnie Chakraborty	1
+Buddeb Ganguly	1
+Chamok Hasan	1
+Chandan Raychowdhury, Riju Ray	1
+Chandrabindoo	3
+Chinmay Chattopadhyay	1
+Chinmoy Chattopadhyay	1
+Chiradeep Dasgupta	1
+Choton Banerjee	1
+Dabbu	3
+Debajyoti Mishra	10
+Debajyoti Misra	1
+Debanjan Banerjee	1
+Debasis Dasgupta	1
+Debasish Chowdhury	1
+Debjit	2
+Debjit Ray	1
+Debjyoti Mishra	1
+Debojoyti Mishra	1
+Debojyoti Mishra	22
+Debraj Bhattacharya	1
+Deep-Loy	1
+Deepak Chowdhury	1
+Deepak Kumar	2
+Dev Sen	4
+Devi Bhattacharya	1
+Devjit Roy	1
+Dibyendu Mukherjee	1
+Drono Acharya	2
+Dwijen Chowdhury	1
+Gabu Gourav Chatterjee	1
+Gaurab Chatterjee	2
+gautam chatterjee	1
+Gautam Ghose	1
+Gopen Mullick	2
+Goutam Banerjee	1
+Goutam Chattopadhyay	1
+Goutam Ghose	2
+Goutam Ghoshal	3
+Goutam Mitra	1
+Goutam Mitra, Rabindranath Tagore	1
+Goutom Ghosh	1
+Hariprasanna Das	1
+Hemanga Biswas	1
+Hemant Mukherjee	1
+Hemanta Mukherjee	31
+Himangshu Biswas	2
+Indradeep Dasgupta	10
+Indradip Dasgupta	1
+Indrajit	1
+Indrajit Dasgupta	1
+Indranil Mukherjee	1
+Indranil Sen	1
+Indu Adhikari	1
+J.D.Irani	1
+Jagdish Kumar	1
+Jeet Ganguly	14
+Jeet Gannguli	38
+Joy Sarkar	4
+Joydeb Sen	1
+Jyotirindra Moitra	2
+Jyotishka Dasgupta	7
+Jyotishka Sengupta	1
+Kabir Suman	2
+Kalipada Sen	18
+Kalyan Sen Barat	6
+Kamal Dasgupt	1
+Kamal Dasgupta	1
+Kanu Bhattacharya	1
+Kharaj Mukherjee	1
+Laltu Dasgupta	1
+Laxmikant Shantaram Kudalkar	1
+Malay Mishra	1
+Manabendra Mukhopadhyay	5
+Mangesh Dhakde	1
+Maniklal Bandyopadhyay	1
+Manmatha Das	1
+Manmohan Singh	1
+Mayookh Bhaumik	4
+Mayukh	1
+Mayukh Bhowmik	1
+Mihir Banerjee	1
+Mrinal Bandhyopadhay	2
+Mrinal Banerjee	2
+Mrinal Sen	1
+N/A	3
+Nabarun Bose	2
+Nachiketa Chakraborty	3
+Nachiketa Ghosh	19
+Neel Adhikari	3
+Neel Dutt	11
+Neel Dutta	6
+Nikhil Chatterjee	1
+Nikhil Chattopadhaya	1
+Nikhil Chattopadhyay	2
+Nilanjan Ghosh	1
+Nilayan Chatterjee	2
+Nirmal Bhattacharya	1
+Nishad Chandra	1
+Nita Sen	1
+None	3
+Pabitra Chatterjee	2
+Pabitra Chattopadhyay	3
+Pandit Ravi Shankar	1
+Pankaj Kumar Mallick	3
+Pankaj Mullick	2
+Pappu Pawan	1
+Partha Sengupta	5
+Pavel Areen	1
+Piloo Bhattacharya	1
+Poroma Banerjee	1
+Prabuddha Banerjee	3
+Pradip Raychowdhury	1
+Pranjal Bakshi	1
+Pranjal Das	1
+Prasanta Bhattacharya	1
+Prasen	1
+Prashanta Bhattacharya	1
+Prasnata Bhattacharya	1
+Prem Anand	1
+Purbayan Chatterjee	1
+R. C. Boral	1
+R. D. Burman, Rahul Dev Burman	1
+Rabindra Sangee	1
+Rabindranath	1
+Rabindranath Tagore	1
+Rabindranath Tagore, Gabu Gourav Chatterjee	1
+Rahul Mishra	1
+Rai Chand Boral	1
+Rai Chand Boral, Shailen Roy	1
+Raja Narayan Deb	8
+Rajen Sarkar	3
+Ramkumar	1
+Ranjan Das	1
+Ranjit Banerjee	1
+Ravi Shankar	4
+Rishi Chanda	3
+Ritwik Ghatak	3
+Robin Chatterjee	11
+Robin Das	1
+Rocket Mondal	2
+Rocket Mondol	1
+Rupam Islam	1
+Rupam Islam and Allan Ao	1
+Rupankar Bagchi	1
+S. D. Burman	1
+S. P. Venkatesh	3
+S.P. Sen	1
+Sabyasachi Chakraborty	1
+Sagar Desai	1
+Salil Choudhury	4
+Salil Chowdhury	4
+Samidh Mukerjee	1
+Sandhya Mukherjee	1
+Sandip Ray	12
+Sandip Sarkar	2
+Sanjoy Chowdhury	1
+Sanjoy Das	3
+Santiraj Khosla	1
+Santosh Mukhopadhyay	1
+Saregama Unit	1
+Sashi Anand	1
+Satya Saha	1
+Satyajit Ray	29
+Savvy Gupta	6
+Shamik Sinha	2
+Shanka Ghosh	1
+Shankha Ghosh	1
+Shantanu Moitra	5
+Shree Pritam	1
+Shubhayu	1
+Shyamal Mitra	14
+Siddhartha	1
+Sidhu	1
+Snehashish Chakraborty	1
+Som Dasgupta	1
+Soumajit Ghosh	1
+Soumen Hazari	1
+Soumik Mitra	1
+Soumya Rit	1
+Souvik	1
+Souvik Gupta	1
+Sriram Yusuf	1
+Subhadeep Mitra	1
+Subhayu Bedajna	1
+Subho Pramanik	1
+Subol Dasgupta	1
+Suddho Roy	1
+Sudhin Dasgupta	12
+Sumit Ray	1
+Sunil Majumdar	2
+Suparna Kanti Ghosh	2
+Supriya Devi	1
+Surojit Chatterjee	1
+Surojit Chattopadhyay	1
+Suvomoy Chattopadhyay	1
+Swapan Chakraborty	2
+Tabun Sutradhar	1
+Tanmoy Bose	2
+Tapan	1
+Tapan Chakraborty	1
+Tapan Sinha	14
+Tapas Pal	1
+Tejendra Narayan Majumdar	1
+Timir Baran	2
+Timir Baran Bhattacharya	1
+Umapati Sil	1
+Ustad Ali Akbar Khan	2
+Ustad Vilayat Khan	1
+Utpalendu Chakraborty	1
+V. Balsara	2
+Vinit Ranjan Moitra	1
