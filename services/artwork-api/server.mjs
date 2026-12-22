@@ -225,7 +225,7 @@ const creditsCache = new Map();
 
 async function findMovieCredits(item) {
   const title = item.title.trim().slice(0, 160);
-  const year = String(item.year ?? "").match(/^(19|20)\\d{2}$/)?.[0];
+  const year = String(item.year ?? "").match(/^(19|20)\d{2}$/)?.[0];
   const language = LANGUAGE_LOCALES[String(item.language ?? "").toLowerCase()] ?? "en-US";
 
   async function search(locale) {
