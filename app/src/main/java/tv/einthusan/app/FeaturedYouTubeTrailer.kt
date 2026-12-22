@@ -286,12 +286,12 @@ internal fun FeaturedYouTubeTrailer(
     val attachStateListener = remember(playerView, playerInstanceId) {
         object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: android.view.View) {
-                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
                 TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_ATTACHED")
             }
 
             override fun onViewDetachedFromWindow(view: android.view.View) {
-                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshot=${webViewSnapshot(view)}")
+                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
                 TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DETACHED")
             }
         }
