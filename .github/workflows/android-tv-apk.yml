@@ -40,6 +40,9 @@ jobs:
       - name: Protect verified Composer search behaviour
         run: python3 tools/guards/check_composer_search_guard.py
 
+      - name: Protect Home Test Shelf composer language matching
+        run: python3 tools/guards/check_test_shelf_guard.py
+
       - name: Protect local-first Cast Director and Composer landing movies
         run: python3 tools/guards/check_local_professional_landing_guard.py
 
