@@ -6083,10 +6083,7 @@ private fun AccountPaymentCells(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         values.forEachIndexed { index, value ->
-            Box(
-                Modifier.weight(weights[index])
-                    .padding(start = if (activeRow && index < 3) 4.dp else 0.dp)
-            ) {
+            Box(Modifier.weight(weights[index])) {
                 Text(
                     value.ifBlank { "Not available" },
                     color = if (header) Color(0xFFFF6972) else Color.White,
