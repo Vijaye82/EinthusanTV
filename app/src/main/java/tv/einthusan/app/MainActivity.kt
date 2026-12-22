@@ -6398,7 +6398,7 @@ private fun SettingsPage(
                         "Marathi" to "मराठी"
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        languages.chunked(4).forEachIndexed { rowIndex, rowLanguages ->
+                        languages.chunked(3).forEachIndexed { rowIndex, rowLanguages ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 rowLanguages.forEachIndexed { optionIndex, option ->
                                     LanguageTile(
@@ -6410,7 +6410,7 @@ private fun SettingsPage(
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
-                                repeat(4 - rowLanguages.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(3 - rowLanguages.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -7488,7 +7488,7 @@ private fun LanguageTile(
     var focused by remember(englishName) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier = modifier.height(104.dp)
+        modifier = modifier.height(82.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer {
                 val scale = if (focused) 1.045f else 1f
