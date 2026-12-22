@@ -2736,6 +2736,7 @@ private fun EinthusanTvApp() {
                             homeNavigationFocus = homeNavFocus,
                             entryFocus = settingsEntryFocus,
                             onShowTrailerDiagnostics = { page = "TRAILER DIAGNOSTICS" },
+                            onDiagnosticPhaseChanged = { phase -> TrailerDiagnostics.setScreenPhase(context, phase) },
                             onRefreshAccount = {
                                 scope.launch {
                                     val cached = accountRepository.cachedState()
@@ -3171,9 +3172,11 @@ private fun FeaturedHero(
 
             snapshotFlow { previewActive ?: heroHasFocus }.first { !it }
             TrailerDiagnostics.record(diagnosticContext, "FOCUS hero left; stopping inline trailer title=${movie.title}")
+            TrailerDiagnostics.setScreenPhase(diagnosticContext, "TRAILER_STOPPING")
             trailerId = null
             trailerLoading = false
             trailerPlaybackStarted = false
+            TrailerDiagnostics.setScreenPhase(diagnosticContext, "TRAILER_STOPPED")
         }
     }
 
@@ -3278,6 +3281,7 @@ private fun FeaturedHero(
                     },
                     onPlaybackReady = {
                         TrailerDiagnostics.record(diagnosticContext, "PLAYER playback progress confirmed videoId=$trailerId")
+                        TrailerDiagnostics.setScreenPhase(diagnosticContext, "TRAILER_PLAYING")
                         trailerLoading = false
                         trailerPlaybackStarted = true
                     },
@@ -6193,6 +6197,7 @@ private fun SettingsPage(
     homeNavigationFocus: FocusRequester,
     entryFocus: FocusRequester,
     onShowTrailerDiagnostics: () -> Unit,
+    onDiagnosticPhaseChanged: (String) -> Unit,
     onRefreshAccount: () -> Unit,
     onClearTemporaryFiles: () -> Unit
 ) {
@@ -6214,6 +6219,7 @@ private fun SettingsPage(
     }
     LaunchedEffect(selectedSection) {
         settingsDetailScrollState.scrollTo(0)
+        onDiagnosticPhaseChanged(if (selectedSection == "Diagnostics") "DIAGNOSTICS_IDLE" else "SETTINGS_${selectedSection.uppercase().replace(Regex("[^A-Z0-9]+"), "_")}")
     }
 
     Row(
