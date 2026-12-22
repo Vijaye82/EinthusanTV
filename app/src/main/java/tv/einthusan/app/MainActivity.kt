@@ -1297,99 +1297,13 @@ private fun EinthusanTvApp() {
         auditSnapshotReady = true
     }
 
-    // Build the Test Shelf from one language in the installed daily audit index.
-    // A selected Settings language is honoured; All chooses a random language first.
-    // UTC day, audit version and language keep the selection stable across recompositions
-    // and app restarts, then rotate on the next day or accepted audit version.
-    LaunchedEffect(auditSnapshotReady, language) {
-        if (!auditSnapshotReady) return@LaunchedEffect
-        val selection = withContext(Dispatchers.IO) {
-            val auditVersion = castSnapshotStore.installedVersion().orEmpty()
-            val utcDay = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-                timeZone = java.util.TimeZone.getTimeZone("UTC")
-            }.format(Date())
-            val seed = "$utcDay|$auditVersion|$language".hashCode().toLong()
-            val random = java.util.Random(seed)
-            // TEMPORARY: read-only stage-by-stage evidence for the Home Test Shelf.
-            StartupDiagnostics.record(
-                context,
-                "TestShelf start settingsLanguage=$language auditVersion=${auditVersion.ifBlank { "missing" }} " +
-                    "movieRecords=${castSnapshotStore.installedRecordCount()} " +
-                    "professionalCredits=${castSnapshotStore.installedProfessionalCreditCount()}"
-            )
-            castSnapshotStore.composerDiagnosticSummary(minimumMovieCount = 8).forEach { summary ->
-                StartupDiagnostics.record(context, "TestShelf languageStats $summary")
-            }
-            val shelfLanguage = if (language == "All") {
-                val availableLanguages = castSnapshotStore.findComposerLanguages(minimumMovieCount = 8)
-                StartupDiagnostics.record(
-                    context,
-                    "TestShelf allMode eligibleLanguages=${availableLanguages.size} " +
-                        "languages=${availableLanguages.joinToString(",").take(350)}"
-                )
-                availableLanguages.takeIf { it.isNotEmpty() }?.get(random.nextInt(availableLanguages.size))
-            } else {
-                language.trim().lowercase().takeIf { it.isNotBlank() }
-            }
-            val candidatesAnyThreshold = shelfLanguage?.let {
-                castSnapshotStore.findComposerNames(it, minimumMovieCount = 1)
-            }.orEmpty()
-            val composers = shelfLanguage?.let {
-                castSnapshotStore.findComposerNames(it, minimumMovieCount = 8)
-            }.orEmpty()
-            StartupDiagnostics.record(
-                context,
-                "TestShelf languageStage selectedLanguage=${shelfLanguage ?: "none"} " +
-                    "candidatesAtLeast1Film=${candidatesAnyThreshold.size} " +
-                    "candidatesMeeting8Films=${composers.size}"
-            )
-            if (shelfLanguage == null || composers.isEmpty()) {
-                StartupDiagnostics.record(
-                    context,
-                    "TestShelf stopped reason=${if (shelfLanguage == null) "no eligible language selected" else "no composer meets 8-film threshold"}"
-                )
-                null
-            } else {
-                val composer = composers[random.nextInt(composers.size)]
-                StartupDiagnostics.record(
-                    context,
-                    "TestShelf composerSelected language=$shelfLanguage composer=$composer eligibleComposerCount=${composers.size}"
-                )
-                val movies = castSnapshotStore.findMoviesByComposer(composer, shelfLanguage)
-                    .shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))
-                val shelfCards = movies.mapNotNull { record ->
-                    val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() }
-                        ?: return@mapNotNull null
-                    val title = record.getAsString("title")?.takeIf { it.isNotBlank() }
-                        ?: return@mapNotNull null
-                    val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http") }
-                    CatalogMovie(
-                        title = title,
-                        language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) },
-                        year = record.getAsString("year")?.takeIf { it.isNotBlank() } ?: "—",
-                        genre = "Cinema",
-                        leadActor = "",
-                        director = "",
-                        description = "",
-                        id = "einthusan_$movieId",
-                        einthusanId = movieId,
-                        posterUrl = poster,
-                        backgroundUrl = poster,
-                        languageVerified = true,
-                        qualityLabel = record.getAsString("quality_label"),
-                        isDubbed = record.getAsInteger("is_dubbed") == 1,
-                        hasSubtitles = record.getAsInteger("has_subtitles") == 1
-                    )
-                }.take(20)
-                StartupDiagnostics.record(
-                    context,
-                    "TestShelf result language=$shelfLanguage composer=$composer matchedMovieRows=${movies.size} validCards=${shelfCards.size} displayedCards=${shelfCards.size}"
-                )
-                composer to shelfCards
-            }
-        }
-        testShelfComposer = selection?.first
-        testShelfMovies = selection?.second.orEmpty()
+    // TEMPORARILY DISABLED: Test Shelf composer analysis is paused while its
+    // repeated catalogue-wide queries are being redesigned. Keep the UI state empty
+    // and do not run any Test Shelf database analysis on launch or language changes.
+    LaunchedEffect(Unit) {
+        testShelfComposer = null
+        testShelfMovies = emptyList()
+        StartupDiagnostics.record(context, "TestShelf disabled reason=temporary CPU investigation")
     }
 
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
