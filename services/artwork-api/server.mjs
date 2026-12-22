@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
@@ -218,6 +218,98 @@ async function searchMovie(item) {
   };
 }
 
+
+// Separate credits lookup: deliberately does not alter the artwork route or
+// require poster/backdrop availability for a confident movie match.
+const creditsCache = new Map();
+
+async function findMovieCredits(item) {
+  const title = item.title.trim().slice(0, 160);
+  const year = String(item.year ?? "").match(/^(19|20)\\d{2}$/)?.[0];
+  const language = LANGUAGE_LOCALES[String(item.language ?? "").toLowerCase()] ?? "en-US";
+
+  async function search(locale) {
+    const url = new URL(TMDB_API + "/search/movie");
+    url.searchParams.set("query", title);
+    url.searchParams.set("include_adult", "false");
+    url.searchParams.set("language", locale);
+    if (year) url.searchParams.set("year", year);
+    const upstream = await fetch(url, {
+      headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!upstream.ok) {
+      if (upstream.status === 401 || upstream.status === 403) throw new Error("TMDB rejected the API Read Access Token.");
+      if (upstream.status === 429) throw new Error("TMDB rate limit reached; retry later.");
+      throw new Error("TMDB search failed with HTTP " + upstream.status);
+    }
+    const payload = await upstream.json();
+    return Array.isArray(payload.results) ? payload.results : [];
+  }
+
+  let results = await search(language);
+  if (language !== "en-US") results = results.concat(await search("en-US"));
+  const wantedYear = year ? Number(year) : null;
+  const expectedOriginalLanguage = VIDEO_LANGUAGE_CODES[String(item.language ?? "").toLowerCase()] || null;
+  const ranked = results
+    .filter(Boolean)
+    .map((movie) => {
+      const similarity = Math.max(
+        titleSimilarity(String(movie.title ?? ""), title),
+        titleSimilarity(String(movie.original_title ?? ""), title),
+      );
+      return {
+        movie,
+        similarity,
+        accepted: isConfidentMovieMatch(movie, { similarity, year: wantedYear, language: item.language }),
+      };
+    })
+    .filter((candidate) => candidate.accepted)
+    .sort((a, b) => compareMovieCandidates(a, b, expectedOriginalLanguage));
+
+  const match = ranked[0]?.movie;
+  if (!match) {
+    return { matched: false, requested: { title, year: year ?? null, language: item.language || null }, movie: null, musicCredits: [] };
+  }
+
+  const creditsUrl = new URL(TMDB_API + "/movie/" + encodeURIComponent(match.id) + "/credits");
+  const upstream = await fetch(creditsUrl, {
+    headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!upstream.ok) {
+    if (upstream.status === 429) throw new Error("TMDB rate limit reached; retry later.");
+    throw new Error("TMDB credits lookup failed with HTTP " + upstream.status);
+  }
+  const payload = await upstream.json();
+  return {
+    matched: true,
+    requested: { title, year: year ?? null, language: item.language || null },
+    movie: {
+      id: String(match.id),
+      title: String(match.title || ""),
+      originalTitle: String(match.original_title || ""),
+      releaseDate: String(match.release_date || ""),
+      originalLanguage: String(match.original_language || ""),
+    },
+    musicCredits: selectMusicCredits(payload.crew),
+  };
+}
+
+async function cachedCreditsLookup(item) {
+  const key = [item.title, item.year ?? "", item.language ?? ""].join("|").toLocaleLowerCase();
+  const hit = creditsCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  const value = await findMovieCredits(item);
+  // Cache confident matches only. No-match responses can be retried if TMDB
+  // indexing changes or a transient search omission occurs.
+  if (value.matched) {
+    creditsCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+    if (creditsCache.size > 1000) creditsCache.delete(creditsCache.keys().next().value);
+  }
+  return value;
+}
+
 async function cachedLookup(item) {
   const key = [item.title, item.year ?? "", item.language ?? "", item.includeTrailer ? "trailer" : "artwork"].join("|").toLocaleLowerCase();
   const hit = cache.get(key);
@@ -295,10 +387,28 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN) });
   }
-  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people"].includes(url.pathname)) {
+  if (request.method !== "GET" || !["/v1/artwork", "/v1/discovery/people", "/v1/credits"].includes(url.pathname)) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
+
+  if (url.pathname === "/v1/credits") {
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many credits requests. Please retry shortly." });
+    const item = {
+      title: (url.searchParams.get("title") ?? "").slice(0, 160),
+      year: url.searchParams.get("year"),
+      language: url.searchParams.get("language") || "Tamil",
+    };
+    if (!item.title.trim()) return sendJson(response, 400, { error: "The title query parameter is required." });
+    try {
+      const result = await cachedCreditsLookup(item);
+      return sendJson(response, 200, result, "public, max-age=86400");
+    } catch (error) {
+      console.error("TMDB credits lookup failed:", error);
+      return sendJson(response, 502, { error: error instanceof Error ? error.message : "TMDB credits lookup failed." });
+    }
+  }
   if (url.pathname === "/v1/discovery/people") {
     const kind = url.searchParams.get("kind") === "directors" ? "directors" : "actors";
     const language = url.searchParams.get("language") || "All";
