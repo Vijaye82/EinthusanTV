@@ -141,10 +141,11 @@ class GitHubCatalogueStore(context: Context) {
         database.findMoviesByProfessionalRole(name, language, roles, limit)
 
     /** Languages containing at least one audited Composer / Music Director credit. */
-    fun findComposerLanguages() = database.findComposerLanguages()
+    fun findComposerLanguages(minimumMovieCount: Int = 8) = database.findComposerLanguages(minimumMovieCount)
 
     /** Unique audited Composer / Music Director names within one language. */
-    fun findComposerNames(language: String) = database.findComposerNames(language)
+    fun findComposerNames(language: String, minimumMovieCount: Int = 8) =
+        database.findComposerNames(language, minimumMovieCount)
 
     /** Audit-backed movies credited to a composer within the same language. */
     fun findMoviesByComposer(name: String, language: String) =

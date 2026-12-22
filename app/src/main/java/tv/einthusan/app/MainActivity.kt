@@ -1310,12 +1310,12 @@ private fun EinthusanTvApp() {
             val seed = "$utcDay|$auditVersion|$language".hashCode().toLong()
             val random = java.util.Random(seed)
             val shelfLanguage = if (language == "All") {
-                val availableLanguages = castSnapshotStore.findComposerLanguages()
+                val availableLanguages = castSnapshotStore.findComposerLanguages(minimumMovieCount = 8)
                 availableLanguages.takeIf { it.isNotEmpty() }?.get(random.nextInt(availableLanguages.size))
             } else {
                 language.trim().lowercase().takeIf { it.isNotBlank() }
             }
-            val composers = shelfLanguage?.let(castSnapshotStore::findComposerNames).orEmpty()
+            val composers = shelfLanguage?.let { castSnapshotStore.findComposerNames(it, minimumMovieCount = 8) }.orEmpty()
             if (shelfLanguage == null || composers.isEmpty()) {
                 null
             } else {

@@ -451,30 +451,39 @@ internal class CatalogueDatabase(context: Context) :
     }
 
     /** Languages with at least one audited Composer / Music Director film credit. */
-    fun findComposerLanguages(): List<String> =
-        readableDatabase.rawQuery(
+    /** Languages with at least minimumMovieCount valid films for one composer. */
+    fun findComposerLanguages(minimumMovieCount: Int = 8): List<String> {
+        val minimum = minimumMovieCount.coerceAtLeast(1)
+        return readableDatabase.rawQuery(
             """
-                SELECT DISTINCT m.language
-                FROM catalogue_records m
-                INNER JOIN catalogue_professionals p
-                    ON p.movie_id = m.movie_id AND p.language = m.language
-                WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                    AND TRIM(p.name) <> ''
-                ORDER BY m.language COLLATE NOCASE ASC
+                SELECT DISTINCT eligible.language
+                FROM (
+                    SELECT m.language
+                    FROM catalogue_records m
+                    INNER JOIN catalogue_professionals p
+                        ON p.movie_id = m.movie_id AND p.language = m.language
+                    WHERE LOWER(TRIM(p.role)) IN ('composer', 'music director')
+                        AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
+                    GROUP BY m.language, LOWER(TRIM(p.name))
+                    HAVING COUNT(DISTINCT m.movie_id) >= ?
+                ) eligible
+                ORDER BY eligible.language COLLATE NOCASE ASC
             """.trimIndent(),
-            null
+            arrayOf(minimum.toString())
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     cursor.getString(0)?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add)
                 }
-            }
+            }.distinct()
         }
+    }
 
     /** Unique Composer / Music Director names with audited films in one language. */
-    fun findComposerNames(language: String): List<String> {
+    fun findComposerNames(language: String, minimumMovieCount: Int = 8): List<String> {
         val foldedLanguage = language.trim().lowercase()
         if (foldedLanguage.isBlank()) return emptyList()
+        val minimum = minimumMovieCount.coerceAtLeast(1)
         return readableDatabase.rawQuery(
             """
                 SELECT MIN(TRIM(p.name)) AS composer_name
@@ -483,11 +492,12 @@ internal class CatalogueDatabase(context: Context) :
                     ON m.movie_id = p.movie_id AND m.language = p.language
                 WHERE p.language = ?
                     AND LOWER(TRIM(p.role)) IN ('composer', 'music director')
-                    AND TRIM(p.name) <> ''
+                    AND TRIM(p.name) <> '' AND TRIM(m.title) <> ''
                 GROUP BY LOWER(TRIM(p.name))
+                HAVING COUNT(DISTINCT m.movie_id) >= ?
                 ORDER BY LOWER(TRIM(p.name)) COLLATE NOCASE ASC
             """.trimIndent(),
-            arrayOf(foldedLanguage)
+            arrayOf(foldedLanguage, minimum.toString())
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {

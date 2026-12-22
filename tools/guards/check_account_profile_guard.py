@@ -161,11 +161,14 @@ assert "recommendationsEntryFocus.requestFocus()" in test_shelf_block
 assert "homeContentScrollState.animateScrollBy(" in test_shelf_block
 assert "LaunchedEffect(auditSnapshotReady, language)" in UI
 assert 'val shelfLanguage = if (language == "All")' in UI
-assert "findComposerLanguages()" in UI
-assert "findComposerNames).orEmpty()" in UI
+assert "findComposerLanguages(minimumMovieCount = 8)" in UI
+assert "findComposerNames(it, minimumMovieCount = 8)" in UI
 assert "findMoviesByComposer(composer, shelfLanguage)" in UI
 database = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt").read_text()
-assert "fun findComposerLanguages(): List<String>" in database
+assert "fun findComposerLanguages(minimumMovieCount: Int = 8): List<String>" in database
+assert "HAVING COUNT(DISTINCT m.movie_id) >= ?" in database
+assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
+assert "arrayOf(foldedLanguage, minimum.toString())" in database
 assert "fun findComposerNames(language: String)" in database
 assert "WHERE p.language = ?" in database
 assert "fun findMoviesByComposer(name: String, language: String)" in database

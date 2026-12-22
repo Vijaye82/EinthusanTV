@@ -1,3 +1,12 @@
+## Live checkpoint — 22 December 2026 (Test Shelf minimum composer filmography)
+
+- Test Shelf composer eligibility now requires at least 8 distinct audited movies with nonblank titles in the selected language.
+- When Settings is All, only languages containing at least one composer who meets the 8-film minimum are eligible for the random language selection. The composer is then chosen from that eligible language.
+- The shelf continues to display up to 20 valid cards. A composer with 8–19 eligible movies can therefore fill the shelf with all available movies; a composer with 20 or more can fill all 20.
+- Selection seed, daily rotation, poster language casing, heading subtitle removal, and D-pad shelf behaviour remain unchanged. CI and physical TV verification pending.
+
+---
+
 ## Live checkpoint — 21 December 2026 (Cast re-entry and unique preview CI repair)
 
 - Cast re-entry resets the selected person, focus ID, page, search/actor text and stale browse URL while preserving the role tab and Settings language.
