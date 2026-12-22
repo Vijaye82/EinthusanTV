@@ -389,6 +389,15 @@ private data class WatchProgress(
 internal object TrailerDiagnostics {
     private const val FILE_NAME = "trailer-diagnostics.txt"
     private const val LAYOUT_FILE_NAME = "trailer-layout-diagnostics.txt"
+    @Volatile private var currentScreenPhase: String = "UNKNOWN"
+
+    fun setScreenPhase(context: android.content.Context, phase: String) {
+        val normalized = phase.replace(Regex("[^A-Za-z0-9_:-]"), "_").take(64)
+        if (currentScreenPhase != normalized) {
+            currentScreenPhase = normalized
+            record(context, "SCREEN_PHASE phase=$normalized")
+        }
+    }
 
     fun record(context: android.content.Context, message: String) {
         runCatching {
@@ -631,7 +640,7 @@ internal object TrailerDiagnostics {
                 power.currentThermalStatus.toString()
             } else "unsupported"
             record(context,
-                "PERF_SAMPLE videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "PERF_SAMPLE screenPhase=$currentScreenPhase videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
                 "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={${readBusyAppThreads(now)}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
@@ -909,6 +918,7 @@ private fun EinthusanTvApp() {
     var searchStatus by remember { mutableStateOf("Enter a title or browse the catalogue.") }
     var catalogStatus by remember { mutableStateOf(if (catalogueMovies.isNotEmpty()) "Showing saved catalogue while refreshing…" else "Loading the latest Einthusan catalogue…") }
     var page by remember { mutableStateOf("HOME") }
+    LaunchedEffect(page) { TrailerDiagnostics.setScreenPhase(context, page) }
     // Restore the verified feature for the current language and 24-hour rotation slot.
     // A cached landscape still is shown immediately while the next catalogue loads.
     var featuredMovieSelection by remember(language) {
@@ -3106,6 +3116,13 @@ private fun FeaturedHero(
     var trailerLoading by remember(movie.id) { mutableStateOf(false) }
     var trailerPlaybackStarted by remember(movie.id) { mutableStateOf(false) }
     val diagnosticContext = LocalContext.current
+    val heroRecompositionCounter = remember(movie.id) { java.util.concurrent.atomic.AtomicInteger(0) }
+    androidx.compose.runtime.SideEffect {
+        val count = heroRecompositionCounter.incrementAndGet()
+        if (count == 1 || count % 30 == 0) {
+            TrailerDiagnostics.record(diagnosticContext, "HERO_RECOMPOSITION movieId=${movie.id} count=$count focused=$heroHasFocus trailerVisible=${enableInlineTrailer && trailerId != null && !trailerFailed} trailerLoading=$trailerLoading trailerPlaying=$trailerPlaybackStarted")
+        }
+    }
 
     // The experimental shelf preview must never steal focus from its movie card.
     LaunchedEffect(movie.id, playFocusRequester, autoFocusPlayButton) {
