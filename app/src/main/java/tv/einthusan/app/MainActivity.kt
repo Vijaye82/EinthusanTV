@@ -6385,8 +6385,8 @@ private fun SettingsPage(
                     }
                 }
                 "Language" -> {
-                    Text("Catalogue language", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose which language appears across Home and catalogue browsing. Your choice is saved automatically and takes effect immediately.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Catalogue language", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose which language appears across Home and catalogue browsing. Your choice is saved automatically and takes effect immediately.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
                     val nativeLanguageNames = mapOf(
                         "Tamil" to "தமிழ்",
                         "Telugu" to "తెలుగు",
@@ -6397,7 +6397,7 @@ private fun SettingsPage(
                         "Punjabi" to "ਪੰਜਾਬੀ",
                         "Marathi" to "मराठी"
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         languages.chunked(3).forEachIndexed { rowIndex, rowLanguages ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 rowLanguages.forEachIndexed { optionIndex, option ->
@@ -7488,7 +7488,7 @@ private fun LanguageTile(
     var focused by remember(englishName) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier = modifier.height(82.dp)
+        modifier = modifier.height(66.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer {
                 val scale = if (focused) 1.045f else 1f
@@ -7514,7 +7514,7 @@ private fun LanguageTile(
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .focusable()
-            .padding(horizontal = 7.dp, vertical = 10.dp),
+            .padding(horizontal = 7.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -7526,11 +7526,11 @@ private fun LanguageTile(
             maxLines = 1
         )
         if (nativeName != null) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 nativeName,
                 color = Color(0xFFFF6972),
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
