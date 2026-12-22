@@ -6075,15 +6075,27 @@ private fun AccountInlineDetail(label: String, value: String) {
 }
 
 @Composable
-private fun AccountPaymentCells(values: List<String>, header: Boolean, weights: List<Float>) {
+private fun AccountPaymentCells(
+    values: List<String>,
+    header: Boolean,
+    weights: List<Float>,
+    activeRow: Boolean = false
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         values.forEachIndexed { index, value ->
-            Box(Modifier.weight(weights[index])) {
+            Box(
+                Modifier.weight(weights[index])
+                    .padding(start = if (activeRow && index < 3) 4.dp else 0.dp)
+            ) {
                 Text(
                     value.ifBlank { "Not available" },
                     color = if (header) Color(0xFFFF6972) else Color.White,
                     fontSize = if (header) 6.sp else 7.sp,
-                    fontWeight = if (header) FontWeight.Black else FontWeight.SemiBold,
+                    fontWeight = when {
+                        header -> FontWeight.Black
+                        activeRow -> FontWeight.Bold
+                        else -> FontWeight.SemiBold
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -6113,26 +6125,17 @@ private fun AccountPaymentTable(headers: List<String>, payments: List<AccountPay
         AccountPaymentCells(fields.map { it.uppercase() }, header = true, weights = columnWeights)
         payments.take(3).forEachIndexed { index, payment ->
             if (payment.isActive) {
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                Box(
+                    Modifier.fillMaxWidth()
+                        .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
+                        .padding(vertical = 3.dp)
                 ) {
-                    Text(
-                        "CURRENT PAYMENT",
-                        Modifier.padding(start = 5.dp),
-                        color = Color(0xFF63D69A), fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 1
+                    AccountPaymentCells(
+                        listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
+                        header = false,
+                        weights = columnWeights,
+                        activeRow = true
                     )
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .border(1.5.dp, Color(0xFF63D69A), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 4.dp, vertical = 3.dp)
-                    ) {
-                        AccountPaymentCells(
-                            listOf(payment.status, payment.date, payment.amount, payment.purchaserId, payment.subscription, payment.expiry),
-                            header = false,
-                            weights = columnWeights
-                        )
-                    }
                 }
             } else {
                 AccountPaymentCells(
