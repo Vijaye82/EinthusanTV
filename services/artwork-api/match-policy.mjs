@@ -69,7 +69,7 @@ export function selectMusicCredits(crew) {
       if (!MUSIC_CREDIT_JOBS.has(job)) return false;
       const id = String(person.id ?? "").trim();
       const name = String(person.name ?? "").trim();
-      if (!id || !name) return false;
+      if (!id || id === "0" || !name) return false;
       const key = id + "|" + job;
       if (seen.has(key)) return false;
       seen.add(key);
