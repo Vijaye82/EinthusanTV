@@ -148,42 +148,15 @@ assert "savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId 
 assert "(catalogueMovies + savedMovieSnapshots)" in UI
 assert "SAVED_MOVIE_SNAPSHOTS_KEY" in UI
 
-# Home Test Shelf uses the standard MovieShelf when audit-backed movies exist,
-# and retains a focusable empty state while the audit has no composer films.
-test_shelf_start = UI.index("val testShelfTitle = testShelfComposer?")
-test_shelf_end = UI.index("private fun BrandMark", test_shelf_start)
-test_shelf_block = UI[test_shelf_start:test_shelf_end]
-assert "downEntryFocus = testShelfEntryFocus" in UI
-assert "upEntryFocus = recommendationsEntryFocus" in test_shelf_block
-assert "firstItemFocusRequester = testShelfEntryFocus" in test_shelf_block
-assert "Key.DirectionUp" in test_shelf_block
-assert "recommendationsEntryFocus.requestFocus()" in test_shelf_block
-assert "homeContentScrollState.animateScrollBy(" in test_shelf_block
-assert "LaunchedEffect(auditSnapshotReady, language)" in UI
-assert 'val shelfLanguage = if (language == "All")' in UI
-assert "findComposerLanguages(minimumMovieCount = 8)" in UI
-assert "findComposerNames(it, minimumMovieCount = 8)" in UI
-assert "findMoviesByComposer(composer, shelfLanguage)" in UI
-database = (ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt").read_text()
-assert "fun findComposerLanguages(minimumMovieCount: Int = 8): List<String>" in database
-# Composer eligibility is aggregated in Kotlin because verified aliases must be
-# unioned by canonical identity. Each source row is grouped by movie ID, then
-# inserted into a Set before the minimum threshold is applied.
-assert "fun findComposerNames(language: String, minimumMovieCount: Int = 8)" in database
-assert "WHERE LOWER(TRIM(p.language)) = ?" in database
-assert "GROUP BY TRIM(p.name), m.movie_id" in database
-assert "groups.getOrPut(language to identity) { linkedSetOf() }.add(movieId)" in database
-assert "entry.second.add(movieId)" in database
-assert "groups.values.filter { it.second.size >= minimum }" in database
-assert "fun findMoviesByComposer(name: String, language: String)" in database
-assert "WHERE LOWER(TRIM(m.language)) = ? AND LOWER(TRIM(p.language)) = ?" in database
-assert "LOWER(TRIM(p.name)) IN ($placeholders)" in database
-assert '"home-test-musical"' in test_shelf_block
-assert 'language = record.getAsString("language").orEmpty().replaceFirstChar { it.titlecase(Locale.ROOT) }' in UI
-assert '.shuffled(kotlin.random.Random(seed xor 0x5DEECE66DL))' in UI
-assert '}.take(20)' in UI
-assert 'ShelfHeading(testShelfTitle, null)' in test_shelf_block
-assert 'if (subtitle != null) Text(subtitle' in UI
-assert 'random films from the daily audit' not in test_shelf_block
+# Home Test Shelf analysis is intentionally paused during CPU investigation.
+# Keep the regression contract aligned with the temporary no-work state.
+assert "LaunchedEffect(Unit) {" in UI
+assert "testShelfComposer = null" in UI
+assert "testShelfMovies = emptyList()" in UI
+assert 'StartupDiagnostics.record(context, "TestShelf disabled reason=temporary CPU investigation")' in UI
+assert "LaunchedEffect(auditSnapshotReady, language)" not in UI
+assert "findComposerLanguages(minimumMovieCount = 8)" not in UI
+assert "findComposerNames(it, minimumMovieCount = 8)" not in UI
+assert "findMoviesByComposer(composer, shelfLanguage)" not in UI
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
