@@ -1,10 +1,7 @@
 name: Android TV APK
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - PROJECT_STATUS.md
+  # Manual entry point only. Android APKs are built from feature/live-artwork-service.
   workflow_dispatch:
 
 permissions:
@@ -17,6 +14,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/feature/live-artwork-service'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
