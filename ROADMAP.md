@@ -138,3 +138,10 @@ Working branch: `feature/live-artwork-service`
 - **Movie Details Large Trailer — Fire TV 4K Max verified presentation and regression protection:** user-tested the expanded trailer rendering on Fire TV Stick 4K Max after removing ancestor clipping from the embedded YouTube surface. Expanded view is a centred inset 16:9 frame with a black panel; compact mode restores artwork/gradient. The `All` language label is single-line. Added `tools/guards/check_movie_details_trailer_guard.py` to CI to protect the no-ancestor-clip/no-graphicsLayer rule, expanded geometry/background, compact layout, language label and focus lifecycle. Visual playback/layout is device-verified; initial Large Trailer focus and post-trailer best-quality focus still need explicit remote-control confirmation. Guard/workflow commits: `41b31e5`, `65ea6a9`.
 
 - **Cast landing preview freshness/cache:** Cast's indexed audit lookup selects the latest available release date (falling back to year). Landing previews now persist locally by role/language and live people-list signature; a changed audit snapshot or people list rebuilds them. Startup checks the audit manifest at most once per 24 hours and downloads/reindexes only when the published snapshot changes. Selected actor/actress filmography and its website paging/cache remain unchanged.
+
+
+## Daily audit enrichment for Alphabet and Year — 22 December 2026
+- [x] Added a bounded bulk lookup to the installed SQLite audit index, grouping requests by language and chunking IDs below SQLite's bind-parameter limit.
+- [x] Wired live Alphabet and Year/Decade result pages to enrich matching cards from the audit index. Existing Cast live-filmography and Rating enrichment now reuse the same batched lookup instead of per-result SQLite calls.
+- [x] Live Einthusan result membership, IDs, ordering, totals and pagination remain authoritative. Missing audit matches fall back to the original live card; text Search and playback paths are unchanged.
+- [ ] Android CI and physical TV verification pending.
