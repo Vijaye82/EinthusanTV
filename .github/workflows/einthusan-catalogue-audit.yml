@@ -1,0 +1,20 @@
+name: Einthusan catalogue audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: "Comma-separated language slugs (blank = all eight)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  dispatch_notice:
+    name: Dispatch target is implemented on feature branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm feature-branch workflow definition
+        run: echo "The scheduled dispatcher targets feature/live-artwork-service, where the full audit workflow is maintained."
