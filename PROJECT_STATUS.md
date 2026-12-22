@@ -1378,3 +1378,12 @@ Netflix-inspired TV presentation while retaining Einthusan branding, existing fe
 ## Account parsing and Cast guard follow-up — 18 December 2026
 
 - Account parser source commit `be0939c31d3cda00991d17ddf8008badd58719e2` is in CI run #1468, which failed before compilation because the existing Cast regression guard still expected the previous rectangular 72dp tile. The guard is updated in `40a0d932598dd61e62c8e0992ab61ee87034fd9d` to assert the intended 62dp circular portrait layout while preserving its other Cast behaviour checks. Fresh CI pending.
+
+
+## Alphabet and Year audit enrichment — 22 December 2026
+- Added `CatalogueDatabase.findByMovieIds`: a language-scoped, chunked SQLite lookup for bounded live result pages, exposed through `GitHubCatalogueStore`.
+- Alphabet and Year/Decade result publication now enriches matching live Einthusan cards from the installed daily audit index. Exact language + Einthusan movie ID matching is used; missing rows leave live metadata/artwork intact.
+- Existing live Cast filmography and Rating enrichment now share the batched lookup, removing the previous one-query-per-movie pattern.
+- The website remains authoritative for result membership, IDs, ordering, totals and pagination. Text Search, playback and watch-page resolution are not changed.
+- Commits: `205698de` (database), `2e61f00b` (store), `b5ad6dba` (UI).
+- Latest Android workflow #1775 (`51140424213`) is pending for exact source `b5ad6dba041dced358ff674ee42671ce1f6e9277`; guard and documentation follow-up will trigger another run. Physical TV verification remains outstanding.
