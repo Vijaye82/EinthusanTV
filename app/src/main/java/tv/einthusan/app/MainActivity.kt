@@ -1524,7 +1524,7 @@ private fun EinthusanTvApp() {
             castDefaultMovies = previews.toList()
             // Keep a small pause only on the fallback path; local index hits need no
             // per-person network pacing.
-            if (snapshotMovie == null) delay(120L)
+            if (snapshotPreview == null) delay(120L)
         }
         if (previewCacheRows.length() > 0) {
             catalogueSearchCache.writeText(

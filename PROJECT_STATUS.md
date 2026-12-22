@@ -1,3 +1,12 @@
+## Live checkpoint — 21 December 2026 (Cast re-entry and unique preview CI repair)
+
+- Cast re-entry resets the selected person, focus ID, page, search/actor text and stale browse URL while preserving the role tab and Settings language.
+- Cast landing preview assignment is unique per movie ID. Each person receives their latest unused audited film; the existing official-site fallback also skips already assigned IDs. Preview cache is versioned.
+- CI #1710–#1712 failed on the old local-professional guard expecting a one-film lookup. The guard was updated in #1713. That run then exposed a Kotlin compile error: the fallback pacing check still referenced the removed `snapshotMovie` variable. It now checks `snapshotPreview`, which correctly indicates whether the local index found a preview.
+- New CI required after this compile correction. Do not distribute an APK until full CI passes; physical TV verification remains pending.
+
+---
+
 ## Live checkpoint — 21 December 2026 (reset Cast landing on re-entry)
 
 - Each entry into the Cast browse option now resets to the actor/actress landing row: clears the previously selected person and focus ID, returns pagination to page zero, clears stale actor/search text and the previous website browse URL.
