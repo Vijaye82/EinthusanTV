@@ -91,6 +91,11 @@ Working branch: `feature/live-artwork-service`
 
 ## Working notes
 
+- **TV verification confirmed — Diagnostics layout:** user confirmed the compact Settings → Diagnostics page now fits on one screen. This verifies the layout only; the separate manual diagnostic ZIP export/upload workflow remains unchecked until its collection, confirmation, upload, and private-archive inspection steps are verified.
+- **TV verification partial — Home Test Shelf:** user confirmed the basic Test Shelf works. The latest 8-film composer eligibility rule and related All-language selection changes have not yet been tested on TV, so the Test Shelf implementation remains open for final verification.
+- **Cast landing and Search page:** user has not yet tested the latest Cast duplicate-prevention/re-entry changes or the dedicated Search page; all related verification checkboxes remain open.
+
+
 - **Cast landing re-entry reset:** returning to Cast clears the previous person selection, focus ID, page, actor/search text and stale browse URL, restoring the actor/actress landing row while preserving the chosen role and Settings language. The existing unique-movie preview selection is retained. CI and physical TV verification pending.
 - **Cast landing previews — unique latest films per person:** the Cast actor/actress landing row assigns each movie to at most one person. If a person's newest film is already used by an earlier person, use that person's next newest unused film, for both local audit-index and live-fallback results. The preview cache is versioned to discard older duplicate selections. CI and physical TV verification pending.
 
