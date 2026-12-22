@@ -238,6 +238,7 @@ private data class CatalogMovie(
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+private const val HOME_CATALOGUE_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
 private const val STREAM_AVAILABILITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
@@ -1237,9 +1238,24 @@ private fun EinthusanTvApp() {
         }
 
         suspend fun refreshCatalogue() {
-            // Retry short-lived upstream failures instead of leaving a sparse Home
-            // shelf on screen until the next scheduled refresh.
-            StartupDiagnostics.record(context, "Home catalogue refresh started")
+            // The Home catalogue is restored from disk before this effect runs. Revalidate
+            // it at most every six hours across app launches, rather than every launch.
+            val refreshPreferences = context.getSharedPreferences("home_catalogue_refresh", android.content.Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val lastSuccessfulRefresh = refreshPreferences.getLong("last_successful_refresh", 0L)
+            if (catalogueMovies.isNotEmpty() && lastSuccessfulRefresh > 0L &&
+                now >= lastSuccessfulRefresh && now - lastSuccessfulRefresh < HOME_CATALOGUE_REFRESH_INTERVAL_MS
+            ) {
+                StartupDiagnostics.record(
+                    context,
+                    "Home catalogue refresh skipped reason=cache_fresh ageMs=${now - lastSuccessfulRefresh}"
+                )
+                return
+            }
+
+            // This effect owns the only Home refresh loop, so refresh attempts cannot overlap.
+            // Retry short-lived upstream failures, retaining the last-known-good catalogue.
+            StartupDiagnostics.record(context, "Home catalogue refresh started reason=${if (catalogueMovies.isEmpty()) "no_cache" else "cache_stale"}")
             repeat(3) { attempt ->
                 val attemptStartedAt = android.os.SystemClock.elapsedRealtime()
                 StartupDiagnostics.record(context, "Home catalogue attempt ${attempt + 1} started")
@@ -1265,6 +1281,7 @@ private fun EinthusanTvApp() {
                             // existing metadata, and remove titles no longer listed.
                             catalogueMovies = freshMovies
                             persistHomeCatalogueCache(context, freshMovies)
+                            refreshPreferences.edit().putLong("last_successful_refresh", System.currentTimeMillis()).apply()
                             catalogStatus = "${freshMovies.size} movies loaded"
                             StartupDiagnostics.record(context, "Home catalogue success movies=${freshMovies.size} attemptMs=${android.os.SystemClock.elapsedRealtime() - attemptStartedAt}")
                             return
@@ -1283,10 +1300,10 @@ private fun EinthusanTvApp() {
         }
 
         refreshCatalogue()
-        // Keep the live catalogue current while the app remains open; new titles and
-        // their missing artwork are picked up without an APK update.
+        // Revalidate on a six-hour cadence. The persisted success timestamp also
+        // prevents an immediate repeat after process death or a device restart.
         while (true) {
-            delay(30L * 60L * 1000L)
+            delay(HOME_CATALOGUE_REFRESH_INTERVAL_MS)
             refreshCatalogue()
         }
     }
