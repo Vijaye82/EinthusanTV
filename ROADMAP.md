@@ -145,3 +145,6 @@ Working branch: `feature/live-artwork-service`
 - [x] Wired live Alphabet and Year/Decade result pages to enrich matching cards from the audit index. Existing Cast live-filmography and Rating enrichment now reuse the same batched lookup instead of per-result SQLite calls.
 - [x] Live Einthusan result membership, IDs, ordering, totals and pagination remain authoritative. Missing audit matches fall back to the original live card; text Search and playback paths are unchanged.
 - [ ] Android CI and physical TV verification pending.
+
+
+- CI diagnosis — 22 December 2026: Android TV APK runs #1775–#1779 all stopped at the Rating regression guard before Kotlin compilation or APK packaging. The guard still required the pre-batching Cast/Rating condition, while MainActivity now uses the shared `useAuditEnrichment` decision and `findByMovieIds` batch lookup for Rating as well as the other approved live-result modes. Updated `tools/guards/check_rating_search_guard.py` in commit `3203858c9de24bbd7416513a03dad23d81963609` to assert the new scoped/batched path. Fresh CI for this guard fix is not yet confirmed; keep the CI checkbox open and do not distribute an APK from the new enrichment implementation until a full run succeeds.
