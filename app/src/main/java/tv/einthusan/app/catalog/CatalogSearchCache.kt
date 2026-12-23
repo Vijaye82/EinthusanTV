@@ -81,7 +81,8 @@ class CatalogSearchCache(context: Context) {
         if (pages.isEmpty()) null else CachedSearchPages(
             pageCount = root.optInt("pageCount", pages.keys.maxOrNull() ?: 1).coerceAtLeast(1),
             expectedCount = if (root.isNull("expectedCount")) null else root.optInt("expectedCount"),
-            pages = pages
+            pages = pages,
+            savedAtMs = root.optLong("savedAt", file.lastModified())
         )
     }.getOrNull()
 
