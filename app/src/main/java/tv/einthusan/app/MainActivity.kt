@@ -256,8 +256,8 @@ private fun CatalogMovie.enrichedFromAudit(record: ContentValues?): CatalogMovie
         backgroundUrl = backgroundUrl ?: auditedPoster,
         description = auditedSynopsis ?: description,
         qualityLabel = auditedQuality ?: qualityLabel,
-        isDubbed = (record.getAsInteger("is_dubbed") ?: 0) == 1 || isDubbed,
-        hasSubtitles = (record.getAsInteger("has_subtitles") ?: 0) == 1 || hasSubtitles,
+        isDubbed = if (record.containsKey("is_dubbed")) (record.getAsInteger("is_dubbed") ?: 0) == 1 else isDubbed,
+        hasSubtitles = if (record.containsKey("has_subtitles")) (record.getAsInteger("has_subtitles") ?: 0) == 1 else hasSubtitles,
         genreRatings = auditedGenres.ifEmpty { genreRatings },
         ratingCount = (record.getAsInteger("rating_count") ?: 0).takeIf { it > 0 } ?: ratingCount,
         trailerId = auditedTrailer ?: trailerId
