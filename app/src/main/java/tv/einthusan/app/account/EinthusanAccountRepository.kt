@@ -1237,13 +1237,13 @@ class EinthusanAccountRepository(
                     if (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://")) {
                         val cdnUrl = toEinthusanCdnUrl(mediaUrl)
                         val isUhd = Regex("/B[^/]+\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(cdnUrl)
-                        val sourceLabel = when (quality) {
-                            PlaybackRequest.Quality.FOUR_K -> "4K"
-                            PlaybackRequest.Quality.UHD -> "UHD"
-                            // A requested SD tier does not prove the returned URL is SD.
-                            PlaybackRequest.Quality.SD -> "Einthusan HLS"
-                            PlaybackRequest.Quality.AUTO -> if (isUhd) "UHD" else "HD"
-                            PlaybackRequest.Quality.HD -> if (isUhd) "UHD" else "HD"
+                        // A requested tier is not evidence of the returned stream's
+                        // quality. Only a positively identified UHD MP4 is labelled;
+                        // generic direct links remain unclassified for badge purposes.
+                        val sourceLabel = when {
+                            quality == PlaybackRequest.Quality.FOUR_K && isUhd -> "4K"
+                            isUhd -> "UHD"
+                            else -> "Einthusan Direct"
                         }
                         return@withContext PlaybackResult.Ready(listOf(PlaybackSource(
                             url = cdnUrl,
