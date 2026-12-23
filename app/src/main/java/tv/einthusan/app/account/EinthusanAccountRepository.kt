@@ -1339,7 +1339,10 @@ class EinthusanAccountRepository(
                     // A generic HLS response does not prove that the selected
                     // rendition is UHD. Only the direct UHD MP4 path above is
                     // positively identifiable, so keep this source unclassified.
-                    label = if (quality == PlaybackRequest.Quality.SD) "SD" else "Einthusan HLS",
+                    // The generic HLS fallback does not expose its actual rendition,
+                    // even when an SD/HD probe was requested. Keep it unclassified so
+                    // availability checks cannot invent a quality badge.
+                    label = "Einthusan HLS",
                     mimeType = "application/x-mpegURL",
                     headers = mapOf("Referer" to "$baseUrl$watchPath", "User-Agent" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
                 )))
