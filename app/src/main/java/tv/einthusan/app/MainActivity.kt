@@ -666,7 +666,12 @@ internal object TrailerDiagnostics {
     }.getOrDefault("unavailable")
 
     @Synchronized
-    fun recordPerformanceSample(context: android.content.Context, videoId: String, playerState: String) {
+    fun recordPerformanceSample(
+        context: android.content.Context,
+        videoId: String,
+        playerState: String,
+        screenPhase: String? = null
+    ) {
         if (!isPerformanceCaptureEnabled(context)) return
         val sampleStartedAtMs = android.os.SystemClock.elapsedRealtime()
         performanceSampleCount++
@@ -719,7 +724,7 @@ internal object TrailerDiagnostics {
             }
             val sampleWorkMs = (android.os.SystemClock.elapsedRealtime() - sampleStartedAtMs).coerceAtLeast(0L)
             record(context,
-                "PERF_SAMPLE screenPhase=$currentScreenPhase videoId=$videoId playerState=$playerState sampleNumber=$sampleNumber sampleWorkMs=$sampleWorkMs appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "PERF_SAMPLE screenPhase=${screenPhase ?: currentScreenPhase} videoId=$videoId playerState=$playerState sampleNumber=$sampleNumber sampleWorkMs=$sampleWorkMs appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
                 "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={$busyThreads} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
