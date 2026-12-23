@@ -36,3 +36,11 @@ Always tell the next development session that this backup exists and must be ret
 - Snapshot storage is in `catalogue/current/` and `catalogue/history/YYYY-MM-DD/`; see [catalogue/README.md](catalogue/README.md) for acceptance rules and current field scope.
 - Android preload is deliberately isolated: it downloads/parses/caches the snapshot but does not feed any existing app screen or repository. Do not connect it to Home, Alphabet, Year, Cast, search, artwork or playback without explicit user approval.
 - Keep working on `feature/live-artwork-service`; never touch `main` unless explicitly asked. Preserve the protected backup branch above unchanged.
+
+
+## Authoritative playback-quality rule — 23 December 2026
+- The only valid quality combinations are `SD`, `HD`, `HD + UHD`, and `HD + 4K`. `SD` is mutually exclusive with `HD`; `UHD` and `4K` are alternatives; `UHD`/`4K` may appear only alongside `HD`.
+- The audited catalogue badge is the initial authority. Once the live Einthusan search-page badge resolves for Movie Details, that live badge is the current authority. Playback resolution/probes must never add, remove, upgrade, downgrade, or infer a displayed quality badge.
+- Movie Details no longer probes SD/HD/UHD/4K to decide which quality buttons/badges to display. It derives the available choices from the authoritative badge only. Resolver URLs without positive stream identification remain generically labelled, not HD/SD. A requested quality is not proof that the returned URL has that quality.
+- Added `tools/guards/check_quality_authority_guard.py` to Android CI to protect the four allowed combinations, prohibit probe-based Movie Details quality discovery, and prevent resolver-request labels from masquerading as verified stream quality.
+- Source commits: `8db5767` (Movie Details authority), `cc1d730` (resolver labels), `5609b56` (guard), `e8de1bf` (CI wiring). Android CI and device verification pending. Confirm the exact expected badges on Killer (2026 Tamil dubbed: HD only) and Parasakthi (1952: SD only) on TV after installing the resulting APK.
