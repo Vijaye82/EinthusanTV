@@ -2653,7 +2653,7 @@ private fun EinthusanTvApp() {
                             onFourKAvailability = { available ->
                                  val detail = selectedMovie
                                  if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
+                                 if (available && detail != null && !hasQuality(detail, "4K")) {
                                      val identity = detail.einthusanId ?: detail.id
                                      selectedMovie = detail.copy(qualityLabel = reconcileDiscoveredQualityLabels(detail.qualityLabel, true))
                                      catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
@@ -2665,7 +2665,7 @@ private fun EinthusanTvApp() {
                              onUhdAvailability = { available ->
                                  val detail = selectedMovie
                                  if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
+                                 if (available && detail != null && !hasQuality(detail, "4K")) {
                                      val identity = detail.einthusanId ?: detail.id
                                      selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "UHD"))
                                      catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
@@ -5711,8 +5711,14 @@ private fun MovieDetails(
                 backgroundColor = null
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
-                // A failed/empty detail lookup must not erase markers already carried by the catalogue card.
-                val effectiveQualityLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
+                // The audited catalogue is authoritative for an existing 4K label.
+                // Search-page markers can report the same stream as UHD; they must not
+                // downgrade an audited 4K entry. A confirmed live 4K discovery upgrades
+                // an audited UHD entry through onFourKAvailability.
+                val effectiveQualityLabel = when {
+                    hasQuality(movie, "4K") -> movie.qualityLabel
+                    else -> websiteMarkers?.qualityLabel ?: movie.qualityLabel
+                }
                 val effectiveDubbed = websiteMarkers?.isDubbed ?: movie.isDubbed
                 val effectiveSubtitles = websiteMarkers?.hasSubtitles ?: movie.hasSubtitles
                 val catalogueQualities = buildList {
