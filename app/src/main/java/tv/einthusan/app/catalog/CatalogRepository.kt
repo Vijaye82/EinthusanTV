@@ -31,6 +31,7 @@ import java.util.Locale
 private const val BROWSE_INDEX_REFRESH_MS = 24L * 60L * 60L * 1000L
 private const val HOME_SEARCH_MARKER_CACHE_TTL_MS = 30L * 60L * 1000L
 private const val HOME_SEARCH_MARKER_CACHE_KEY = "home-search-markers-v3"
+private const val YEAR_SEARCH_QUALITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 class EinthusanCatalogRepository(
     private val baseUrl: String,
@@ -106,9 +107,25 @@ class EinthusanCatalogRepository(
             val requestedWebsiteFirstPage = query.resultPage.coerceAtLeast(0) * cachedWebsitePageSize + 1
             val requestedWebsiteLastPage = requestedWebsiteFirstPage + cachedWebsitePageSize - 1
             val partialMoviesByLanguage = selectedLanguages.associateWith { language ->
-                cachedSearchPages[language]?.pages.orEmpty()
-                    .filterKeys { it in requestedWebsiteFirstPage..requestedWebsiteLastPage }
-                    .toSortedMap().values.flatten()
+                val cached = cachedSearchPages[language]
+                if (isYearBrowse && cached != null) {
+                    val ageMs = System.currentTimeMillis() - cached.savedAtMs
+                    if (ageMs > YEAR_SEARCH_QUALITY_CACHE_TTL_MS) {
+                        Log.i(
+                            "EinthusanCatalog",
+                            "YEAR_SEARCH cached quality metadata expired ageMs=$ageMs; retaining cached cards without quality markers while refreshing"
+                        )
+                    }
+                    cached.moviesForDisplay(
+                        requestedWebsiteFirstPage..requestedWebsiteLastPage,
+                        System.currentTimeMillis(),
+                        YEAR_SEARCH_QUALITY_CACHE_TTL_MS
+                    )
+                } else {
+                    cached?.pages.orEmpty()
+                        .filterKeys { it in requestedWebsiteFirstPage..requestedWebsiteLastPage }
+                        .toSortedMap().values.flatten()
+                }
             }.toMutableMap()
             val partialResultCounts = selectedLanguages.associateWith { language ->
                 cachedSearchPages[language]?.expectedCount ?: 0

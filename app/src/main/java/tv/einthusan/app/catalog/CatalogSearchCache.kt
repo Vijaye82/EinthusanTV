@@ -13,9 +13,32 @@ import java.security.MessageDigest
 data class CachedSearchPages(
     val pageCount: Int,
     val expectedCount: Int?,
-    val pages: Map<Int, List<Movie>>
+    val pages: Map<Int, List<Movie>>,
+    val savedAtMs: Long = System.currentTimeMillis()
 ) {
     val movies: List<Movie> get() = pages.toSortedMap().values.flatten().distinctBy { it.id }
+
+    /**
+     * Cached Year/Decade cards may be shown immediately, but quality badges are only
+     * trustworthy for a bounded period. Keep the cached movie membership and artwork
+     * during an outage while withholding potentially obsolete quality/Dubbed/CC markers.
+     */
+    fun moviesForDisplay(
+        pageRange: IntRange,
+        nowMs: Long,
+        qualityMetadataMaxAgeMs: Long
+    ): List<Movie> {
+        val qualityIsFresh = nowMs - savedAtMs <= qualityMetadataMaxAgeMs
+        return pages.filterKeys { it in pageRange }.toSortedMap().values.flatten()
+            .map { movie ->
+                if (qualityIsFresh) movie else movie.copy(
+                    qualityLabel = null,
+                    isDubbed = false,
+                    hasSubtitles = false
+                )
+            }
+            .distinctBy { it.id }
+    }
 }
 
 /**
@@ -68,7 +91,7 @@ class CatalogSearchCache(context: Context) {
         runCatching {
             val root = JSONObject()
                 .put("version", 2)
-                .put("savedAt", System.currentTimeMillis())
+                .put("savedAt", entry.savedAtMs)
                 .put("pageCount", entry.pageCount)
                 .put("expectedCount", entry.expectedCount ?: JSONObject.NULL)
             root.put("pages", JSONArray().also { array ->
