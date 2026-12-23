@@ -940,6 +940,7 @@ private fun EinthusanTvApp() {
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
     var auditSnapshotReady by remember { mutableStateOf(false) }
+    var auditSnapshotRevision by remember { mutableIntStateOf(0) }
     var auditEnrichedMovies by remember { mutableStateOf(emptyMap<String, CatalogMovie>()) }
     var auditReleaseDates by remember { mutableStateOf(emptyMap<String, String>()) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
@@ -1326,9 +1327,10 @@ private fun EinthusanTvApp() {
                                 einthusanId = movie.einthusanId,
                                 posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl, rating = movie.rating, cast = movie.cast,
                                 trailerId = movie.trailerId ?: known?.trailerId, languageVerified = movie.languageVerified,
-                                qualityLabel = movie.qualityLabel,
-                                isDubbed = movie.isDubbed,
-                                hasSubtitles = movie.hasSubtitles
+                                qualityLabel = movie.qualityLabel ?: known?.qualityLabel,
+                                mustWatch = known?.mustWatch ?: false,
+                                isDubbed = movie.isDubbed || known?.isDubbed == true,
+                                hasSubtitles = movie.hasSubtitles || known?.hasSubtitles == true
                             )
                         }
                         if (freshMovies.size >= 20) {
@@ -1371,7 +1373,7 @@ private fun EinthusanTvApp() {
 
     // Enrich only the movies already in memory (Home + saved snapshots) from SQLite.
     // This is a local indexed read: no per-film website requests are introduced.
-    LaunchedEffect(auditSnapshotReady, catalogueMovies, savedMovieSnapshots) {
+    LaunchedEffect(auditSnapshotReady, auditSnapshotRevision, catalogueMovies, savedMovieSnapshots) {
         if (auditSnapshotReady) {
             val candidates = (catalogueMovies + savedMovieSnapshots).distinctBy { it.id }
             val rows = withContext(Dispatchers.IO) {
@@ -2866,7 +2868,8 @@ private fun EinthusanTvApp() {
                                     context.cacheDir.deleteRecursively()
                                     context.cacheDir.mkdirs()
                                 }
-                            }
+                            },
+                            onAuditSnapshotUpdated = { auditSnapshotRevision++ }
                         )
                         "SEARCH" -> {
                             PageHeading("Explore Movies", "Browse the catalogue by language, genre and release year")
@@ -6347,7 +6350,8 @@ private fun SettingsPage(
     onShowTrailerDiagnostics: () -> Unit,
     onDiagnosticPhaseChanged: (String) -> Unit,
     onRefreshAccount: () -> Unit,
-    onClearTemporaryFiles: () -> Unit
+    onClearTemporaryFiles: () -> Unit,
+    onAuditSnapshotUpdated: () -> Unit
 ) {
     val sections = listOf("Account", "Language", "App update", "Playback", "Diagnostics", "Catalogue Health", "Storage", "About")
     val menuItems = sections + "Back to Home"
@@ -6702,6 +6706,7 @@ private fun SettingsPage(
                     var manifest by remember(context) { mutableStateOf(store.readHealthManifest()) }
                     var refreshing by remember { mutableStateOf(false) }
                     var refreshMessage by remember { mutableStateOf("") }
+                    val manualCheckFocus = remember { FocusRequester() }
 
                     val comparison = manifest?.optJSONObject("comparison")
                     val metadata = comparison?.optJSONObject("metadata_records_with_field")
@@ -6764,6 +6769,34 @@ private fun SettingsPage(
                         "Health and coverage from the accepted Einthusan audit snapshot installed on this device. This page no longer launches a second full website crawl.",
                         color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PrimaryButton(
+                            label = if (refreshing) "Checking audit…" else "Check for audit update",
+                            onClick = {
+                                if (!refreshing) healthScope.launch {
+                                    refreshing = true
+                                    refreshMessage = "Checking the latest audit manifest…"
+                                    val result = withContext(Dispatchers.IO) { store.refreshIfNeeded() }
+                                    manifest = store.readHealthManifest()
+                                    refreshing = false
+                                    refreshMessage = when (result.source) {
+                                        GitHubCatalogueStore.Source.DOWNLOADED -> "Audit updated to version ${result.version ?: "latest"} (${result.recordCount} records)."
+                                        GitHubCatalogueStore.Source.UNCHANGED -> "You're up to date${result.version?.let { " • version $it" } ?: ""}."
+                                        GitHubCatalogueStore.Source.CACHED -> "Check failed; the installed audit was kept. ${result.message.orEmpty()}"
+                                        GitHubCatalogueStore.Source.NO_SNAPSHOT -> "No audit snapshot is installed. ${result.message.orEmpty()}"
+                                    }
+                                    if (result.source == GitHubCatalogueStore.Source.DOWNLOADED) onAuditSnapshotUpdated()
+                                }
+                            },
+                            focusRequester = manualCheckFocus,
+                            compact = true,
+                            modifier = Modifier.height(34.dp)
+                        )
+                        if (refreshing) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                    }
+                    if (refreshMessage.isNotBlank()) {
+                        Text(refreshMessage, color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
+                    }
 
                     if (hasSnapshot) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
