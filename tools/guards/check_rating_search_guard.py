@@ -17,7 +17,7 @@ require(main, 'score == null || score >= minimum', "A website result without an 
 require(main, '"Rating" -> movies.filter { movie ->', "Rating membership must be based on live website results.")
 require(main, 'onBrowseHref("find=Rating")', "Rating must request the official website listing.")
 require(main, 'runCatching { withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() } }', "The daily audit must refresh opportunistically without blocking website results.")
-require(main, 'searchSelectedOption == "Rating" || isYearBrowse', "Rating website results must remain included in the shared batched audit-enrichment path.")
+require(main, 'val useAuditEnrichment = true', "Every live website search mode must use the shared batched audit-enrichment path.")
 require(main, 'val auditById = if (useAuditEnrichment)', "Website-backed audit enrichment must be gated by the shared scoped-enrichment decision.")
 require(main, 'castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->', "Rating website results must be enriched in one batched lookup keyed by movie ID and language.")
 require(main, 'genreRatings = categoryRatings', "Matching audit category scores must be attached to website results.")
