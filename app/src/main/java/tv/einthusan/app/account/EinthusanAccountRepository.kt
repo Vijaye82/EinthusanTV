@@ -827,7 +827,6 @@ class EinthusanAccountRepository(
             recordSessionDiagnostic("account check failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} cookies=${cookieSummary()}")
             AccountState.Error("Could not verify your Einthusan session: " + (it.message ?: "connection error"))
         }
-        }
     }
 
     override suspend fun signIn(signInRequest: SignInRequest): AccountState = withContext(Dispatchers.IO) {
