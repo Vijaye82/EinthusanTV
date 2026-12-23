@@ -157,6 +157,7 @@ internal fun FeaturedYouTubeTrailer(
                     private var totalBufferingMs = 0L
                     private var bufferingEpisodes = 0
                     private var lastProgressDiagnosticAtMs = 0L
+                    private var lastWarmupDiagnosticAtMs = 0L
                     private var lastPlaybackSecond = -1f
                     private val playerStartedAtMs = SystemClock.elapsedRealtime()
 
@@ -220,10 +221,16 @@ internal fun FeaturedYouTubeTrailer(
                         } else {
                             currentSecond >= minimumPlaybackSeconds + 3f
                         }
-                        TrailerDiagnostics.record(
-                            context,
-                            "PLAYER warmup videoId=$videoId second=$currentSecond duration=$durationSeconds loaded=$loadedFraction bufferedAhead=$bufferedAhead bufferConfirmed=$bufferConfirmed"
-                        )
+                        // Progress callbacks arrive about once per second. Avoid synchronous
+                        // diagnostic file writes on every callback while the buffer warms up.
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastWarmupDiagnosticAtMs >= 5_000L) {
+                            lastWarmupDiagnosticAtMs = now
+                            TrailerDiagnostics.record(
+                                context,
+                                "PLAYER warmup screen=$screen videoId=$videoId second=$currentSecond duration=$durationSeconds loaded=$loadedFraction bufferedAhead=$bufferedAhead bufferConfirmed=$bufferConfirmed"
+                            )
+                        }
                         if (!bufferConfirmed) return
 
                         hasRevealed = true
