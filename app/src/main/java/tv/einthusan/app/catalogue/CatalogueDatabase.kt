@@ -374,6 +374,22 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /** All audit records explicitly marked Most Watched, optionally scoped to one language. */
+    fun findMostWatched(language: String? = null): List<ContentValues> {
+        val foldedLanguage = language?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val selection = if (foldedLanguage == null) "must_watch=1" else "must_watch=1 AND LOWER(TRIM(language))=?"
+        val args = if (foldedLanguage == null) null else arrayOf(foldedLanguage)
+        return withDatabaseLockRetry("read Most Watched audit records") {
+            readableDatabase.query("catalogue_records", null, selection, args, null, null, "title_folded ASC").use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(ContentValues().apply {
+                        cursor.columnNames.forEach { name -> val index = cursor.getColumnIndex(name); if (index >= 0 && !cursor.isNull(index)) put(name, cursor.getString(index)) }
+                    })
+                }
+            }
+        }
+    }
+
     /** Latest audited records, ordered by release date, with a bounded result size. */
     fun findRecentlyAdded(limit: Int = 18, language: String? = null): List<ContentValues> {
         val safeLimit = limit.coerceIn(1, 100)
