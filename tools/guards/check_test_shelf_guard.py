@@ -78,6 +78,13 @@ for forbidden in [
         raise SystemExit(1)
 DATABASE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt"
 database_source = DATABASE.read_text(encoding="utf-8")
+BUILD = ROOT / "app/build.gradle.kts"
+build_source = BUILD.read_text(encoding="utf-8")
+for fragment, description in [
+    ("isCoreLibraryDesugaringEnabled = true", "Older Fire OS must receive Java library API desugaring."),
+    ('coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:', "The desugared Java library must be packaged for older Android runtimes."),
+]:
+    require(fragment, description, build_source)
 for fragment, description in [
     
     ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
