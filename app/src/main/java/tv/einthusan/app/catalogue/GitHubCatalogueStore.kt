@@ -143,6 +143,10 @@ class GitHubCatalogueStore(context: Context) {
     fun findByMovieId(movieId: String, language: String) =
         database.findByMovieId(movieId, language)
 
+    /** Exact cross-language trailer fallback using the audited IMDb/Wiki identity. */
+    fun findOriginalLanguageTrailerByWikiUrl(wikiUrl: String) =
+        database.findOriginalLanguageTrailerByWikiUrl(wikiUrl)
+
     /** Indexed title-prefix lookup; results are bounded to at most 100 rows. */
     fun searchTitles(prefix: String, language: String, limit: Int = 50) =
         database.searchTitles(prefix, language, limit)
