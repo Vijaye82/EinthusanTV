@@ -1170,7 +1170,7 @@ class EinthusanAccountRepository(
      * The site's response controls access and quality; no stream URL is fabricated or cached.
      */
     suspend fun resolveMovie(movieId: String, language: String, quality: PlaybackRequest.Quality, allowGuest: Boolean = false): PlaybackResult =
-        BackgroundTaskMonitor.track(appContext, "playback", "detail_stream_resolution") { withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             if (!signedIn && !allowGuest) return@withContext PlaybackResult.Unavailable("Sign in or choose Guest Mode before playing this title.")
             if (allowGuest && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K, PlaybackRequest.Quality.AUTO)) {
                 return@withContext PlaybackResult.Unavailable("UHD and 4K streaming are not available in Guest Mode.")
@@ -1346,7 +1346,6 @@ class EinthusanAccountRepository(
                 )))
             } catch (error: Exception) {
                 PlaybackResult.Failure(error.message ?: "Unable to resolve Einthusan playback.", error)
-            }
             }
         }
 
