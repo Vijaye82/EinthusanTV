@@ -141,7 +141,7 @@ private fun classifyFourKAvailability(result: PlaybackResult?): Boolean? = when 
         val message = result.message.lowercase()
         when {
             listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
-            listOf("4k", "true 4k", "quality unavailable").any(message::contains) -> false
+            listOf("true 4k stream unavailable", "true 4k is unavailable", "4k stream unavailable", "4k is not available", "4k not available", "no true 4k stream", "no 4k stream").any(message::contains) -> false
             else -> null
         }
     }
@@ -5567,7 +5567,7 @@ private fun MovieDetails(
                     val message = result.message.lowercase()
                     when {
                         listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
-                        quality == PlaybackRequest.Quality.FOUR_K && listOf("4k", "true 4k", "quality unavailable").any(message::contains) -> false
+                        quality == PlaybackRequest.Quality.FOUR_K && listOf("true 4k stream unavailable", "true 4k is unavailable", "4k stream unavailable", "4k is not available", "4k not available", "no true 4k stream", "no 4k stream").any(message::contains) -> false
                         quality == PlaybackRequest.Quality.UHD && listOf("premium", "uhd unavailable", "uhd not available", "no uhd").any(message::contains) -> false
                         quality == PlaybackRequest.Quality.HD && listOf("hd unavailable", "hd not available", "no hd").any(message::contains) -> false
                         quality == PlaybackRequest.Quality.SD && listOf("sd unavailable", "sd not available", "no sd").any(message::contains) -> false
