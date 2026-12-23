@@ -66,8 +66,8 @@ require('if (pageNumber == 1 && pageCount > 1 && movies.isEmpty())',
 # Audit enrichment must be batched and must not replace live Year results.
 require_main('castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->',
         "Year result pages must use one batched audit lookup rather than one query per movie.")
-require_main('searchSelectedOption == "Rating" || isYearBrowse',
-        "Year/Decade results must opt into audit metadata enrichment.")
+require_main('val useAuditEnrichment = true',
+        "Every live website search mode, including Year/Decade, must opt into audit metadata enrichment.")
 require_main('auditById["${movie.language.lowercase()}|$movieId"]',
         "Audit matches must be keyed by exact language and Einthusan movie ID.")
 require_main('posterUrl = auditPoster ?: movie.posterUrl',
