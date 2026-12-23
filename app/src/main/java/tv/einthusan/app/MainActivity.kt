@@ -271,7 +271,15 @@ private const val HOME_CATALOGUE_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
 private const val STREAM_AVAILABILITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 private const val MOST_WATCHED_SHELF_CACHE_PREFIX = "most_watched_weekly_"
-private fun mostWatchedWeekStart(): String = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString()
+private fun mostWatchedWeekStart(): String {
+    // java.time.LocalDate is unavailable on some older Fire OS runtimes (minSdk 23).
+    // Use the long-supported java.util APIs so the weekly shelf cannot crash startup.
+    val calendar = java.util.Calendar.getInstance()
+    val daysSinceMonday = (calendar.get(java.util.Calendar.DAY_OF_WEEK) -
+        java.util.Calendar.MONDAY + 7) % 7
+    calendar.add(java.util.Calendar.DAY_OF_MONTH, -daysSinceMonday)
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(calendar.time)
+}
 private fun restoreMostWatchedShelf(context: android.content.Context, language: String, weekStart: String): List<CatalogMovie> = runCatching {
     val key = MOST_WATCHED_SHELF_CACHE_PREFIX + language.trim().lowercase()
     val root = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString(key, "{}") ?: "{}")
