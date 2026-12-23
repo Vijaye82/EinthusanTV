@@ -766,7 +766,7 @@ class EinthusanAccountRepository(
         )
     }
 
-    override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
+    override suspend fun currentState(): AccountState = BackgroundTaskMonitor.track(appContext, "account", "startup_session_check") { withContext(Dispatchers.IO) {
         // The encrypted cookie store is authoritative. The in-memory flag can
         // be reset when Android recreates the app process during an APK update.
         signedIn = hasActiveSessionCookie()
@@ -825,6 +825,7 @@ class EinthusanAccountRepository(
         }.getOrElse {
             recordSessionDiagnostic("account check failed type=${it.javaClass.simpleName} message=${it.message?.take(160)} cookies=${cookieSummary()}")
             AccountState.Error("Could not verify your Einthusan session: " + (it.message ?: "connection error"))
+        }
         }
     }
 
@@ -1168,7 +1169,7 @@ class EinthusanAccountRepository(
      * The site's response controls access and quality; no stream URL is fabricated or cached.
      */
     suspend fun resolveMovie(movieId: String, language: String, quality: PlaybackRequest.Quality, allowGuest: Boolean = false): PlaybackResult =
-        withContext(Dispatchers.IO) {
+        BackgroundTaskMonitor.track(appContext, "playback", "detail_stream_resolution") { withContext(Dispatchers.IO) {
             if (!signedIn && !allowGuest) return@withContext PlaybackResult.Unavailable("Sign in or choose Guest Mode before playing this title.")
             if (allowGuest && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K, PlaybackRequest.Quality.AUTO)) {
                 return@withContext PlaybackResult.Unavailable("UHD and 4K streaming are not available in Guest Mode.")
@@ -1344,6 +1345,7 @@ class EinthusanAccountRepository(
                 )))
             } catch (error: Exception) {
                 PlaybackResult.Failure(error.message ?: "Unable to resolve Einthusan playback.", error)
+            }
             }
         }
 
