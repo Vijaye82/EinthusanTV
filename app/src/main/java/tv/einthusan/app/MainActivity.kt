@@ -5458,14 +5458,15 @@ private fun MovieDetails(
     var uhdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedUhdAvailability) }
     var fourKAvailable by remember(movie.id) { mutableStateOf<Boolean?>(cachedFourKAvailability) }
     var hdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(hasQuality(movie, "HD")) }
-    var sdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(hasQuality(movie, "SD")) }
+    // SD stays hidden until a resolver explicitly identifies an SD rendition.
+    // Catalogue badges alone are not reliable evidence of a playable SD stream.
+    var sdAvailable by remember(movie.id) { mutableStateOf<Boolean?>(false) }
     var alternativeQuality by remember(movie.id) {
         mutableStateOf(
             when {
                 cachedUhdAvailability == true -> PlaybackRequest.Quality.UHD
                 hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                else -> PlaybackRequest.Quality.AUTO
+                 else -> PlaybackRequest.Quality.AUTO
             }
         )
     }
@@ -5637,7 +5638,8 @@ private fun MovieDetails(
 
         val sdResult = probe(PlaybackRequest.Quality.SD)
         val sdResultValue = availability(sdResult, PlaybackRequest.Quality.SD)
-        sdAvailable = sdResultValue ?: hasQuality(movie, "SD")
+        // Do not fall back to the catalogue SD marker when the live probe is inconclusive.
+        sdAvailable = sdResultValue == true
 
         val bestQuality = when {
             fourKAvailable == true -> PlaybackRequest.Quality.FOUR_K
@@ -5645,8 +5647,7 @@ private fun MovieDetails(
             hdAvailable == true -> PlaybackRequest.Quality.HD
             sdAvailable == true -> PlaybackRequest.Quality.SD
             hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-            hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-            else -> PlaybackRequest.Quality.AUTO
+             else -> PlaybackRequest.Quality.AUTO
         }
         alternativeQuality = bestQuality
         onQualityChange(bestQuality)
@@ -5762,7 +5763,7 @@ private fun MovieDetails(
                     if (fourKAvailable == true || (fourKAvailable == null && "4K_ICON" in audited)) add("4K_ICON")
                     else if (uhdAvailable == true || (fourKAvailable == null && "UHD" in audited)) add("UHD")
                     if (hdAvailable == true || (hdAvailable == null && "HD" in audited)) add("HD")
-                    if (sdAvailable == true || (sdAvailable == null && "SD" in audited)) add("SD")
+                    if (sdAvailable == true) add("SD")
                 }
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
