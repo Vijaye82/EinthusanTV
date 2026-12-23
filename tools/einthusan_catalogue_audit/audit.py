@@ -56,17 +56,17 @@ def parse_card(root, page_url, lang, mid, href):
 
     title_anchor = details.select_one(".title")
     dubbed = bool((title_anchor or details).select_one(".dubbed"))
-    info_icons = details.select(".info i")
-    quality_indicators = sorted({c.lower() for icon in info_icons for c in icon.get("class", []) if c.lower() in {"sd", "hd", "uhd", "ultrahd", "true4k", "4k"}})
-    if not quality_indicators:
-        for icon in info_icons:
-            label = " ".join([icon.get("title", ""), icon.get_text(" ", strip=True)]).lower()
-            if "high definition" in label:
-                quality_indicators.append("hd")
-            elif "4k" in label:
-                quality_indicators.append("4k")
-            elif "ultra" in label:
-                quality_indicators.append("uhd")
+    # Einthusan uses both <i> and <span> for listing badges (4K is a span).
+    quality_set = set()
+    for marker in details.select(".info i, .info span"):
+        classes = {value.lower() for value in marker.get("class", [])}
+        label = " ".join([marker.get("title", ""), marker.get_text(" ", strip=True)]).lower()
+        if "sd" in classes: quality_set.add("sd")
+        if "hd" in classes or ("high definition" in label and "ultra" not in label): quality_set.add("hd")
+        if classes.intersection({"uhd", "ultrahd"}) or "ultra hd" in label or "ultra-high definition" in label: quality_set.add("uhd")
+        if classes.intersection({"true4k", "4k", "badge-4k"}) or re.search(r"\b4k\b", label): quality_set.add("4k")
+    quality_indicators = sorted(quality_set)
+    must_watch = bool(details.select_one(".title .popular"))
     subtitle_available = bool(details.select_one(".info p.cc"))
 
     synopsis_node = details.select_one(".synopsis")
@@ -132,6 +132,7 @@ def parse_card(root, page_url, lang, mid, href):
         "dubbed_status": "dubbed" if dubbed else "not_marked",
         "quality_indicators": quality_indicators,
         "hd_indicator": "hd" in quality_indicators,
+        "must_watch": must_watch,
         "subtitle_available": subtitle_available,
         "subtitle_status": "listed" if subtitle_available else "not_marked",
         "synopsis": synopsis or None,
@@ -235,7 +236,7 @@ def main():
     filters_log = []
     duplicate_log = []
     failed = mismatches = truncated = 0
-    metadata_counts = {key:0 for key in ["dubbed","hd_indicator","subtitle_available","synopsis","professionals","release_date","trailer_url","wiki_url","genre_ratings"]}
+    metadata_counts = {key:0 for key in ["dubbed","hd_indicator","must_watch","subtitle_available","synopsis","professionals","release_date","trailer_url","wiki_url","genre_ratings"]}
     print(f"[START] {started_at} languages={','.join(langs)} filters={len(FILTERS)}",flush=True)
     print(f"[CONFIG] concurrency={WORKERS} request_gap={GAP}s retries=3 fields=listing-card-metadata",flush=True)
 
