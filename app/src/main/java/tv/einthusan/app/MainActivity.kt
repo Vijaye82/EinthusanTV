@@ -5225,8 +5225,17 @@ private fun websiteQualityLabels(
     // Completed availability checks override stale catalogue labels. Unknown
     // availability falls back to catalogue metadata until a live check completes.
     val hasFourK = fourKAvailable ?: ("4K_ICON" in catalogue || "4K" in catalogue)
-    // A completed 4K probe is authoritative for the shared 4K/UHD playback stream.
-    val hasUhd = if (fourKAvailable != null) false else (uhdAvailable ?: ("UHD" in catalogue))
+    // 4K and UHD are two labels for the same stream in this app. Never show
+    // both: an audited/confirmed 4K label takes precedence over stale UHD cache.
+    // A definitive negative 4K probe suppresses both labels.
+    val catalogueHasFourK = "4K_ICON" in catalogue || "4K" in catalogue
+    val hasFourK = when (fourKAvailable) {
+        true -> true
+        false -> false
+        null -> catalogueHasFourK
+    }
+    val hasUhd = !hasFourK && fourKAvailable != false &&
+        (uhdAvailable ?: ("UHD" in catalogue))
     val hasHd = "HD" in catalogue
     val hasSd = "SD" in catalogue
 
