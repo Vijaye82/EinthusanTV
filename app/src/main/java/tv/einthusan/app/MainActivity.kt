@@ -1416,7 +1416,12 @@ private fun EinthusanTvApp() {
 
     // Check the audit manifest at most once every 24 hours; download only when it changed.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeededDaily() }
+        val refreshResult = withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeededDaily() }
+        val mostWatchedCount = withContext(Dispatchers.IO) { castSnapshotStore.mostWatchedRecordCount() }
+        StartupDiagnostics.record(
+            context,
+            "Audit snapshot refresh source=${refreshResult.source} version=${refreshResult.version} records=${refreshResult.recordCount} mostWatched=$mostWatchedCount message=${refreshResult.message.orEmpty().take(180)}"
+        )
         auditSnapshotReady = true
     }
 
