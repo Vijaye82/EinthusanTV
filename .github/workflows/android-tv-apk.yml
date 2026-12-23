@@ -53,6 +53,9 @@ jobs:
       - name: Protect Fire TV-tested Movie Details trailer layout and focus
         run: python3 tools/guards/check_movie_details_trailer_guard.py
 
+      - name: Protect authoritative movie quality badges
+        run: python3 tools/guards/check_quality_authority_guard.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
