@@ -438,6 +438,26 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /**
+     * Resolve a trailer from a confidently identical original-language catalogue record.
+     * wiki_url is the cross-language film identity; title-only matches are deliberately excluded.
+     */
+    fun findOriginalLanguageTrailerByWikiUrl(wikiUrl: String): String? {
+        val identity = wikiUrl.trim()
+        if (identity.isBlank()) return null
+        return readableDatabase.query(
+            "catalogue_records",
+            arrayOf("trailer_url"),
+            "wiki_url=? AND is_dubbed=0 AND trailer_url IS NOT NULL AND TRIM(trailer_url)<>''",
+            arrayOf(identity),
+            null, null,
+            "language ASC",
+            "1"
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0)?.trim()?.takeIf { it.isNotBlank() } else null
+        }
+    }
+
     fun findByMovieId(movieId: String, language: String): ContentValues? =
         readableDatabase.query(
             "catalogue_records", null, "movie_id=? AND language=?",
