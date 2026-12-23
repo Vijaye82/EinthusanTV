@@ -2937,11 +2937,9 @@ private fun EinthusanTvApp() {
                                                 while (frames < 24) {
                                                     withFrameNanos { }
                                                     frames++
-                                                    if (runCatching { homePlayFocusRequester.requestFocus() }.getOrDefault(false)) {
-                                                        break
-                                                    }
+                                                    homePlayFocusRequester.requestFocus()
                                                 }
-                                                if (frames >= 24) runCatching { homeNavFocus.requestFocus() }
+                                                homeNavFocus.requestFocus()
                                             }
                                         }
                                     )
