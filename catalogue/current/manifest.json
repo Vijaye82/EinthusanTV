@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "catalogue_version": 6,
-  "content_sha256": "7fc33dee1cb1c27c65df1a67933a87a58f0eca07a00c54473195bf79cbc23d1a",
+  "catalogue_version": 7,
+  "content_sha256": "b7a35b19f878ff2b571be2f38f018699ff8331d7d8cabb2d2f9389ce707acc88",
   "fingerprint_algorithm": "sha256-canonical-json-v1",
-  "file_sha256": "06d0efafa524428d9fd5a105ee91e3a5ea6169812b0b85c7748af764cc1a5e0e",
-  "date_utc": "2026-12-22",
-  "generated_at_utc": "2026-12-22T06:46:06.379160+00:00",
+  "file_sha256": "9d89a7fdd742b9e5a5189c5e676a22b64c8a842e1828ea83e7186723f2b686f6",
+  "date_utc": "2026-12-23",
+  "generated_at_utc": "2026-12-23T09:03:14.518554+00:00",
   "record_count": 16756,
   "unique_movie_ids_across_languages": 16751,
   "catalogue_file": "catalogue.json",
   "decision": "ACCEPTED",
   "comparison": {
-    "date_utc": "2026-12-22",
-    "generated_at_utc": "2026-12-22T06:46:06.379160+00:00",
+    "date_utc": "2026-12-23",
+    "generated_at_utc": "2026-12-23T09:03:14.518554+00:00",
     "decision": "ACCEPTED",
     "reason": "Listing count is higher or has not fallen by more than 1%.",
-    "previous_record_count": 16732,
+    "previous_record_count": 16756,
     "candidate_record_count": 16756,
-    "delta": 24,
+    "delta": 0,
     "decrease_percent": 0.0,
     "expected_count_mismatches": 0,
     "page_failures": 0,
@@ -30,34 +30,34 @@
         "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 1
+        "metadata_records_changed": 35
       },
       "hindi": {
-        "previous": 4410,
+        "previous": 4415,
         "current": 4415,
-        "delta": 5,
-        "new_listings": 5,
+        "delta": 0,
+        "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 65
+        "metadata_records_changed": 393
       },
       "kannada": {
-        "previous": 1530,
+        "previous": 1535,
         "current": 1535,
-        "delta": 5,
-        "new_listings": 5,
+        "delta": 0,
+        "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 13
+        "metadata_records_changed": 8
       },
       "malayalam": {
-        "previous": 2706,
+        "previous": 2711,
         "current": 2711,
-        "delta": 5,
-        "new_listings": 5,
+        "delta": 0,
+        "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 37
+        "metadata_records_changed": 132
       },
       "marathi": {
         "previous": 394,
@@ -66,7 +66,7 @@
         "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 3
+        "metadata_records_changed": 12
       },
       "punjabi": {
         "previous": 352,
@@ -75,41 +75,42 @@
         "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 0
+        "metadata_records_changed": 1
       },
       "tamil": {
-        "previous": 3494,
+        "previous": 3498,
         "current": 3498,
-        "delta": 4,
-        "new_listings": 4,
+        "delta": 0,
+        "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 85
+        "metadata_records_changed": 274
       },
       "telugu": {
-        "previous": 2972,
+        "previous": 2977,
         "current": 2977,
-        "delta": 5,
-        "new_listings": 5,
+        "delta": 0,
+        "new_listings": 0,
         "removed_listings": 0,
         "core_listing_records_changed": 0,
-        "metadata_records_changed": 25
+        "metadata_records_changed": 124
       }
     },
-    "new_listings": 24,
+    "new_listings": 0,
     "removed_listings": 0,
     "core_listing_records_changed": 0,
-    "metadata_records_changed": 229,
+    "metadata_records_changed": 979,
     "metadata_records_with_field": {
       "dubbed": 3339,
       "hd_indicator": 14973,
+      "must_watch": 3570,
       "subtitle_available": 13401,
       "synopsis": 16552,
       "professionals": 16599,
       "release_date": 16756,
       "trailer_url": 8955,
       "wiki_url": 16202,
-      "genre_ratings": 10223
+      "genre_ratings": 10226
     }
   }
 }
