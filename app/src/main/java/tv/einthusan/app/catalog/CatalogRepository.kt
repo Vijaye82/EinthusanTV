@@ -119,7 +119,8 @@ class EinthusanCatalogRepository(
                     cached.moviesForDisplay(
                         requestedWebsiteFirstPage..requestedWebsiteLastPage,
                         System.currentTimeMillis(),
-                        YEAR_SEARCH_QUALITY_CACHE_TTL_MS
+                        YEAR_SEARCH_QUALITY_CACHE_TTL_MS,
+                        tv.einthusan.app.BuildConfig.VERSION_CODE
                     )
                 } else {
                     cached?.pages.orEmpty()

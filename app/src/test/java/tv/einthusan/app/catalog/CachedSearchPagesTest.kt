@@ -19,15 +19,8 @@ class CachedSearchPagesTest {
 
     @Test
     fun freshCachedYearResultsKeepQualityMetadata() {
-        val cached = CachedSearchPages(
-            pageCount = 1,
-            expectedCount = 1,
-            pages = mapOf(1 to listOf(movie)),
-            savedAtMs = 10_000L
-        )
-
-        val displayed = cached.moviesForDisplay(1..1, nowMs = 20_000L, qualityMetadataMaxAgeMs = 86_400_000L)
-
+        val cached = CachedSearchPages(1, 1, mapOf(1 to listOf(movie)), 10_000L, 7)
+        val displayed = cached.moviesForDisplay(1..1, 20_000L, 86_400_000L, 7)
         assertEquals("4K", displayed.single().qualityLabel)
         assertEquals(true, displayed.single().isDubbed)
         assertEquals(true, displayed.single().hasSubtitles)
@@ -35,15 +28,8 @@ class CachedSearchPagesTest {
 
     @Test
     fun expiredCachedYearResultsKeepCardsButSuppressStaleQualityMetadata() {
-        val cached = CachedSearchPages(
-            pageCount = 1,
-            expectedCount = 1,
-            pages = mapOf(1 to listOf(movie)),
-            savedAtMs = 1_000L
-        )
-
-        val displayed = cached.moviesForDisplay(1..1, nowMs = 90_000_000L, qualityMetadataMaxAgeMs = 86_400_000L)
-
+        val cached = CachedSearchPages(1, 1, mapOf(1 to listOf(movie)), 1_000L, 7)
+        val displayed = cached.moviesForDisplay(1..1, 90_000_000L, 86_400_000L, 7)
         assertEquals("Jailer 2", displayed.single().title)
         assertEquals(2026, displayed.single().year)
         assertEquals(movie.posterUrl, displayed.single().posterUrl)
@@ -55,16 +41,20 @@ class CachedSearchPagesTest {
     @Test
     fun expiredMetadataIsLimitedToRequestedPages() {
         val other = movie.copy(id = "einthusan_67890", title = "Other movie")
-        val cached = CachedSearchPages(
-            pageCount = 2,
-            expectedCount = 2,
-            pages = mapOf(1 to listOf(movie), 2 to listOf(other)),
-            savedAtMs = 1_000L
-        )
-
-        val displayed = cached.moviesForDisplay(2..2, nowMs = 90_000_000L, qualityMetadataMaxAgeMs = 86_400_000L)
-
+        val cached = CachedSearchPages(2, 2, mapOf(1 to listOf(movie), 2 to listOf(other)), 1_000L, 7)
+        val displayed = cached.moviesForDisplay(2..2, 90_000_000L, 86_400_000L, 7)
         assertEquals("Other movie", displayed.single().title)
         assertNull(displayed.single().qualityLabel)
+    }
+
+    @Test
+    fun appVersionChangeExpiresCachedQualityMetadataImmediately() {
+        val cached = CachedSearchPages(1, 1, mapOf(1 to listOf(movie)), 90_000L, 7)
+        val displayed = cached.moviesForDisplay(1..1, 100_000L, 86_400_000L, 8)
+        assertEquals("Jailer 2", displayed.single().title)
+        assertEquals(movie.posterUrl, displayed.single().posterUrl)
+        assertNull(displayed.single().qualityLabel)
+        assertEquals(false, displayed.single().isDubbed)
+        assertEquals(false, displayed.single().hasSubtitles)
     }
 }

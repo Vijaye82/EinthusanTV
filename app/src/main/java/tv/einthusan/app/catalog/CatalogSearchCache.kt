@@ -14,7 +14,8 @@ data class CachedSearchPages(
     val pageCount: Int,
     val expectedCount: Int?,
     val pages: Map<Int, List<Movie>>,
-    val savedAtMs: Long = System.currentTimeMillis()
+    val savedAtMs: Long = System.currentTimeMillis(),
+    val appVersionCode: Int = 1
 ) {
     val movies: List<Movie> get() = pages.toSortedMap().values.flatten().distinctBy { it.id }
 
@@ -26,9 +27,11 @@ data class CachedSearchPages(
     fun moviesForDisplay(
         pageRange: IntRange,
         nowMs: Long,
-        qualityMetadataMaxAgeMs: Long
+        qualityMetadataMaxAgeMs: Long,
+        currentAppVersionCode: Int
     ): List<Movie> {
-        val qualityIsFresh = nowMs - savedAtMs <= qualityMetadataMaxAgeMs
+        val qualityIsFresh = appVersionCode == currentAppVersionCode &&
+            nowMs - savedAtMs <= qualityMetadataMaxAgeMs
         return pages.filterKeys { it in pageRange }.toSortedMap().values.flatten()
             .map { movie ->
                 if (qualityIsFresh) movie else movie.copy(
@@ -48,6 +51,7 @@ data class CachedSearchPages(
  * and are fetched by Coil when a card is displayed, so the cache never downloads poster files.
  */
 class CatalogSearchCache(context: Context) {
+    private val appVersionCode = tv.einthusan.app.BuildConfig.VERSION_CODE
     private val directory = File(context.noBackupFilesDir, "catalogue-search-cache").apply { mkdirs() }
 
     fun read(key: String, maxAgeMs: Long = CACHE_TTL_MS): List<Movie>? = runCatching {
@@ -82,7 +86,8 @@ class CatalogSearchCache(context: Context) {
             pageCount = root.optInt("pageCount", pages.keys.maxOrNull() ?: 1).coerceAtLeast(1),
             expectedCount = if (root.isNull("expectedCount")) null else root.optInt("expectedCount"),
             pages = pages,
-            savedAtMs = root.optLong("savedAt", file.lastModified())
+            savedAtMs = root.optLong("savedAt", file.lastModified()),
+            appVersionCode = root.optInt("appVersionCode", 0)
         )
     }.getOrNull()
 
@@ -93,6 +98,7 @@ class CatalogSearchCache(context: Context) {
             val root = JSONObject()
                 .put("version", 2)
                 .put("savedAt", entry.savedAtMs)
+                .put("appVersionCode", appVersionCode)
                 .put("pageCount", entry.pageCount)
                 .put("expectedCount", entry.expectedCount ?: JSONObject.NULL)
             root.put("pages", JSONArray().also { array ->
