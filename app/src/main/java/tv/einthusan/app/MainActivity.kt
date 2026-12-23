@@ -2219,13 +2219,17 @@ private fun EinthusanTvApp() {
     // Movie Search owns the query/alphabet state. Never apply that transient value
     // to Home: Alphabet "#" would otherwise leave only titles containing "#"
     // (for example #cult) visible when the viewer returns to the Home shelves.
-    val filtered = catalogueMovies.filter { movie ->
-        (language == "All" || movie.language == language) &&
-            (genre == "All" || movie.genre.equals(genre, true)) &&
-            (year == "All" || movie.year == year) &&
-            (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
-            (director.isBlank() || movie.director.contains(director, true))
-    }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
+    // Cache the Home/Movies filter result. Focus and unrelated UI state changes
+    // should not repeatedly filter and sort the complete catalogue.
+    val filtered = remember(catalogueMovies, language, genre, year, actor, director, alphabetical) {
+        catalogueMovies.filter { movie ->
+            (language == "All" || movie.language == language) &&
+                (genre == "All" || movie.genre.equals(genre, true)) &&
+                (year == "All" || movie.year == year) &&
+                (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
+                (director.isBlank() || movie.director.contains(director, true))
+        }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
+    }
     val searchFiltered = (when {
         page == "MOVIES" && searchSelectedOption in setOf("Director", "Composer") &&
             websiteBrowseQuery == null && professionalLandingPreviewMovies.isNotEmpty() -> professionalLandingPreviewMovies
@@ -2240,11 +2244,24 @@ private fun EinthusanTvApp() {
     // featured hero's Down target and the shelf's visibility/navigation.
     // A saved movie snapshot remains a valid shelf entry even when it is no
     // longer present in the currently loaded catalogue.
-    val continueMovies = watchProgress.mapNotNull { progress ->
-        (catalogueMovies.firstOrNull { it.id == progress.movieId } ?: progress.movieSnapshot)
-            ?.let { it to progress }
+    // Resolve Continue Watching once per catalogue/progress change, not on every
+    // parent recomposition (for example, when focus moves between shelf cards).
+    val continueMovies = remember(watchProgress, catalogueMovies) {
+        watchProgress.mapNotNull { progress ->
+            (catalogueMovies.firstOrNull { it.id == progress.movieId } ?: progress.movieSnapshot)
+                ?.let { it to progress }
+        }
     }
     val hasContinueMovies = continueMovies.isNotEmpty()
+    val continueShelfMovies = remember(continueMovies) { continueMovies.map { it.first } }
+    val continueProgressByMovie = remember(continueMovies) {
+        continueMovies.associate { (movie, progress) -> movie.id to progress.fraction }
+    }
+    val continueQualityByMovie = remember(continueMovies) {
+        continueMovies.associate { (movie, progress) -> movie.id to progress.playbackQuality }
+    }
+    val recentShelfMovies = remember(filtered) { filtered.sortedByDescending { it.year }.take(18) }
+    val recommendationShelfMovies = remember(filtered) { filtered.drop(8).take(18) }
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
@@ -2798,7 +2815,7 @@ private fun EinthusanTvApp() {
                                 if (continueMovies.isNotEmpty()) {
                                     ShelfHeading("Continue watching", "Pick up where you left off")
                                     MovieShelf(
-                                        movies = continueMovies.map { it.first },
+                                        movies = continueShelfMovies,
                                         favourites = favourites,
                                         shelfId = "home-continue",
                                         focusRequesters = movieFocusRequesters,
@@ -2818,8 +2835,8 @@ private fun EinthusanTvApp() {
                                         upEntryFocus = homePlayFocusRequester,
                                         downEntryFocus = recentEntryFocus,
                                         firstItemFocusRequester = continueWatchingEntryFocus,
-                                        progressByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.fraction },
-                                        playbackQualityByMovie = continueMovies.associate { (movie, progress) -> movie.id to progress.playbackQuality },
+                                        progressByMovie = continueProgressByMovie,
+                                        playbackQualityByMovie = continueQualityByMovie,
                                         uhdAvailability = uhdAvailabilityState,
                                         fourKAvailability = fourKAvailabilityState,
                                         onMovieFocused = { startUhdCheck(it) },
@@ -2837,7 +2854,7 @@ private fun EinthusanTvApp() {
                                     )
                                 }
                                         ShelfHeading("Recently added", "Fresh additions and recent releases")
-                                MovieShelf(filtered.sortedByDescending { it.year }.take(18), favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(recentShelfMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onUpPressed = if (continueMovies.isEmpty()) {
@@ -2855,7 +2872,7 @@ private fun EinthusanTvApp() {
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(filtered.drop(8).take(18), favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(recommendationShelfMovies, favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
