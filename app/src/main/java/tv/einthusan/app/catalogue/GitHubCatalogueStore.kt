@@ -135,6 +135,9 @@ class GitHubCatalogueStore(context: Context) {
     fun findByMovieIds(identities: List<Pair<String, String>>) =
         database.findByMovieIds(identities)
 
+    /** All audit records explicitly marked Most Watched, optionally scoped to one language. */
+    fun findMostWatched(language: String? = null) = database.findMostWatched(language)
+
     /** Latest audited records for the Home Recently Added shelf. */
     fun findRecentlyAdded(limit: Int = 18, language: String? = null) =
         database.findRecentlyAdded(limit, language)
