@@ -2596,7 +2596,7 @@ private fun EinthusanTvApp() {
                                     ) item.copy(
                                         einthusanId = markers.einthusanId ?: item.einthusanId,
                                         year = markers.year?.toString() ?: item.year,
-                                        qualityLabel = markers.qualityLabel,
+                                        qualityLabel = mergeQualityLabels(item.qualityLabel, markers.qualityLabel),
                                         isDubbed = markers.isDubbed,
                                         hasSubtitles = markers.hasSubtitles
                                     ) else item
@@ -2645,11 +2645,29 @@ private fun EinthusanTvApp() {
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             cachedFourKAvailability = fourKAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             onFourKAvailability = { available ->
-                                saveFourKAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
-                            },
-                            onUhdAvailability = { available ->
-                                saveUhdAvailability("${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}", available)
-                            },
+                                 val detail = selectedMovie
+                                 if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
+                                 if (available && detail != null) {
+                                     val identity = detail.einthusanId ?: detail.id
+                                     selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "4K"))
+                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
+                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
+                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
+                                     persistHomeCatalogueCache(context, catalogueMovies)
+                                 }
+                             },
+                             onUhdAvailability = { available ->
+                                 val detail = selectedMovie
+                                 if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
+                                 if (available && detail != null) {
+                                     val identity = detail.einthusanId ?: detail.id
+                                     selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "UHD"))
+                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
+                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
+                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
+                                     persistHomeCatalogueCache(context, catalogueMovies)
+                                 }
+                             },
                             onBack = { selectedMovie = null; cinematicPreviewActive = false },
                             quality = selectedPlaybackQuality,
                             onQualityChange = { selectedPlaybackQuality = it },
@@ -5162,6 +5180,19 @@ private fun MustWatchIndicator() {
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1
     )
+}
+
+private fun mergeQualityLabels(existing: String?, discovered: String?): String? {
+    val labels = (existing.orEmpty().split(",", " ", "|", ";") + discovered.orEmpty().split(",", " ", "|", ";"))
+        .mapNotNull { raw ->
+            when (raw.trim().uppercase()) {
+                "ULTRAHD", "ULTRA_HD" -> "UHD"
+                "TRUE4K", "4K_ICON" -> "4K"
+                "SD", "HD", "UHD", "4K" -> raw.trim().uppercase()
+                else -> null
+            }
+        }.distinct()
+    return labels.joinToString(",").takeIf { it.isNotBlank() }
 }
 
 private fun websiteQualityLabels(
