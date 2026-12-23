@@ -17,6 +17,59 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.Abs
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
+/** Coordinates ownership so only the newest trailer screen can play. */
+private object TrailerPlayerCoordinator {
+    private var activeOwner: Long? = null
+    private var activePlayer: YouTubePlayer? = null
+    private var resumeAfterDetach = false
+
+    @Synchronized
+    fun claim(owner: Long, context: android.content.Context, screen: String, videoId: String) {
+        if (activeOwner == owner) return
+        val previousOwner = activeOwner
+        val previousPlayer = activePlayer
+        runCatching { previousPlayer?.pause() }
+        activeOwner = owner
+        activePlayer = null
+        resumeAfterDetach = false
+        TrailerDiagnostics.record(context, "PLAYER_OWNER claim owner=$owner screen=$screen videoId=$videoId previousOwner=$previousOwner previousPlayerPaused=${previousPlayer != null}")
+    }
+
+    @Synchronized
+    fun attach(owner: Long, player: YouTubePlayer): Boolean {
+        if (activeOwner != owner) {
+            runCatching { player.pause() }
+            return false
+        }
+        activePlayer = player
+        return true
+    }
+
+    @Synchronized
+    fun pauseForDetach(owner: Long): Boolean {
+        if (activeOwner != owner) return false
+        resumeAfterDetach = activePlayer != null
+        runCatching { activePlayer?.pause() }
+        return resumeAfterDetach
+    }
+
+    @Synchronized
+    fun resumeAfterAttach(owner: Long) {
+        if (activeOwner != owner || !resumeAfterDetach) return
+        resumeAfterDetach = false
+        runCatching { activePlayer?.play() }
+    }
+
+    @Synchronized
+    fun release(owner: Long) {
+        if (activeOwner != owner) return
+        runCatching { activePlayer?.pause() }
+        activePlayer = null
+        activeOwner = null
+        resumeAfterDetach = false
+    }
+}
+
 /**
  * Inline YouTube trailer. On slower Fire TV hardware, start muted behind the
  * caller's cover and reveal it only after playback is advancing with buffer ahead.
@@ -65,6 +118,7 @@ internal fun FeaturedYouTubeTrailer(
         TrailerDiagnostics.playerViewCreated(context, videoId, screen, creationReason)
     }
     val playerView = remember(videoId, restartToken) {
+        TrailerPlayerCoordinator.claim(playerInstanceId, context, screen, videoId)
         val options = IFramePlayerOptions.Builder(context)
             .controls(0)
             .autoplay(1)
@@ -169,6 +223,10 @@ internal fun FeaturedYouTubeTrailer(
                     }
 
                     override fun onReady(readyPlayer: YouTubePlayer) {
+                        if (!TrailerPlayerCoordinator.attach(playerInstanceId, readyPlayer)) {
+                            TrailerDiagnostics.record(context, "PLAYER_OWNER stale-ready ignored owner=$playerInstanceId screen=$screen videoId=$videoId")
+                            return
+                        }
                         TrailerDiagnostics.record(
                             context,
                             "PLAYER onReady videoId=$videoId manufacturer=${Build.MANUFACTURER} model=$model olderStick=$isOlderFireTvStick androidSdk=${Build.VERSION.SDK_INT} androidRelease=${Build.VERSION.RELEASE} network=${networkTransport()} quality=not-exposed-by-embedded-player-api"
@@ -286,12 +344,14 @@ internal fun FeaturedYouTubeTrailer(
     val attachStateListener = remember(playerView, playerInstanceId) {
         object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: android.view.View) {
+                TrailerPlayerCoordinator.resumeAfterAttach(playerInstanceId)
                 TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
                 TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_ATTACHED")
             }
 
             override fun onViewDetachedFromWindow(view: android.view.View) {
-                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
+                val pausedForDetach = TrailerPlayerCoordinator.pauseForDetach(playerInstanceId)
+                TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId pausedForDetach=$pausedForDetach hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
                 TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DETACHED")
             }
         }
@@ -300,6 +360,7 @@ internal fun FeaturedYouTubeTrailer(
     androidx.compose.runtime.DisposableEffect(playerView, attachStateListener) {
         playerView.addOnAttachStateChangeListener(attachStateListener)
         onDispose {
+            TrailerPlayerCoordinator.release(playerInstanceId)
             TrailerDiagnostics.setPlaybackDiagnosticState("none", "IDLE")
             TrailerDiagnostics.playerViewDisposed(context, playerInstanceId, videoId)
             TrailerDiagnostics.record(context, "WEBVIEW_HOST event=compose-dispose instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshotBeforeRelease=${webViewSnapshot(playerView)}")
