@@ -2669,29 +2669,13 @@ private fun EinthusanTvApp() {
                             cachedUhdAvailability = uhdAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             cachedFourKAvailability = fourKAvailabilityState["${selectedMovie!!.einthusanId ?: selectedMovie!!.id}|${selectedMovie!!.language.lowercase()}"],
                             onFourKAvailability = { available ->
-                                 val detail = selectedMovie
-                                 if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null && !hasQuality(detail, "4K")) {
-                                     val identity = detail.einthusanId ?: detail.id
-                                     selectedMovie = detail.copy(qualityLabel = reconcileDiscoveredQualityLabels(detail.qualityLabel, true))
-                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
-                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
-                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
-                                     persistHomeCatalogueCache(context, catalogueMovies)
-                                 }
-                             },
-                             onUhdAvailability = { available ->
-                                 val detail = selectedMovie
-                                 if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
-                                     val identity = detail.einthusanId ?: detail.id
-                                     selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "UHD"))
-                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
-                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
-                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
-                                     persistHomeCatalogueCache(context, catalogueMovies)
-                                 }
-                             },
+                                val detail = selectedMovie
+                                if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
+                            },
+                            onUhdAvailability = { available ->
+                                val detail = selectedMovie
+                                if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
+                            },
                             onBack = { selectedMovie = null; cinematicPreviewActive = false },
                             quality = selectedPlaybackQuality,
                             onQualityChange = { selectedPlaybackQuality = it },
@@ -5255,33 +5239,28 @@ private fun websiteQualityLabels(
     uhdAvailable: Boolean? = null,
     fourKAvailable: Boolean? = null
 ): List<String> {
-    val catalogue = qualityLabel.orEmpty().uppercase()
+    // The parameters remain for source compatibility with existing callers, but
+    // playback probes/caches are deliberately ignored. Only source badge metadata
+    // can establish a quality tier.
+    val source = qualityLabel.orEmpty().uppercase()
         .split(",", " ", "|", ";")
-        .map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        .mapNotNull { raw ->
+            when (raw.trim()) {
+                "ULTRAHD", "ULTRA_HD" -> "UHD"
+                "TRUE4K", "4K_ICON" -> "4K"
+                "SD", "HD", "UHD", "4K" -> raw.trim()
+                else -> null
+            }
+        }.toSet()
 
-    // Completed availability checks override stale catalogue labels. Unknown
-    // availability falls back to catalogue metadata until a live check completes.
-    // 4K and UHD are two labels for the same stream in this app. Never show
-    // both: an audited/confirmed 4K label takes precedence over stale UHD cache.
-    // A definitive negative 4K probe suppresses both labels.
-    val catalogueHasFourK = "4K_ICON" in catalogue || "4K" in catalogue
-    val hasFourK = when (fourKAvailable) {
-        true -> true
-        false -> false
-        null -> catalogueHasFourK
-    }
-    val hasUhd = !hasFourK && fourKAvailable != false &&
-        (uhdAvailable ?: ("UHD" in catalogue))
-    val hasHd = "HD" in catalogue
-    val hasSd = "SD" in catalogue
-
-    // Keep every tier reported by the catalogue. The poster stack is rendered
-    // highest-to-lowest so the slowest available tier (SD) sits at the bottom.
-    return buildList {
-        if (hasFourK) add("4K_ICON")
-        if (hasUhd) add("UHD")
-        if (hasHd) add("HD")
-        if (hasSd) add("SD")
+    // Valid source combinations are SD, HD, HD+UHD, and HD+4K.
+    // SD is mutually exclusive with every other tier; UHD and 4K are alternatives.
+    return when {
+        "SD" in source -> listOf("SD")
+        "HD" in source && "4K" in source -> listOf("4K_ICON", "HD")
+        "HD" in source && "UHD" in source -> listOf("UHD", "HD")
+        "HD" in source -> listOf("HD")
+        else -> emptyList()
     }
 }
 
@@ -5572,83 +5551,23 @@ private fun MovieDetails(
         }
     }
 
-    // Every detail-page entry refreshes all four quality tiers from Einthusan.
-    // Cached/audited values remain visible as fallback while probes are running or inconclusive.
-    LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
-        val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
-        val language = movie.language.lowercase()
-        val repository = EinthusanPlaybackRepository(accountRepository)
-
-        suspend fun probe(quality: PlaybackRequest.Quality): PlaybackResult? =
-            kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                repository.resolve(PlaybackRequest(movieId, language, quality))
-            }
-
-        fun availability(result: PlaybackResult?, quality: PlaybackRequest.Quality): Boolean? =
-            when (result) {
-                is PlaybackResult.Ready -> when (quality) {
-                    PlaybackRequest.Quality.FOUR_K -> result.sources.any { it.label.equals("4K", true) }
-                    PlaybackRequest.Quality.UHD -> when {
-                        result.sources.any { it.label.equals("UHD", true) } -> true
-                        result.sources.any { it.label.equals("HD", true) } -> false
-                        else -> null
-                    }
-                    // A successful request is not proof of the requested tier:
-                    // the legacy resolver can return a generic HLS source for SD/HD probes.
-                    // Only an explicitly classified source may create a quality badge.
-                    PlaybackRequest.Quality.HD -> result.sources.any { it.label.equals("HD", true) }
-                    PlaybackRequest.Quality.SD -> result.sources.any { it.label.equals("SD", true) }
-                    else -> null
-                }
-                is PlaybackResult.Unavailable -> {
-                    val message = result.message.lowercase()
-                    when {
-                        listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
-                        quality == PlaybackRequest.Quality.FOUR_K && listOf("true 4k stream unavailable", "true 4k is unavailable", "4k stream unavailable", "4k is not available", "4k not available", "no true 4k stream", "no 4k stream").any(message::contains) -> false
-                        quality == PlaybackRequest.Quality.UHD && listOf("premium", "uhd unavailable", "uhd not available", "no uhd").any(message::contains) -> false
-                        quality == PlaybackRequest.Quality.HD && listOf("hd unavailable", "hd not available", "no hd").any(message::contains) -> false
-                        quality == PlaybackRequest.Quality.SD && listOf("sd unavailable", "sd not available", "no sd").any(message::contains) -> false
-                        else -> null
-                    }
-                }
-                is PlaybackResult.Failure, null -> null
-            }
-
-        // Run all checks on each entry, even when a previous result is cached.
-        val fourKResult = probe(PlaybackRequest.Quality.FOUR_K)
-        val fourKResultValue = availability(fourKResult, PlaybackRequest.Quality.FOUR_K)
-        fourKAvailable = fourKResultValue ?: if (hasQuality(movie, "4K")) true else cachedFourKAvailability
-        if (fourKResultValue != null) onFourKAvailability(fourKResultValue)
-
-        val uhdResult = probe(PlaybackRequest.Quality.UHD)
-        val uhdResultValue = availability(uhdResult, PlaybackRequest.Quality.UHD)
-        // The app uses one playback stream for 4K/UHD. A definitive 4K negative
-        // therefore rules out both labels; otherwise use the fresh UHD result.
-        uhdAvailable = when (fourKResultValue) {
-            false -> false
-            true -> false
-            null -> uhdResultValue ?: cachedUhdAvailability
-        }
-        if (fourKResultValue != null) onUhdAvailability(false)
-        else if (uhdResultValue != null) onUhdAvailability(uhdResultValue)
-
-        val hdResult = probe(PlaybackRequest.Quality.HD)
-        val hdResultValue = availability(hdResult, PlaybackRequest.Quality.HD)
-        hdAvailable = hdResultValue ?: hasQuality(movie, "HD")
-
-        val sdResult = probe(PlaybackRequest.Quality.SD)
-        val sdResultValue = availability(sdResult, PlaybackRequest.Quality.SD)
-        // Do not fall back to the catalogue SD marker when the live probe is inconclusive.
-        sdAvailable = sdResultValue == true
-
+    // Quality choices are metadata-only: the audited catalogue badge is authoritative,
+    // with the live Einthusan search-page badge used when it has resolved. Playback
+    // resolution must never add, remove, upgrade or downgrade a displayed tier.
+    LaunchedEffect(movie.id, websiteMarkers?.qualityLabel) {
+        val authoritativeLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
+        val tiers = websiteQualityLabels(authoritativeLabel)
         val bestQuality = when {
-            fourKAvailable == true -> PlaybackRequest.Quality.FOUR_K
-            uhdAvailable == true -> PlaybackRequest.Quality.UHD
-            hdAvailable == true -> PlaybackRequest.Quality.HD
-            sdAvailable == true -> PlaybackRequest.Quality.SD
-            hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-             else -> PlaybackRequest.Quality.AUTO
+            "4K_ICON" in tiers -> PlaybackRequest.Quality.FOUR_K
+            "UHD" in tiers -> PlaybackRequest.Quality.UHD
+            "HD" in tiers -> PlaybackRequest.Quality.HD
+            "SD" in tiers -> PlaybackRequest.Quality.SD
+            else -> PlaybackRequest.Quality.AUTO
         }
+        fourKAvailable = "4K_ICON" in tiers
+        uhdAvailable = "UHD" in tiers
+        hdAvailable = "HD" in tiers
+        sdAvailable = "SD" in tiers
         alternativeQuality = bestQuality
         onQualityChange(bestQuality)
     }
@@ -5748,23 +5667,12 @@ private fun MovieDetails(
                 backgroundColor = null
             )
             Column(Modifier.weight(1f).height(detailContentHeight.dp), verticalArrangement = Arrangement.Top) {
-                // The audited catalogue is authoritative for an existing 4K label.
-                // Search-page markers can report the same stream as UHD; they must not
-                // downgrade an audited 4K entry. A confirmed live 4K discovery upgrades
-                // an audited UHD entry through onFourKAvailability.
-                val effectiveQualityLabel = when {
-                    hasQuality(movie, "4K") -> movie.qualityLabel
-                    else -> websiteMarkers?.qualityLabel ?: movie.qualityLabel
-                }
+                // Audit metadata is the initial authority; once the live Einthusan
+                // badge resolves it becomes the current authority for this details view.
+                val effectiveQualityLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
                 val effectiveDubbed = websiteMarkers?.isDubbed ?: movie.isDubbed
                 val effectiveSubtitles = websiteMarkers?.hasSubtitles ?: movie.hasSubtitles
-                val catalogueQualities = buildList {
-                    val audited = websiteQualityLabels(effectiveQualityLabel, uhdAvailable, fourKAvailable)
-                    if (fourKAvailable == true || (fourKAvailable == null && "4K_ICON" in audited)) add("4K_ICON")
-                    else if (uhdAvailable == true || (fourKAvailable == null && "UHD" in audited)) add("UHD")
-                    if (hdAvailable == true || (hdAvailable == null && "HD" in audited)) add("HD")
-                    if (sdAvailable == true) add("SD")
-                }
+                val catalogueQualities = websiteQualityLabels(effectiveQualityLabel)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
