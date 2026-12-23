@@ -135,6 +135,10 @@ class GitHubCatalogueStore(context: Context) {
     fun findByMovieIds(identities: List<Pair<String, String>>) =
         database.findByMovieIds(identities)
 
+    /** Latest audited records for the Home Recently Added shelf. */
+    fun findRecentlyAdded(limit: Int = 18, language: String? = null) =
+        database.findRecentlyAdded(limit, language)
+
     /** Indexed exact lookup for a movie/language pair. */
     fun findByMovieId(movieId: String, language: String) =
         database.findByMovieId(movieId, language)
