@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression guard for Home Test Shelf composer language matching."""
+"""Regression guard for Home Test Shelf language matching and weekly Most Watched selection."""
 from pathlib import Path
 import sys
 
@@ -63,3 +63,24 @@ for fragment, description in [
 require("COUNT(DISTINCT movie_id)", "Diagnostic counts must remain distinct by movie ID.")
 
 print("Test Shelf verified-alias guard passed (separate registry, Kotlin distinct-ID unions and alias-aware retrieval).")
+
+# The repurposed bottom shelf must use the exact audited must_watch flag,
+# scope records to the selected language, and persist a random weekly set.
+MAIN = ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt"
+main_source = MAIN.read_text(encoding="utf-8")
+for fragment, description in [
+    ("fun findMostWatched(language: String? = null)", "The audit store must expose Most Watched records by language."),
+    ('"must_watch=1 AND LOWER(TRIM(language))=?"', "A selected language must constrain the audited Most Watched query."),
+    ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
+    ("TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)", "The persisted weekly key must begin on Monday."),
+    ("MOST_WATCHED_SHELF_CACHE_PREFIX", "Selections must be persisted separately by language."),
+    ("restoreMostWatchedShelf(context, selectedLanguage, weekStart)", "The current weekly selection must be restored across app restarts."),
+    ("persistMostWatchedShelf(context, selectedLanguage, weekStart, selected)", "New selections must be persisted for the current language and week."),
+    ("val selected = candidates.shuffled().take(15)", "The shelf must randomly choose no more than 15 audited candidates."),
+    ('val testShelfTitle = "TEST – MOST WATCHED"', "The bottom shelf must use the requested title."),
+    ('"home-test-most-watched"', "The existing test shelf identity must be repurposed, not duplicated."),
+    ("findMostWatched(selectedLanguage.takeIf", "The shelf must follow the app's selected language."),
+]:
+    require(fragment, description, main_source)
+
+print("Most Watched weekly Test Shelf guard passed (audited flag, selected language, Monday rotation, persistence and 15-film cap).")
