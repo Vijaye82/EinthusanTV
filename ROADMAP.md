@@ -1,3 +1,7 @@
+## Active handover — 23 December 2026 (Most Watched Test Shelf)
+
+- [ ] **Weekly Most Watched bottom Test Shelf — CI/device validation:** the existing bottom shelf is now titled **TEST – MOST WATCHED** and reads only daily-audit `must_watch=true` records. It selects up to 15 distinct films randomly per selected language, persists the set through restarts, and rotates on the device-local Monday boundary. If fewer than 15 audited films qualify, it displays all of them. Verify the selected language, shelf title, stable set after restart, and Monday regeneration on TV. Commits `dc25f3b`, `dd24802`, `f03e49f`, `af13988`; CI pending.
+
 # EinthusanTV Development Roadmap
 
 Working branch: `feature/live-artwork-service`
