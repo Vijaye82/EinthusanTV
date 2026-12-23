@@ -643,6 +643,7 @@ internal object TrailerDiagnostics {
                 val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
                 power.currentThermalStatus.toString()
             } else "unsupported"
+            if (sampleNumber % 3L == 0L) BackgroundTaskMonitor.snapshot(context)
             // Thread enumeration and per-thread /proc reads are relatively expensive on
             // low-powered TV hardware. Keep them to every third sample (15 seconds)
             // while retaining lightweight process/device measurements every 5 seconds.
