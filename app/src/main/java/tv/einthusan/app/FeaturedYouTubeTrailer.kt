@@ -368,13 +368,13 @@ internal fun FeaturedYouTubeTrailer(
             override fun onViewAttachedToWindow(view: android.view.View) {
                 TrailerPlayerCoordinator.resumeAfterAttach(playerInstanceId)
                 TrailerDiagnostics.record(context, "WEBVIEW_HOST event=attached instance=$playerInstanceId screen=$screen videoId=$videoId hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
-                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_ATTACHED")
+                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_ATTACHED", screen)
             }
 
             override fun onViewDetachedFromWindow(view: android.view.View) {
                 val pausedForDetach = TrailerPlayerCoordinator.pauseForDetach(playerInstanceId)
                 TrailerDiagnostics.record(context, "WEBVIEW_HOST event=detached instance=$playerInstanceId screen=$screen videoId=$videoId pausedForDetach=$pausedForDetach hostHardwareAccelerated=${view.isHardwareAccelerated} hostAttached=${view.isAttachedToWindow} hostWindowToken=${view.windowToken != null} hostLayerType=${view.layerType} childSnapshot=${webViewSnapshot(view)}")
-                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DETACHED")
+                TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DETACHED", screen)
             }
         }
     }
@@ -386,7 +386,7 @@ internal fun FeaturedYouTubeTrailer(
             TrailerDiagnostics.setPlaybackDiagnosticState("none", "IDLE")
             TrailerDiagnostics.playerViewDisposed(context, playerInstanceId, videoId)
             TrailerDiagnostics.record(context, "WEBVIEW_HOST event=compose-dispose instance=$playerInstanceId screen=$screen videoId=$videoId childSnapshotBeforeRelease=${webViewSnapshot(playerView)}")
-            TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DISPOSING")
+            TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DISPOSING", screen)
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
             playerView.removeOnAttachStateChangeListener(attachStateListener)
             val releaseStartedAtMs = SystemClock.elapsedRealtime()
