@@ -1253,7 +1253,7 @@ private fun EinthusanTvApp() {
     LaunchedEffect(Unit) {
         // Restore the saved profile without contacting Einthusan. Account activity
         // should not be refreshed simply because the user opened the app or Account tab.
-        accountState = accountRepository.cachedState()
+        accountState = BackgroundTaskMonitor.track(context, "account", "startup_cached_account_restore") { accountRepository.cachedState() }
         if (accountState is AccountState.SignedIn) {
             guestMode = false
             appPreferences.edit().putBoolean("guest_mode", false).apply()
