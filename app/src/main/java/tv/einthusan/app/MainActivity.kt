@@ -2651,10 +2651,10 @@ private fun EinthusanTvApp() {
                                  if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
                                  if (available && detail != null) {
                                      val identity = detail.einthusanId ?: detail.id
-                                     selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "4K"))
-                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
-                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
-                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "4K")) else item }
+                                     selectedMovie = detail.copy(qualityLabel = reconcileDiscoveredQualityLabels(detail.qualityLabel, true))
+                                     catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
+                                     remoteSearchMovies = remoteSearchMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
+                                     savedMovieSnapshots = savedMovieSnapshots.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
                                      persistHomeCatalogueCache(context, catalogueMovies)
                                  }
                              },
@@ -5198,6 +5198,21 @@ private fun mergeQualityLabels(existing: String?, discovered: String?): String? 
     return labels.joinToString(",").takeIf { it.isNotBlank() }
 }
 
+private fun reconcileDiscoveredQualityLabels(existing: String?, fourKAvailable: Boolean): String? {
+    val labels = existing.orEmpty().split(",", " ", "|", ";")
+        .mapNotNull { raw ->
+            when (raw.trim().uppercase()) {
+                "ULTRAHD", "ULTRA_HD" -> "UHD"
+                "TRUE4K", "4K_ICON" -> "4K"
+                "SD", "HD", "UHD", "4K" -> raw.trim().uppercase()
+                else -> null
+            }
+        }.filterNot { it == "4K" || it == "UHD" }
+        .toMutableList()
+    if (fourKAvailable) labels.add("4K")
+    return labels.distinct().joinToString(",").takeIf { it.isNotBlank() }
+}
+
 private fun websiteQualityLabels(
     qualityLabel: String?,
     uhdAvailable: Boolean? = null,
@@ -5210,7 +5225,8 @@ private fun websiteQualityLabels(
     // Completed availability checks override stale catalogue labels. Unknown
     // availability falls back to catalogue metadata until a live check completes.
     val hasFourK = fourKAvailable ?: ("4K_ICON" in catalogue || "4K" in catalogue)
-    val hasUhd = uhdAvailable ?: ("UHD" in catalogue)
+    // A completed 4K probe is authoritative for the shared 4K/UHD playback stream.
+    val hasUhd = if (fourKAvailable != null) false else (uhdAvailable ?: ("UHD" in catalogue))
     val hasHd = "HD" in catalogue
     val hasSd = "SD" in catalogue
 
@@ -5533,14 +5549,15 @@ private fun MovieDetails(
             }
             val confirmed = classifyFourKAvailability(fourKResult)
             fourKAvailable = confirmed
-            if (confirmed != null) onFourKAvailability(confirmed)
-            // A successful resolver response can expose multiple tiers at once.
-            // Preserve every tier it explicitly lists, not just the requested 4K tier.
+            if (confirmed != null) {
+                onFourKAvailability(confirmed)
+                // 4K and UHD share one playback stream in this app. A definitive
+                // result resolves both labels; inconclusive results preserve audit data.
+                uhdAvailable = !confirmed
+                onUhdAvailability(!confirmed)
+            }
+            // Preserve HD/SD tiers explicitly exposed by the same successful response.
             if (fourKResult is PlaybackResult.Ready) {
-                if (fourKResult.sources.any { it.label.equals("UHD", true) }) {
-                    uhdAvailable = true
-                    onUhdAvailability(true)
-                }
                 if (fourKResult.sources.any { it.label.equals("HD", true) }) hdAvailable = true
                 if (fourKResult.sources.any { it.label.equals("SD", true) }) sdAvailable = true
             }
