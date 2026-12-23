@@ -68,9 +68,10 @@ print("Test Shelf verified-alias guard passed (separate registry, Kotlin distinc
 # scope records to the selected language, and persist a random weekly set.
 MAIN = ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt"
 main_source = MAIN.read_text(encoding="utf-8")
+DATABASE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt"
+database_source = DATABASE.read_text(encoding="utf-8")
 for fragment, description in [
-    ("fun findMostWatched(language: String? = null)", "The audit store must expose Most Watched records by language."),
-    ('"must_watch=1 AND LOWER(TRIM(language))=?"', "A selected language must constrain the audited Most Watched query."),
+    
     ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
     ("TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)", "The persisted weekly key must begin on Monday."),
     ("MOST_WATCHED_SHELF_CACHE_PREFIX", "Selections must be persisted separately by language."),
@@ -82,5 +83,11 @@ for fragment, description in [
     ("findMostWatched(selectedLanguage.takeIf", "The shelf must follow the app's selected language."),
 ]:
     require(fragment, description, main_source)
+
+for fragment, description in [
+    ("fun findMostWatched(language: String? = null)", "The audit store must expose Most Watched records by language."),
+    ('"must_watch=1 AND LOWER(TRIM(language))=?"', "A selected language must constrain the audited Most Watched query."),
+]:
+    require(fragment, description, database_source)
 
 print("Most Watched weekly Test Shelf guard passed (audited flag, selected language, Monday rotation, persistence and 15-film cap).")
