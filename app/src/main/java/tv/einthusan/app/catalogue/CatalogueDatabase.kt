@@ -360,6 +360,30 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /** Latest audited records, ordered by release date, with a bounded result size. */
+    fun findRecentlyAdded(limit: Int = 18, language: String? = null): List<ContentValues> {
+        val safeLimit = limit.coerceIn(1, 100)
+        val foldedLanguage = language?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val selection = if (foldedLanguage == null) null else "language=?"
+        val args = if (foldedLanguage == null) null else arrayOf(foldedLanguage)
+        return withDatabaseLockRetry("read recently added audit records") {
+            readableDatabase.query(
+                "catalogue_records", null, selection, args, null, null,
+                "CASE WHEN release_date IS NOT NULL AND TRIM(release_date) != '' THEN release_date ELSE '' END DESC, year DESC, title_folded ASC",
+                safeLimit.toString()
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(ContentValues().apply {
+                        cursor.columnNames.forEach { name ->
+                            val index = cursor.getColumnIndex(name)
+                            if (index >= 0 && !cursor.isNull(index)) put(name, cursor.getString(index))
+                        }
+                    })
+                }
+            }
+        }
+    }
+
     /**
      * Resolves a bounded live result page against the audit index in batched,
      * language-scoped queries. Keys are "language|movieId"; missing rows are omitted.
