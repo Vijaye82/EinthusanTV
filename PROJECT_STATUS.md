@@ -1,3 +1,15 @@
+## Live checkpoint — 23 December 2026 (dubbed trailer fallback and SD false-positive fix)
+
+- Active branch: `feature/live-artwork-service`. Latest source commit: `5e7fb9fd7dae280fc1c93eb75258a6197065b965`. `main` and the protected recovery branch were not modified.
+- **Dubbed-only cross-language trailer fallback:** Movie Details and Home trailer lookup now try the movie's own language first. Only when the movie is marked dubbed and its own lookup has no trailer does the app consult the approved local catalogue for an original-language record with the exact same `wiki_url` identity. It accepts only a valid 11-character YouTube ID from a non-dubbed record. It does not use title-only matching, and original-language movies do not borrow trailers. Commits: `18cdc7e` (SQLite lookup), `a7b59f2` (store API), `91070bd` (Home/Details integration).
+- **SD/HD false-positive correction:** Movie Details previously treated any `Ready` source as proof that SD or HD existed. The legacy HLS fallback also labelled a generic HLS URL as SD merely because an SD request had been made. The app now requires an explicitly labelled SD/HD source for those badges, and generic HLS fallback sources remain unclassified. Commits: `67f4462` (strict availability checks), `5e7fb9f` (generic HLS label correction).
+- Android TV workflows for the exact commits all completed successfully: [#1846](https://github.com/Vijaye82/EinthusanTV/actions/runs/51370405049), [#1847](https://github.com/Vijaye82/EinthusanTV/actions/runs/51370411778), [#1848](https://github.com/Vijaye82/EinthusanTV/actions/runs/51370420814), [#1849](https://github.com/Vijaye82/EinthusanTV/actions/runs/51371154699), and [#1850](https://github.com/Vijaye82/EinthusanTV/actions/runs/51371158855). The latest workflow #1850 passed for exact HEAD `5e7fb9f`.
+- **Still required on physical TV:** install the latest successful APK; test Killer (Tamil, dubbed) and confirm its trailer can resolve from the exact-identity original-language entry; test an original-language movie with no own trailer and confirm it does not borrow one; verify Killer never displays SD unless a genuinely SD-labelled source is returned; verify a movie with a real SD stream still displays SD; test playback, Back navigation and return to Movie Details. CI passing is not a substitute for these device checks.
+- The earlier observation that SD appeared after a delay / after returning from playback is now traced to the generic-HLS-as-SD labelling path. Do not add SD caching as a workaround; first validate the strict source-label fix on device. If SD still flickers, capture fresh diagnostics and investigate state lifecycle separately.
+- Keep both fixes on the feature branch until the user explicitly approves a merge. Do not modify `main` or the protected recovery branch.
+
+---
+
 ## Live checkpoint — 22 December 2026 (Android TV CI guard repair)
 
 - Active branch: `feature/live-artwork-service`; project handover updates follow the source/guard fixes. `main` and the protected recovery branch were not modified.
