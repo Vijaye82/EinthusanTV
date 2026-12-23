@@ -2473,10 +2473,21 @@ private fun EinthusanTvApp() {
                                         // entries still verify the movie page before trusting a feed ID.
                                         val directWebsiteTrailer = movie.trailerId
                                             ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                                        val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
+                                        val movieWebsiteId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                                        val websiteTrailer = directWebsiteTrailer ?: movieWebsiteId.takeIf { it.isNotBlank() }?.let { id ->
                                             artworkRepository.lookupWebsiteTrailer(id, movie.language)
                                         }
+                                        // Only dubbed entries may borrow a trailer, and only from
+                                        // an original-language record sharing the exact IMDb/Wiki identity.
+                                        val originalLanguageTrailer = if (movie.isDubbed && websiteTrailer.isNullOrBlank()) {
+                                            val wikiIdentity = movieWebsiteId.takeIf { it.isNotBlank() }
+                                                ?.let { castSnapshotStore.findByMovieId(it, movie.language) }
+                                                ?.getAsString("wiki_url")
+                                            wikiIdentity?.let(castSnapshotStore::findOriginalLanguageTrailerByWikiUrl)
+                                                ?.substringAfter("v=", "")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                        } else null
                                         websiteTrailer
+                                            ?: originalLanguageTrailer
                                             ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
                                             ?: artworkRepository.lookupTrailer(
                                                 movie.id, movie.title, movie.year, movie.language
@@ -2635,10 +2646,21 @@ private fun EinthusanTvApp() {
                                 // entries still verify the movie page before trusting a feed ID.
                                 val directWebsiteTrailer = movie.trailerId
                                     ?.takeIf { movie.id.startsWith("einthusan_") && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                                val websiteTrailer = directWebsiteTrailer ?: movie.einthusanId?.let { id ->
+                                val movieWebsiteId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                                val websiteTrailer = directWebsiteTrailer ?: movieWebsiteId.takeIf { it.isNotBlank() }?.let { id ->
                                     artworkRepository.lookupWebsiteTrailer(id, movie.language)
                                 }
+                                // Only dubbed entries may borrow a trailer, and only from
+                                // an original-language record sharing the exact IMDb/Wiki identity.
+                                val originalLanguageTrailer = if (movie.isDubbed && websiteTrailer.isNullOrBlank()) {
+                                    val wikiIdentity = movieWebsiteId.takeIf { it.isNotBlank() }
+                                        ?.let { castSnapshotStore.findByMovieId(it, movie.language) }
+                                        ?.getAsString("wiki_url")
+                                    wikiIdentity?.let(castSnapshotStore::findOriginalLanguageTrailerByWikiUrl)
+                                        ?.substringAfter("v=", "")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                                } else null
                                 websiteTrailer
+                                    ?: originalLanguageTrailer
                                     ?: movie.trailerId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
                                     ?: artworkRepository.lookupTrailer(movie.id, movie.title, movie.year, movie.language) { message ->
                                         TrailerDiagnostics.record(context, message)
