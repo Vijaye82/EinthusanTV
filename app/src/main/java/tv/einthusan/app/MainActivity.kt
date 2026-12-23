@@ -1,6 +1,7 @@
 package tv.einthusan.app
 
 import androidx.compose.ui.text.style.TextOverflow
+import android.content.ContentValues
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -235,6 +236,33 @@ private data class CatalogMovie(
     val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0,
     val directPlaybackUrl: String? = null, val directPlaybackMimeType: String? = null, val directPlaybackLabel: String? = null, val directPlaybackHeaders: Map<String, String> = emptyMap()
 )
+ 
+/** Audit fields take precedence; existing live/saved catalogue fields remain the fallback. */
+private fun CatalogMovie.enrichedFromAudit(record: ContentValues?): CatalogMovie {
+    if (record == null) return this
+    fun text(key: String) = record.getAsString(key)?.trim()?.takeIf { it.isNotEmpty() }
+    val auditedYear = record.getAsString("year")?.toIntOrNull()?.takeIf { it > 0 }?.toString()
+    val auditedPoster = text("poster_url")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    val auditedSynopsis = text("synopsis")
+    val auditedQuality = text("quality_label")
+    val auditedTrailer = text("trailer_url")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    val auditedGenres = runCatching {
+        val json = JSONObject(text("genre_ratings_json") ?: "{}")
+        buildMap { val keys = json.keys(); while (keys.hasNext()) { val key = keys.next(); val value = json.optDouble(key, Double.NaN); if (value.isFinite()) put(key, value) } }
+    }.getOrDefault(emptyMap())
+    return copy(
+        year = auditedYear ?: year,
+        posterUrl = auditedPoster ?: posterUrl,
+        backgroundUrl = backgroundUrl ?: auditedPoster,
+        description = auditedSynopsis ?: description,
+        qualityLabel = auditedQuality ?: qualityLabel,
+        isDubbed = (record.getAsInteger("is_dubbed") ?: 0) == 1 || isDubbed,
+        hasSubtitles = (record.getAsInteger("has_subtitles") ?: 0) == 1 || hasSubtitles,
+        genreRatings = auditedGenres.ifEmpty { genreRatings },
+        ratingCount = (record.getAsInteger("rating_count") ?: 0).takeIf { it > 0 } ?: ratingCount,
+        trailerId = auditedTrailer ?: trailerId
+    )
+}
 
 private const val HOME_CATALOGUE_CACHE_KEY = "home_catalogue_cache_v3"
 private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
@@ -911,6 +939,8 @@ private fun EinthusanTvApp() {
     val genres = listOf("All", "Action", "Drama", "Comedy", "Romance", "Thriller", "Family", "Adventure")
     var catalogueMovies by remember { mutableStateOf(restoreHomeCatalogueCache(context)) }
     var auditSnapshotReady by remember { mutableStateOf(false) }
+    var auditEnrichedMovies by remember { mutableStateOf(emptyMap<String, CatalogMovie>()) }
+    var auditReleaseDates by remember { mutableStateOf(emptyMap<String, String>()) }
     // Search results are fetched independently; they do not depend on Home's shelf snapshot.
     var remoteSearchMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var remoteSearchTotalPages by remember { mutableIntStateOf(1) }
@@ -1336,6 +1366,33 @@ private fun EinthusanTvApp() {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeededDaily() }
         auditSnapshotReady = true
+    }
+
+    // Enrich only the movies already in memory (Home + saved snapshots) from SQLite.
+    // This is a local indexed read: no per-film website requests are introduced.
+    LaunchedEffect(auditSnapshotReady, catalogueMovies, savedMovieSnapshots) {
+        if (auditSnapshotReady) {
+            val candidates = (catalogueMovies + savedMovieSnapshots).distinctBy { it.id }
+            val rows = withContext(Dispatchers.IO) {
+                castSnapshotStore.findByMovieIds(candidates.map { movie ->
+                    (movie.einthusanId ?: movie.id.removePrefix("einthusan_")) to movie.language
+                })
+            }
+            auditEnrichedMovies = candidates.associate { movie ->
+                val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                val row = rows["${movie.language.lowercase()}|${movieId}"]
+                movie.id to movie.enrichedFromAudit(row)
+            }
+            auditReleaseDates = candidates.mapNotNull { movie ->
+                val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
+                val date = rows["${movie.language.lowercase()}|${movieId}"]?.getAsString("release_date")
+                    ?.takeIf { it.isNotBlank() }
+                date?.let { movie.id to it }
+            }.toMap()
+        } else {
+            auditEnrichedMovies = emptyMap()
+            auditReleaseDates = emptyMap()
+        }
     }
 
     // TEMPORARILY DISABLED: Test Shelf composer analysis is paused while its
@@ -2260,7 +2317,13 @@ private fun EinthusanTvApp() {
     val continueQualityByMovie = remember(continueMovies) {
         continueMovies.associate { (movie, progress) -> movie.id to progress.playbackQuality }
     }
-    val recentShelfMovies = remember(filtered) { filtered.sortedByDescending { it.year }.take(18) }
+    val recentShelfMovies = remember(filtered, auditEnrichedMovies, auditReleaseDates) {
+        val enriched = filtered.map { auditEnrichedMovies[it.id] ?: it }
+        enriched.sortedWith(
+            compareByDescending<CatalogMovie> { auditReleaseDates[it.id].orEmpty() }
+                .thenByDescending { it.year }
+        ).take(18)
+    }
     val recommendationShelfMovies = remember(filtered) { filtered.drop(8).take(18) }
 
     MaterialTheme {
@@ -2668,6 +2731,7 @@ private fun EinthusanTvApp() {
                             val saved = (catalogueMovies + savedMovieSnapshots)
                                 .distinctBy { it.id }
                                 .filter { it.id in favourites || it.title in favourites }
+                                .map { auditEnrichedMovies[it.id] ?: it }
                             Box(
                                 Modifier.fillMaxWidth().height(104.dp).background(
                                     Brush.horizontalGradient(listOf(Color(0xFF251116), Color(0xFF171717), SurfaceDark)),
