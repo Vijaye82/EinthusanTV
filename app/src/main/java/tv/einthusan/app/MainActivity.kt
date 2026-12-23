@@ -2665,7 +2665,7 @@ private fun EinthusanTvApp() {
                              onUhdAvailability = { available ->
                                  val detail = selectedMovie
                                  if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null && !hasQuality(detail, "4K")) {
+                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
                                      val identity = detail.einthusanId ?: detail.id
                                      selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "UHD"))
                                      catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
