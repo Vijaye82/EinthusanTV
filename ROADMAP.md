@@ -4,6 +4,15 @@ Working branch: `feature/live-artwork-service`
 
 > Keep changes small and focused. Finish one feature, build it, and test it before moving on. Do not merge to `main` or modify the recovery branch without explicit approval.
 
+
+## Active handover — 23 December 2026
+
+Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6197065b965`. See the newest entry at the top of [PROJECT_STATUS.md](PROJECT_STATUS.md) for implementation details and CI links.
+
+- [ ] **Dubbed-only original-language trailer fallback — physical TV validation:** implemented and CI-passed. Own-language trailer lookup remains first. A dubbed movie with no own-language trailer may use a trailer only from an original-language catalogue record with the exact same `wiki_url` identity. Title-only matches are not accepted. Test Killer (Tamil) on TV and verify original-language movies never borrow another entry's trailer. Commits `18cdc7e`, `a7b59f2`, `91070bd`; workflows #1846–#1848 passed.
+- [ ] **Prevent false SD/HD badges — physical TV validation:** implemented and CI-passed. SD/HD availability now requires a returned source explicitly labelled for that tier. Generic HLS fallback sources remain unclassified rather than being called SD because an SD request was made. Test Killer (known not to have SD), a title with a real SD stream, and return-from-playback behaviour. Commits `67f4462`, `5e7fb9f`; workflows #1849–#1850 passed.
+- [ ] Install the latest successful APK and complete the TV checks before marking either item done. If SD still flickers after this fix, collect a new diagnostic ZIP and investigate state lifecycle; do not introduce caching as a substitute for correct source classification.
+
 ## Phase 1 — Search, catalogue lookup and verification
 
 - [ ] **Account profile and payment history parsing:** updated extraction to anchor on the actual mixed-case `PGAccount` section and its nested content/profile structure; read Active and Registration values from their labelled detail blocks; locate the `.payments` list; and prefer the source `<time title>` dates for payment rows. Source commit `be0939c`; CI and physical TV validation pending.
