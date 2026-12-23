@@ -2649,7 +2649,7 @@ private fun EinthusanTvApp() {
                             onFourKAvailability = { available ->
                                  val detail = selectedMovie
                                  if (detail != null) saveFourKAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null) {
+                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
                                      val identity = detail.einthusanId ?: detail.id
                                      selectedMovie = detail.copy(qualityLabel = reconcileDiscoveredQualityLabels(detail.qualityLabel, true))
                                      catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = reconcileDiscoveredQualityLabels(item.qualityLabel, true)) else item }
@@ -5553,8 +5553,8 @@ private fun MovieDetails(
                 onFourKAvailability(confirmed)
                 // 4K and UHD share one playback stream in this app. A definitive
                 // result resolves both labels; inconclusive results preserve audit data.
-                uhdAvailable = !confirmed
-                onUhdAvailability(!confirmed)
+                uhdAvailable = false
+                onUhdAvailability(false)
             }
             // Preserve HD/SD tiers explicitly exposed by the same successful response.
             if (fourKResult is PlaybackResult.Ready) {
@@ -5725,7 +5725,7 @@ private fun MovieDetails(
                 val effectiveQualityLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
                 val effectiveDubbed = websiteMarkers?.isDubbed ?: movie.isDubbed
                 val effectiveSubtitles = websiteMarkers?.hasSubtitles ?: movie.hasSubtitles
-                val catalogueQualities = websiteQualityLabels(effectiveQualityLabel)
+                val catalogueQualities = websiteQualityLabels(effectiveQualityLabel, uhdAvailable, fourKAvailable)
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
