@@ -44,3 +44,13 @@ Always tell the next development session that this backup exists and must be ret
 - Movie Details no longer probes SD/HD/UHD/4K to decide which quality buttons/badges to display. It derives the available choices from the authoritative badge only. Resolver URLs without positive stream identification remain generically labelled, not HD/SD. A requested quality is not proof that the returned URL has that quality.
 - Added `tools/guards/check_quality_authority_guard.py` to Android CI to protect the four allowed combinations, prohibit probe-based Movie Details quality discovery, and prevent resolver-request labels from masquerading as verified stream quality.
 - Source commits: `8db5767` (Movie Details authority), `cc1d730` (resolver labels), `5609b56` (guard), `e8de1bf` (CI wiring). Android CI and device verification pending. Confirm the exact expected badges on Killer (2026 Tamil dubbed: HD only) and Parasakthi (1952: SD only) on TV after installing the resulting APK.
+
+
+## Weekly Most Watched Home Test Shelf — 23 December 2026
+- The user explicitly approved connecting the existing bottom Test Shelf to the daily audit catalogue.
+- Shelf title: `TEST – MOST WATCHED`. It uses only records with the audit `must_watch` flag set; it does not infer Most Watched from the poster artwork or a live popularity result.
+- It selects up to 15 distinct films at random per app language selection (including a separate `All` selection). The device-local week starts Monday.
+- Selected movie snapshots and the Monday week key are persisted per language in app preferences. The same selection is restored after app restarts; an app left running regenerates at the next Monday boundary.
+- If fewer than 15 films qualify, all qualifying films are shown. The existing shelf identity is reused; no duplicate shelf is created.
+- The Android workflow runs the expanded `tools/guards/check_test_shelf_guard.py` regression guard. CI and physical TV validation remain pending until the latest workflow completes and the APK is tested.
+- The earlier instruction that the audit snapshot must remain disconnected from Home is superseded only for this explicitly approved Most Watched shelf. Other screens remain unchanged.
