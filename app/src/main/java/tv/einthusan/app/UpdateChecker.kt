@@ -46,8 +46,10 @@ fun AppUpdateChecker() {
 
     LaunchedEffect(Unit) {
         update = runCatching {
-            withContext(Dispatchers.IO) {
-                findLatestUpdate(PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0)))
+            BackgroundTaskMonitor.track(context, "updates", "automatic_update_check") {
+                withContext(Dispatchers.IO) {
+                    findLatestUpdate(PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0)))
+                }
             }
         }.getOrNull()
     }
@@ -63,7 +65,9 @@ fun AppUpdateChecker() {
                     message = null
                     scope.launch {
                         try {
-                            val apk = withContext(Dispatchers.IO) { downloadApk(available.apkUrl, context.cacheDir) }
+                            val apk = BackgroundTaskMonitor.track(context, "updates", "apk_download") {
+                                withContext(Dispatchers.IO) { downloadApk(available.apkUrl, context.cacheDir) }
+                            }
                             val prefs = context.getSharedPreferences("app_updates", 0)
                             prefs.edit().putString("pending_apk_path", apk.absolutePath)
                                 .putLong("pending_version_code", available.versionCode)
