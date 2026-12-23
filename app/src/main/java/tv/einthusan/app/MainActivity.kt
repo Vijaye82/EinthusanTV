@@ -5592,8 +5592,11 @@ private fun MovieDetails(
                         result.sources.any { it.label.equals("HD", true) } -> false
                         else -> null
                     }
-                    PlaybackRequest.Quality.HD -> result.sources.isNotEmpty()
-                    PlaybackRequest.Quality.SD -> result.sources.isNotEmpty()
+                    // A successful request is not proof of the requested tier:
+                    // the legacy resolver can return a generic HLS source for SD/HD probes.
+                    // Only an explicitly classified source may create a quality badge.
+                    PlaybackRequest.Quality.HD -> result.sources.any { it.label.equals("HD", true) }
+                    PlaybackRequest.Quality.SD -> result.sources.any { it.label.equals("SD", true) }
                     else -> null
                 }
                 is PlaybackResult.Unavailable -> {
