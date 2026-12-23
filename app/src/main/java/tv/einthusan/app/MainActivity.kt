@@ -1373,9 +1373,11 @@ private fun EinthusanTvApp() {
 
     // Enrich only the movies already in memory (Home + saved snapshots) from SQLite.
     // This is a local indexed read: no per-film website requests are introduced.
-    LaunchedEffect(auditSnapshotReady, auditSnapshotRevision, catalogueMovies, savedMovieSnapshots) {
+    LaunchedEffect(auditSnapshotReady, auditSnapshotRevision, catalogueMovies, savedMovieSnapshots, remoteSearchMovies) {
         if (auditSnapshotReady) {
-            val candidates = (catalogueMovies + savedMovieSnapshots).distinctBy { it.id }
+            // Include live Year/Alphabet/Popularity/etc. results in the same batched
+            // language+Einthusan-ID audit lookup. Those results are separate from Home.
+            val candidates = (catalogueMovies + savedMovieSnapshots + remoteSearchMovies).distinctBy { it.id }
             val rows = withContext(Dispatchers.IO) {
                 castSnapshotStore.findByMovieIds(candidates.map { movie ->
                     (movie.einthusanId ?: movie.id.removePrefix("einthusan_")) to movie.language
@@ -2303,6 +2305,9 @@ private fun EinthusanTvApp() {
     }).filter { movie ->
         (actor.isBlank() || movie.leadActor.contains(actor, true) || movie.cast.any { it.contains(actor, true) }) &&
             (searchSelectedOption == "Director" || director.isBlank() || movie.director.contains(director, true))
+    }.map { movie ->
+        // Use the audit-enriched instance for cards and the selected detail object.
+        auditEnrichedMovies[movie.id] ?: movie
     }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
     // Use the exact same resolved Continue Watching entries for both the
     // featured hero's Down target and the shelf's visibility/navigation.
@@ -5580,7 +5585,7 @@ private fun MovieDetails(
         // Run all checks on each entry, even when a previous result is cached.
         val fourKResult = probe(PlaybackRequest.Quality.FOUR_K)
         val fourKResultValue = availability(fourKResult, PlaybackRequest.Quality.FOUR_K)
-        fourKAvailable = fourKResultValue ?: cachedFourKAvailability
+        fourKAvailable = fourKResultValue ?: if (hasQuality(movie, "4K")) true else cachedFourKAvailability
         if (fourKResultValue != null) onFourKAvailability(fourKResultValue)
 
         val uhdResult = probe(PlaybackRequest.Quality.UHD)
