@@ -2661,7 +2661,7 @@ private fun EinthusanTvApp() {
                              onUhdAvailability = { available ->
                                  val detail = selectedMovie
                                  if (detail != null) saveUhdAvailability("${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}", available)
-                                 if (available && detail != null) {
+                                 if (available && detail != null && fourKAvailabilityState["${detail.einthusanId ?: detail.id}|${detail.language.lowercase()}"] != true && !hasQuality(detail, "4K")) {
                                      val identity = detail.einthusanId ?: detail.id
                                      selectedMovie = detail.copy(qualityLabel = mergeQualityLabels(detail.qualityLabel, "UHD"))
                                      catalogueMovies = catalogueMovies.map { item -> if ((item.einthusanId ?: item.id) == identity && item.language.equals(detail.language, true)) item.copy(qualityLabel = mergeQualityLabels(item.qualityLabel, "UHD")) else item }
@@ -5540,36 +5540,26 @@ private fun MovieDetails(
     LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
         val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
         val language = movie.language.lowercase()
-        // Reconcile already-cached positive discoveries with the visible shelf too.
-        // This covers the case where a previous detail visit confirmed a tier but
-        // the current shelf snapshot was created before that confirmation.
-        if (cachedFourKAvailability == true) onFourKAvailability(true)
-        if (cachedUhdAvailability == true) onUhdAvailability(true)
-        // Do not gate the 4K probe on the browse-card badge. Some Einthusan
-        // result pages omit the 4K marker even though the watch page exposes a
-        // working true-4K stream. The playback resolver is the source of truth.
-        if (cachedFourKAvailability != null) {
-            fourKAvailable = cachedFourKAvailability
-        } else {
-            val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                EinthusanPlaybackRepository(accountRepository).resolve(
-                    PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
-                )
-            }
-            val confirmed = classifyFourKAvailability(fourKResult)
-            fourKAvailable = confirmed
-            if (confirmed != null) {
-                onFourKAvailability(confirmed)
-                // 4K and UHD share one playback stream in this app. A definitive
-                // result resolves both labels; inconclusive results preserve audit data.
-                uhdAvailable = false
-                onUhdAvailability(false)
-            }
-            // Preserve HD/SD tiers explicitly exposed by the same successful response.
-            if (fourKResult is PlaybackResult.Ready) {
-                if (fourKResult.sources.any { it.label.equals("HD", true) }) hdAvailable = true
-                if (fourKResult.sources.any { it.label.equals("SD", true) }) sdAvailable = true
-            }
+        // Cached values provide an immediate fallback, but every detail-page entry
+        // performs a fresh Einthusan 4K check so site changes are discovered promptly.
+        val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+            EinthusanPlaybackRepository(accountRepository).resolve(
+                PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
+            )
+        }
+        val confirmed = classifyFourKAvailability(fourKResult)
+        fourKAvailable = confirmed ?: cachedFourKAvailability
+        if (confirmed != null) {
+            onFourKAvailability(confirmed)
+            // 4K and UHD share one playback stream in this app. A definitive
+            // result resolves both labels; inconclusive results preserve cached/audit data.
+            uhdAvailable = false
+            onUhdAvailability(false)
+        }
+        // Preserve HD/SD tiers explicitly exposed by the same successful response.
+        if (fourKResult is PlaybackResult.Ready) {
+            if (fourKResult.sources.any { it.label.equals("HD", true) }) hdAvailable = true
+            if (fourKResult.sources.any { it.label.equals("SD", true) }) sdAvailable = true
         }
 
         when {
@@ -5577,6 +5567,11 @@ private fun MovieDetails(
                 uhdAvailable = false
                 alternativeQuality = PlaybackRequest.Quality.SD
                 onQualityChange(PlaybackRequest.Quality.SD)
+            }
+            fourKAvailable == true -> {
+                uhdAvailable = false
+                alternativeQuality = PlaybackRequest.Quality.FOUR_K
+                onQualityChange(alternativeQuality)
             }
             fourKAvailable == false -> {
                 // A definitive negative 4K probe also rules out the shared UHD stream.
