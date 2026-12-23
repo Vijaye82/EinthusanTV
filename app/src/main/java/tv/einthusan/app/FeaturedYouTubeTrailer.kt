@@ -306,8 +306,18 @@ internal fun FeaturedYouTubeTrailer(
             TrailerDiagnostics.recordPerformanceSample(context, videoId, "PLAYER_VIEW_DISPOSING")
             (context as? LifecycleOwner)?.lifecycle?.removeObserver(playerView)
             playerView.removeOnAttachStateChangeListener(attachStateListener)
-            playerView.release()
-            TrailerDiagnostics.record(context, "WEBVIEW_HOST event=release-returned instance=$playerInstanceId screen=$screen videoId=$videoId remainingChildCount=${(playerView as? android.view.ViewGroup)?.childCount ?: -1} childSnapshotAfterRelease=${webViewSnapshot(playerView)}")
+            val releaseStartedAtMs = SystemClock.elapsedRealtime()
+            var releaseSucceeded = false
+            try {
+                playerView.release()
+                releaseSucceeded = true
+            } finally {
+                val releaseDurationMs = (SystemClock.elapsedRealtime() - releaseStartedAtMs).coerceAtLeast(0L)
+                TrailerDiagnostics.record(
+                    context,
+                    "WEBVIEW_HOST event=release-finished instance=$playerInstanceId screen=$screen videoId=$videoId durationMs=$releaseDurationMs succeeded=$releaseSucceeded remainingChildCount=${(playerView as? android.view.ViewGroup)?.childCount ?: -1} childSnapshotAfterRelease=${webViewSnapshot(playerView)}"
+                )
+            }
         }
     }
 
