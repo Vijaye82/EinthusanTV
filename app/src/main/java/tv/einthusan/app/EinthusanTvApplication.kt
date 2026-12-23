@@ -42,17 +42,17 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
             delay(30_000L)
             val ukTime = TimeZone.getTimeZone("Europe/London")
             val calendar = Calendar.getInstance(ukTime)
-            if (calendar.get(Calendar.HOUR_OF_DAY) < 3) return@launch
-
-            val day = SimpleDateFormat("yyyy-MM-dd", Locale.UK).apply {
-                timeZone = ukTime
-            }.format(calendar.time)
-            val preferences = getSharedPreferences("catalogue_refresh", MODE_PRIVATE)
-            if (preferences.getString("last_manifest_check_uk_day", null) == day) return@launch
-
-            val result = GitHubCatalogueStore(this@EinthusanTvApplication).refreshIfNeeded()
-            preferences.edit().putString("last_manifest_check_uk_day", day).apply()
-            Log.i("EinthusanCatalogue", "Daily catalogue check: ${result.source}, version=${result.version}, records=${result.recordCount}")
+            if (calendar.get(Calendar.HOUR_OF_DAY) >= 3) {
+                val day = SimpleDateFormat("yyyy-MM-dd", Locale.UK).apply {
+                    timeZone = ukTime
+                }.format(calendar.time)
+                val preferences = getSharedPreferences("catalogue_refresh", MODE_PRIVATE)
+                if (preferences.getString("last_manifest_check_uk_day", null) != day) {
+                    val result = GitHubCatalogueStore(this@EinthusanTvApplication).refreshIfNeeded()
+                    preferences.edit().putString("last_manifest_check_uk_day", day).apply()
+                    Log.i("EinthusanCatalogue", "Daily catalogue check: ${result.source}, version=${result.version}, records=${result.recordCount}")
+                }
+            }
             }
         }
     }
