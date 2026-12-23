@@ -767,7 +767,7 @@ class EinthusanAccountRepository(
         )
     }
 
-    override suspend fun currentState(): AccountState = BackgroundTaskMonitor.track(appContext, "account", "startup_session_check") { withContext(Dispatchers.IO) {
+    override suspend fun currentState(): AccountState = withContext(Dispatchers.IO) {
         // The encrypted cookie store is authoritative. The in-memory flag can
         // be reset when Android recreates the app process during an APK update.
         signedIn = hasActiveSessionCookie()
