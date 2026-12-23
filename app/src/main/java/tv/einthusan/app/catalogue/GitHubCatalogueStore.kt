@@ -69,7 +69,8 @@ class GitHubCatalogueStore(context: Context) {
             if (currentVersion == version &&
                 currentFingerprint == fingerprint &&
                 database.recordCount() == expectedCount.toLong() &&
-                database.professionalCreditCount() > 0L
+                database.professionalCreditCount() > 0L &&
+                database.mostWatchedRecordCount() > 0L
             ) {
                 persistHealthManifest(manifest)
                 Log.i(TAG, "Catalogue unchanged at version $version; full download skipped")
@@ -134,6 +135,9 @@ class GitHubCatalogueStore(context: Context) {
     /** One bounded batched lookup for live Alphabet/Year result pages. */
     fun findByMovieIds(identities: List<Pair<String, String>>) =
         database.findByMovieIds(identities)
+
+    /** Number of locally indexed records carrying the audited Most Watched flag. */
+    fun mostWatchedRecordCount(): Long = database.mostWatchedRecordCount()
 
     /** All audit records explicitly marked Most Watched, optionally scoped to one language. */
     fun findMostWatched(language: String? = null) = database.findMostWatched(language)
