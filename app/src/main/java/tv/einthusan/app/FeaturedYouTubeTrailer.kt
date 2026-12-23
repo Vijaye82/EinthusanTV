@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.LifecycleOwner
@@ -394,7 +396,19 @@ internal fun FeaturedYouTubeTrailer(
 
     AndroidView(
         factory = { playerView },
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            val metrics = context.resources.displayMetrics
+            val intersectsWindow = coordinates.isAttached &&
+                bounds.width > 0f && bounds.height > 0f &&
+                bounds.right > 0f && bounds.bottom > 0f &&
+                bounds.left < metrics.widthPixels && bounds.top < metrics.heightPixels
+            if (intersectsWindow) {
+                TrailerPlayerCoordinator.resumeAfterAttach(playerInstanceId)
+            } else {
+                TrailerPlayerCoordinator.pauseForDetach(playerInstanceId)
+            }
+        },
         update = {
             // The player is initialized once per video ID; callbacks remain current
             // through rememberUpdatedState and do not restart playback on recomposition.
