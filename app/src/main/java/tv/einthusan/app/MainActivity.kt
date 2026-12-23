@@ -2281,13 +2281,17 @@ private fun EinthusanTvApp() {
     // (for example #cult) visible when the viewer returns to the Home shelves.
     // Cache the Home/Movies filter result. Focus and unrelated UI state changes
     // should not repeatedly filter and sort the complete catalogue.
-    val filtered = remember(catalogueMovies, language, genre, year, actor, director, alphabetical) {
+    val filtered = remember(catalogueMovies, auditEnrichedMovies, language, genre, year, actor, director, alphabetical) {
         catalogueMovies.filter { movie ->
             (language == "All" || movie.language == language) &&
                 (genre == "All" || movie.genre.equals(genre, true)) &&
                 (year == "All" || movie.year == year) &&
                 (actor.isBlank() || movie.leadActor.contains(actor, true)) &&
                 (director.isBlank() || movie.director.contains(director, true))
+        }.map { movie ->
+            // Apply the exact language + Einthusan-ID audit enrichment to every
+            // Movies/Search result, not only the Home recent and saved shelves.
+            auditEnrichedMovies[movie.id] ?: movie
         }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list }
     }
     val searchFiltered = (when {
