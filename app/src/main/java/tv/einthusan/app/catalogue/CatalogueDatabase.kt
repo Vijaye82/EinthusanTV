@@ -374,6 +374,11 @@ internal class CatalogueDatabase(context: Context) :
         }
     }
 
+    /** Number of locally indexed records carrying the audited Most Watched flag. */
+    fun mostWatchedRecordCount(): Long = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM catalogue_records WHERE must_watch=1", null
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+
     /** All audit records explicitly marked Most Watched, optionally scoped to one language. */
     fun findMostWatched(language: String? = null): List<ContentValues> {
         val foldedLanguage = language?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
