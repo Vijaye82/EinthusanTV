@@ -68,6 +68,14 @@ print("Test Shelf verified-alias guard passed (separate registry, Kotlin distinc
 # scope records to the selected language, and persist a random weekly set.
 MAIN = ROOT / "app/src/main/java/tv/einthusan/app/MainActivity.kt"
 main_source = MAIN.read_text(encoding="utf-8")
+for forbidden in [
+    "java.time.LocalDate.now()",
+    "java.time.temporal.TemporalAdjusters",
+    "java.time.ZoneId.systemDefault()",
+]:
+    if forbidden in main_source:
+        print(f"TEST SHELF GUARD FAILED: Fire OS-incompatible java.time call remains: {forbidden}", file=sys.stderr)
+        raise SystemExit(1)
 DATABASE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/CatalogueDatabase.kt"
 database_source = DATABASE.read_text(encoding="utf-8")
 for fragment, description in [
