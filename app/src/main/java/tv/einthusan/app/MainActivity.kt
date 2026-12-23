@@ -2208,7 +2208,7 @@ private fun EinthusanTvApp() {
             // Wait for the actual Home content layout instead of guessing with fixed delays.
             // Run once only so later catalogue refreshes never pull the viewer back to the top.
             homeContentScrollState.scrollTo(0)
-            withFrameNanos { }
+            withFrameNanos { frameTimeNanos -> frameTimeNanos }
             runCatching { homeNavFocus.requestFocus() }
             initialHomeFocusRequested = true
         }
@@ -2970,6 +2970,7 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
+                                val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
                                 val testShelfTitle = testShelfComposer?.let { "Test - Musical by $it" } ?: "Test Shelf"
                                 ShelfHeading(testShelfTitle, null)
                                 if (testShelfMovies.isNotEmpty()) {
@@ -3001,7 +3002,6 @@ private fun EinthusanTvApp() {
                                         fourKAvailability = fourKAvailabilityState
                                     )
                                 } else {
-                                    val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
                                     Box(
                                         Modifier.fillMaxWidth().height(150.dp)
                                             .background(Color(0xFF101010), RoundedCornerShape(12.dp))
