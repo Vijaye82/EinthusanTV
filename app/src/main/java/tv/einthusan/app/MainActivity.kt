@@ -270,6 +270,42 @@ private const val HOME_CATALOGUE_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 private const val HOME_CATALOGUE_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
 private const val STREAM_AVAILABILITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
+private const val MOST_WATCHED_SHELF_CACHE_PREFIX = "most_watched_weekly_"
+private fun mostWatchedWeekStart(): String = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString()
+private fun restoreMostWatchedShelf(context: android.content.Context, language: String, weekStart: String): List<CatalogMovie> = runCatching {
+    val key = MOST_WATCHED_SHELF_CACHE_PREFIX + language.trim().lowercase()
+    val root = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getString(key, "{}") ?: "{}")
+    if (root.optString("weekStart") != weekStart) return@runCatching emptyList()
+    val items = root.optJSONArray("movies") ?: return@runCatching emptyList()
+    (0 until items.length()).mapNotNull { index ->
+        val item = items.optJSONObject(index) ?: return@mapNotNull null
+        val title = item.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        CatalogMovie(title, item.optString("language"), item.optString("year", "—"), item.optString("genre", "Cinema"),
+            item.optString("leadActor"), item.optString("director"), item.optString("description"),
+            id = item.optString("id", title), einthusanId = item.optString("einthusanId").takeIf { it.isNotBlank() },
+            posterUrl = item.optString("posterUrl").takeIf { it.startsWith("http") }, backgroundUrl = item.optString("backgroundUrl").takeIf { it.startsWith("http") },
+            rating = item.optDouble("rating").takeIf { it > 0.0 }, trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
+            languageVerified = true, qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+            mustWatch = true, isDubbed = item.optBoolean("isDubbed"), hasSubtitles = item.optBoolean("hasSubtitles"))
+    }.distinctBy { it.id }
+}.getOrDefault(emptyList())
+private fun persistMostWatchedShelf(context: android.content.Context, language: String, weekStart: String, movies: List<CatalogMovie>) {
+    runCatching {
+        val items = JSONArray()
+        movies.forEach { movie ->
+            items.put(JSONObject().put("title", movie.title).put("language", movie.language).put("year", movie.year).put("genre", movie.genre)
+                .put("leadActor", movie.leadActor).put("director", movie.director).put("description", movie.description.take(1200))
+                .put("id", movie.id).put("einthusanId", movie.einthusanId ?: "").put("posterUrl", movie.posterUrl ?: "")
+                .put("backgroundUrl", movie.backgroundUrl ?: "").put("rating", movie.rating ?: 0.0).put("trailerId", movie.trailerId ?: "")
+                .put("qualityLabel", movie.qualityLabel ?: "").put("isDubbed", movie.isDubbed).put("hasSubtitles", movie.hasSubtitles))
+        }
+        val key = MOST_WATCHED_SHELF_CACHE_PREFIX + language.trim().lowercase()
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).edit()
+            .putString(key, JSONObject().put("weekStart", weekStart).put("movies", items).toString()).apply()
+    }
+}
+
+
 private fun restoreHomeCatalogueCache(context: android.content.Context): List<CatalogMovie> =
     runCatching {
         val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
@@ -1400,13 +1436,54 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // TEMPORARILY DISABLED: Test Shelf composer analysis is paused while its
-    // repeated catalogue-wide queries are being redesigned. Keep the UI state empty
-    // and do not run any Test Shelf database analysis on launch or language changes.
-    LaunchedEffect(Unit) {
+    // The bottom Test Shelf uses only audited Most Watched records. Each selected
+    // language has a persisted random set for the ISO week (Monday start).
+    LaunchedEffect(auditSnapshotReady, language) {
         testShelfComposer = null
         testShelfMovies = emptyList()
-        StartupDiagnostics.record(context, "TestShelf disabled reason=temporary CPU investigation")
+        if (!auditSnapshotReady) return@LaunchedEffect
+        val selectedLanguage = language.trim().ifBlank { "All" }
+        while (true) {
+            val weekStart = mostWatchedWeekStart()
+            val cached = restoreMostWatchedShelf(context, selectedLanguage, weekStart)
+            if (cached.isNotEmpty()) {
+                testShelfMovies = cached
+                StartupDiagnostics.record(context, "MostWatched shelf restored language=$selectedLanguage week=$weekStart count=${cached.size}")
+            } else {
+                val auditedRows = withContext(Dispatchers.IO) {
+                    castSnapshotStore.findMostWatched(selectedLanguage.takeIf { !it.equals("All", true) })
+                }
+                val candidates = auditedRows.mapNotNull { record ->
+                    val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val title = record.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val movieLanguage = record.getAsString("language")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val poster = record.getAsString("poster_url")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    val genreRatings = runCatching {
+                        val json = JSONObject(record.getAsString("genre_ratings_json") ?: "{}")
+                        buildMap {
+                            val keys = json.keys()
+                            while (keys.hasNext()) { val key = keys.next(); val score = json.optDouble(key, Double.NaN); if (score.isFinite()) put(key, score) }
+                        }
+                    }.getOrDefault(emptyMap())
+                    CatalogMovie(title, movieLanguage, record.getAsString("year")?.takeIf { it.isNotBlank() } ?: "—",
+                        genreRatings.maxByOrNull { it.value }?.key ?: "Cinema", "", "", record.getAsString("synopsis").orEmpty(),
+                        id = "einthusan_$movieId", einthusanId = movieId, posterUrl = poster, backgroundUrl = poster,
+                        languageVerified = true, qualityLabel = record.getAsString("quality_label"),
+                        mustWatch = record.getAsInteger("must_watch") == 1, isDubbed = record.getAsInteger("is_dubbed") == 1,
+                        hasSubtitles = record.getAsInteger("has_subtitles") == 1, genreRatings = genreRatings,
+                        ratingCount = record.getAsInteger("rating_count") ?: 0, trailerId = record.getAsString("trailer_url"))
+                }.distinctBy { it.id }
+                val selected = candidates.shuffled().take(15)
+                if (selected.isNotEmpty()) {
+                    persistMostWatchedShelf(context, selectedLanguage, weekStart, selected)
+                    testShelfMovies = selected
+                } else testShelfMovies = emptyList()
+                StartupDiagnostics.record(context, "MostWatched shelf generated language=$selectedLanguage week=$weekStart candidates=${candidates.size} selected=${selected.size}")
+            }
+            val nextMonday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
+                .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            delay((nextMonday - System.currentTimeMillis()).coerceAtLeast(60_000L))
+        }
     }
 
     // Cast and Year metadata are loaded from Einthusan's current language browse page.
@@ -2975,13 +3052,13 @@ private fun EinthusanTvApp() {
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
                                 val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
-                                val testShelfTitle = testShelfComposer?.let { "Test - Musical by $it" } ?: "Test Shelf"
+                                val testShelfTitle = "TEST – MOST WATCHED"
                                 ShelfHeading(testShelfTitle, null)
                                 if (testShelfMovies.isNotEmpty()) {
                                     MovieShelf(
                                         testShelfMovies,
                                         favourites,
-                                        "home-test-musical",
+                                        "home-test-most-watched",
                                         movieFocusRequesters,
                                         movieShelfStates,
                                         returnFocusKey,
