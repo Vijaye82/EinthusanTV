@@ -6706,7 +6706,6 @@ private fun SettingsPage(
                     var manifest by remember(context) { mutableStateOf(store.readHealthManifest()) }
                     var refreshing by remember { mutableStateOf(false) }
                     var refreshMessage by remember { mutableStateOf("") }
-                    val manualCheckFocus = remember { FocusRequester() }
 
                     val comparison = manifest?.optJSONObject("comparison")
                     val metadata = comparison?.optJSONObject("metadata_records_with_field")
@@ -6769,35 +6768,6 @@ private fun SettingsPage(
                         "Health and coverage from the accepted Einthusan audit snapshot installed on this device. This page no longer launches a second full website crawl.",
                         color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrimaryButton(
-                            label = if (refreshing) "Checking audit…" else "Check for audit update",
-                            onClick = {
-                                if (!refreshing) healthScope.launch {
-                                    refreshing = true
-                                    refreshMessage = "Checking the latest audit manifest…"
-                                    val result = withContext(Dispatchers.IO) { store.refreshIfNeeded() }
-                                    manifest = store.readHealthManifest()
-                                    refreshing = false
-                                    refreshMessage = when (result.source) {
-                                        GitHubCatalogueStore.Source.DOWNLOADED -> "Audit updated to version ${result.version ?: "latest"} (${result.recordCount} records)."
-                                        GitHubCatalogueStore.Source.UNCHANGED -> "You're up to date${result.version?.let { " • version $it" } ?: ""}."
-                                        GitHubCatalogueStore.Source.CACHED -> "Check failed; the installed audit was kept. ${result.message.orEmpty()}"
-                                        GitHubCatalogueStore.Source.NO_SNAPSHOT -> "No audit snapshot is installed. ${result.message.orEmpty()}"
-                                    }
-                                    if (result.source == GitHubCatalogueStore.Source.DOWNLOADED) onAuditSnapshotUpdated()
-                                }
-                            },
-                            focusRequester = manualCheckFocus,
-                            compact = true,
-                            modifier = Modifier.height(34.dp)
-                        )
-                        if (refreshing) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
-                    }
-                    if (refreshMessage.isNotBlank()) {
-                        Text(refreshMessage, color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
-                    }
-
                     if (hasSnapshot) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             HealthMetric("LISTINGS", recordCount.toString(), Modifier.weight(1f))
@@ -6920,6 +6890,7 @@ private fun SettingsPage(
                                         GitHubCatalogueStore.Source.CACHED -> "Update unavailable; keeping the previous installed snapshot."
                                         GitHubCatalogueStore.Source.NO_SNAPSHOT -> "No usable published snapshot: " + (result.message ?: "not available")
                                     }
+                                    if (result.source == GitHubCatalogueStore.Source.DOWNLOADED) onAuditSnapshotUpdated()
                                     refreshing = false
                                 }
                             },
