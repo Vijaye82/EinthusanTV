@@ -1858,9 +1858,9 @@ private fun EinthusanTvApp() {
                             posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
                             rating = auditAverage ?: movie.rating, cast = movie.cast, trailerId = movie.trailerId,
                             languageVerified = movie.languageVerified,
-                            qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
-                            isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
-                            hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles,
+                            qualityLabel = audit?.getAsString("quality_label")?.trim()?.takeIf { it.isNotEmpty() } ?: movie.qualityLabel,
+                            isDubbed = if (audit?.containsKey("is_dubbed") == true) audit.getAsInteger("is_dubbed") == 1 else movie.isDubbed,
+                            hasSubtitles = if (audit?.containsKey("has_subtitles") == true) audit.getAsInteger("has_subtitles") == 1 else movie.hasSubtitles,
                             genreRatings = categoryRatings,
                             ratingCount = audit?.getAsString("rating_count")?.toIntOrNull() ?: 0
                         )
@@ -1914,9 +1914,9 @@ private fun EinthusanTvApp() {
                                 posterUrl = auditPoster ?: movie.posterUrl, backgroundUrl = auditPoster ?: movie.backgroundUrl,
                                 rating = auditAverage ?: movie.rating, cast = movie.cast, trailerId = movie.trailerId,
                                 languageVerified = movie.languageVerified,
-                                qualityLabel = audit?.getAsString("quality_label") ?: movie.qualityLabel,
-                                isDubbed = (audit?.getAsInteger("is_dubbed") == 1) || movie.isDubbed,
-                                hasSubtitles = (audit?.getAsInteger("has_subtitles") == 1) || movie.hasSubtitles,
+                                qualityLabel = audit?.getAsString("quality_label")?.trim()?.takeIf { it.isNotEmpty() } ?: movie.qualityLabel,
+                                isDubbed = if (audit?.containsKey("is_dubbed") == true) audit.getAsInteger("is_dubbed") == 1 else movie.isDubbed,
+                                hasSubtitles = if (audit?.containsKey("has_subtitles") == true) audit.getAsInteger("has_subtitles") == 1 else movie.hasSubtitles,
                                 genreRatings = categoryRatings,
                                 ratingCount = audit?.getAsString("rating_count")?.toIntOrNull() ?: 0
                             )
