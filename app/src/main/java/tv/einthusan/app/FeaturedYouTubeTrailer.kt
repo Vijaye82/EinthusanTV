@@ -21,13 +21,13 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 
 /** Coordinates ownership so only the newest trailer screen can play. */
 private object TrailerPlayerCoordinator {
-    private var activeOwner: Long? = null
+    private var activeOwner: String? = null
     private var activePlayer: YouTubePlayer? = null
     private var resumeAfterDetach = false
     private var activePlaying = false
 
     @Synchronized
-    fun claim(owner: Long, context: android.content.Context, screen: String, videoId: String) {
+    fun claim(owner: String, context: android.content.Context, screen: String, videoId: String) {
         if (activeOwner == owner) return
         val previousOwner = activeOwner
         val previousPlayer = activePlayer
@@ -40,10 +40,10 @@ private object TrailerPlayerCoordinator {
     }
 
     @Synchronized
-    fun owns(owner: Long): Boolean = activeOwner == owner
+    fun owns(owner: String): Boolean = activeOwner == owner
 
     @Synchronized
-    fun attach(owner: Long, player: YouTubePlayer): Boolean {
+    fun attach(owner: String, player: YouTubePlayer): Boolean {
         if (activeOwner != owner) {
             runCatching { player.pause() }
             return false
@@ -53,12 +53,12 @@ private object TrailerPlayerCoordinator {
     }
 
     @Synchronized
-    fun updatePlaying(owner: Long, playing: Boolean) {
+    fun updatePlaying(owner: String, playing: Boolean) {
         if (activeOwner == owner) activePlaying = playing
     }
 
     @Synchronized
-    fun pauseForDetach(owner: Long): Boolean {
+    fun pauseForDetach(owner: String): Boolean {
         if (activeOwner != owner) return false
         resumeAfterDetach = activePlaying
         activePlaying = false
@@ -67,14 +67,14 @@ private object TrailerPlayerCoordinator {
     }
 
     @Synchronized
-    fun resumeAfterAttach(owner: Long) {
+    fun resumeAfterAttach(owner: String) {
         if (activeOwner != owner || !resumeAfterDetach) return
         resumeAfterDetach = false
         runCatching { activePlayer?.play() }
     }
 
     @Synchronized
-    fun release(owner: Long) {
+    fun release(owner: String) {
         if (activeOwner != owner) return
         runCatching { activePlayer?.pause() }
         activePlayer = null
