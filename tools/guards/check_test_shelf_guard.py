@@ -88,6 +88,9 @@ for fragment, description in [
 for fragment, description in [
     
     ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
+    ("database.mostWatchedRecordCount() > 0L", "A cached snapshot missing Most Watched flags must be re-imported."),
+    ("fun mostWatchedRecordCount(): Long", "The audit index must expose the indexed Most Watched record count."),
+    ("Audit snapshot refresh source=", "Startup diagnostics must report snapshot refresh and Most Watched counts."),
     ("java.util.Calendar.MONDAY", "The persisted weekly key must begin on Monday using Fire OS-compatible calendar APIs."),
     ("calendar.add(java.util.Calendar.DAY_OF_MONTH, -daysSinceMonday)", "The weekly key must rewind to the Monday of the current week."),
     ("MOST_WATCHED_SHELF_CACHE_PREFIX", "Selections must be persisted separately by language."),
