@@ -5569,6 +5569,16 @@ private fun MovieDetails(
                 alternativeQuality = PlaybackRequest.Quality.SD
                 onQualityChange(PlaybackRequest.Quality.SD)
             }
+            fourKAvailable == false -> {
+                // A definitive negative 4K probe also rules out the shared UHD stream.
+                uhdAvailable = false
+                alternativeQuality = when {
+                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+                    else -> PlaybackRequest.Quality.AUTO
+                }
+                onQualityChange(alternativeQuality)
+            }
             cachedUhdAvailability != null -> {
                 uhdAvailable = cachedUhdAvailability
                 alternativeQuality = when {
