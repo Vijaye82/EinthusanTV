@@ -148,15 +148,14 @@ assert "savedMovieSnapshots = (savedMovieSnapshots.filterNot { it.id == movieId 
 assert "(catalogueMovies + savedMovieSnapshots)" in UI
 assert "SAVED_MOVIE_SNAPSHOTS_KEY" in UI
 
-# Home Test Shelf analysis is intentionally paused during CPU investigation.
-# Keep the regression contract aligned with the temporary no-work state.
-assert "LaunchedEffect(Unit) {" in UI
-assert "testShelfComposer = null" in UI
-assert "testShelfMovies = emptyList()" in UI
-assert 'StartupDiagnostics.record(context, "TestShelf disabled reason=temporary CPU investigation")' in UI
-assert "LaunchedEffect(auditSnapshotReady, language)" not in UI
+# Home Test Shelf now uses the audited weekly Most Watched set.
+# Assert that the composer experiment remains disabled without requiring a stale
+# temporary-CPU-investigation log string.
+assert "LaunchedEffect(auditSnapshotReady, language)" in UI
 assert "findComposerLanguages(minimumMovieCount = 8)" not in UI
 assert "findComposerNames(it, minimumMovieCount = 8)" not in UI
 assert "findMoviesByComposer(composer, shelfLanguage)" not in UI
+assert 'val testShelfTitle = "TEST – MOST WATCHED"' in UI
+assert '"home-test-most-watched"' in UI
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
