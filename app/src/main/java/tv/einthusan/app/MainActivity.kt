@@ -5534,109 +5534,82 @@ private fun MovieDetails(
         }
     }
 
-    // Use the background cache immediately. If this title has not been scanned yet,
-    // retain the existing on-demand check and save its result for future visits.
+    // Every detail-page entry refreshes all four quality tiers from Einthusan.
+    // Cached/audited values remain visible as fallback while probes are running or inconclusive.
     LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
         val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
         val language = movie.language.lowercase()
-        // Cached values provide an immediate fallback, but every detail-page entry
-        // performs a fresh Einthusan 4K check so site changes are discovered promptly.
-        val fourKResult = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-            EinthusanPlaybackRepository(accountRepository).resolve(
-                PlaybackRequest(movieId, language, PlaybackRequest.Quality.FOUR_K)
-            )
-        }
-        val confirmed = classifyFourKAvailability(fourKResult)
-        fourKAvailable = confirmed ?: cachedFourKAvailability
-        if (confirmed != null) {
-            onFourKAvailability(confirmed)
-            // 4K and UHD share one playback stream in this app. A definitive
-            // result resolves both labels; inconclusive results preserve cached/audit data.
-            uhdAvailable = false
-            onUhdAvailability(false)
-        }
-        // Preserve HD/SD tiers explicitly exposed by the same successful response.
-        if (fourKResult is PlaybackResult.Ready) {
-            if (fourKResult.sources.any { it.label.equals("HD", true) }) hdAvailable = true
-            if (fourKResult.sources.any { it.label.equals("SD", true) }) sdAvailable = true
-        }
+        val repository = EinthusanPlaybackRepository(accountRepository)
 
-        when {
-            hasQuality(movie, "SD") && !hasQuality(movie, "HD", "UHD") -> {
-                uhdAvailable = false
-                alternativeQuality = PlaybackRequest.Quality.SD
-                onQualityChange(PlaybackRequest.Quality.SD)
+        suspend fun probe(quality: PlaybackRequest.Quality): PlaybackResult? =
+            kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                repository.resolve(PlaybackRequest(movieId, language, quality))
             }
-            fourKAvailable == true -> {
-                uhdAvailable = false
-                alternativeQuality = PlaybackRequest.Quality.FOUR_K
-                onQualityChange(alternativeQuality)
-            }
-            fourKAvailable == false -> {
-                // A definitive negative 4K probe also rules out the shared UHD stream.
-                uhdAvailable = false
-                alternativeQuality = when {
-                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                    else -> PlaybackRequest.Quality.AUTO
+
+        fun availability(result: PlaybackResult?, quality: PlaybackRequest.Quality): Boolean? =
+            when (result) {
+                is PlaybackResult.Ready -> when (quality) {
+                    PlaybackRequest.Quality.FOUR_K -> result.sources.any { it.label.equals("4K", true) }
+                    PlaybackRequest.Quality.UHD -> when {
+                        result.sources.any { it.label.equals("UHD", true) } -> true
+                        result.sources.any { it.label.equals("HD", true) } -> false
+                        else -> null
+                    }
+                    PlaybackRequest.Quality.HD -> result.sources.isNotEmpty()
+                    PlaybackRequest.Quality.SD -> result.sources.isNotEmpty()
+                    else -> null
                 }
-                onQualityChange(alternativeQuality)
-            }
-            cachedUhdAvailability != null -> {
-                uhdAvailable = cachedUhdAvailability
-                alternativeQuality = when {
-                    cachedUhdAvailability -> PlaybackRequest.Quality.UHD
-                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                    else -> PlaybackRequest.Quality.AUTO
-                }
-                onQualityChange(alternativeQuality)
-            }
-            else -> {
-                uhdAvailable = null
-                val result = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                    EinthusanPlaybackRepository(accountRepository).resolve(
-                        PlaybackRequest(movieId, language, PlaybackRequest.Quality.UHD)
-                    )
-                }
-                val available = classifyUhdAvailability(result)
-                uhdAvailable = available
-                if (available != null) onUhdAvailability(available)
-                alternativeQuality = when {
-                    available == true -> PlaybackRequest.Quality.UHD
-                    hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
-                    hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
-                    else -> {
-                        // Some 4K result cards omit the other quality markers.
-                        // Confirm the best non-4K option rather than showing a blind AUTO choice.
-                        val hdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                            EinthusanPlaybackRepository(accountRepository).resolve(
-                                PlaybackRequest(movieId, language, PlaybackRequest.Quality.HD)
-                            )
-                        }
-                        if (hdResult is PlaybackResult.Ready && hdResult.sources.isNotEmpty()) {
-                            hdAvailable = true
-                            PlaybackRequest.Quality.HD
-                        } else {
-                            hdAvailable = false
-                            val sdResult = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                EinthusanPlaybackRepository(accountRepository).resolve(
-                                    PlaybackRequest(movieId, language, PlaybackRequest.Quality.SD)
-                                )
-                            }
-                            if (sdResult is PlaybackResult.Ready && sdResult.sources.isNotEmpty()) {
-                                sdAvailable = true
-                                PlaybackRequest.Quality.SD
-                            } else {
-                                sdAvailable = false
-                                PlaybackRequest.Quality.AUTO
-                            }
-                        }
+                is PlaybackResult.Unavailable -> {
+                    val message = result.message.lowercase()
+                    when {
+                        listOf("busy", "capacity", "rate-limit", "rate limit", "try again", "temporarily", "timeout").any(message::contains) -> null
+                        quality == PlaybackRequest.Quality.FOUR_K && listOf("4k", "true 4k", "quality unavailable").any(message::contains) -> false
+                        quality == PlaybackRequest.Quality.UHD && listOf("premium", "uhd unavailable", "uhd not available", "no uhd").any(message::contains) -> false
+                        quality == PlaybackRequest.Quality.HD && listOf("hd unavailable", "hd not available", "no hd").any(message::contains) -> false
+                        quality == PlaybackRequest.Quality.SD && listOf("sd unavailable", "sd not available", "no sd").any(message::contains) -> false
+                        else -> null
                     }
                 }
-                onQualityChange(alternativeQuality)
+                is PlaybackResult.Failure, null -> null
             }
+
+        // Run all checks on each entry, even when a previous result is cached.
+        val fourKResult = probe(PlaybackRequest.Quality.FOUR_K)
+        val fourKResultValue = availability(fourKResult, PlaybackRequest.Quality.FOUR_K)
+        fourKAvailable = fourKResultValue ?: cachedFourKAvailability
+        if (fourKResultValue != null) onFourKAvailability(fourKResultValue)
+
+        val uhdResult = probe(PlaybackRequest.Quality.UHD)
+        val uhdResultValue = availability(uhdResult, PlaybackRequest.Quality.UHD)
+        // The app uses one playback stream for 4K/UHD. A definitive 4K negative
+        // therefore rules out both labels; otherwise use the fresh UHD result.
+        uhdAvailable = when (fourKResultValue) {
+            false -> false
+            true -> false
+            null -> uhdResultValue ?: cachedUhdAvailability
         }
+        if (fourKResultValue != null) onUhdAvailability(false)
+        else if (uhdResultValue != null) onUhdAvailability(uhdResultValue)
+
+        val hdResult = probe(PlaybackRequest.Quality.HD)
+        val hdResultValue = availability(hdResult, PlaybackRequest.Quality.HD)
+        hdAvailable = hdResultValue ?: hasQuality(movie, "HD")
+
+        val sdResult = probe(PlaybackRequest.Quality.SD)
+        val sdResultValue = availability(sdResult, PlaybackRequest.Quality.SD)
+        sdAvailable = sdResultValue ?: hasQuality(movie, "SD")
+
+        val bestQuality = when {
+            fourKAvailable == true -> PlaybackRequest.Quality.FOUR_K
+            uhdAvailable == true -> PlaybackRequest.Quality.UHD
+            hdAvailable == true -> PlaybackRequest.Quality.HD
+            sdAvailable == true -> PlaybackRequest.Quality.SD
+            hasQuality(movie, "HD") -> PlaybackRequest.Quality.HD
+            hasQuality(movie, "SD") -> PlaybackRequest.Quality.SD
+            else -> PlaybackRequest.Quality.AUTO
+        }
+        alternativeQuality = bestQuality
+        onQualityChange(bestQuality)
     }
 
     // The synopsis reports its real wrapped line count from Text.onTextLayout.
@@ -5738,7 +5711,13 @@ private fun MovieDetails(
                 val effectiveQualityLabel = websiteMarkers?.qualityLabel ?: movie.qualityLabel
                 val effectiveDubbed = websiteMarkers?.isDubbed ?: movie.isDubbed
                 val effectiveSubtitles = websiteMarkers?.hasSubtitles ?: movie.hasSubtitles
-                val catalogueQualities = websiteQualityLabels(effectiveQualityLabel, uhdAvailable, fourKAvailable)
+                val catalogueQualities = buildList {
+                    val audited = websiteQualityLabels(effectiveQualityLabel, uhdAvailable, fourKAvailable)
+                    if (fourKAvailable == true || (fourKAvailable == null && "4K_ICON" in audited)) add("4K_ICON")
+                    else if (uhdAvailable == true || (fourKAvailable == null && "UHD" in audited)) add("UHD")
+                    if (hdAvailable == true || (hdAvailable == null && "HD" in audited)) add("HD")
+                    if (sdAvailable == true || (sdAvailable == null && "SD" in audited)) add("SD")
+                }
                 // Keep the synopsis in its own flexible area above the fixed controls.
                 // Longer synopses give the text area more room by reducing the trailer band.
                 // Give the trailer a proper cinematic 16:9 frame with more height.
