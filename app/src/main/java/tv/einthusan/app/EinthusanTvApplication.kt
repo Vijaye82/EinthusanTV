@@ -38,6 +38,7 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
      */
     private fun scheduleCatalogueVersionCheck() {
         catalogueScope.launch {
+            BackgroundTaskMonitor.track(this@EinthusanTvApplication, "catalogue", "daily_manifest_check") {
             delay(30_000L)
             val ukTime = TimeZone.getTimeZone("Europe/London")
             val calendar = Calendar.getInstance(ukTime)
@@ -52,6 +53,7 @@ class EinthusanTvApplication : Application(), ImageLoaderFactory, android.conten
             val result = GitHubCatalogueStore(this@EinthusanTvApplication).refreshIfNeeded()
             preferences.edit().putString("last_manifest_check_uk_day", day).apply()
             Log.i("EinthusanCatalogue", "Daily catalogue check: ${result.source}, version=${result.version}, records=${result.recordCount}")
+            }
         }
     }
 
