@@ -1240,7 +1240,8 @@ class EinthusanAccountRepository(
                         val sourceLabel = when (quality) {
                             PlaybackRequest.Quality.FOUR_K -> "4K"
                             PlaybackRequest.Quality.UHD -> "UHD"
-                            PlaybackRequest.Quality.SD -> "SD"
+                            // A requested SD tier does not prove the returned URL is SD.
+                            PlaybackRequest.Quality.SD -> "Einthusan HLS"
                             PlaybackRequest.Quality.AUTO -> if (isUhd) "UHD" else "HD"
                             PlaybackRequest.Quality.HD -> if (isUhd) "UHD" else "HD"
                         }
