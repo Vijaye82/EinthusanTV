@@ -40,6 +40,9 @@ private object TrailerPlayerCoordinator {
     }
 
     @Synchronized
+    fun owns(owner: Long): Boolean = activeOwner == owner
+
+    @Synchronized
     fun attach(owner: Long, player: YouTubePlayer): Boolean {
         if (activeOwner != owner) {
             runCatching { player.pause() }
@@ -184,7 +187,7 @@ internal fun FeaturedYouTubeTrailer(
                     }
 
                     private fun checkPlaybackReadiness(player: YouTubePlayer) {
-                        if (hasRevealed || !isPlaying) return
+                        if (!TrailerPlayerCoordinator.owns(playerInstanceId) || hasRevealed || !isPlaying) return
 
                         // The Fire TV Stick 4K Max can render the video while its
                         // loaded-fraction callback still reports little/no buffer.
