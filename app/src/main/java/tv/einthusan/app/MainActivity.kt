@@ -1493,9 +1493,15 @@ private fun EinthusanTvApp() {
                 } else testShelfMovies = emptyList()
                 StartupDiagnostics.record(context, "MostWatched shelf generated language=$selectedLanguage week=$weekStart candidates=${candidates.size} selected=${selected.size}")
             }
-            val nextMonday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
-                .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            delay((nextMonday - System.currentTimeMillis()).coerceAtLeast(60_000L))
+            // Schedule the next weekly refresh without java.time, which is absent on Fire OS 7 / API 25.
+            val nextMondayCalendar = java.util.Calendar.getInstance()
+            val daysUntilNextMonday = (java.util.Calendar.MONDAY -
+                nextMondayCalendar.get(java.util.Calendar.DAY_OF_WEEK) + 7) % 7
+            nextMondayCalendar.add(
+                java.util.Calendar.DAY_OF_MONTH,
+                if (daysUntilNextMonday == 0) 7 else daysUntilNextMonday
+            )
+            delay((nextMondayCalendar.timeInMillis - System.currentTimeMillis()).coerceAtLeast(60_000L))
         }
     }
 
