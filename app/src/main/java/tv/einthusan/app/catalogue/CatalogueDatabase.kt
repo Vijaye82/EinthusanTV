@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
  * is never materialised as a String, JSONObject, or in-memory collection.
  */
 internal class CatalogueDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 4) {
+    SQLiteOpenHelper(context.applicationContext, "approved_catalogue.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -30,6 +30,7 @@ internal class CatalogueDatabase(context: Context) :
                 source_url TEXT,
                 synopsis TEXT,
                 quality_label TEXT,
+                must_watch INTEGER NOT NULL DEFAULT 0,
                 is_dubbed INTEGER NOT NULL DEFAULT 0,
                 has_subtitles INTEGER NOT NULL DEFAULT 0,
                 release_date TEXT,
@@ -84,6 +85,10 @@ internal class CatalogueDatabase(context: Context) :
         if (oldVersion < 4) {
             // Re-import the accepted snapshot once so the expanded professional-role
             // index includes Director and Composer credits as well as Cast roles.
+            db.delete("catalogue_meta", null, null)
+        }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE catalogue_records ADD COLUMN must_watch INTEGER NOT NULL DEFAULT 0")
             db.delete("catalogue_meta", null, null)
         }
     }
@@ -211,6 +216,7 @@ internal class CatalogueDatabase(context: Context) :
         var source: String? = null
         var synopsis: String? = null
         var qualityLabel: String? = null
+        var mustWatch = false
         var dubbed = false
         var hasSubtitles = false
         var releaseDate: String? = null
@@ -236,9 +242,16 @@ internal class CatalogueDatabase(context: Context) :
                         reader.beginArray()
                         while (reader.hasNext()) labels += reader.nextString()
                         reader.endArray()
-                        qualityLabel = labels.joinToString(",") { it.trim().uppercase() }.takeIf { it.isNotBlank() }
+                        qualityLabel = labels.map { label ->
+                            when (label.trim().lowercase()) {
+                                "ultrahd", "uhd" -> "UHD"
+                                "true4k", "4k" -> "4K"
+                                else -> label.trim().uppercase()
+                            }
+                        }.distinct().joinToString(",").takeIf { it.isNotBlank() }
                     }
                 }
+                "must_watch" -> mustWatch = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); false } else reader.nextBoolean()
                 "dubbed" -> dubbed = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); false } else reader.nextBoolean()
                 "subtitle_available" -> hasSubtitles = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); false } else reader.nextBoolean()
                 "release_date" -> releaseDate = readNullableString(reader)
@@ -285,6 +298,7 @@ internal class CatalogueDatabase(context: Context) :
             if (source == null) putNull("source_url") else put("source_url", source)
             if (synopsis == null) putNull("synopsis") else put("synopsis", synopsis)
             if (qualityLabel == null) putNull("quality_label") else put("quality_label", qualityLabel)
+            put("must_watch", if (mustWatch) 1 else 0)
             put("is_dubbed", if (dubbed) 1 else 0)
             put("has_subtitles", if (hasSubtitles) 1 else 0)
             if (releaseDate == null) putNull("release_date") else put("release_date", releaseDate)
