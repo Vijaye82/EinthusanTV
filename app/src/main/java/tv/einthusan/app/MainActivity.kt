@@ -4025,11 +4025,11 @@ private fun SearchPage(
                                     .onPreviewKeyEvent { event ->
                                         if (event.type != KeyEventType.KeyDown) false else when (event.key) {
                                             Key.DirectionRight -> {
-                                                (if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester).requestFocus()
+                                                requestFocusSafely(if (index == 0) yearDecadeChipFocusRequester else yearChipFocusRequester)
                                                 true
                                             }
-                                            Key.DirectionDown -> if (index == 0) { yearModeYearsFocusRequester.requestFocus(); true } else false
-                                            Key.DirectionUp -> if (index == 1) { yearDecadeFocusRequester.requestFocus(); true } else { homeFocus.requestFocus(); true }
+                                            Key.DirectionDown -> if (index == 0) { requestFocusSafely(yearModeYearsFocusRequester); true } else false
+                                            Key.DirectionUp -> if (index == 1) { requestFocusSafely(yearDecadeFocusRequester); true } else { requestFocusSafely(homeFocus); true }
                                             else -> false
                                         }
                                     }
