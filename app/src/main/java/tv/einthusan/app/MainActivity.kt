@@ -5512,6 +5512,11 @@ private fun MovieDetails(
     LaunchedEffect(movie.id, cachedUhdAvailability, cachedFourKAvailability) {
         val movieId = movie.einthusanId ?: movie.id.removePrefix("einthusan_")
         val language = movie.language.lowercase()
+        // Reconcile already-cached positive discoveries with the visible shelf too.
+        // This covers the case where a previous detail visit confirmed a tier but
+        // the current shelf snapshot was created before that confirmation.
+        if (cachedFourKAvailability == true) onFourKAvailability(true)
+        if (cachedUhdAvailability == true) onUhdAvailability(true)
         // Do not gate the 4K probe on the browse-card badge. Some Einthusan
         // result pages omit the 4K marker even though the watch page exposes a
         // working true-4K stream. The playback resolver is the source of truth.
