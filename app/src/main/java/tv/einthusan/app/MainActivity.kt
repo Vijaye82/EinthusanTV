@@ -1821,13 +1821,9 @@ private fun EinthusanTvApp() {
 
                     } == true
 
-                    val useAuditEnrichment = (page == "MOVIES" &&
-
-                        ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) ||
-
-                            searchSelectedOption == "Rating" || isYearBrowse)) ||
-
-                        (page == "MOVIES" && alphabetical)
+                    // Every live website result mode is enriched by the same exact ID + language
+                    // audit lookup. The website remains authoritative for result membership/order.
+                    val useAuditEnrichment = true
 
                     val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
 
@@ -1882,13 +1878,8 @@ private fun EinthusanTvApp() {
 
                         } == true
 
-                        val useAuditEnrichment = (page == "MOVIES" &&
-
-                            ((searchSelectedOption == "Cast" && websiteBrowseQuery != null) ||
-
-                                searchSelectedOption == "Rating" || isYearBrowse)) ||
-
-                            (page == "MOVIES" && alphabetical)
+                        // Apply the same audit enrichment to final results in every browse/search mode.
+                        val useAuditEnrichment = true
 
                         val auditById = if (useAuditEnrichment) withContext(Dispatchers.IO) {
 
@@ -2936,14 +2927,21 @@ private fun EinthusanTvApp() {
                                         fourKAvailability = fourKAvailabilityState,
                                         onMovieFocused = { startUhdCheck(it) },
                                         onUpPressed = {
-                                            // Reveal the full hero first, then move focus into it.
+                                            // The hero is removed while browsing shelves. Reattach it
+                                            // before requesting its focus node; wait for layout frames
+                                            // rather than relying on a fixed delay that can race on TV.
                                             scope.launch {
                                                 homeContentScrollState.scrollTo(0)
                                                 featuredHeroVisible = true
-                                                // Wait for the enter/expand transition to finish so
-                                                // the Play button receives focus at its final position.
-                                                delay(300)
-                                                runCatching { homePlayFocusRequester.requestFocus() }
+                                                var frames = 0
+                                                while (frames < 24) {
+                                                    withFrameNanos { }
+                                                    frames++
+                                                    if (runCatching { homePlayFocusRequester.requestFocus() }.getOrDefault(false)) {
+                                                        break
+                                                    }
+                                                }
+                                                if (frames >= 24) runCatching { homeNavFocus.requestFocus() }
                                             }
                                         }
                                     )
@@ -2991,6 +2989,13 @@ private fun EinthusanTvApp() {
                                         },
                                         upEntryFocus = recommendationsEntryFocus,
                                         firstItemFocusRequester = testShelfEntryFocus,
+                                        onUpPressed = {
+                                            scope.launch {
+                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
+                                                withFrameNanos { }
+                                                runCatching { recommendationsEntryFocus.requestFocus() }
+                                            }
+                                        },
                                         onMovieFocused = { startUhdCheck(it) },
                                         uhdAvailability = uhdAvailabilityState,
                                         fourKAvailability = fourKAvailabilityState
@@ -3006,8 +3011,11 @@ private fun EinthusanTvApp() {
                                                     when (event.key) {
                                                         Key.DirectionUp -> {
                                                             scope.launch {
-                                                                homeContentScrollState.animateScrollBy(-homeShelfScrollStepPx)
-                                                                delay(300)
+                                                                // The empty Test Shelf is a focusable placeholder, not a LazyRow.
+                                                                // Move the viewport far enough to expose the preceding shelf before
+                                                                // handing focus back to its first card.
+                                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
+                                                                withFrameNanos { }
                                                                 runCatching { recommendationsEntryFocus.requestFocus() }
                                                             }
                                                             true
