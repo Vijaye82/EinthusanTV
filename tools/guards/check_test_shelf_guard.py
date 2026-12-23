@@ -73,8 +73,8 @@ database_source = DATABASE.read_text(encoding="utf-8")
 for fragment, description in [
     
     ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
-    ("java.util.Calendar.MONDAY", "The persisted weekly key must begin on Monday using Fire OS-compatible calendar APIs.",
-    ("calendar.add(java.util.Calendar.DAY_OF_MONTH, -daysSinceMonday)", "The weekly key must rewind to the Monday of the current week."),
+    ("java.util.Calendar.MONDAY", "The persisted weekly key must begin on Monday using Fire OS-compatible calendar APIs."),
+    ("calendar.add(java.util.Calendar.DAY_OF_MONTH, -daysSinceMonday)", "The weekly key must rewind to the Monday of the current week."),),
     ("MOST_WATCHED_SHELF_CACHE_PREFIX", "Selections must be persisted separately by language."),
     ("restoreMostWatchedShelf(context, selectedLanguage, weekStart)", "The current weekly selection must be restored across app restarts."),
     ("persistMostWatchedShelf(context, selectedLanguage, weekStart, selected)", "New selections must be persisted for the current language and week."),
