@@ -528,6 +528,7 @@ internal object TrailerDiagnostics {
 
     private val threadCpuTicks = mutableMapOf<String, Long>()
     @Volatile private var lastThreadCpuSampleAtMs = -1L
+    private var performanceSampleCount = 0L
     private val samplerLock = Any()
     @Volatile private var sampler: java.util.concurrent.ScheduledExecutorService? = null
 
@@ -602,6 +603,9 @@ internal object TrailerDiagnostics {
     @Synchronized
     fun recordPerformanceSample(context: android.content.Context, videoId: String, playerState: String) {
         if (!isPerformanceCaptureEnabled(context)) return
+        val sampleStartedAtMs = android.os.SystemClock.elapsedRealtime()
+        performanceSampleCount++
+        val sampleNumber = performanceSampleCount
         runCatching {
             val now = android.os.SystemClock.elapsedRealtime()
             val cpuNow = android.os.Process.getElapsedCpuTime()
@@ -639,11 +643,20 @@ internal object TrailerDiagnostics {
                 val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
                 power.currentThermalStatus.toString()
             } else "unsupported"
+            // Thread enumeration and per-thread /proc reads are relatively expensive on
+            // low-powered TV hardware. Keep them to every third sample (15 seconds)
+            // while retaining lightweight process/device measurements every 5 seconds.
+            val busyThreads = if (sampleNumber % 3L == 0L) {
+                readBusyAppThreads(now)
+            } else {
+                "deferred-until-sample-${(sampleNumber / 3L + 1L) * 3L}"
+            }
+            val sampleWorkMs = (android.os.SystemClock.elapsedRealtime() - sampleStartedAtMs).coerceAtLeast(0L)
             record(context,
-                "PERF_SAMPLE screenPhase=$currentScreenPhase videoId=$videoId playerState=$playerState appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
+                "PERF_SAMPLE screenPhase=$currentScreenPhase videoId=$videoId playerState=$playerState sampleNumber=$sampleNumber sampleWorkMs=$sampleWorkMs appCpuPercentOneCore=${cpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} " +
                 "deviceCpuPercent=${deviceCpuPercent?.let { "%.1f".format(java.util.Locale.US, it) } ?: "warming-up"} cpu0FreqMhz=${readCpuFrequencyMhz()} " +
                 "pssMb=$pssMb heapUsedMb=${(runtime.totalMemory() - runtime.freeMemory()) / 1048576L} heapMaxMb=${runtime.maxMemory() / 1048576L} " +
-                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={${readBusyAppThreads(now)}} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
+                "deviceAvailMb=${memory.availMem / 1048576L} deviceLowMemory=${memory.lowMemory} thermal=$thermal processors=${runtime.availableProcessors()} appThreadCount=$appThreadCount gc={${gcStats.take(500)}} busyThreads={$busyThreads} ${playerViewSnapshot()} network={${readNetworkSnapshot(context)}}"
             )
         }.onFailure { record(context, "PERF_SAMPLE failed=${it.javaClass.simpleName}") }
     }
