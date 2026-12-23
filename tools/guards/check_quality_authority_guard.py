@@ -8,7 +8,7 @@ account = Path("app/src/main/java/tv/einthusan/app/account/EinthusanAccountRepos
 start = main.index("private fun websiteQualityLabels(")
 end = main.index("\nprivate fun qualityBadgesForMovie", start)
 quality_fn = main[start:end]
-assert 'if ("SD" in source) -> listOf("SD")' in quality_fn
+assert '"SD" in source -> listOf("SD")' in quality_fn
 assert '"HD" in source && "4K" in source -> listOf("4K_ICON", "HD")' in quality_fn
 assert '"HD" in source && "UHD" in source -> listOf("UHD", "HD")' in quality_fn
 assert '"HD" in source -> listOf("HD")' in quality_fn
