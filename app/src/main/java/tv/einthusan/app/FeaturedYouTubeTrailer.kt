@@ -22,6 +22,7 @@ private object TrailerPlayerCoordinator {
     private var activeOwner: Long? = null
     private var activePlayer: YouTubePlayer? = null
     private var resumeAfterDetach = false
+    private var activePlaying = false
 
     @Synchronized
     fun claim(owner: Long, context: android.content.Context, screen: String, videoId: String) {
@@ -32,6 +33,7 @@ private object TrailerPlayerCoordinator {
         activeOwner = owner
         activePlayer = null
         resumeAfterDetach = false
+        activePlaying = false
         TrailerDiagnostics.record(context, "PLAYER_OWNER claim owner=$owner screen=$screen videoId=$videoId previousOwner=$previousOwner previousPlayerPaused=${previousPlayer != null}")
     }
 
@@ -46,10 +48,16 @@ private object TrailerPlayerCoordinator {
     }
 
     @Synchronized
+    fun updatePlaying(owner: Long, playing: Boolean) {
+        if (activeOwner == owner) activePlaying = playing
+    }
+
+    @Synchronized
     fun pauseForDetach(owner: Long): Boolean {
         if (activeOwner != owner) return false
-        resumeAfterDetach = activePlayer != null
-        runCatching { activePlayer?.pause() }
+        resumeAfterDetach = activePlaying
+        activePlaying = false
+        if (resumeAfterDetach) runCatching { activePlayer?.pause() }
         return resumeAfterDetach
     }
 
@@ -67,6 +75,7 @@ private object TrailerPlayerCoordinator {
         activePlayer = null
         activeOwner = null
         resumeAfterDetach = false
+        activePlaying = false
     }
 }
 
@@ -279,6 +288,7 @@ internal fun FeaturedYouTubeTrailer(
                         TrailerDiagnostics.record(context, "PLAYER state=$state videoId=$videoId")
                         isPlaying = state ==
                             com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING
+                        TrailerPlayerCoordinator.updatePlaying(playerInstanceId, isPlaying)
                         if (state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.BUFFERING ||
                             state == com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING
                         ) logPlaybackSample("state-$state")
