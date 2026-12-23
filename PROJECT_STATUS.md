@@ -1,3 +1,12 @@
+## Live checkpoint — 23 December 2026 (weekly Most Watched Home Test Shelf)
+
+- Repurposed the existing bottom Test Shelf as **TEST – MOST WATCHED**; no second shelf was added.
+- The shelf reads only approved daily-audit catalogue records whose `must_watch` field is true. It randomly selects up to 15 distinct movie/language identities; if fewer than 15 qualify, it shows all available matches.
+- Selection follows the app's language setting. Each language (including the `All` view) has an independent weekly selection.
+- Rotation uses the device's local Monday boundary. The chosen movie snapshots and week key are stored in app preferences, restored after app restarts, and regenerated at the next Monday. A running app also waits for the next Monday boundary.
+- Added a language-scoped indexed audit lookup and extended `tools/guards/check_test_shelf_guard.py`; the Android TV workflow runs that guard.
+- Source commits: `dc25f3b` (audit lookup), `dd24802` (weekly shelf), `f03e49f` (regression guard), `af13988` (CI guard step). Android CI/build and physical TV validation pending.
+
 ## Live checkpoint — 23 December 2026 (dubbed trailer fallback and SD false-positive fix)
 
 - Active branch: `feature/live-artwork-service`. Latest source commit: `5e7fb9fd7dae280fc1c93eb75258a6197065b965`. `main` and the protected recovery branch were not modified.
