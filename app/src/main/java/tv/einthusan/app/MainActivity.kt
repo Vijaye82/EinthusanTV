@@ -232,7 +232,7 @@ private data class CatalogMovie(
     val leadActor: String, val director: String, val description: String,
     val id: String = title, val einthusanId: String? = null, val posterUrl: String? = null, val backgroundUrl: String? = null,
     val rating: Double? = null, val cast: List<String> = emptyList(), val trailerId: String? = null, val languageVerified: Boolean = false,
-    val qualityLabel: String? = null, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false,
+    val qualityLabel: String? = null, val mustWatch: Boolean = false, val isDubbed: Boolean = false, val hasSubtitles: Boolean = false,
     val genreRatings: Map<String, Double> = emptyMap(), val ratingCount: Int = 0,
     val directPlaybackUrl: String? = null, val directPlaybackMimeType: String? = null, val directPlaybackLabel: String? = null, val directPlaybackHeaders: Map<String, String> = emptyMap()
 )
@@ -256,6 +256,7 @@ private fun CatalogMovie.enrichedFromAudit(record: ContentValues?): CatalogMovie
         backgroundUrl = backgroundUrl ?: auditedPoster,
         description = auditedSynopsis ?: description,
         qualityLabel = auditedQuality ?: qualityLabel,
+        mustWatch = if (record.containsKey("must_watch")) (record.getAsInteger("must_watch") ?: 0) == 1 else mustWatch,
         isDubbed = if (record.containsKey("is_dubbed")) (record.getAsInteger("is_dubbed") ?: 0) == 1 else isDubbed,
         hasSubtitles = if (record.containsKey("has_subtitles")) (record.getAsInteger("has_subtitles") ?: 0) == 1 else hasSubtitles,
         genreRatings = auditedGenres.ifEmpty { genreRatings },
@@ -4489,7 +4490,7 @@ private fun SearchMovieTile(
             PosterArtwork(movie, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
-            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, null, null, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
+            val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
             if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
@@ -4499,6 +4500,7 @@ private fun SearchMovieTile(
                     resolvedQualities.forEach { quality ->
                         QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                     }
+                    if (movie.mustWatch) MustWatchIndicator()
                 }
             }
         }
@@ -5131,7 +5133,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                 )
             } else {
                 qualityBadgesForMovie(
-                    qualityLabel, null, null,
+                    qualityLabel, uhdAvailable, fourKAvailable,
                     guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false)
                 )
             }
@@ -5142,9 +5144,24 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                 }
+                if (movie.mustWatch) MustWatchIndicator()
             }
         }
     }
+}
+
+@Composable
+private fun MustWatchIndicator() {
+    Text(
+        "MUST WATCH",
+        modifier = Modifier
+            .background(Color(0xFFE50914), RoundedCornerShape(4.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        color = Color.White,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 1
+    )
 }
 
 private fun websiteQualityLabels(
