@@ -34,8 +34,8 @@ require(main, 'val searchFiltered = (when {',
         "Search result selection must remain an explicit, isolated provisional-preview decision.")
 require(main, 'castSnapshotStore.findByMovieIds(websiteMovies.map { movie ->',
         "Alphabet results must use one batched audit lookup keyed by movie ID and language.")
-require(main, '(page == "MOVIES" && alphabetical)',
-        "Alphabet enrichment must remain limited to the Movies discovery page.")
+require(main, 'val useAuditEnrichment = true',
+        "Every live website search mode, including Alphabet, must use the shared exact ID + language audit enrichment.")
 require(main, 'else -> remoteSearchMovies',
         "Final Alphabet and website-backed results must continue to use the independent remote search result set.")
 require(main, 'page == "MOVIES" && searchSelectedOption in setOf("Director", "Composer")',
