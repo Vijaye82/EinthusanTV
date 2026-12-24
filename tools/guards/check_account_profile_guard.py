@@ -155,7 +155,7 @@ assert "LaunchedEffect(auditSnapshotReady, language)" in UI
 assert "findComposerLanguages(minimumMovieCount = 8)" not in UI
 assert "findComposerNames(it, minimumMovieCount = 8)" not in UI
 assert "findMoviesByComposer(composer, shelfLanguage)" not in UI
-assert 'val testShelfTitle = "TEST – MOST WATCHED"' in UI
+assert 'val testShelfTitle = "Films you must watch"' in UI
 assert '"home-test-most-watched"' in UI
 
 print("Account DOM, Home Test Shelf focus, and shared search save/remove guards passed.")
