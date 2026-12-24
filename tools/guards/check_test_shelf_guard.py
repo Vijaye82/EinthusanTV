@@ -95,7 +95,7 @@ for fragment, description in [
     ("restoreMostWatchedShelf(context, selectedLanguage, weekStart)", "The current weekly selection must be restored across app restarts."),
     ("persistMostWatchedShelf(context, selectedLanguage, weekStart, selected)", "New selections must be persisted for the current language and week."),
     ("val selected = candidates.shuffled().take(15)", "The shelf must randomly choose no more than 15 audited candidates."),
-    ('val testShelfTitle = "TEST – MOST WATCHED"', "The bottom shelf must use the requested title."),
+    ('val testShelfTitle = "Films you must watch"', "The audited Most Watched shelf must retain its approved Home title."),
     ('"home-test-most-watched"', "The existing test shelf identity must be repurposed, not duplicated."),
     ("findMostWatched(selectedLanguage.takeIf", "The shelf must follow the app's selected language."),
 ]:
