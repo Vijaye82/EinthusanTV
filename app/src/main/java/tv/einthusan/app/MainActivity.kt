@@ -3192,6 +3192,7 @@ private fun EinthusanTvApp() {
                                             favourites = if (title in favourites) favourites - title else favourites + title
                                         },
                                         upEntryFocus = recommendationsEntryFocus,
+                                        downEntryFocus = comingSoonEntryFocus,
                                         firstItemFocusRequester = testShelfEntryFocus,
                                         onUpPressed = {
                                             scope.launch {
@@ -3226,6 +3227,8 @@ private fun EinthusanTvApp() {
                                                         Key.DirectionDown -> {
                                                             scope.launch {
                                                                 homeContentScrollState.animateScrollBy(homeShelfScrollStepPx)
+                                                                withFrameNanos { }
+                                                                runCatching { comingSoonEntryFocus.requestFocus() }
                                                             }
                                                             true
                                                         }
