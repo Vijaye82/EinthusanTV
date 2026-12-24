@@ -712,6 +712,9 @@ class EinthusanCatalogRepository(
         val isYearBrowse = query.websiteQuery
             ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
             ?: false
+        val isComingSoonBrowse = query.websiteQuery
+            ?.let { Regex("(?i)(?:^|&)find=ComingSoon(?:&|$)").containsMatchIn(it.trimStart('?')) }
+            ?: false
         val base = "https://einthusan.tv/movie/results/"
         val firstQuery = query.websiteQuery?.trim()?.trimStart('?')?.takeIf { it.isNotBlank() }?.let { website ->
             if (Regex("(?i)(?:^|&)lang=").containsMatchIn(website)) website
@@ -783,11 +786,15 @@ class EinthusanCatalogRepository(
         val pageSize = pagesPerAppPage.coerceAtLeast(1)
         val requestedPage = query.resultPage.coerceAtLeast(0)
         val targetFirstPage = requestedPage * pageSize + 1
-        val targetLastPage = minOf(pageCount, (requestedPage + 2) * pageSize)
+        // Coming Soon is a finite curated shelf, not an interactive paged search.
+        // Fetch the complete website result set rather than the normal two-window preload.
+        val targetLastPage = if (isComingSoonBrowse) pageCount
+            else minOf(pageCount, (requestedPage + 2) * pageSize)
         pages.keys.filter { it > targetLastPage || it > pageCount }.forEach { pages.remove(it) }
         val prefixIsCached = (1 until targetFirstPage).all { pages.containsKey(it) }
-        val refreshStart = if (prefixIsCached) targetFirstPage else 1
-        val firstWindowEnd = minOf(pageCount, (requestedPage + 1) * pageSize)
+        val refreshStart = if (isComingSoonBrowse) 1 else if (prefixIsCached) targetFirstPage else 1
+        val firstWindowEnd = if (isComingSoonBrowse) pageCount
+            else minOf(pageCount, (requestedPage + 1) * pageSize)
         val targetPages = (refreshStart..targetLastPage).filter { it in 1..pageCount && it != 1 }
         Log.i(
             "EinthusanCatalog",
@@ -986,7 +993,7 @@ class EinthusanCatalogRepository(
 
         val completeCachedPrefix = (1..pageCount).all { pages.containsKey(it) }
         val allMovies = pages.toSortedMap().values.flatten().distinctBy { it.id }
-        val requestedPageMovies = (targetFirstPage..firstWindowEnd)
+        val requestedPageMovies = if (isComingSoonBrowse) allMovies else (targetFirstPage..firstWindowEnd)
             .flatMap { pages[it].orEmpty() }
             .distinctBy { it.id }
         if (completeCachedPrefix && expectedCount != null && allMovies.size != expectedCount) {
