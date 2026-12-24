@@ -113,6 +113,8 @@ STORE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/GitHubCatalogueStor
 store_source = STORE.read_text(encoding="utf-8")
 for fragment, description in [
     ("database.mostWatchedRecordCount() > 0L", "A cached snapshot missing Most Watched flags must be re-imported."),
+    ("indexedMostWatchedCount > 0L", "The 24-hour refresh throttle must be bypassed while the Most Watched index is empty."),
+    ("Most Watched index is empty; bypassing daily catalogue refresh throttle", "The forced refresh path must be visible in diagnostics."),
     ("fun mostWatchedRecordCount(): Long", "The audit store must expose the indexed Most Watched record count."),
 ]:
     require(fragment, description, store_source)
