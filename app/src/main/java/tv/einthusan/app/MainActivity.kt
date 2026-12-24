@@ -3076,7 +3076,7 @@ private fun EinthusanTvApp() {
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
                                 val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
-                                val testShelfTitle = "TEST – MOST WATCHED"
+                                val testShelfTitle = "Films you must watch"
                                 ShelfHeading(testShelfTitle, null)
                                 if (testShelfMovies.isNotEmpty()) {
                                     MovieShelf(
