@@ -1433,6 +1433,31 @@ class EinthusanCatalogRepository(
                 trailerId = trailerId
             )
         }.distinctBy { it.id }
+        val isComingSoonQuery = runCatching {
+            URI(pageUrl).rawQuery.orEmpty().split("&")
+                .any { it.substringBefore("=").equals("find", ignoreCase = true) &&
+                    URLDecoder.decode(it.substringAfter("=", ""), "UTF-8").equals("ComingSoon", ignoreCase = true) }
+        }.getOrDefault(false)
+        if (isComingSoonQuery) {
+            Log.i(
+                "EinthusanCatalog",
+                "COMING_SOON_PARSE page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
+                    "httpStatus=$responseStatus contentType=$responseContentType htmlChars=${html.length} " +
+                    "watchLinks=${watchAnchors.size} parsedFilms=${movies.size} expectedCount=$expectedCount pageCount=$pageCount"
+            )
+            if (movies.isEmpty()) {
+                throw IllegalStateException(
+                    "Einthusan ComingSoon page contained no parsed films (watch links=${watchAnchors.size}, " +
+                        "expected=${expectedCount ?: "unknown"}). Keeping the previous Coming Soon cache and retrying."
+                )
+            }
+            if (expectedCount != null && expectedCount > movies.size) {
+                throw IllegalStateException(
+                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed ${movies.size}. " +
+                        "Keeping the previous Coming Soon cache and retrying."
+                )
+            }
+        }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
             throw IllegalStateException("Einthusan page $pageNumber contained movie links but none could be parsed")
         }
