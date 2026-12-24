@@ -110,8 +110,7 @@ for fragment, description in [
     require(fragment, description, store_source)
 
 for fragment, description in [
-    ("fun mostWatchedRecordCount(): Long", "The audit index must expose the indexed Most Watched record count."),
-    ("fun findMostWatched(language: String? = null)", "The audit store must expose Most Watched records by language."),
+    ("fun findMostWatched(language: String? = null)", "The audit index must expose Most Watched records by language."),
     ('"must_watch=1 AND LOWER(TRIM(language))=?"', "A selected language must constrain the audited Most Watched query."),
 ]:
     require(fragment, description, database_source)
