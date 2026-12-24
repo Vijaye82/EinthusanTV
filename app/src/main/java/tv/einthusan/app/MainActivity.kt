@@ -839,10 +839,15 @@ internal object TrailerDiagnostics {
             context.getSharedPreferences("catalogueSearchCache", android.content.Context.MODE_PRIVATE)
                 .getString("home-search-marker-diagnostics-v1", "").orEmpty().takeLast(2500)
         }.getOrDefault("")
+        val codecCapabilities = runCatching { TrailerCodecDiagnostics.read(context) }
+            .getOrDefault("Decoder capability inspection failed.")
         val startup = runCatching { StartupDiagnostics.read(context).takeLast(3500) }
             .getOrDefault("Startup/lifecycle diagnostics are currently unavailable.")
         return buildString {
             append("EINTHUSANTV DIAGNOSTIC BUNDLE v2\n")
+            append("\n")
+            append(codecCapabilities)
+            append("\n")
             append("Priority order: Account Active HTML/session, trailer/player and CPU workload, layout, startup, Home markers.\n")
             append("\nACCOUNT ACTIVE HTML STRUCTURE (sanitised)\n")
             append(accountActiveHtml.ifBlank { "No sanitised Active HTML captured yet. Open or refresh Account after installing this build." })
