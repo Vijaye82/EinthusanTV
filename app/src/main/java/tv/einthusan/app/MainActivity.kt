@@ -2345,7 +2345,12 @@ private fun EinthusanTvApp() {
                     CatalogQuery(language = selectedLanguage, websiteQuery = "find=ComingSoon&lang=$selectedLanguage")
                 )
                 if (result is CatalogResult.Success) {
-                    val fresh = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                    val websiteMovies = result.snapshot.sections.flatMap { it.movies }
+                    android.util.Log.i(
+                        "EinthusanTV",
+                        "COMING_SOON_REFRESH language=$selectedLanguage result=SUCCESS parsedFilms=${websiteMovies.size} cachedFilms=${cachedMovies.size}"
+                    )
+                    val fresh = websiteMovies.map { movie ->
                         CatalogMovie(
                             title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
@@ -2359,10 +2364,20 @@ private fun EinthusanTvApp() {
                     if (fresh.isNotEmpty()) {
                         persistComingSoonShelf(context, selectedLanguage, fresh)
                         comingSoonMovies = fresh
+                    } else {
+                        android.util.Log.w(
+                            "EinthusanTV",
+                            "COMING_SOON_REFRESH language=$selectedLanguage result=EMPTY; retaining cachedFilms=${cachedMovies.size}"
+                        )
                     }
+                } else {
+                    android.util.Log.w(
+                        "EinthusanTV",
+                        "COMING_SOON_REFRESH language=$selectedLanguage result=FAILURE detail=$result; retaining cachedFilms=${cachedMovies.size}"
+                    )
                 }
             }.onFailure { error ->
-                android.util.Log.w("EinthusanTV", "Coming Soon refresh failed; retaining cached shelf", error)
+                android.util.Log.w("EinthusanTV", "COMING_SOON_REFRESH language=$selectedLanguage exception; retaining cachedFilms=${cachedMovies.size}", error)
             }
         }
     }
