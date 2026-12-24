@@ -2324,31 +2324,55 @@ private fun EinthusanTvApp() {
         appPreferences.edit().putString("catalogue_language", language).apply()
     }
 
-    // Refresh Coming Soon from Einthusan's real ComingSoon results page.
-    // Restore the last successful response first, even when stale, so an empty or
-    // failed network response never blanks the shelf. Only a non-empty result starts
-    // the 24-hour success cache window; empty/failure responses are retried next launch.
+    // Refresh Coming Soon independently for each language. "All" must not silently
+    // collapse to Tamil: Einthusan publishes a separate paginated results set per language.
+    // Restore each language's last-good cache first, then replace only that language when
+    // a complete, non-empty website result has been parsed successfully.
     LaunchedEffect(language) {
-        val selectedLanguage = if (language.equals("All", ignoreCase = true)) "tamil" else language.trim().lowercase(Locale.US)
-        val cachedMovies = restoreComingSoonShelf(context, selectedLanguage)
-        comingSoonMovies = cachedMovies
+        val supportedLanguages = listOf(
+            "tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"
+        )
+        val selectedLanguages = if (language.equals("All", ignoreCase = true)) {
+            supportedLanguages
+        } else {
+            listOf(language.trim().lowercase(Locale.US))
+        }
+        val moviesByLanguage = linkedMapOf<String, List<CatalogMovie>>()
+        selectedLanguages.forEach { selectedLanguage ->
+            moviesByLanguage[selectedLanguage] = restoreComingSoonShelf(context, selectedLanguage)
+        }
+        comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
+
         val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
-        val cachedRoot = runCatching {
-            JSONObject(prefs.getString(comingSoonCacheKey(selectedLanguage), "{}") ?: "{}")
-        }.getOrDefault(JSONObject())
-        val savedAt = cachedRoot.optLong("savedAt", 0L)
-        val cacheIsFresh = cachedMovies.isNotEmpty() && savedAt > 0L &&
-            System.currentTimeMillis() - savedAt < COMING_SOON_CACHE_TTL_MS
-        if (!cacheIsFresh) {
+        for (selectedLanguage in selectedLanguages) {
+            val cachedMovies = moviesByLanguage[selectedLanguage].orEmpty()
+            val cachedRoot = runCatching {
+                JSONObject(prefs.getString(comingSoonCacheKey(selectedLanguage), "{}") ?: "{}")
+            }.getOrDefault(JSONObject())
+            val savedAt = cachedRoot.optLong("savedAt", 0L)
+            val cacheIsFresh = cachedMovies.isNotEmpty() && savedAt > 0L &&
+                System.currentTimeMillis() - savedAt < COMING_SOON_CACHE_TTL_MS
+            if (cacheIsFresh) {
+                android.util.Log.i(
+                    "EinthusanTV",
+                    "COMING_SOON_REFRESH language=$selectedLanguage result=CACHE_FRESH cachedFilms=${cachedMovies.size}"
+                )
+                continue
+            }
+
             runCatching {
                 val result = artworkRepository.search(
-                    CatalogQuery(language = selectedLanguage, websiteQuery = "find=ComingSoon&lang=$selectedLanguage")
+                    CatalogQuery(
+                        language = selectedLanguage,
+                        websiteQuery = "find=ComingSoon&lang=$selectedLanguage"
+                    )
                 )
                 if (result is CatalogResult.Success) {
                     val websiteMovies = result.snapshot.sections.flatMap { it.movies }
                     android.util.Log.i(
                         "EinthusanTV",
-                        "COMING_SOON_REFRESH language=$selectedLanguage result=SUCCESS parsedFilms=${websiteMovies.size} cachedFilms=${cachedMovies.size}"
+                        "COMING_SOON_REFRESH language=$selectedLanguage result=SUCCESS parsedFilms=${websiteMovies.size} " +
+                            "pages=${result.snapshot.totalPages} expected=${result.snapshot.totalResults} cachedFilms=${cachedMovies.size}"
                     )
                     val fresh = websiteMovies.map { movie ->
                         CatalogMovie(
@@ -2363,7 +2387,8 @@ private fun EinthusanTvApp() {
                     }.distinctBy { it.id }
                     if (fresh.isNotEmpty()) {
                         persistComingSoonShelf(context, selectedLanguage, fresh)
-                        comingSoonMovies = fresh
+                        moviesByLanguage[selectedLanguage] = fresh
+                        comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
                     } else {
                         android.util.Log.w(
                             "EinthusanTV",
@@ -2377,9 +2402,17 @@ private fun EinthusanTvApp() {
                     )
                 }
             }.onFailure { error ->
-                android.util.Log.w("EinthusanTV", "COMING_SOON_REFRESH language=$selectedLanguage exception; retaining cachedFilms=${cachedMovies.size}", error)
+                android.util.Log.w(
+                    "EinthusanTV",
+                    "COMING_SOON_REFRESH language=$selectedLanguage exception; retaining cachedFilms=${cachedMovies.size}",
+                    error
+                )
             }
         }
+        android.util.Log.i(
+            "EinthusanTV",
+            "COMING_SOON_REFRESH complete selectedLanguages=${selectedLanguages.joinToString()} totalFilms=${comingSoonMovies.size}"
+        )
     }
 
     LaunchedEffect(favourites) {
