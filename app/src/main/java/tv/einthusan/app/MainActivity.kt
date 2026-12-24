@@ -4704,7 +4704,7 @@ private fun SearchMovieTile(
                         Image(
                             painter = painterResource(R.drawable.badge_dubbed),
                             contentDescription = "Dubbed",
-                            modifier = Modifier.width(36.dp).height(14.dp),
+                            modifier = Modifier.width(36.dp).height(15.dp),
                             contentScale = ContentScale.Fit
                         )
                     }
