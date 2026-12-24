@@ -271,6 +271,71 @@ private const val HOME_CATALOGUE_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
 private const val STREAM_AVAILABILITY_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 private const val MOST_WATCHED_SHELF_CACHE_PREFIX = "most_watched_weekly_"
+
+private const val COMING_SOON_CACHE_PREFIX = "coming_soon_v1_"
+private const val COMING_SOON_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+
+private fun comingSoonCacheKey(language: String) =
+    COMING_SOON_CACHE_PREFIX + language.trim().lowercase(Locale.US)
+
+private fun restoreComingSoonShelf(context: android.content.Context, language: String): List<CatalogMovie> =
+    runCatching {
+        val root = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .getString(comingSoonCacheKey(language), "{}") ?: "{}")
+        val savedAt = root.optLong("savedAt", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > COMING_SOON_CACHE_TTL_MS) return@runCatching emptyList()
+        val items = root.optJSONArray("movies") ?: return@runCatching emptyList()
+        (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val cast = item.optJSONArray("cast")
+            CatalogMovie(
+                title = title, language = item.optString("language", language.replaceFirstChar { it.uppercase() }),
+                year = item.optString("year", "—"), genre = item.optString("genre", "Cinema"),
+                leadActor = item.optString("leadActor"), director = item.optString("director"),
+                description = item.optString("description"), id = item.optString("id", title),
+                einthusanId = item.optString("einthusanId").takeIf { it.isNotBlank() },
+                posterUrl = item.optString("posterUrl").takeIf { it.startsWith("http") },
+                backgroundUrl = item.optString("backgroundUrl").takeIf { it.startsWith("http") },
+                rating = item.optDouble("rating").takeIf { it > 0.0 },
+                cast = cast?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
+                languageVerified = item.optBoolean("languageVerified"),
+                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+                isDubbed = item.optBoolean("isDubbed"), hasSubtitles = item.optBoolean("hasSubtitles")
+            )
+        }.distinctBy { it.id }
+    }.getOrDefault(emptyList())
+
+private fun persistComingSoonShelf(context: android.content.Context, language: String, movies: List<CatalogMovie>) {
+    runCatching {
+        val items = JSONArray()
+        movies.forEach { movie ->
+            items.put(JSONObject()
+                .put("title", movie.title).put("language", movie.language).put("year", movie.year)
+                .put("genre", movie.genre).put("leadActor", movie.leadActor).put("director", movie.director)
+                .put("description", movie.description.take(1200)).put("id", movie.id)
+                .put("einthusanId", movie.einthusanId ?: "").put("posterUrl", movie.posterUrl ?: "")
+                .put("backgroundUrl", movie.backgroundUrl ?: "").put("rating", movie.rating ?: 0.0)
+                .put("cast", JSONArray(movie.cast.take(20))).put("trailerId", movie.trailerId ?: "")
+                .put("languageVerified", movie.languageVerified).put("qualityLabel", movie.qualityLabel ?: "")
+                .put("isDubbed", movie.isDubbed).put("hasSubtitles", movie.hasSubtitles))
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).edit()
+            .putString(comingSoonCacheKey(language), JSONObject()
+                .put("savedAt", System.currentTimeMillis()).put("movies", items).toString()).apply()
+    }
+}
+
+private fun comingSoonLastAttempt(context: android.content.Context, language: String): Long =
+    context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+        .getLong(comingSoonCacheKey(language) + "_last_attempt", 0L)
+
+private fun markComingSoonAttempt(context: android.content.Context, language: String) {
+    context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).edit()
+        .putLong(comingSoonCacheKey(language) + "_last_attempt", System.currentTimeMillis()).apply()
+}
+
 private fun mostWatchedWeekStart(): String {
     // java.time.LocalDate is unavailable on some older Fire OS runtimes (minSdk 23).
     // Use the long-supported java.util APIs so the weekly shelf cannot crash startup.
@@ -1135,6 +1200,7 @@ private fun EinthusanTvApp() {
     val recentEntryFocus = remember { FocusRequester() }
     val recommendationsEntryFocus = remember { FocusRequester() }
     val testShelfEntryFocus = remember { FocusRequester() }
+    val comingSoonEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
     val exploreLanguageEntryFocus = remember { FocusRequester() }
@@ -1164,6 +1230,7 @@ private fun EinthusanTvApp() {
     var testPreviewMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     var testShelfComposer by remember { mutableStateOf<String?>(null) }
     var testShelfMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var comingSoonMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -2257,6 +2324,37 @@ private fun EinthusanTvApp() {
         appPreferences.edit().putString("catalogue_language", language).apply()
     }
 
+    // Coming Soon is fetched once per language per 24 hours. Restore the last good
+    // response before networking; an empty/failed response never replaces that cache.
+    LaunchedEffect(language) {
+        val selectedLanguage = if (language.equals("All", ignoreCase = true)) "tamil" else language.trim().lowercase(Locale.US)
+        comingSoonMovies = restoreComingSoonShelf(context, selectedLanguage)
+        val now = System.currentTimeMillis()
+        if (now - comingSoonLastAttempt(context, selectedLanguage) >= COMING_SOON_CACHE_TTL_MS) {
+            markComingSoonAttempt(context, selectedLanguage)
+            val result = artworkRepository.search(
+                CatalogQuery(language = selectedLanguage, websiteQuery = "find=ComingSoon&lang=$selectedLanguage")
+            )
+            if (result is CatalogResult.Success) {
+                val fresh = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                    CatalogMovie(
+                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                    )
+                }.distinctBy { it.id }
+                if (fresh.isNotEmpty()) {
+                    persistComingSoonShelf(context, selectedLanguage, fresh)
+                    comingSoonMovies = fresh
+                }
+            }
+        }
+    }
+
     LaunchedEffect(favourites) {
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -3144,6 +3242,52 @@ private fun EinthusanTvApp() {
                                         ) {
                                             Text(testShelfTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                             Text("No audited Most Watched films available yet.", color = TextMuted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
+                                ShelfHeading("Coming Soon", "Upcoming films from Einthusan")
+                                if (comingSoonMovies.isNotEmpty()) {
+                                    MovieShelf(
+                                        comingSoonMovies, favourites, "home-coming-soon",
+                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
+                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                        upEntryFocus = testShelfEntryFocus,
+                                        firstItemFocusRequester = comingSoonEntryFocus,
+                                        onUpPressed = {
+                                            scope.launch {
+                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
+                                                withFrameNanos { }
+                                                runCatching { testShelfEntryFocus.requestFocus() }
+                                            }
+                                        },
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState,
+                                        fourKAvailability = fourKAvailabilityState
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp)
+                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                            .focusRequester(comingSoonEntryFocus)
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                    scope.launch {
+                                                        homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
+                                                        withFrameNanos { }
+                                                        runCatching { testShelfEntryFocus.requestFocus() }
+                                                    }
+                                                    true
+                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) true
+                                                else false
+                                            }
+                                            .focusable(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Coming Soon", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text("No upcoming films are available right now.", color = TextMuted, fontSize = 12.sp)
                                         }
                                     }
                                 }
