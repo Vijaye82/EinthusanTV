@@ -282,8 +282,8 @@ private fun restoreComingSoonShelf(context: android.content.Context, language: S
     runCatching {
         val root = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .getString(comingSoonCacheKey(language), "{}") ?: "{}")
-        val savedAt = root.optLong("savedAt", 0L)
-        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > COMING_SOON_CACHE_TTL_MS) return@runCatching emptyList()
+        // Keep the last known-good shelf even after its refresh TTL expires.
+        // It is the offline/empty-response fallback while a fresh website query runs.
         val items = root.optJSONArray("movies") ?: return@runCatching emptyList()
         (0 until items.length()).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
@@ -2324,33 +2324,45 @@ private fun EinthusanTvApp() {
         appPreferences.edit().putString("catalogue_language", language).apply()
     }
 
-    // Coming Soon is fetched once per language per 24 hours. Restore the last good
-    // response before networking; an empty/failed response never replaces that cache.
+    // Refresh Coming Soon from Einthusan's real ComingSoon results page.
+    // Restore the last successful response first, even when stale, so an empty or
+    // failed network response never blanks the shelf. Only a non-empty result starts
+    // the 24-hour success cache window; empty/failure responses are retried next launch.
     LaunchedEffect(language) {
         val selectedLanguage = if (language.equals("All", ignoreCase = true)) "tamil" else language.trim().lowercase(Locale.US)
-        comingSoonMovies = restoreComingSoonShelf(context, selectedLanguage)
-        val now = System.currentTimeMillis()
-        if (now - comingSoonLastAttempt(context, selectedLanguage) >= COMING_SOON_CACHE_TTL_MS) {
-            markComingSoonAttempt(context, selectedLanguage)
-            val result = artworkRepository.search(
-                CatalogQuery(language = selectedLanguage, websiteQuery = "find=ComingSoon&lang=$selectedLanguage")
-            )
-            if (result is CatalogResult.Success) {
-                val fresh = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                    CatalogMovie(
-                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                    )
-                }.distinctBy { it.id }
-                if (fresh.isNotEmpty()) {
-                    persistComingSoonShelf(context, selectedLanguage, fresh)
-                    comingSoonMovies = fresh
+        val cachedMovies = restoreComingSoonShelf(context, selectedLanguage)
+        comingSoonMovies = cachedMovies
+        val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+        val cachedRoot = runCatching {
+            JSONObject(prefs.getString(comingSoonCacheKey(selectedLanguage), "{}") ?: "{}")
+        }.getOrDefault(JSONObject())
+        val savedAt = cachedRoot.optLong("savedAt", 0L)
+        val cacheIsFresh = cachedMovies.isNotEmpty() && savedAt > 0L &&
+            System.currentTimeMillis() - savedAt < COMING_SOON_CACHE_TTL_MS
+        if (!cacheIsFresh) {
+            runCatching {
+                val result = artworkRepository.search(
+                    CatalogQuery(language = selectedLanguage, websiteQuery = "find=ComingSoon&lang=$selectedLanguage")
+                )
+                if (result is CatalogResult.Success) {
+                    val fresh = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                        CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                        )
+                    }.distinctBy { it.id }
+                    if (fresh.isNotEmpty()) {
+                        persistComingSoonShelf(context, selectedLanguage, fresh)
+                        comingSoonMovies = fresh
+                    }
                 }
+            }.onFailure { error ->
+                android.util.Log.w("EinthusanTV", "Coming Soon refresh failed; retaining cached shelf", error)
             }
         }
     }
