@@ -39,6 +39,7 @@ def main():
                 "dubbed_status":metadata.get("dubbed_status","not_marked"),
                 "quality_indicators":metadata.get("quality_indicators",[]),
                 "hd_indicator":metadata.get("hd_indicator",False),
+                "must_watch":metadata.get("must_watch",False),
                 "subtitle_available":metadata.get("subtitle_available",False),
                 "subtitle_status":metadata.get("subtitle_status","not_marked"),
                 "synopsis":metadata.get("synopsis"),
@@ -53,6 +54,7 @@ def main():
                     "year":"present" if year is not None else "not_listed",
                     "poster":"present" if row.get("poster_url") else "not_listed",
                     "dubbed":"marked_dubbed" if metadata.get("dubbed") else "not_marked",
+                    "must_watch":"marked" if metadata.get("must_watch") else "not_marked",
                     "quality":"present" if metadata.get("quality_indicators") else "not_listed",
                     "subtitles":"listed" if metadata.get("subtitle_available") else "not_marked",
                     "synopsis":"present" if metadata.get("synopsis") else "not_listed",
@@ -113,7 +115,7 @@ def main():
     removed=sorted(set(old_by_key)-set(new_by_key))
     common=set(old_by_key)&set(new_by_key)
     core_fields=("title","year","poster_url","source_url")
-    metadata_fields=("dubbed","dubbed_status","quality_indicators","hd_indicator","subtitle_available","subtitle_status","synopsis","professionals","release_date","rating_count","comment_count","genre_ratings","wiki_url","trailer_url")
+    metadata_fields=("dubbed","dubbed_status","quality_indicators","hd_indicator","must_watch","subtitle_available","subtitle_status","synopsis","professionals","release_date","rating_count","comment_count","genre_ratings","wiki_url","trailer_url")
     core_changed=metadata_changed=0
     language_changes={}
     for key in common:
