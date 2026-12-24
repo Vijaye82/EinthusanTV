@@ -88,8 +88,6 @@ for fragment, description in [
 for fragment, description in [
     
     ("private fun mostWatchedWeekStart()", "Weekly rotation must use a Monday week boundary."),
-    ("database.mostWatchedRecordCount() > 0L", "A cached snapshot missing Most Watched flags must be re-imported."),
-    ("fun mostWatchedRecordCount(): Long", "The audit index must expose the indexed Most Watched record count."),
     ("Audit snapshot refresh source=", "Startup diagnostics must report snapshot refresh and Most Watched counts."),
     ("java.util.Calendar.MONDAY", "The persisted weekly key must begin on Monday using Fire OS-compatible calendar APIs."),
     ("calendar.add(java.util.Calendar.DAY_OF_MONTH, -daysSinceMonday)", "The weekly key must rewind to the Monday of the current week."),
@@ -103,7 +101,16 @@ for fragment, description in [
 ]:
     require(fragment, description, main_source)
 
+STORE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/GitHubCatalogueStore.kt"
+store_source = STORE.read_text(encoding="utf-8")
 for fragment, description in [
+    ("database.mostWatchedRecordCount() > 0L", "A cached snapshot missing Most Watched flags must be re-imported."),
+    ("fun mostWatchedRecordCount(): Long", "The audit store must expose the indexed Most Watched record count."),
+]:
+    require(fragment, description, store_source)
+
+for fragment, description in [
+    ("fun mostWatchedRecordCount(): Long", "The audit index must expose the indexed Most Watched record count."),
     ("fun findMostWatched(language: String? = null)", "The audit store must expose Most Watched records by language."),
     ('"must_watch=1 AND LOWER(TRIM(language))=?"', "A selected language must constrain the audited Most Watched query."),
 ]:
