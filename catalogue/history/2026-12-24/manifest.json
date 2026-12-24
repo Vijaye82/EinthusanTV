@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "catalogue_version": 8,
+  "content_sha256": "9da47a57c128ef8e16aa8d05c16a4ac2e8cc7a1e933dd843d8414e3bfce03891",
+  "fingerprint_algorithm": "sha256-canonical-json-v1",
+  "file_sha256": "14e12b2928d55d39c7d001b28ae268925bb9a29bc863e0d3dbb0bdb83a850070",
+  "date_utc": "2026-12-24",
+  "generated_at_utc": "2026-12-24T00:48:39.584066+00:00",
+  "record_count": 16756,
+  "unique_movie_ids_across_languages": 16751,
+  "catalogue_file": "catalogue.json",
+  "decision": "ACCEPTED",
+  "comparison": {
+    "date_utc": "2026-12-24",
+    "generated_at_utc": "2026-12-24T00:48:39.584066+00:00",
+    "decision": "ACCEPTED",
+    "reason": "Listing count is higher or has not fallen by more than 1%.",
+    "previous_record_count": 16756,
+    "candidate_record_count": 16756,
+    "delta": 0,
+    "decrease_percent": 0.0,
+    "expected_count_mismatches": 0,
+    "page_failures": 0,
+    "truncated_filters": 0,
+    "per_language": {
+      "bengali": {
+        "previous": 874,
+        "current": 874,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 874
+      },
+      "hindi": {
+        "previous": 4415,
+        "current": 4415,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 4415
+      },
+      "kannada": {
+        "previous": 1535,
+        "current": 1535,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 1535
+      },
+      "malayalam": {
+        "previous": 2711,
+        "current": 2711,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 2711
+      },
+      "marathi": {
+        "previous": 394,
+        "current": 394,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 394
+      },
+      "punjabi": {
+        "previous": 352,
+        "current": 352,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 352
+      },
+      "tamil": {
+        "previous": 3498,
+        "current": 3498,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 3498
+      },
+      "telugu": {
+        "previous": 2977,
+        "current": 2977,
+        "delta": 0,
+        "new_listings": 0,
+        "removed_listings": 0,
+        "core_listing_records_changed": 0,
+        "metadata_records_changed": 2977
+      }
+    },
+    "new_listings": 0,
+    "removed_listings": 0,
+    "core_listing_records_changed": 0,
+    "metadata_records_changed": 16756,
+    "metadata_records_with_field": {
+      "dubbed": 3339,
+      "hd_indicator": 14973,
+      "must_watch": 3569,
+      "subtitle_available": 13401,
+      "synopsis": 16552,
+      "professionals": 16599,
+      "release_date": 16756,
+      "trailer_url": 8955,
+      "wiki_url": 16202,
+      "genre_ratings": 10227
+    }
+  }
+}
