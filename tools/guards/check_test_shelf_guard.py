@@ -101,6 +101,14 @@ for fragment, description in [
 ]:
     require(fragment, description, main_source)
 
+PUBLISHER = ROOT / "tools/einthusan_catalogue_audit/publish_snapshot.py"
+publisher_source = PUBLISHER.read_text(encoding="utf-8")
+for fragment, description in [
+    ('"must_watch":metadata.get("must_watch",False)', "The published catalogue must preserve the audited Most Watched flag."),
+    ('"must_watch":"marked" if metadata.get("must_watch") else "not_marked"', "The published metadata status must expose Most Watched marking."),
+]:
+    require(fragment, description, publisher_source)
+
 STORE = ROOT / "app/src/main/java/tv/einthusan/app/catalogue/GitHubCatalogueStore.kt"
 store_source = STORE.read_text(encoding="utf-8")
 for fragment, description in [
