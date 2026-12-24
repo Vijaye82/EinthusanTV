@@ -40,13 +40,21 @@ class GitHubCatalogueStore(context: Context) {
         val preferences = appContext.getSharedPreferences("catalogue_audit_refresh", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val lastCheck = preferences.getLong("last_successful_daily_check", 0L)
-        if (lastCheck > 0L && now >= lastCheck && now - lastCheck < DAILY_CHECK_INTERVAL_MS) {
+        val indexedMostWatchedCount = runCatching { database.mostWatchedRecordCount() }.getOrDefault(0L)
+        if (lastCheck > 0L && now >= lastCheck && now - lastCheck < DAILY_CHECK_INTERVAL_MS &&
+            indexedMostWatchedCount > 0L
+        ) {
             val count = runCatching { database.recordCount() }.getOrDefault(0L)
                 .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             return@withContext RefreshResult(
                 Source.UNCHANGED, database.currentVersion(), count,
-                "Daily audit check is not due yet"
+                "Daily audit check is not due and Most Watched index is populated"
             )
+        }
+        // An empty Most Watched index overrides the 24-hour throttle. The published
+        // snapshot may have gained audited flags since the last successful check.
+        if (indexedMostWatchedCount == 0L) {
+            Log.i(TAG, "Most Watched index is empty; bypassing daily catalogue refresh throttle")
         }
 
         val result = refreshIfNeeded()
