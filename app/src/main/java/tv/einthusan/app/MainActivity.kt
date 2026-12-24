@@ -4710,7 +4710,7 @@ private fun SearchMovieTile(
                         )
                     }
                     if (movie.hasSubtitles) {
-                        SubtitleBadge(Modifier.width(70.dp).height(13.dp))
+                        SubtitleBadge(Modifier.width(70.dp).height(12.dp))
                     }
                 }
             }
