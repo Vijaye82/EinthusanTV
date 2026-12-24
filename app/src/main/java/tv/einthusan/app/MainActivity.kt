@@ -4634,7 +4634,7 @@ private fun SearchMovieTile(
             // Poster badges mirror the quality tiers extracted from Einthusan Search HTML.
             // Do not let playback availability checks override the website's labels.
             val resolvedQualities = qualityBadgesForMovie(movie.qualityLabel, uhdAvailable, fourKAvailable, guestMode = LocalContext.current.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).getBoolean("guest_mode", false))
-            if (resolvedQualities.isNotEmpty() || movie.mustWatch) {
+            if (resolvedQualities.isNotEmpty()) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(5.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -4643,7 +4643,6 @@ private fun SearchMovieTile(
                     resolvedQualities.forEach { quality ->
                         QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                     }
-                    if (movie.mustWatch) MustWatchIndicator()
                 }
             }
         }
@@ -5287,24 +5286,9 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                 availableQualities.forEach { quality ->
                     QualityIndicator(label = quality, modifier = Modifier.height(19.dp))
                 }
-                if (movie.mustWatch) MustWatchIndicator()
             }
         }
     }
-}
-
-@Composable
-private fun MustWatchIndicator() {
-    Text(
-        "MUST WATCH",
-        modifier = Modifier
-            .background(Color(0xFFE50914), RoundedCornerShape(4.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-        color = Color.White,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.ExtraBold,
-        maxLines = 1
-    )
 }
 
 private fun mergeQualityLabels(existing: String?, discovered: String?): String? {
