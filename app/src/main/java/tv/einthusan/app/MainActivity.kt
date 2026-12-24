@@ -5244,7 +5244,7 @@ private fun MovieCard(movie: CatalogMovie, focusRequester: FocusRequester, onSel
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             Text(
-                listOf(movie.language, movie.year).filter { it.isNotBlank() && it != "—" }.joinToString("  •  "),
+                listOf(movie.language.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }, movie.year).filter { it.isNotBlank() && it != "—" }.joinToString("  •  "),
                 color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp, maxLines = 1
             )
         }
