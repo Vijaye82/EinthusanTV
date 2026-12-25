@@ -2334,6 +2334,7 @@ private fun EinthusanTvApp() {
     // Restore each language's last-good cache first, then replace only that language when
     // a complete, non-empty website result has been parsed successfully.
     LaunchedEffect(language) {
+        TrailerDiagnostics.record(context, "COMING_SOON_EFFECT_START language=$language")
         val supportedLanguages = listOf(
             "tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"
         )
@@ -2342,11 +2343,13 @@ private fun EinthusanTvApp() {
         } else {
             listOf(language.trim().lowercase(Locale.US))
         }
+        TrailerDiagnostics.record(context, "COMING_SOON_LANGUAGES selected=${selectedLanguages.joinToString(",")}")
         val moviesByLanguage = linkedMapOf<String, List<CatalogMovie>>()
         selectedLanguages.forEach { selectedLanguage ->
             moviesByLanguage[selectedLanguage] = restoreComingSoonShelf(context, selectedLanguage)
         }
         comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
+        TrailerDiagnostics.record(context, "COMING_SOON_CACHE_RESTORED films=${comingSoonMovies.size}")
 
         val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
         for (selectedLanguage in selectedLanguages) {
@@ -2357,27 +2360,27 @@ private fun EinthusanTvApp() {
             val savedAt = cachedRoot.optLong("savedAt", 0L)
             val cacheIsFresh = cachedMovies.isNotEmpty() && savedAt > 0L &&
                 System.currentTimeMillis() - savedAt < COMING_SOON_CACHE_TTL_MS
-            if (cacheIsFresh) {
-                android.util.Log.i(
-                    "EinthusanTV",
-                    "COMING_SOON_REFRESH language=$selectedLanguage result=CACHE_FRESH cachedFilms=${cachedMovies.size}"
-                )
-                continue
-            }
+            TrailerDiagnostics.record(
+                context,
+                "COMING_SOON_CACHE language=$selectedLanguage films=${cachedMovies.size} fresh=$cacheIsFresh ageMs=${if (savedAt > 0L) (System.currentTimeMillis() - savedAt).coerceAtLeast(0L) else -1L}"
+            )
+            if (cacheIsFresh) continue
 
-            runCatching {
+            val requestStartedAt = android.os.SystemClock.elapsedRealtime()
+            TrailerDiagnostics.record(context, "COMING_SOON_REQUEST_START language=$selectedLanguage query=find=ComingSoon")
+            try {
                 val result = artworkRepository.search(
                     CatalogQuery(
                         language = selectedLanguage,
                         websiteQuery = "find=ComingSoon&lang=$selectedLanguage"
                     )
                 )
+                val requestDurationMs = (android.os.SystemClock.elapsedRealtime() - requestStartedAt).coerceAtLeast(0L)
                 if (result is CatalogResult.Success) {
                     val websiteMovies = result.snapshot.sections.flatMap { it.movies }
-                    android.util.Log.i(
-                        "EinthusanTV",
-                        "COMING_SOON_REFRESH language=$selectedLanguage result=SUCCESS parsedFilms=${websiteMovies.size} " +
-                            "pages=${result.snapshot.totalPages} expected=${result.snapshot.totalResults} cachedFilms=${cachedMovies.size}"
+                    TrailerDiagnostics.record(
+                        context,
+                        "COMING_SOON_REQUEST_SUCCESS language=$selectedLanguage durationMs=$requestDurationMs parsedFilms=${websiteMovies.size} pages=${result.snapshot.totalPages} expected=${result.snapshot.totalResults}"
                     )
                     val fresh = websiteMovies.map { movie ->
                         CatalogMovie(
@@ -2394,29 +2397,32 @@ private fun EinthusanTvApp() {
                         persistComingSoonShelf(context, selectedLanguage, fresh)
                         moviesByLanguage[selectedLanguage] = fresh
                         comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
-                    } else {
-                        android.util.Log.w(
-                            "EinthusanTV",
-                            "COMING_SOON_REFRESH language=$selectedLanguage result=EMPTY; retaining cachedFilms=${cachedMovies.size}"
+                        TrailerDiagnostics.record(
+                            context,
+                            "COMING_SOON_STATE_UPDATED language=$selectedLanguage freshFilms=${fresh.size} visibleFilms=${comingSoonMovies.size}"
                         )
+                    } else {
+                        TrailerDiagnostics.record(context, "COMING_SOON_REQUEST_EMPTY language=$selectedLanguage durationMs=$requestDurationMs cachedFilms=${cachedMovies.size}")
                     }
                 } else {
-                    android.util.Log.w(
-                        "EinthusanTV",
-                        "COMING_SOON_REFRESH language=$selectedLanguage result=FAILURE detail=$result; retaining cachedFilms=${cachedMovies.size}"
+                    TrailerDiagnostics.record(
+                        context,
+                        "COMING_SOON_REQUEST_FAILURE language=$selectedLanguage durationMs=$requestDurationMs result=${result.toString().take(350)}"
                     )
                 }
-            }.onFailure { error ->
-                android.util.Log.w(
-                    "EinthusanTV",
-                    "COMING_SOON_REFRESH language=$selectedLanguage exception; retaining cachedFilms=${cachedMovies.size}",
-                    error
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                TrailerDiagnostics.record(context, "COMING_SOON_REQUEST_CANCELLED language=$selectedLanguage")
+                throw cancelled
+            } catch (error: Exception) {
+                TrailerDiagnostics.record(
+                    context,
+                    "COMING_SOON_REQUEST_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName} message=${error.message.orEmpty().take(250)}"
                 )
             }
         }
-        android.util.Log.i(
-            "EinthusanTV",
-            "COMING_SOON_REFRESH complete selectedLanguages=${selectedLanguages.joinToString()} totalFilms=${comingSoonMovies.size}"
+        TrailerDiagnostics.record(
+            context,
+            "COMING_SOON_EFFECT_COMPLETE languages=${selectedLanguages.joinToString(",")} visibleFilms=${comingSoonMovies.size}"
         )
     }
 
