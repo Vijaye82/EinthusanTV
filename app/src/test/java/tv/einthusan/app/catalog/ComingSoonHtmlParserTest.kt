@@ -47,7 +47,7 @@ class ComingSoonHtmlParserTest {
     @Test
     fun parsesComingSoonCardsWithoutWatchLinks() {
         val document = Jsoup.parse(html, "https://einthusan.tv/movie/results/?find=ComingSoon&lang=tamil")
-        assertTrue(document.select("a[href*=/watch/]").isEmpty())
+        assertTrue(document.select("a[href]").none { it.attr("href").contains("/watch/") })
 
         val movies = repository.parseComingSoonMovies(
             document,
