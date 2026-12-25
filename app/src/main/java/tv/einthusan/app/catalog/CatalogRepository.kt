@@ -812,7 +812,7 @@ class EinthusanCatalogRepository(
             val batchMovies = pagesToPrepare.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
             // Year browse first publishes the parsed result cards without waiting for
             // per-title watch-page or artwork lookups. Enrichment is a later pass.
-            if (enrich && batchMovies.isNotEmpty()) {
+            if (enrich && !isComingSoonBrowse && batchMovies.isNotEmpty()) {
                 val preparedBatch = enrichWebsiteBatch(batchMovies)
                 val preparedById = preparedBatch.associateBy { it.id }
                 pagesToPrepare.forEach { pageNumber ->
@@ -1241,6 +1241,92 @@ class EinthusanCatalogRepository(
         result
     }
 
+
+    /**
+     * Coming Soon entries are editorial cards, not playable result links. Their title
+     * and poster anchors intentionally use href="#", so parse the card container itself
+     * rather than requiring a /watch/ URL or Einthusan movie ID.
+     */
+    internal fun parseComingSoonMovies(
+        document: org.jsoup.nodes.Document,
+        pageUrl: String,
+        language: String
+    ): List<Movie> {
+        val cards = document.select("#UIMovieSummary li").ifEmpty {
+            document.select("li:has(.block1):has(.block2)")
+        }
+        val yearPattern = Regex("""\b(19\d{2}|20\d{2})\b""")
+        return cards.mapNotNull { movieRoot ->
+            val detailsBlock = movieRoot.selectFirst(".block2") ?: return@mapNotNull null
+            val title = (
+                detailsBlock.selectFirst(".title h3")?.text()?.takeIf { it.isNotBlank() }
+                    ?: detailsBlock.selectFirst("h3")?.text()?.takeIf { it.isNotBlank() }
+                    ?: detailsBlock.selectFirst(".title")?.text()?.takeIf { it.isNotBlank() }
+            )?.trim().orEmpty()
+            if (title.isBlank()) return@mapNotNull null
+
+            val infoParagraph = detailsBlock.select(".info > p, .info p").firstOrNull { paragraph ->
+                !paragraph.hasClass("cc") && yearPattern.containsMatchIn(paragraph.ownText())
+            }
+            val year = yearPattern.find(infoParagraph?.ownText().orEmpty())
+                ?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val cardLanguage = infoParagraph?.selectFirst("span")?.text()?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?: language.replaceFirstChar { it.uppercase() }
+
+            val posterBlock = movieRoot.selectFirst(".block1") ?: movieRoot
+            val poster = extractPosterUrl(posterBlock.selectFirst("img"), pageUrl)
+                ?: extractPosterFromStyles(posterBlock, pageUrl)
+            val synopsis = detailsBlock.selectFirst(".synopsis")?.text()
+                ?.trim()?.takeIf { it.isNotBlank() }
+
+            fun isEnabledMarker(selector: String): Boolean {
+                val marker = detailsBlock.selectFirst(selector) ?: return false
+                val disabledAncestor = marker.parents().any { parent ->
+                    parent !== detailsBlock && parent !== movieRoot &&
+                        (parent.hasAttr("disabled") ||
+                            parent.classNames().any { it.contains("disabled", ignoreCase = true) } ||
+                            parent.attr("aria-disabled").equals("true", ignoreCase = true))
+                }
+                return !marker.hasAttr("disabled") &&
+                    !marker.classNames().any { it.contains("disabled", ignoreCase = true) } &&
+                    !marker.attr("aria-disabled").equals("true", ignoreCase = true) &&
+                    !disabledAncestor
+            }
+            val qualityLabels = buildList {
+                if (isEnabledMarker("i.hd, .hd")) add("HD")
+                if (isEnabledMarker("i.ultra, .ultra, i.ultrahd, i.uhd, .uhd, span.badge-uhd")) add("UHD")
+                if (isEnabledMarker("i.sd, .sd, span.badge-sd")) add("SD")
+                if (isEnabledMarker(".badge-4k")) add("4K_ICON")
+            }.distinct().sortedBy { listOf("4K_ICON", "UHD", "HD", "SD").indexOf(it) }
+            val trailerLink = movieRoot.select(".extras a[href]").firstOrNull { link ->
+                !link.attr("data-disabled").equals("true", ignoreCase = true) &&
+                    link.text().trim().contains("Trailer", ignoreCase = true) &&
+                    extractYouTubeId(link.attr("abs:href")) != null
+            }
+            val trailerId = trailerLink?.let { extractYouTubeId(it.attr("abs:href")) }
+
+            val normalizedTitle = title.lowercase(Locale.ROOT)
+            val slug = normalizedTitle.replace(Regex("[^\\p{L}\\p{N}]+"), "_")
+                .trim('_').take(64).ifBlank { "film" }
+            val stableHash = Integer.toHexString(normalizedTitle.hashCode())
+            Movie(
+                id = "comingsoon_\${cardLanguage.lowercase(Locale.ROOT)}_\${slug}_$stableHash",
+                einthusanId = null,
+                title = title,
+                language = cardLanguage,
+                year = year,
+                synopsis = synopsis,
+                posterUrl = poster,
+                languageVerified = false,
+                qualityLabel = qualityLabels.takeIf { it.isNotEmpty() }?.joinToString(","),
+                isDubbed = detailsBlock.selectFirst(".title .dubbed, .dubbed") != null,
+                hasSubtitles = detailsBlock.selectFirst(".info p.cc, .info .cc") != null,
+                trailerId = trailerId
+            )
+        }.distinctBy { it.id }
+    }
+
     private data class WebsitePage(val movies: List<Movie>, val pageCount: Int, val expectedCount: Int?)
 
     private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int, language: String): WebsitePage {
@@ -1312,6 +1398,34 @@ class EinthusanCatalogRepository(
             Regex("""(?i)\b(\d+)\s+results?\b""")
                 .find(document.text())?.groupValues?.getOrNull(1)?.toIntOrNull()
         } else null
+
+        val isComingSoonQuery = runCatching {
+            URI(pageUrl).rawQuery.orEmpty().split("&")
+                .any { it.substringBefore("=").equals("find", ignoreCase = true) &&
+                    URLDecoder.decode(it.substringAfter("=", ""), "UTF-8").equals("ComingSoon", ignoreCase = true) }
+        }.getOrDefault(false)
+        if (isComingSoonQuery) {
+            val comingSoonMovies = parseComingSoonMovies(document, pageUrl, language)
+            Log.i(
+                "EinthusanCatalog",
+                "COMING_SOON_PARSE page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
+                    "httpStatus=$responseStatus contentType=$responseContentType htmlChars=\${html.length} " +
+                    "cards=\${document.select("#UIMovieSummary li").size} parsedFilms=\${comingSoonMovies.size} " +
+                    "expectedCount=$expectedCount pageCount=$pageCount"
+            )
+            if (comingSoonMovies.isEmpty()) {
+                throw IllegalStateException(
+                    "Einthusan ComingSoon page contained no parsed cards. Keeping the previous Coming Soon cache and retrying."
+                )
+            }
+            if (expectedCount != null && expectedCount > comingSoonMovies.size) {
+                throw IllegalStateException(
+                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed \${comingSoonMovies.size}. " +
+                        "Keeping the previous Coming Soon cache and retrying."
+                )
+            }
+            return WebsitePage(comingSoonMovies, pageCount, expectedCount)
+        }
 
         val watchAnchors = document.select("a[href]").filter {
             it.attr("href").contains("/watch/", ignoreCase = true)
@@ -1440,31 +1554,6 @@ class EinthusanCatalogRepository(
                 trailerId = trailerId
             )
         }.distinctBy { it.id }
-        val isComingSoonQuery = runCatching {
-            URI(pageUrl).rawQuery.orEmpty().split("&")
-                .any { it.substringBefore("=").equals("find", ignoreCase = true) &&
-                    URLDecoder.decode(it.substringAfter("=", ""), "UTF-8").equals("ComingSoon", ignoreCase = true) }
-        }.getOrDefault(false)
-        if (isComingSoonQuery) {
-            Log.i(
-                "EinthusanCatalog",
-                "COMING_SOON_PARSE page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
-                    "httpStatus=$responseStatus contentType=$responseContentType htmlChars=${html.length} " +
-                    "watchLinks=${watchAnchors.size} parsedFilms=${movies.size} expectedCount=$expectedCount pageCount=$pageCount"
-            )
-            if (movies.isEmpty()) {
-                throw IllegalStateException(
-                    "Einthusan ComingSoon page contained no parsed films (watch links=${watchAnchors.size}, " +
-                        "expected=${expectedCount ?: "unknown"}). Keeping the previous Coming Soon cache and retrying."
-                )
-            }
-            if (expectedCount != null && expectedCount > movies.size) {
-                throw IllegalStateException(
-                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed ${movies.size}. " +
-                        "Keeping the previous Coming Soon cache and retrying."
-                )
-            }
-        }
         if (watchAnchors.isNotEmpty() && movies.isEmpty()) {
             throw IllegalStateException("Einthusan page $pageNumber contained movie links but none could be parsed")
         }
