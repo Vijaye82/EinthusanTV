@@ -77,6 +77,17 @@ class ComingSoonHtmlParserTest {
     }
 
     @Test
+    fun parsesAvailableCardsWhenTotalResultsSpanMultiplePages() {
+        val multiPageHtml = html.replace("(2 results)", "(8 results)")
+        val url = "https://einthusan.tv/movie/results/?find=ComingSoon&lang=tamil"
+        val movies = repository.parseComingSoonMovies(Jsoup.parse(multiPageHtml, url), url, "tamil")
+
+        // The page contains only its local cards; the displayed result count is
+        // the total across all pages and must not be used as a page-local minimum.
+        assertEquals(2, movies.size)
+    }
+
+    @Test
     fun comingSoonIdentityIsStableAcrossRefreshes() {
         val url = "https://einthusan.tv/movie/results/?find=ComingSoon&lang=tamil"
         val first = repository.parseComingSoonMovies(Jsoup.parse(html, url), url, "tamil")
