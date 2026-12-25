@@ -3244,7 +3244,6 @@ private fun EinthusanTvApp() {
                                 }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
                                     onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
 
-                                val homeShelfScrollStepPx = with(LocalDensity.current) { 220.dp.toPx() }
                                 val testShelfTitle = "Films you must watch"
                                 ShelfHeading(testShelfTitle, null)
                                 if (testShelfMovies.isNotEmpty()) {
@@ -3266,11 +3265,9 @@ private fun EinthusanTvApp() {
                                         downEntryFocus = comingSoonEntryFocus,
                                         firstItemFocusRequester = testShelfEntryFocus,
                                         onUpPressed = {
-                                            scope.launch {
-                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
-                                                withFrameNanos { }
-                                                runCatching { recommendationsEntryFocus.requestFocus() }
-                                            }
+                                            // Focus relocation already brings the target shelf into view.
+                                            // Avoid racing it with a second fixed-distance scroll animation.
+                                            runCatching { recommendationsEntryFocus.requestFocus() }
                                         },
                                         onMovieFocused = { startUhdCheck(it) },
                                         uhdAvailability = uhdAvailabilityState,
@@ -3289,16 +3286,14 @@ private fun EinthusanTvApp() {
                                                                 // The empty Test Shelf is a focusable placeholder, not a LazyRow.
                                                                 // Move the viewport far enough to expose the preceding shelf before
                                                                 // handing focus back to its first card.
-                                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
-                                                                withFrameNanos { }
+                                                                // Let Compose's focus relocation scroll the target into view.
                                                                 runCatching { recommendationsEntryFocus.requestFocus() }
                                                             }
                                                             true
                                                         }
                                                         Key.DirectionDown -> {
                                                             scope.launch {
-                                                                homeContentScrollState.animateScrollBy(homeShelfScrollStepPx)
-                                                                withFrameNanos { }
+                                                                // Let Compose's focus relocation scroll the target into view.
                                                                 runCatching { comingSoonEntryFocus.requestFocus() }
                                                             }
                                                             true
@@ -3330,11 +3325,9 @@ private fun EinthusanTvApp() {
                                         upEntryFocus = testShelfEntryFocus,
                                         firstItemFocusRequester = comingSoonEntryFocus,
                                         onUpPressed = {
-                                            scope.launch {
-                                                homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
-                                                withFrameNanos { }
-                                                runCatching { testShelfEntryFocus.requestFocus() }
-                                            }
+                                            // Focus relocation already brings the target shelf into view.
+                                            // Avoid racing it with a second fixed-distance scroll animation.
+                                            runCatching { testShelfEntryFocus.requestFocus() }
                                         },
                                         onMovieFocused = { startUhdCheck(it) },
                                         uhdAvailability = uhdAvailabilityState,
@@ -3347,11 +3340,8 @@ private fun EinthusanTvApp() {
                                             .focusRequester(comingSoonEntryFocus)
                                             .onPreviewKeyEvent { event ->
                                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    scope.launch {
-                                                        homeContentScrollState.animateScrollBy(-(homeShelfScrollStepPx * 1.5f))
-                                                        withFrameNanos { }
-                                                        runCatching { testShelfEntryFocus.requestFocus() }
-                                                    }
+                                                    // Let Compose's focus relocation scroll the target into view.
+                                                    runCatching { testShelfEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) true
                                                 else false
