@@ -1275,7 +1275,10 @@ class EinthusanCatalogRepository(
                 ?: language.replaceFirstChar { it.uppercase() }
 
             val posterBlock = movieRoot.selectFirst(".block1") ?: movieRoot
-            val poster = extractPosterUrl(posterBlock.selectFirst("img"), pageUrl)
+            val posterImage = posterBlock.selectFirst("img")
+            val poster = posterImage
+                ?.takeUnless { it.attr("src").contains("default-img", ignoreCase = true) }
+                ?.let { extractPosterUrl(it, pageUrl) }
                 ?: extractPosterFromStyles(posterBlock, pageUrl)
             val synopsis = detailsBlock.selectFirst(".synopsis")?.text()
                 ?.trim()?.takeIf { it.isNotBlank() }
