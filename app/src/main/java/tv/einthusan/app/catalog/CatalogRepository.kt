@@ -1422,12 +1422,10 @@ class EinthusanCatalogRepository(
                     "Einthusan ComingSoon page contained no parsed cards. Keeping the previous Coming Soon cache and retrying."
                 )
             }
-            if (expectedCount != null && expectedCount > comingSoonMovies.size) {
-                throw IllegalStateException(
-                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed ${comingSoonMovies.size}. " +
-                        "Keeping the previous Coming Soon cache and retrying."
-                )
-            }
+            // expectedCount is the total across the complete result set, not the
+            // number of cards on this individual page. Coming Soon can span multiple
+            // pages, so rejecting page 1 when (for example) it contains 6 of 8 films
+            // prevents requestWebsiteResults from ever fetching page 2.
             return WebsitePage(comingSoonMovies, pageCount, expectedCount)
         }
 
