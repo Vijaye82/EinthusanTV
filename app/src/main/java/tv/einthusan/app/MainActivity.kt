@@ -1227,6 +1227,7 @@ private fun EinthusanTvApp() {
     val searchPageSession = remember { SearchPageSession() }
     var detailReturnScrollPosition by remember { mutableIntStateOf(0) }
     var playerOpen by remember { mutableStateOf(false) }
+    var playerLabOpen by remember { mutableStateOf(false) }
     val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
     // Play the branded intro on every cold app launch. Do not persist completion across launches.
     var introVisible by remember { mutableStateOf(true) }
@@ -2522,8 +2523,9 @@ private fun EinthusanTvApp() {
         }
     }
 
-    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen) {
+    BackHandler(enabled = page != "HOME" || selectedMovie != null || playerOpen || playerLabOpen) {
         when {
+            playerLabOpen -> playerLabOpen = false
             playerOpen -> {
                 playerOpen = false
                 if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
@@ -2630,7 +2632,16 @@ private fun EinthusanTvApp() {
             if (introVisible) {
                 CinematicIntro(onFinished = { introVisible = false })
             } else {
-            if (playerOpen && selectedMovie != null) {
+            if (playerLabOpen) {
+                val uhdTestMovie = testSceneQualityMovies.firstOrNull { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
+                if (uhdTestMovie != null) PlayerLabScreen(movie = uhdTestMovie, onBack = { playerLabOpen = false })
+                else Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Jailer 2 UHD test stream is not available yet.", color = Color.White)
+                        SecondaryButton("Back", onClick = { playerLabOpen = false })
+                    }
+                }
+            } else if (playerOpen && selectedMovie != null) {
                 PlayerScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
@@ -3357,6 +3368,27 @@ private fun EinthusanTvApp() {
                                 }
 
 
+                                ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
+                                val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
+                                Box(
+                                    Modifier.fillMaxWidth().height(184.dp)
+                                        .background(Color(0xFF101820), RoundedCornerShape(12.dp))
+                                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                                        .focusable()
+                                        .clickable(enabled = playerLabUhdReady) { playerLabOpen = true },
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF102A35), Color(0xFF101018), Color(0xFF263044)))))
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("EXPERIMENTAL PLAYER", color = Color(0xFF5ED7E8), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                                        Text("Jailer 2 · UHD", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (playerLabUhdReady) "Test the custom cinematic playback experience" else "Waiting for a confirmed UHD stream…", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+                                        Text(if (playerLabUhdReady) "▶  LAUNCH PLAYER LAB" else "UHD STREAM NOT READY", color = if (playerLabUhdReady) Color(0xFF5ED7E8) else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+
+
                             }
                         }
                     }
@@ -3368,6 +3400,108 @@ private fun EinthusanTvApp() {
         }
         }
     }
+
+
+@Composable
+private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    var chromeVisible by remember { mutableStateOf(true) }
+    var position by remember { mutableFloatStateOf(0f) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var playing by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showVolume by remember { mutableStateOf(false) }
+    var volume by remember { mutableFloatStateOf(1f) }
+    var status by remember { mutableStateOf("Preparing Jailer 2 UHD…") }
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_BUFFERING) status = "Buffering…"
+                else if (playbackState == androidx.media3.common.Player.STATE_READY) status = "UHD"
+                else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
+    LaunchedEffect(player) {
+        val url = movie.directPlaybackUrl
+        if (url.isNullOrBlank()) status = "The confirmed UHD stream URL is missing."
+        else {
+            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
+            val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
+                .createMediaSource(androidx.media3.common.MediaItem.fromUri(url)))
+            player.prepare()
+            player.playWhenReady = true
+        }
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L).toFloat()
+            duration = player.duration.takeIf { it > 0L } ?: 0L
+            delay(250)
+        }
+    }
+    LaunchedEffect(chromeVisible, playing) {
+        if (chromeVisible && playing) { delay(3500); chromeVisible = false }
+    }
+    val timeLabel: (Long) -> String = { ms ->
+        val sec = ms.coerceAtLeast(0L) / 1000L
+        "%d:%02d".format(sec / 60, sec % 60)
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown) chromeVisible = true
+        false
+    }) {
+        AndroidView(factory = { viewContext ->
+            androidx.media3.ui.PlayerView(viewContext).apply {
+                this.player = player
+                useController = false
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                keepScreenOn = true
+            }
+        }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
+        AnimatedVisibility(visible = chromeVisible, enter = fadeIn(tween(180)), exit = fadeOut(tween(350)), modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
+                    .padding(horizontal = 34.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 28.sp) }
+                    Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text("UHD", color = Color(0xFF63D8E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 42.dp, vertical = 26.dp)
+                    .background(Color(0xCC17191C), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
+                        TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) { Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 18.sp) }
+                        TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) { Text("▶▶", color = Color.White, fontSize = 12.sp) }
+                        Text(timeLabel(position.toLong()), color = Color.White, fontSize = 10.sp)
+                        Slider(value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
+                            onValueChange = { position = it }, onValueChangeFinished = { player.seekTo(position.toLong()) },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), modifier = Modifier.weight(1f).height(28.dp),
+                            colors = SliderDefaults.colors(thumbColor = Color(0xFF28C5D8), activeTrackColor = Color(0xFF28C5D8), inactiveTrackColor = Color.White.copy(alpha = 0.38f)))
+                        Text(timeLabel(duration), color = Color.White, fontSize = 10.sp)
+                        TextButton(onClick = { showVolume = !showVolume }) { Text("◖))", color = Color.White, fontSize = 14.sp) }
+                        TextButton(onClick = { showSettings = true }) { Text("⚙", color = Color.White, fontSize = 17.sp) }
+                        TextButton(onClick = { chromeVisible = false }) { Text("⛶", color = Color.White, fontSize = 18.sp) }
+                    }
+                    if (showVolume) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Volume", color = Color.White, fontSize = 10.sp)
+                        Slider(value = volume, onValueChange = { volume = it; player.volume = it }, modifier = Modifier.width(150.dp))
+                    }
+                    if (status != "UHD") Text(status, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
+                }
+            }
+        }
+    }
+    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Playback settings") },
+        text = { Text("Audio and subtitle choices depend on the tracks supplied by Einthusan for this UHD stream.") },
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Close") } })
+}
 
 @Composable
 private fun BrandMark(size: androidx.compose.ui.unit.Dp) {
