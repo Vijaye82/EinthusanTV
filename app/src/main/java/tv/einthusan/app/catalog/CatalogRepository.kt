@@ -1311,7 +1311,7 @@ class EinthusanCatalogRepository(
                 .trim('_').take(64).ifBlank { "film" }
             val stableHash = Integer.toHexString(normalizedTitle.hashCode())
             Movie(
-                id = "comingsoon_\${cardLanguage.lowercase(Locale.ROOT)}_\${slug}_$stableHash",
+                id = "comingsoon_${cardLanguage.lowercase(Locale.ROOT)}_${slug}_$stableHash",
                 einthusanId = null,
                 title = title,
                 language = cardLanguage,
@@ -1409,8 +1409,8 @@ class EinthusanCatalogRepository(
             Log.i(
                 "EinthusanCatalog",
                 "COMING_SOON_PARSE page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
-                    "httpStatus=$responseStatus contentType=$responseContentType htmlChars=\${html.length} " +
-                    "cards=\${document.select("#UIMovieSummary li").size} parsedFilms=\${comingSoonMovies.size} " +
+                    "httpStatus=$responseStatus contentType=$responseContentType htmlChars=${html.length} " +
+                    "cards=${document.select("#UIMovieSummary li").size} parsedFilms=${comingSoonMovies.size} " +
                     "expectedCount=$expectedCount pageCount=$pageCount"
             )
             if (comingSoonMovies.isEmpty()) {
@@ -1420,7 +1420,7 @@ class EinthusanCatalogRepository(
             }
             if (expectedCount != null && expectedCount > comingSoonMovies.size) {
                 throw IllegalStateException(
-                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed \${comingSoonMovies.size}. " +
+                    "Einthusan ComingSoon page was incomplete: expected $expectedCount films but parsed ${comingSoonMovies.size}. " +
                         "Keeping the previous Coming Soon cache and retrying."
                 )
             }
