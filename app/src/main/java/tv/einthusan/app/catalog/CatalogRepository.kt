@@ -1409,11 +1409,12 @@ class EinthusanCatalogRepository(
         }.getOrDefault(false)
         if (isComingSoonQuery) {
             val comingSoonMovies = parseComingSoonMovies(document, pageUrl, language)
+            val cardCount = document.select("#UIMovieSummary li").size
             Log.i(
                 "EinthusanCatalog",
                 "COMING_SOON_PARSE page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
                     "httpStatus=$responseStatus contentType=$responseContentType htmlChars=${html.length} " +
-                    "cards=${document.select("#UIMovieSummary li").size} parsedFilms=${comingSoonMovies.size} " +
+                    "cards=$cardCount parsedFilms=${comingSoonMovies.size} " +
                     "expectedCount=$expectedCount pageCount=$pageCount"
             )
             if (comingSoonMovies.isEmpty()) {
