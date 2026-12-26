@@ -1,3 +1,10 @@
+## Live checkpoint — 26 December 2026 (Player Lab controls redesign committed; CI pending)
+
+- User approved the reference design. Commits `2c0f73d` and `435f778` redesign Player Lab controls with top title/back, central transport controls, 10-second seek, translucent bottom timeline/actions and right-side settings panel.
+- Functional subset: playback speed, player gain volume, subtitle track enable/disable, audio language preference cycling from detected tracks, and current resolved stream label. No alternate quality options are fabricated. External subtitles, subtitle styling/delay, audio delay, device/system volume, passthrough, sleep timer and real alternate quality switching remain unimplemented.
+- Changes are confined to PlayerLabScreen. CI and TV validation pending; no normal player or Account UI changes intended. Current focus navigation across Home shelves remains a separate issue.
+- Build #1938 passed for commit `582037a`; new Player Lab source commit requires its own workflow.
+
 ## Live checkpoint — 26 December 2026 (Coming Soon poster fallback committed; CI pending)
 
 - User identified Anomie missing its poster on Coming Soon although Movie Details has one. Source commit `582037a` adds a shelf-scoped fallback using the existing artwork repository's identity-based lookup and poster result. Existing Coming Soon posters take priority; landscape backdrops are not substituted; enriched results are persisted in the Coming Soon cache.
