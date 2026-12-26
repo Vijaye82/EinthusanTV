@@ -3528,7 +3528,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
     val rootFocus = remember { FocusRequester() }
-    val firstControlFocus = remember { FocusRequester() }
+    val playPauseFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
@@ -3601,7 +3601,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
         runCatching {
             when {
                 showSettings -> settingsFocus.requestFocus()
-                chromeVisible -> firstControlFocus.requestFocus()
+                chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
         }
@@ -3660,13 +3660,14 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 30.sp) }
-                    Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(videoDimensions, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        TextButton(
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
                             onClick = { showSettings = true },
-                            modifier = Modifier.focusRequester(firstControlFocus)
+                            modifier = Modifier.focusRequester(settingsFocus)
                                 .onFocusChanged { if (it.isFocused) focusedAction = "settings" }
                                 .size(42.dp)
                                 .background(if (focusedAction == "settings") accent.copy(alpha = 0.28f) else Color.Transparent, CircleShape)
@@ -3676,7 +3677,6 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         ) {
                             Text("⚙", color = Color.White, fontSize = 22.sp)
                         }
-                    }
                 }
 
                 // Large centre transport controls.
@@ -3695,7 +3695,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         }
                     }
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(66.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
+                        modifier = Modifier.focusRequester(playPauseFocus).size(66.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
                             .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
