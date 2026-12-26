@@ -1,3 +1,10 @@
+## Active handover — 26 December 2026 (Player Lab control-bar and settings redesign)
+
+- User approved the visual direction based on supplied streaming-player references. Source commits `2c0f73d` and `435f778` replace the Player Lab control UI with a title/back row, large central transport controls, 10-second seek actions, translucent bottom timeline/action rail, and a right-side settings panel.
+- Implemented controls include play/pause, seek, playback speed, per-player volume, subtitle track enable/disable, audio-language preference cycling over detected audio tracks, and display of the actual resolved stream label. Quality row currently reports the active stream only; there are no alternate stream choices in this test screen, so no fake quality options are offered.
+- This is Player Lab-only. The settings panel is a first functional subset, not completion of all planned audio/subtitle features: external OpenSubtitles, subtitle styling/delay, audio delay, system-volume integration, passthrough, sleep timer and quality switching remain planned.
+- CI and physical TV verification pending. Do not mark TV remote navigation or visual parity complete until tested.
+
 ## Active handover — 26 December 2026 (Coming Soon poster fallback)
 
 - User noticed Anomie has no poster on the Coming Soon shelf despite having one on Movie Details. Commit `582037a` adds a Coming Soon-only fallback: when a Coming Soon item has no poster URL, resolve artwork by the same movie identity/title/year/language through the existing artwork repository and use its poster result. Preserve the original Coming Soon poster when present; never substitute a landscape backdrop. Enriched posters are persisted in the Coming Soon cache.
