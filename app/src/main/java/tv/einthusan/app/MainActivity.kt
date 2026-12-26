@@ -3662,7 +3662,21 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 30.sp) }
                     Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    Text(videoDimensions, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(videoDimensions, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        TextButton(
+                            onClick = { showSettings = true },
+                            modifier = Modifier.focusRequester(firstControlFocus)
+                                .onFocusChanged { if (it.isFocused) focusedAction = "settings" }
+                                .size(42.dp)
+                                .background(if (focusedAction == "settings") accent.copy(alpha = 0.28f) else Color.Transparent, CircleShape)
+                                .border(if (focusedAction == "settings") 2.dp else 1.dp,
+                                    if (focusedAction == "settings") accent else Color.White.copy(alpha = 0.28f), CircleShape),
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text("⚙", color = Color.White, fontSize = 22.sp)
+                        }
+                    }
                 }
 
                 // Large centre transport controls.
@@ -3672,27 +3686,27 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                        modifier = Modifier.size(76.dp).onFocusChanged { if (it.isFocused) focusedAction = "rewind" }
+                        modifier = Modifier.size(58.dp).onFocusChanged { if (it.isFocused) focusedAction = "rewind" }
                             .background(if (focusedAction == "rewind") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "rewind") 3.dp else 1.dp, if (focusedAction == "rewind") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text("↶", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
+                            Text("↶", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, lineHeight = 9.sp)
                         }
                     }
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(88.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
+                        modifier = Modifier.size(66.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
                             .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
-                        Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                        Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
-                        modifier = Modifier.size(76.dp).onFocusChanged { if (it.isFocused) focusedAction = "forward" }
+                        modifier = Modifier.size(58.dp).onFocusChanged { if (it.isFocused) focusedAction = "forward" }
                             .background(if (focusedAction == "forward") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "forward") 3.dp else 1.dp, if (focusedAction == "forward") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text("↷", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
+                            Text("↷", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, lineHeight = 9.sp)
                         }
                     }
                 }
@@ -3724,19 +3738,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         }
                         Text("${timeLabel(position.toLong())} / ${timeLabel(duration)}", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
                     }
-                    Row(
-                        Modifier.fillMaxWidth().focusGroup(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { playbackSpeed = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }; player.setPlaybackSpeed(playbackSpeed) }) {
-                            Text("◴  Speed (${playbackSpeed}x)", color = Color.White, fontSize = 12.sp)
-                        }
-                        TextButton(onClick = { showSettings = true }, modifier = Modifier.focusRequester(firstControlFocus).onFocusChanged { if (it.isFocused) focusedAction = "settings" }.background(if (focusedAction == "settings") accent.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(10.dp)).border(if (focusedAction == "settings") 2.dp else 0.dp, if (focusedAction == "settings") accent else Color.Transparent, RoundedCornerShape(10.dp))) {
-                            Text("⚙  Settings", color = if (showSettings) accent else Color.White, fontSize = 12.sp)
-                        }
-                        TextButton(onClick = { chromeVisible = false }) { Text("⛶", color = Color.White, fontSize = 18.sp) }
-                    }
+
                 }
 
                 // Settings panel overlays the video at the right, matching the reference.
