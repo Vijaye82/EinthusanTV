@@ -1,3 +1,8 @@
+## Live checkpoint — 26 December 2026 (Fire TV launcher icon background committed; CI pending)
+
+- Commit `c478f40` changes the square launcher icon's backing colour from pure black to brand navy `#090615` to better blend the EinthusanTV icon into the Fire TV recent-app tile. This is launcher artwork only; app UI and playback are unchanged.
+- CI and physical Fire TV verification pending. Fire TV may render the grey-blue side strips as part of its own selected-tile frame; if so, those pixels are outside the app icon and cannot be recoloured from the app manifest.
+
 ## Live checkpoint — 26 December 2026 (Player Lab control refinements committed; CI pending)
 
 - User tested the new control UI on TV and requested a thin seek line with circular thumb, actual resolution label, removal of duplicate Audio & Subtitles and ineffective Volume controls, 100% default player gain, and clearer D-pad focus.
