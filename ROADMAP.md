@@ -1,3 +1,10 @@
+## Active handover — 26 December 2026 (Player Lab backdrop and remote controls refinement)
+
+- Commits `63a6cb9` and `e639923` fix the loading artwork source: Player Lab now takes the second value from `lookupArtwork`, matching Movie Details' `backgroundUrl` field. It no longer stretches the poster into the loading backdrop. If no landscape backdrop is returned, the dark fallback remains.
+- Transport controls are now circular: rewind and forward arrows have a smaller “10” beneath the icon, and play/pause is also in a circle. The transport, bottom action rail and settings panel are grouped for more coherent D-pad focus traversal.
+- The timeline canvas is no longer a focusable dead-end in the D-pad path. This is a targeted navigation improvement, not yet verified on physical TV.
+- CI and physical-device validation pending. Player Lab only; normal playback, catalogue and Account UI unchanged.
+
 ## Active handover — 26 December 2026 (Fire TV launcher icon background)
 
 - User supplied a Fire TV home-screen photo showing grey-blue side strips around the square EinthusanTV icon in the selected recent-app tile. Commit `c478f40` changes only the backing colour in `einthusantv_current_app_icon.xml` from pure black to the brand-matched dark navy `#090615`, aligning it with the existing launcher background colour. No application screens, playback, or account behaviour changed.
