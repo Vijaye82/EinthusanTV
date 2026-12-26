@@ -1,3 +1,10 @@
+## Active handover — 26 December 2026 (Player Lab controls refinement)
+
+- User TV-tested the redesigned Player Lab and approved further refinements. Commits `f00039a` and `0dfa1e6` replace the thick seek slider with a slim line and solid circular progress thumb; display Media3-reported video dimensions in the top-right (unknown until format is reported); remove the duplicate Audio & Subtitles shortcut and non-working volume slider; initialise ExoPlayer gain to 100%; and add a stronger turquoise focus treatment to the central rewind/play/forward controls.
+- The Settings subtitle row is now explicitly labelled for embedded subtitles, which toggles Media3 text tracks when present. This is not OpenSubtitles integration. OpenSubtitles.com search/download-and-load inside Player Lab remains outstanding and must not be described as implemented.
+- Settings still includes playback speed, audio-track preference and a current-stream label. Quality switching remains unavailable unless the resolver provides actual alternate sources. No actual TV verification of these latest refinements yet; CI pending.
+- All changes are confined to PlayerLabScreen. Normal playback and Account UI remain out of scope.
+
 ## Active handover — 26 December 2026 (Player Lab compile fix)
 
 - Android TV workflow #1940 failed at `:app:compileDebugKotlin` in `MainActivity.kt` because the PlayerView `apply` scope shadowed the outer ExoPlayer variable (Kotlin reported “val cannot be reassigned” and “Unresolved label” at line 3635).
