@@ -3713,15 +3713,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Canvas(Modifier.weight(1f).height(30.dp).focusable().onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && duration > 0L) {
-                                when (event.key) {
-                                    Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); true }
-                                    Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)); true }
-                                    else -> false
-                                }
-                            } else false
-                        }) {
+                        Canvas(Modifier.weight(1f).height(30.dp)) {
                             val y = size.height / 2f
                             val start = 4.dp.toPx()
                             val end = size.width - 4.dp.toPx()
