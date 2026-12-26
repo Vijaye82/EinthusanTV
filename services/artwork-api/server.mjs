@@ -616,7 +616,7 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (!((request.method === "GET" && ["/v1/subtitles/search", "/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)))) {
+  if (!((request.method === "GET" && ["/v1/subtitles/search", "/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)) || (request.method === "POST" && url.pathname === "/v1/subtitles/download"))) {
     return sendJson(response, 404, { error: "Not found" });
   }
   if (url.pathname === "/v1/subtitles/search" && request.method === "GET") {
