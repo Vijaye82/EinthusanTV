@@ -13,6 +13,8 @@ This small Node.js web service looks up missing movie artwork through TMDB. The 
 
 The API route is `GET /v1/artwork?id=...&title=...&year=...&language=...`. It returns the catalogue ID and nullable `posterUrl` / `backgroundUrl` fields. It searches TMDB using both the movie-language locale and English, then ranks candidates using accent-insensitive title similarity and release year. Successful matches are cached in memory for 24 hours; misses are not cached, and identical simultaneous lookups are coalesced.
 
+OpenSubtitles.com proxy routes are also available. `GET /v1/subtitles/search?title=...&year=...&language=Tamil&imdb_id=...` searches the official OpenSubtitles REST API v1 and returns a capped, display-safe list of subtitle releases and file IDs. `POST /v1/subtitles/download` accepts JSON `{"fileId":12345}`, requests a temporary download URL from OpenSubtitles, validates the returned host, downloads the subtitle (maximum 5 MB), and returns its UTF-8/base64 content for the Android client. The API key is read only from the Render `OPENSUBTITLES_API_KEY` environment secret; it is never returned to the client. The proxy requires a title and language, applies the service per-IP rate limit, does not cache download links, and does not require OpenSubtitles account credentials for the anonymous API allowance. The Android Player Lab still needs its client-side search/selection/ExoPlayer loading UI; backend routes alone do not complete the feature.
+
 A separate read-only credits route is available at `GET /v1/credits?title=...&year=...&language=Tamil`. It uses the same strict title/year/original-language matching policy, but does not require a movie poster or backdrop to exist. On a confident match it fetches TMDB's movie credits and returns the TMDB movie ID plus Music-department composer/music-director credits, including each person's TMDB ID. Confident matches are cached in memory for 24 hours; no-match responses are not cached. This endpoint is additive and does not change either existing route. It shares the service's per-IP request limit.
 
 ## Connect the Android build to the service
@@ -25,7 +27,7 @@ Render free web services can spin down after 15 minutes without inbound traffic.
 
 ## Security and usage
 
-- Never commit the TMDB token or add it to Android app configuration.
+- Never commit the TMDB token or OpenSubtitles API key, or add either to Android app configuration. Store both only as Render environment secrets.
 - The public endpoint applies a basic per-IP request limit; it is not a substitute for production abuse monitoring.
 - Review TMDB's current attribution and usage requirements and include the required TMDB attribution in the app before public distribution.
 - This artwork API is separate from the existing Einthusan catalogue service.
