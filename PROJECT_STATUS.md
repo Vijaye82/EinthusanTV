@@ -1,3 +1,8 @@
+## Live checkpoint — 26 December 2026 (Player Lab resolution placement and initial focus committed; CI pending)
+
+- Commit `75f8eeb` places resolution beneath movie title and sets initial/restore focus to central Play/Pause. Gear settings has independent focus. CI/device validation pending.
+- OpenSubtitles.com API integration remains planned. Current official API is REST v1 at `api.opensubtitles.com`; app API key must not be shipped in client source. Plan a protected backend/proxy for API-key operations and in-player subtitle search/download/load. No USB/local picker.
+
 ## Live checkpoint — 26 December 2026 (Movie Details metadata narrowed to language and year; CI pending)
 
 - Commit `c25527d` removes the rating from the Movie Details metadata row. Together with `fc61dead`, the row now contains only language and year. Other badges/rows remain unchanged. CI and device verification pending.
