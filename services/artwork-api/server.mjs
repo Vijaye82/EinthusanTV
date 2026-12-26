@@ -77,7 +77,7 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
   const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
   const params = new URLSearchParams({ query, languages: SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase() });
-  if (resolvedImdbId && /^tt?\d{5,12}$/.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
+  if (resolvedImdbId && /^(?:tt)?\d{5,12}$/i.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
   const response = await openSubtitlesFetch("/subtitles?" + params.toString());
   const payload = await response.json();
   const data = Array.isArray(payload.data) ? payload.data : [];
