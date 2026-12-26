@@ -1206,6 +1206,7 @@ private fun EinthusanTvApp() {
     val recommendationsEntryFocus = remember { FocusRequester() }
     val testShelfEntryFocus = remember { FocusRequester() }
     val comingSoonEntryFocus = remember { FocusRequester() }
+    val playerLabEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
     val exploreLanguageEntryFocus = remember { FocusRequester() }
@@ -3354,8 +3355,11 @@ private fun EinthusanTvApp() {
                                                     // Let Compose's focus relocation scroll the target into view.
                                                     runCatching { testShelfEntryFocus.requestFocus() }
                                                     true
-                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) true
-                                                else false
+                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                                    // Coming Soon can be empty; explicitly hand D-pad focus to the final Player Lab shelf.
+                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    true
+                                                } else false
                                             }
                                             .focusable(),
                                         contentAlignment = Alignment.CenterStart
@@ -3372,6 +3376,13 @@ private fun EinthusanTvApp() {
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
                                 Box(
                                     Modifier.fillMaxWidth().height(184.dp)
+                                        .focusRequester(playerLabEntryFocus)
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                runCatching { comingSoonEntryFocus.requestFocus() }
+                                                true
+                                            } else false
+                                        }
                                         .background(Color(0xFF101820), RoundedCornerShape(12.dp))
                                         .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
                                         .focusable()
