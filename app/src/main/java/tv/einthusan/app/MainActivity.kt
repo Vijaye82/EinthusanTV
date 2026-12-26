@@ -2366,6 +2366,24 @@ private fun EinthusanTvApp() {
         comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
         TrailerDiagnostics.record(context, "COMING_SOON_CACHE_RESTORED films=${comingSoonMovies.size}")
 
+
+        // Coming Soon may omit poster URLs even when Movie Details can resolve one.
+        // Use the same identity-based artwork lookup, but apply its poster result only
+        // to this shelf; do not replace the movie's poster with a landscape backdrop.
+        suspend fun fillComingSoonPosters(items: List<CatalogMovie>): List<CatalogMovie> =
+            items.map { item ->
+                if (!item.posterUrl.isNullOrBlank()) item
+                else {
+                    val artwork = runCatching {
+                        artworkRepository.lookupArtwork(
+                            item.id, item.title, item.year.takeIf { it != "—" }.orEmpty(), item.language
+                        )
+                    }.getOrNull()
+                    val poster = artwork?.first?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                    if (poster != null) item.copy(posterUrl = poster) else item
+                }
+            }
+
         val prefs = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
         for (selectedLanguage in selectedLanguages) {
             val cachedMovies = moviesByLanguage[selectedLanguage].orEmpty()
@@ -2379,6 +2397,15 @@ private fun EinthusanTvApp() {
                 context,
                 "COMING_SOON_CACHE language=$selectedLanguage films=${cachedMovies.size} fresh=$cacheIsFresh ageMs=${if (savedAt > 0L) (System.currentTimeMillis() - savedAt).coerceAtLeast(0L) else -1L}"
             )
+            if (cachedMovies.isNotEmpty()) {
+                val enrichedCached = fillComingSoonPosters(cachedMovies)
+                if (enrichedCached != cachedMovies) {
+                    persistComingSoonShelf(context, selectedLanguage, enrichedCached)
+                    moviesByLanguage[selectedLanguage] = enrichedCached
+                    comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
+                    TrailerDiagnostics.record(context, "COMING_SOON_POSTERS_ENRICHED source=cache language=$selectedLanguage")
+                }
+            }
             if (cacheIsFresh) continue
 
             val requestStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -2409,12 +2436,13 @@ private fun EinthusanTvApp() {
                         )
                     }.distinctBy { it.id }
                     if (fresh.isNotEmpty()) {
-                        persistComingSoonShelf(context, selectedLanguage, fresh)
-                        moviesByLanguage[selectedLanguage] = fresh
+                        val enrichedFresh = fillComingSoonPosters(fresh)
+                        persistComingSoonShelf(context, selectedLanguage, enrichedFresh)
+                        moviesByLanguage[selectedLanguage] = enrichedFresh
                         comingSoonMovies = moviesByLanguage.values.flatten().distinctBy { it.id }
                         TrailerDiagnostics.record(
                             context,
-                            "COMING_SOON_STATE_UPDATED language=$selectedLanguage freshFilms=${fresh.size} visibleFilms=${comingSoonMovies.size}"
+                            "COMING_SOON_STATE_UPDATED language=$selectedLanguage freshFilms=${enrichedFresh.size} visibleFilms=${comingSoonMovies.size}"
                         )
                     } else {
                         TrailerDiagnostics.record(context, "COMING_SOON_REQUEST_EMPTY language=$selectedLanguage durationMs=$requestDurationMs cachedFilms=${cachedMovies.size}")
