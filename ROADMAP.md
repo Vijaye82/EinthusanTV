@@ -1,3 +1,9 @@
+## Active handover — 26 December 2026 (Fire TV launcher missing-icon fix committed; CI pending)
+
+- Fire TV Home displayed its generic missing-image tile instead of EinthusanTV. The app manifest had been pointing at custom XML layer-list drawables that reference a generated bitmap. This appears to be a Fire OS launcher compatibility issue; the screenshot confirms the launcher is not rendering the package icon, rather than showing the artwork with the wrong side-bar colour.
+- Commit `b6a0975` changes the manifest launcher icon references to a concrete `mipmap-nodpi` PNG generated during the Gradle brand-resource task. The PNG composites the existing approved icon artwork over the same dark brand background. This avoids asking Fire OS to render the XML layer-list at launcher time.
+- CI and physical Fire TV validation pending. After installing, the Fire TV launcher may need to refresh its cached app tile; if it remains blank, remove/reinstall the app only after preserving any required app data/session information.
+
 ## Active handover — 26 December 2026 (Player Lab backdrop and remote controls refinement)
 
 - Commits `63a6cb9` and `e639923` fix the loading artwork source: Player Lab now takes the second value from `lookupArtwork`, matching Movie Details' `backgroundUrl` field. It no longer stretches the poster into the loading backdrop. If no landscape backdrop is returned, the dark fallback remains.
