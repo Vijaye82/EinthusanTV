@@ -11,6 +11,26 @@ export function normaliseMovieTitle(value) {
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+
+/**
+ * Return a TMDB movie only when both its normalized title and release year
+ * exactly match the catalogue identity. Ambiguous same-title results are rejected.
+ */
+export function findExactMovieIdentityMatch(results, title, year) {
+  const expectedTitle = normaliseMovieTitle(title);
+  const expectedYear = String(year ?? "").trim();
+  if (!expectedTitle || !/^(19|20)\\d{2}$/.test(expectedYear) || !Array.isArray(results)) return null;
+  const matches = results.filter((movie) => {
+    if (!movie || !Number.isInteger(Number(movie.id)) || Number(movie.id) <= 0) return false;
+    const releaseYear = String(movie.release_date ?? "").slice(0, 4);
+    const candidateTitles = [movie.title, movie.original_title].filter(Boolean);
+    return releaseYear === expectedYear &&
+      candidateTitles.some((candidate) => normaliseMovieTitle(candidate) === expectedTitle);
+  });
+  const uniqueIds = new Set(matches.map((movie) => String(movie.id)));
+  return uniqueIds.size === 1 ? matches[0] : null;
+}
+
 export function isConfidentMovieMatch(movie, { similarity, year, language }) {
   if (!movie || similarity < 0.9) return false;
 
