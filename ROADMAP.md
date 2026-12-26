@@ -1,3 +1,16 @@
+## Active handover — 26 December 2026 (Player Lab feature scope agreed)
+
+- **Newly agreed Player Lab scope — planned, not yet implemented:** OpenSubtitles.com integration only for external subtitles (no USB or local-file subtitle picker); search by movie identity and subtitle language, list matching releases/languages, download and load a selected subtitle, and expose subtitle delay, size, text colour, background/opacity, outline/shadow and position where supported.
+- **Audio settings planned:** available audio-track selection, audio delay, device volume/mute, and audio passthrough only for formats supported by the Android TV device, Android audio output path and stream.
+- **Video settings planned:** Einthusan-specific quality switching between the actual independently resolved SD/HD/UHD/4K stream alternatives when supplied; if the selected stream is adaptive, use Media3 track selection instead. Do not fabricate quality choices. Preserve playback position when switching where possible and show only verified available choices.
+- **Playback settings planned:** playback speed, configurable seek intervals, Skip Intro and Skip Credits. Skip actions must only appear when reliable segment timestamps are available; do not guess intro/credit boundaries.
+- **Other useful diagnostics considered:** current resolution/bitrate, frame rate, codec/decoder, HDR and audio-output capability, dropped frames and buffering/network information. Device/stream-dependent features must be capability-gated.
+- **Implementation order agreed:** (1) fix remote focus and D-pad control access during active playback; (2) implement real translucent floating controls and device volume/mute; (3) implement audio/subtitle tracks, audio delay, subtitle delay and subtitle styling; (4) OpenSubtitles.com integration; (5) Einthusan stream-quality switching; (6) passthrough, skip intro/credits, playback speed and diagnostics. Keep Player Lab isolated from normal playback and do not change the default player.
+- **Visual target:** match the user-supplied reference with a slim floating charcoal control bar, approximately 60% transparent, turquoise progress and white controls.
+- **Account UI boundary:** no changes to the Account page layout or displayed profile, Premium, registration, payment-history or expiry information.
+- **Current TV evidence remains:** account session persists after relaunch and Jailer 2 plays; controls work while buffering but cannot be accessed once playback starts. Actual UHD tier remains unverified.
+- Main and the protected recovery branch remain untouched. Work only on feature/live-artwork-service.
+
 ## Active handover — 26 December 2026 (authentication persistence and Player Lab TV validation)
 
 - **Account/session authentication:** sign-in now requires an active server-issued `sid` cookie, an account-page response that remains on `/account`, and account markup. Cached profile/payment-history HTML is not accepted as proof of a live session. This changes authentication validation only; the Account page layout and displayed profile, Premium, registration, payment-history and expiry fields are intentionally unchanged. Commits `9660007` and `17e652f`.
