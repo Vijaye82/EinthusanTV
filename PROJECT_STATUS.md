@@ -1,3 +1,8 @@
+## Live checkpoint — 26 December 2026 (Player Lab control refinement committed; CI pending)
+
+- Commit `6871214` reduces the centre transport controls, places smaller “10” labels below rewind/forward icons, changes the displayed resolution to white, moves Settings to a gear-only top-right action, and removes the non-functional bottom speed/fullscreen actions. Timeline retained.
+- CI and physical Fire TV validation pending.
+
 ## Live checkpoint — 26 December 2026 (Fire TV launcher missing-icon fix committed; CI pending)
 
 - User photo shows Fire TV Home rendering its generic missing-image tile for EinthusanTV. The manifest used XML layer-list drawables as app icons, likely unsupported/unreliably decoded by the Fire OS recent-app launcher.
