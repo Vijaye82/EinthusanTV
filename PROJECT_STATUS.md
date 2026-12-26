@@ -1,3 +1,15 @@
+## Live checkpoint — 26 December 2026 (session persistence and Player Lab playback confirmed on TV)
+
+- Authentication validation now requires an active server-issued `sid`, an account request that remains on `/account`, and account markup. A successful-looking AJAX response or cached profile/payment-history HTML alone cannot mark the user signed in. Source commits: `9660007` and regression guard `17e652f`.
+- Android TV CI: [#1928](https://github.com/Vijaye82/EinthusanTV/actions/runs/51931940659) passed for the authentication source; [#1929](https://github.com/Vijaye82/EinthusanTV/actions/runs/51931949998) passed with the regression guard. Latest APK artifact: `EinthusanTV-universal-apk`, ID `17905558451`, 29,174,240 bytes, SHA-256 `60056a55de09e68486e92fe3887ae8540fc761c2d370a9fec6b0451410e2a89e`, expires 25 January 2027.
+- User's physical TV report: account remains signed in after app relaunch; Jailer 2 plays in Player Lab; remote controls can be accessed while buffering and after playback starts. This is device confirmation of session persistence, basic Player Lab playback and control access.
+- The Account page itself was deliberately left unchanged. Existing profile, Premium, registration and payment-history presentation remains intact; future auth work must not alter those displayed fields/layout.
+- Player Lab is still experimental and separate from the normal player. Remaining checks: verify actual stream resolution (UHD not yet proven), refine the floating control bar/player appearance to match the supplied reference (including its requested ~60% transparency), verify individual control actions/seek, subtitles/audio tracks, error/recovery/resume, Back/exit and regression of normal playback. No default-player switch is authorised.
+- User-confirmed complete: Search bits, Account/profile display, Coming Soon shelf and Home vertical scrolling. See the roadmap for updated checkboxes and remaining work.
+- Active branch remains `feature/live-artwork-service`; `main` and the protected recovery branch are untouched.
+
+---
+
 ## Live checkpoint — 23 December 2026 (weekly Most Watched Home Test Shelf)
 
 - Repurposed the existing bottom Test Shelf as **TEST – MOST WATCHED**; no second shelf was added.
