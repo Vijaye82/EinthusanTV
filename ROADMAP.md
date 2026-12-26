@@ -1,11 +1,11 @@
-## Active handover — 26 December 2026 (Jailer 2 subtitle identity matching improvement in progress)
+## Active handover — 26 December 2026 (verified IMDb matching committed; Android build pending)
 
-- Working branch `feature/live-artwork-service`; starting head `d720b5d52b5d75dba09bc4b3ee76880eeacc4d3e`. Do not modify `main` or the protected recovery branch.
+- Working branch `feature/live-artwork-service`; latest source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468`. Do not modify `main` or the protected recovery branch.
 - User's TV test case is Jailer 2 (2026), Tamil. Einthusan's listing screenshot shows a CC Subtitle label; OpenSubtitles availability remains unconfirmed.
-- Agreed improvement: the backend should resolve an IMDb ID through TMDB only when normalized title and release year match exactly and the result is unambiguous, then include that ID in the OpenSubtitles REST v1 search. If no verified IMDb ID is found, retain title/year search fallback.
+- Implemented in `services/artwork-api/server.mjs`: resolve IMDb IDs through TMDB only when normalized title and release year match exactly and the result is unambiguous, then include that ID in the OpenSubtitles REST v1 search. Cache results for six hours; retain title/year search fallback if no verified ID is available.
 - Existing external subtitle feature remains Player Lab only. Keep normal playback, Account UI, catalogue behaviour and SRT/VTT-only scope unchanged. No USB/local-file picker.
 - Latest Android workflow observed before this task: #1970 passed for commit `89f3de02e73600c2a6375f3fea47346e7627f231`; #1968 failed, #1969 passed. These statuses must remain distinct.
-- Still required after implementation: backend validation CI, Android CI, live search/download proxy smoke test, then physical Fire TV/Google TV subtitle search, selection, download and playback. Do not mark the feature complete from CI alone.
+- Backend validation workflow #64 passed, including syntax, tests and service startup. Android APK workflow #1979 for source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468` is pending. Still required: live search/download proxy smoke test, then physical Fire TV/Google TV subtitle search, selection, download and playback. Do not mark the feature complete from CI alone.
 
 
 
