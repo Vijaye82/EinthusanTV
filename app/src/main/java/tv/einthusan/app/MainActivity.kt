@@ -3526,7 +3526,7 @@ private fun EinthusanTvApp() {
 @Composable
 private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
-    val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
     val rootFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
@@ -3536,8 +3536,8 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showVolume by remember { mutableStateOf(false) }
-    var volume by remember { mutableFloatStateOf(1f) }
+    var videoDimensions by remember { mutableStateOf("— × —") }
+    var focusedAction by remember { mutableStateOf("") }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var audioLanguage by remember { mutableStateOf("Auto") }
@@ -3548,6 +3548,9 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                videoDimensions = if (videoSize.width > 0 && videoSize.height > 0) "${videoSize.width} × ${videoSize.height}" else "— × —"
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
                 if (playbackState == androidx.media3.common.Player.STATE_READY) status = movie.directPlaybackLabel ?: "Ready"
@@ -3659,7 +3662,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 30.sp) }
                     Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    Text("PLAYER LAB", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(videoDimensions, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Large centre transport controls.
@@ -3695,15 +3698,24 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Slider(
-                            value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
-                            onValueChange = { position = it },
-                            onValueChangeFinished = { player.seekTo(position.toLong()) },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                            modifier = Modifier.weight(1f).height(25.dp),
-                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.45f))
-                        )
-                        Text(timeLabel(duration), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
+                        Canvas(Modifier.weight(1f).height(30.dp).focusable().onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && duration > 0L) {
+                                when (event.key) {
+                                    Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); true }
+                                    Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)); true }
+                                    else -> false
+                                }
+                            } else false
+                        }) {
+                            val y = size.height / 2f
+                            val start = 4.dp.toPx()
+                            val end = size.width - 4.dp.toPx()
+                            val fraction = if (duration > 0L) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f
+                            drawLine(Color.White.copy(alpha = 0.48f), androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(end, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                            drawLine(accent, androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(start + (end - start) * fraction, y), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                            drawCircle(accent, radius = 7.dp.toPx(), center = androidx.compose.ui.geometry.Offset(start + (end - start) * fraction, y))
+                        }
+                        Text("${timeLabel(position.toLong())} / ${timeLabel(duration)}", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
                     }
                     Row(
                         Modifier.fillMaxWidth(),
@@ -3713,22 +3725,10 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         TextButton(onClick = { playbackSpeed = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }; player.setPlaybackSpeed(playbackSpeed) }) {
                             Text("◴  Speed (${playbackSpeed}x)", color = Color.White, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { showVolume = !showVolume }) { Text("◧  Volume", color = Color.White, fontSize = 12.sp) }
-                        TextButton(onClick = { showSettings = !showSettings }) {
-                            Text("▤  Audio & Subtitles", color = Color.White, fontSize = 12.sp)
-                        }
-                        TextButton(onClick = { showSettings = true }, modifier = Modifier.focusRequester(firstControlFocus)) {
+                        TextButton(onClick = { showSettings = true }, modifier = Modifier.focusRequester(firstControlFocus).onFocusChanged { if (it.isFocused) focusedAction = "settings" }.background(if (focusedAction == "settings") accent.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(10.dp)).border(if (focusedAction == "settings") 2.dp else 0.dp, if (focusedAction == "settings") accent else Color.Transparent, RoundedCornerShape(10.dp))) {
                             Text("⚙  Settings", color = if (showSettings) accent else Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = { chromeVisible = false }) { Text("⛶", color = Color.White, fontSize = 18.sp) }
-                    }
-                    if (showVolume) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Volume", color = Color.White, fontSize = 11.sp)
-                            Slider(value = volume, onValueChange = { volume = it; player.volume = it },
-                                modifier = Modifier.width(180.dp),
-                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
-                        }
                     }
                 }
 
@@ -3751,7 +3751,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         TextButton(onClick = { subtitlesEnabled = !subtitlesEnabled; player.trackSelectionParameters =
                             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build() },
                             modifier = Modifier.fillMaxWidth().focusRequester(settingsFocus)) {
-                            Text("CC   Subtitles / CC                         ${if (subtitlesEnabled) "On" else "Off"}", color = Color.White, fontSize = 13.sp)
+                            Text("CC   Embedded subtitles              ${if (subtitlesEnabled) "On" else "Off"}", color = Color.White, fontSize = 13.sp)
                         }
                         TextButton(onClick = {
                             val next = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }
