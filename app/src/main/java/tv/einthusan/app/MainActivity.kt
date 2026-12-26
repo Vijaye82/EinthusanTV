@@ -3553,7 +3553,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     Text("UHD", color = Color(0xFF63D8E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp)
-                    .background(Color(0xC91A1D20), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    .background(Color(0x991A1D20), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.focusRequester(firstControlFocus)) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
