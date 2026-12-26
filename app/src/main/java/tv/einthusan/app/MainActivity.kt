@@ -3632,7 +3632,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     ) {
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
-                player = this@PlayerLabScreen.player
+                this.player = player
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
