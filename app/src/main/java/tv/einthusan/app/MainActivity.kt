@@ -1229,6 +1229,9 @@ private fun EinthusanTvApp() {
     var detailReturnScrollPosition by remember { mutableIntStateOf(0) }
     var playerOpen by remember { mutableStateOf(false) }
     var playerLabOpen by remember { mutableStateOf(false) }
+    var playerLabMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    var playerLabLoading by remember { mutableStateOf(false) }
+    var playerLabError by remember { mutableStateOf<String?>(null) }
     val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
     // Play the branded intro on every cold app launch. Do not persist completion across launches.
     var introVisible by remember { mutableStateOf(true) }
@@ -2639,11 +2642,42 @@ private fun EinthusanTvApp() {
                 CinematicIntro(onFinished = { introVisible = false })
             } else {
             if (playerLabOpen) {
-                val uhdTestMovie = testSceneQualityMovies.firstOrNull { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
-                if (uhdTestMovie != null) PlayerLabScreen(movie = uhdTestMovie, onBack = { playerLabOpen = false })
+                val resolvedLabMovie = playerLabMovie
+                if (resolvedLabMovie != null) PlayerLabScreen(movie = resolvedLabMovie, onBack = { playerLabOpen = false })
                 else Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Jailer 2 UHD test stream is not available yet.", color = Color.White)
+                        Text("Jailer 2 · Tamil · UHD Player Test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = TextMuted)
+                        if (!playerLabLoading) SecondaryButton("Retry UHD stream", onClick = {
+                            playerLabLoading = true
+                            playerLabError = null
+                            scope.launch {
+                                val result = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                    EinthusanPlaybackRepository(accountRepository).resolve(
+                                        PlaybackRequest(movieId = "2ZEY", language = "tamil", preferredQuality = PlaybackRequest.Quality.UHD, guestMode = guestMode)
+                                    )
+                                }
+                                val ready = result as? PlaybackResult.Ready
+                                val source = ready?.sources?.firstOrNull { it.url.isNotBlank() }
+                                if (source != null) {
+                                    val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
+                                        ?: CatalogMovie(title = "Jailer 2", language = "tamil", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
+                                    playerLabMovie = baseMovie.copy(
+                                        title = "Jailer 2",
+                                        directPlaybackUrl = source.url,
+                                        directPlaybackMimeType = source.mimeType,
+                                        directPlaybackLabel = source.label.ifBlank { "UHD requested" },
+                                        directPlaybackHeaders = source.headers
+                                    )
+                                } else {
+                                    playerLabError = if (result == null) "Einthusan stream resolution timed out. Please retry." else "Einthusan did not return a playable UHD stream for Jailer 2."
+                                }
+                                playerLabLoading = false
+                            }
+                        })
+                        TextButton(onClick = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://einthusan.tv/movie/watch/2ZEY/?lang=tamil"))) }
+                        }) { Text("Open Jailer 2 on Einthusan", color = Color(0xFF63D8E8)) }
                         SecondaryButton("Back", onClick = { playerLabOpen = false })
                     }
                 }
@@ -3391,7 +3425,27 @@ private fun EinthusanTvApp() {
                                         .background(Color(0xFF101820), RoundedCornerShape(12.dp))
                                         .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
                                         .focusable()
-                                        .clickable(enabled = playerLabUhdReady) { playerLabOpen = true },
+                                        .clickable {
+                                            playerLabOpen = true
+                                            if (playerLabMovie == null && !playerLabLoading) {
+                                                playerLabLoading = true
+                                                playerLabError = null
+                                                scope.launch {
+                                                    val result = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                                        EinthusanPlaybackRepository(accountRepository).resolve(
+                                                            PlaybackRequest(movieId = "2ZEY", language = "tamil", preferredQuality = PlaybackRequest.Quality.UHD, guestMode = guestMode)
+                                                        )
+                                                    }
+                                                    val source = (result as? PlaybackResult.Ready)?.sources?.firstOrNull { it.url.isNotBlank() }
+                                                    if (source != null) {
+                                                        val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
+                                                            ?: CatalogMovie(title = "Jailer 2", language = "tamil", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
+                                                        playerLabMovie = baseMovie.copy(title = "Jailer 2", directPlaybackUrl = source.url, directPlaybackMimeType = source.mimeType, directPlaybackLabel = source.label.ifBlank { "UHD requested" }, directPlaybackHeaders = source.headers)
+                                                    } else playerLabError = if (result == null) "Einthusan UHD resolution timed out." else "No playable UHD stream was returned."
+                                                    playerLabLoading = false
+                                                }
+                                            }
+                                        },
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF102A35), Color(0xFF101018), Color(0xFF263044)))))
