@@ -1,3 +1,8 @@
+## Live checkpoint — 26 December 2026 (Fire TV wide banner exposed; CI pending)
+
+- User confirms the app icon artwork now appears after reboot and opening the app, but Fire TV Recent Apps still shows blue side panels around the square icon.
+- Commit `b3dc2bb` adds the generated landscape brand banner to the MainActivity launcher entry as well as the existing application-level banner. CI and device validation pending.
+
 ## Live checkpoint — 26 December 2026 (Player Lab control refinement committed; CI pending)
 
 - Commit `6871214` reduces the centre transport controls, places smaller “10” labels below rewind/forward icons, changes the displayed resolution to white, moves Settings to a gear-only top-right action, and removes the non-functional bottom speed/fullscreen actions. Timeline retained.
