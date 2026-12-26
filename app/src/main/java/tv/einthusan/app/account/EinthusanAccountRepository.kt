@@ -868,8 +868,24 @@ class EinthusanAccountRepository(
                 "/account/?flashmessage=success%3A%3A%3AYou+are+now+logged+in.&lang=$language",
                 referer = "$baseUrl/login/?lang=$language"
             )
-            if (accountPage.contains("login", true) && !accountPage.contains("profile", true)) {
-                return@withContext AccountState.Error("Sign-in could not be confirmed by Einthusan.")
+            // A cached account page can still contain the full PGAccount profile and
+            // payment history after the server has rejected authentication. Those
+            // fields remain available for display, but they are not proof of a live
+            // session. Only accept sign-in when Einthusan issued its active sid cookie
+            // and the account request stayed on the account page.
+            val activeSession = hasActiveSessionCookie()
+            val accountResponsePath = lastResponsePath?.trimEnd('/')
+            val accountMarkupPresent = accountPage.contains("PGAccount", true) ||
+                accountPage.contains("profile", true)
+            recordSessionDiagnostic(
+                "sign-in verification activeSid=$activeSession accountPath=${accountResponsePath ?: "unknown"} accountMarkup=$accountMarkupPresent"
+            )
+            if (!activeSession || accountResponsePath != "/account" || !accountMarkupPresent) {
+                signedIn = false
+                signedInName = null
+                return@withContext AccountState.Error(
+                    "Einthusan did not establish a valid session. Please try signing in again."
+                )
             }
             signedInName = Regex("<h2[^>]*>(.*?)</h2>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(accountPage)?.groupValues?.getOrNull(1)?.let(::cleanDisplayName)
