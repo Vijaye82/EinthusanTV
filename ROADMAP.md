@@ -1,3 +1,9 @@
+## Active handover — 26 December 2026 (Player Lab compile fix)
+
+- Android TV workflow #1940 failed at `:app:compileDebugKotlin` in `MainActivity.kt` because the PlayerView `apply` scope shadowed the outer ExoPlayer variable (Kotlin reported “val cannot be reassigned” and “Unresolved label” at line 3635).
+- Commit `e302021` fixes the binding by capturing the ExoPlayer instance as `playbackEngine` before constructing PlayerView and assigning `this.player = playbackEngine`.
+- The visual redesign remains as previously agreed; fix awaits CI. Build #1941/#1942 for prior commits must not be used as evidence that this fix passed.
+
 ## Active handover — 26 December 2026 (Player Lab control-bar and settings redesign)
 
 - User approved the visual direction based on supplied streaming-player references. Source commits `2c0f73d` and `435f778` replace the Player Lab control UI with a title/back row, large central transport controls, 10-second seek actions, translucent bottom timeline/action rail, and a right-side settings panel.
