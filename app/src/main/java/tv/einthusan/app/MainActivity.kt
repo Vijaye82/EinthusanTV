@@ -3523,6 +3523,37 @@ private fun EinthusanTvApp() {
     }
 
 
+private data class PlayerLabSubtitle(val fileId: Long, val fileName: String, val release: String, val language: String, val hearingImpaired: Boolean, val downloads: Int)
+private suspend fun searchPlayerLabSubtitles(title: String, year: String, language: String): List<PlayerLabSubtitle> = withContext(Dispatchers.IO) {
+ val base=tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL.trimEnd('/')
+ val query="title=${Uri.encode(title)}&year=${Uri.encode(year)}&language=${Uri.encode(language)}"
+ val c=(java.net.URL("$base/v1/subtitles/search?$query").openConnection() as java.net.HttpURLConnection).apply { requestMethod="GET"; connectTimeout=12000; readTimeout=20000 }
+ try {
+  val code=c.responseCode; val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
+  if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle search failed (HTTP $code)."})
+  val rows=JSONObject(raw).optJSONArray("results")?:JSONArray()
+  buildList { for(i in 0 until rows.length()){ val x=rows.optJSONObject(i)?:continue; val name=x.optString("fileName","subtitle.srt"); val id=x.optLong("fileId",0L)
+   if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true))) add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
+  }}
+ } finally { c.disconnect() }
+}
+private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, context: android.content.Context): File = withContext(Dispatchers.IO) {
+ val base=tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL.trimEnd('/')
+ val c=(java.net.URL("$base/v1/subtitles/download").openConnection() as java.net.HttpURLConnection).apply { requestMethod="POST"; connectTimeout=12000; readTimeout=25000; doOutput=true; setRequestProperty("Content-Type","application/json") }
+ try {
+  c.outputStream.bufferedWriter().use{it.write(JSONObject().put("fileId",fileId).toString())}
+  val code=c.responseCode; val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
+  if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle download failed (HTTP $code)."})
+  val bytes=android.util.Base64.decode(JSONObject(raw).getString("contentBase64"),android.util.Base64.DEFAULT)
+  require(bytes.isNotEmpty()&&bytes.size<=5*1024*1024){"Subtitle file is empty or too large."}
+  val ext=if(fileName.endsWith(".vtt",true))"vtt" else "srt"
+  File(context.cacheDir,"playerlab_subtitle_$fileId.$ext").apply{writeBytes(bytes)}
+ } finally { c.disconnect() }
+}
+private fun subtitleLanguageTag(language:String):String=when(language.lowercase(Locale.ROOT)){
+ "tamil"->"ta";"telugu"->"te";"hindi"->"hi";"malayalam"->"ml";"kannada"->"kn";"bengali"->"bn";"punjabi"->"pa";"marathi"->"mr";else->language.take(2).lowercase(Locale.ROOT)
+}
+
 @Composable
 private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -3544,6 +3575,11 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     var status by remember { mutableStateOf("Preparing playback…") }
     var availableAudioLanguages by remember { mutableStateOf(emptyList<String>()) }
     var availableTextLanguages by remember { mutableStateOf(emptyList<String>()) }
+    var subtitleSearchLanguage by remember { mutableStateOf(movie.language.ifBlank { "Tamil" }.replaceFirstChar { it.uppercase() }) }
+    var subtitleResults by remember { mutableStateOf(emptyList<PlayerLabSubtitle>()) }
+    var subtitleBusy by remember { mutableStateOf(false) }
+    var subtitleStatus by remember { mutableStateOf("") }
+    var activeExternalSubtitle by remember { mutableStateOf("") }
 
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -3785,6 +3821,44 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("▣   Quality                         ${movie.directPlaybackLabel ?: "Current stream"}", color = Color.White, fontSize = 13.sp)
                         }
+                        Divider(color = Color.White.copy(alpha = 0.18f), modifier = Modifier.padding(vertical = 5.dp))
+                        Text("EXTERNAL SUBTITLES", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Language: $subtitleSearchLanguage", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { val options=listOf("Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi","English"); subtitleSearchLanguage=options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1)+1)%options.size] }) { Text("Change", color=accent, fontSize=11.sp) }
+                        }
+                        TextButton(enabled=!subtitleBusy,onClick={
+                            subtitleBusy=true; subtitleStatus="Searching OpenSubtitles…"; subtitleResults=emptyList()
+                            scope.launch { try { subtitleResults=searchPlayerLabSubtitles(movie.title,movie.year,subtitleSearchLanguage); subtitleStatus=if(subtitleResults.isEmpty())"No SRT/VTT subtitles found." else "Choose a subtitle release:" }
+                                catch(error:Exception){subtitleStatus=error.message?:"Subtitle search failed."} finally{subtitleBusy=false} }
+                        },modifier=Modifier.fillMaxWidth()){Text(if(subtitleBusy)"Searching…" else "⌕   Search OpenSubtitles",color=Color.White,fontSize=13.sp)}
+                        if(subtitleStatus.isNotBlank()) Text(subtitleStatus,color=Color.White.copy(alpha=.78f),fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp))
+                        subtitleResults.take(6).forEach { subtitle ->
+                            TextButton(enabled=!subtitleBusy,onClick={
+                                subtitleBusy=true; subtitleStatus="Downloading ${subtitle.fileName}…"
+                                scope.launch { try {
+                                    val file=downloadPlayerLabSubtitle(subtitle.fileId,subtitle.fileName,context)
+                                    val mime=if(file.extension.equals("vtt",true))"text/vtt" else "application/x-subrip"
+                                    val config=androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file)).setMimeType(mime)
+                                        .setLanguage(subtitleLanguageTag(subtitle.language.ifBlank{subtitleSearchLanguage}))
+                                        .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
+                                    val resumeAt=player.currentPosition.coerceAtLeast(0L)
+                                    val httpFactory=androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
+                                    val dataFactory=androidx.media3.datasource.DefaultDataSource.Factory(context,httpFactory)
+                                    val item=androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty()).setSubtitleConfigurations(listOf(config)).build()
+                                    player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item),resumeAt)
+                                    player.prepare();player.playWhenReady=true
+                                    player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,false).build()
+                                    activeExternalSubtitle=subtitle.fileName;subtitleStatus="Loaded: ${subtitle.fileName}";showSettings=false;chromeVisible=true
+                                } catch(error:Exception){subtitleStatus=error.message?:"Could not load subtitle."} finally{subtitleBusy=false} }
+                            },modifier=Modifier.fillMaxWidth()){
+                                Column(Modifier.fillMaxWidth()){
+                                    Text(subtitle.release.ifBlank{subtitle.fileName}.take(54),color=Color.White,fontSize=11.sp,maxLines=2)
+                                    Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if(subtitle.hearingImpaired)" • SDH" else ""}",color=Color.White.copy(alpha=.62f),fontSize=9.sp)
+                                }
+                            }
+                        }
+                        if(activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle",color=accent,fontSize=10.sp,modifier=Modifier.padding(horizontal=10.dp))
                         TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
                             Text("✕   Close settings", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
                         }
