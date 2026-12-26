@@ -2725,9 +2725,6 @@ private fun EinthusanTvApp() {
                                 playerLabLoading = false
                             }
                         })
-                        TextButton(onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://einthusan.tv/movie/watch/2ZEY/?lang=tamil"))) }
-                        }) { Text("Open Jailer 2 on Einthusan", color = Color(0xFF63D8E8)) }
                         SecondaryButton("Back", onClick = { playerLabOpen = false })
                     }
                     }
@@ -3562,6 +3559,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    val seekFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -3581,6 +3579,8 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     var subtitleBusy by remember { mutableStateOf(false) }
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
+
+    BackHandler(enabled = showSettings) { showSettings = false }
 
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -3764,15 +3764,22 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Canvas(Modifier.weight(1f).height(30.dp)) {
-                            val y = size.height / 2f
-                            val start = 4.dp.toPx()
-                            val end = size.width - 4.dp.toPx()
-                            val fraction = if (duration > 0L) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                            drawLine(Color.White.copy(alpha = 0.48f), androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(end, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(accent, androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(start + (end - start) * fraction, y), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-                            drawCircle(accent, radius = 7.dp.toPx(), center = androidx.compose.ui.geometry.Offset(start + (end - start) * fraction, y))
-                        }
+                        Slider(
+                            value = if (duration > 0L) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f,
+                            onValueChange = { fraction ->
+                                if (duration > 0L) position = (duration * fraction).toFloat()
+                            },
+                            onValueChangeFinished = {
+                                if (duration > 0L) player.seekTo(position.toLong().coerceIn(0L, duration))
+                            },
+                            enabled = duration > 0L,
+                            modifier = Modifier.weight(1f).height(36.dp).focusRequester(seekFocus),
+                            colors = SliderDefaults.colors(
+                                thumbColor = accent,
+                                activeTrackColor = accent,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.42f)
+                            )
+                        )
                         Text("${timeLabel(position.toLong())} / ${timeLabel(duration)}", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
                     }
 
@@ -3786,7 +3793,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
                 ) {
                     Column(
-                        Modifier.width(370.dp).focusGroup()
+                        Modifier.width(370.dp).heightIn(max = 620.dp).verticalScroll(rememberScrollState()).focusGroup()
                             .background(Color(0xE817191B), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
                             .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -3833,7 +3840,10 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                             scope.launch { try { subtitleResults=searchPlayerLabSubtitles(movie.title,movie.year,subtitleSearchLanguage); subtitleStatus=if(subtitleResults.isEmpty())"No SRT/VTT subtitles found." else "Choose a subtitle release:" }
                                 catch(error:Exception){subtitleStatus=error.message?:"Subtitle search failed."} finally{subtitleBusy=false} }
                         },modifier=Modifier.fillMaxWidth()){Text(if(subtitleBusy)"Searching…" else "⌕   Search OpenSubtitles",color=Color.White,fontSize=13.sp)}
-                        if(subtitleStatus.isNotBlank()) Text(subtitleStatus,color=Color.White.copy(alpha=.78f),fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp))
+                        if(subtitleStatus.isNotBlank()) Text(
+                            subtitleStatus + if (subtitleResults.isEmpty() && !subtitleBusy && subtitleStatus.startsWith("No SRT/VTT")) "  Change language or close settings to return to playback." else "",
+                            color=Color.White.copy(alpha=.78f),fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp)
+                        )
                         subtitleResults.take(6).forEach { subtitle ->
                             TextButton(enabled=!subtitleBusy,onClick={
                                 subtitleBusy=true; subtitleStatus="Downloading ${subtitle.fileName}…"
