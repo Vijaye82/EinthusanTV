@@ -2216,17 +2216,22 @@ private fun EinthusanTvApp() {
         testSceneQualityMovies = emptyList()
         if (accountState !is AccountState.SignedIn && !guestMode) return@LaunchedEffect
 
+        // The user's canonical Einthusan watch page is Jailer 2 Tamil / 2ZEY.
+        // Prefer the live catalogue record when present, but never make the test depend on it.
         val jailer2 = catalogueMovies.firstOrNull {
+            it.einthusanId.equals("2ZEY", ignoreCase = true) &&
+                it.language.equals("tamil", ignoreCase = true)
+        } ?: catalogueMovies.firstOrNull {
             it.title.trim().equals("Jailer 2", ignoreCase = true) &&
                 it.language.equals("tamil", ignoreCase = true) &&
                 !it.einthusanId.isNullOrBlank()
-        } ?: catalogueMovies.firstOrNull {
-            it.title.trim().equals("Jailer 2", ignoreCase = true) &&
-                !it.einthusanId.isNullOrBlank()
-        } ?: catalogueMovies.firstOrNull {
-            it.title.trim().startsWith("Jailer 2", ignoreCase = true) &&
-                !it.einthusanId.isNullOrBlank()
-        } ?: return@LaunchedEffect
+        } ?: CatalogMovie(
+            title = "Jailer 2",
+            language = "tamil",
+            id = "einthusan_2ZEY",
+            einthusanId = "2ZEY",
+            languageVerified = true
+        )
 
         val resolver = EinthusanPlaybackRepository(accountRepository)
         val qualities = listOf(
