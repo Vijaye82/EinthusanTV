@@ -2681,7 +2681,7 @@ private fun EinthusanTvApp() {
                     // Resolve a distinct poster asset as soon as Player Lab opens, including
                     // while the watch stream is still being resolved.
                     playerLabBackdropUrl = runCatching {
-                        artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.first
+                        artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.second
                     }.getOrNull()
                 }
                 if (resolvedLabMovie != null) {
@@ -3667,18 +3667,33 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
 
                 // Large centre transport controls.
                 Row(
-                    Modifier.align(Alignment.Center).fillMaxWidth(0.48f),
+                    Modifier.align(Alignment.Center).fillMaxWidth(0.48f).focusGroup(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "rewind" }.background(if (focusedAction == "rewind") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "rewind") 3.dp else 1.dp, if (focusedAction == "rewind") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
-                        Text("↶ 10", color = Color.White, fontSize = 22.sp, fontWeight = if (focusedAction == "rewind") FontWeight.Bold else FontWeight.Normal)
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                        modifier = Modifier.size(76.dp).onFocusChanged { if (it.isFocused) focusedAction = "rewind" }
+                            .background(if (focusedAction == "rewind") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
+                            .border(if (focusedAction == "rewind") 3.dp else 1.dp, if (focusedAction == "rewind") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("↶", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
+                        }
                     }
-                    TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "play" }.background(if (focusedAction == "play") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
-                        Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        modifier = Modifier.size(88.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
+                            .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
+                            .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
+                        Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "forward" }.background(if (focusedAction == "forward") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "forward") 3.dp else 1.dp, if (focusedAction == "forward") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
-                        Text("10 ↷", color = Color.White, fontSize = 22.sp, fontWeight = if (focusedAction == "forward") FontWeight.Bold else FontWeight.Normal)
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
+                        modifier = Modifier.size(76.dp).onFocusChanged { if (it.isFocused) focusedAction = "forward" }
+                            .background(if (focusedAction == "forward") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
+                            .border(if (focusedAction == "forward") 3.dp else 1.dp, if (focusedAction == "forward") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("↷", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                            Text("10", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
+                        }
                     }
                 }
 
@@ -3691,7 +3706,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
 
                 // Floating translucent timeline and action rail.
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 42.dp, vertical = 22.dp)
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 42.dp, vertical = 22.dp).focusGroup()
                         .background(glass, RoundedCornerShape(18.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -3718,7 +3733,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         Text("${timeLabel(position.toLong())} / ${timeLabel(duration)}", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
                     }
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().focusGroup(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3740,7 +3755,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
                 ) {
                     Column(
-                        Modifier.width(370.dp)
+                        Modifier.width(370.dp).focusGroup()
                             .background(Color(0xE817191B), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
                             .padding(horizontal = 18.dp, vertical = 14.dp),
