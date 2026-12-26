@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits, findExactMovieIdentityMatch } from "./match-policy.mjs";
 
 const haikuTamil2026 = {
   title: "Haiku",
@@ -127,4 +127,30 @@ test("accepts exact composer jobs under Sound and Music but rejects unrelated So
 test("returns an empty music credit list for missing or non-array crew", () => {
   assert.deepEqual(selectMusicCredits(null), []);
   assert.deepEqual(selectMusicCredits({}), []);
+});
+
+
+test("resolves an IMDb lookup candidate only for exact normalized title and year", () => {
+  const candidates = [
+    { id: 101, title: "Jailer 2", original_title: "Jailer 2", release_date: "2026-08-14" },
+    { id: 102, title: "Jailer", original_title: "Jailer", release_date: "2023-08-10" },
+    { id: 103, title: "Jailer 2", original_title: "Jailer 2", release_date: "2025-12-31" },
+  ];
+  assert.equal(findExactMovieIdentityMatch(candidates, "Jailer 2", "2026")?.id, 101);
+  assert.equal(findExactMovieIdentityMatch(candidates, "Jailer 2", "2025")?.id, 103);
+  assert.equal(findExactMovieIdentityMatch(candidates, "Jailer 2", "2024"), null);
+  assert.equal(findExactMovieIdentityMatch(candidates, "Jailer", "2026"), null);
+});
+
+test("rejects ambiguous exact-title and exact-year TMDB results", () => {
+  assert.equal(findExactMovieIdentityMatch([
+    { id: 201, title: "Jailer 2", release_date: "2026-01-01" },
+    { id: 202, title: "Jailer 2", original_title: "Jailer 2", release_date: "2026-02-01" },
+  ], "Jailer 2", "2026"), null);
+});
+
+test("rejects missing year, missing title, and malformed identity candidates", () => {
+  assert.equal(findExactMovieIdentityMatch([{ id: 1, title: "Jailer 2", release_date: "2026-01-01" }], "Jailer 2", ""), null);
+  assert.equal(findExactMovieIdentityMatch([{ id: 1, title: "Jailer 2", release_date: "2026-01-01" }], "", "2026"), null);
+  assert.equal(findExactMovieIdentityMatch([{ id: 1, title: "Jailer 2", release_date: "" }], "Jailer 2", "2026"), null);
 });
