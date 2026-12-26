@@ -1,3 +1,8 @@
+## Active handover — 26 December 2026 (Coming Soon poster fallback)
+
+- User noticed Anomie has no poster on the Coming Soon shelf despite having one on Movie Details. Commit `582037a` adds a Coming Soon-only fallback: when a Coming Soon item has no poster URL, resolve artwork by the same movie identity/title/year/language through the existing artwork repository and use its poster result. Preserve the original Coming Soon poster when present; never substitute a landscape backdrop. Enriched posters are persisted in the Coming Soon cache.
+- This is a targeted Coming Soon shelf fallback only. Movie Details, other shelves, catalogue identity/order and normal playback are unchanged. CI pending; physical verification pending.
+
 ## Active handover — 26 December 2026 (Player Lab TV feedback follow-up)
 
 - User tested build #1934 and reports the resolving/loading screen still has no artwork, although the error fallback had a background implementation. Follow-up commit `2c46a51` moves the separate Jailer 2 poster lookup to the whole Player Lab route so it starts while the stream is resolving.
