@@ -9,11 +9,6 @@
 
 
 
-- Render backend in `services/artwork-api/server.mjs` now reads `OPENSUBTITLES_API_KEY` only from the Render environment, exposes `GET /v1/subtitles/search` and `POST /v1/subtitles/download`, caps search results and subtitle bytes, validates the returned download host, and applies the existing per-IP rate limiter. README documents the routes.
-- Player Lab now has an external-subtitle section with language cycling, search, release choices, download and ExoPlayer loading for SRT/VTT. It attempts to preserve playback position and the resolved stream's request headers when re-preparing with the selected subtitle.
-- Commits: `d4af12f`, `b552c1f`, `46ecdc1`, `f3c443c`, `b20e5ac`. Backend validation #55 and #57 passed. Render deploy for backend/documentation commit `46ecdc1` is live. Android workflow #1969 for `b20e5ac` is pending.
-- This is source implementation, not yet a verified end-to-end subtitle search/download/playback. Need Android CI success, live endpoint smoke test, then physical Fire TV/Google TV test. Do not mark OpenSubtitles complete until all three are verified. SRT/VTT only; no USB/local picker. Keep normal player and Account UI unchanged.
-
 ## Active handover — 26 December 2026 (Player Lab title/resolution and initial focus refined; CI pending)
 
 - Commit `75f8eeb` moves the live video resolution readout directly beneath the movie title in the top-left header, keeping both white. The gear remains top-right.
