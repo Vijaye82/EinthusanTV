@@ -2648,23 +2648,24 @@ private fun EinthusanTvApp() {
             } else {
             if (playerLabOpen) {
                 val resolvedLabMovie = playerLabMovie
-                if (resolvedLabMovie != null) PlayerLabScreen(movie = resolvedLabMovie, onBack = { playerLabOpen = false })
-                else {
-                    var playerLabBackdropUrl by remember(playerLabOpen) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(playerLabOpen) {
-                        // Player Lab uses poster artwork as its own backdrop; Movie Details keeps
-                        // using the separate landscape still returned by the artwork service.
-                        playerLabBackdropUrl = runCatching {
-                            artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.first
-                        }.getOrNull()
-                    }
+                var playerLabBackdropUrl by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    // Resolve a distinct poster asset as soon as Player Lab opens, including
+                    // while the watch stream is still being resolved.
+                    playerLabBackdropUrl = runCatching {
+                        artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.first
+                    }.getOrNull()
+                }
+                if (resolvedLabMovie != null) {
+                    PlayerLabScreen(movie = resolvedLabMovie, onBack = { playerLabOpen = false })
+                } else {
                     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                         if (!playerLabBackdropUrl.isNullOrBlank()) {
                             AsyncImage(model = playerLabBackdropUrl, contentDescription = "Jailer 2 Player Lab background",
                                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color(0xAA05070D), Color(0xC905070D), Color(0xE805070D)))
+                            Brush.verticalGradient(listOf(Color(0x8805070D), Color(0xA805070D), Color(0xC805070D)))
                         ))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Jailer 2 · Tamil · UHD Player Test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -3570,6 +3571,10 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
         }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
         AnimatedVisibility(visible = chromeVisible, enter = fadeIn(tween(180)), exit = fadeOut(tween(350)), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
+                if (buffering) androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).size(54.dp),
+                    color = Color(0xFF28D7E2), strokeWidth = 4.dp
+                )
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
                     .padding(horizontal = 34.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3585,9 +3590,6 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.focusRequester(firstControlFocus)) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
                         TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) { Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 18.sp) }
                         TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) { Text("▶▶", color = Color.White, fontSize = 12.sp) }
-                        if (buffering) androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(15.dp), color = Color(0xFF28D7E2), strokeWidth = 2.dp
-                        )
                         Text(timeLabel(position.toLong()), color = Color.White, fontSize = 10.sp)
                         Slider(value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
                             onValueChange = { position = it }, onValueChangeFinished = { player.seekTo(position.toLong()) },
@@ -3598,7 +3600,15 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         TextButton(onClick = { showSettings = true }) { Text("⚙", color = Color.White, fontSize = 17.sp) }
                         TextButton(onClick = { chromeVisible = false }) { Text("⛶", color = Color.White, fontSize = 18.sp) }
                     }
-                    if (showVolume) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showVolume) Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                runCatching { firstControlFocus.requestFocus() }
+                                true
+                            } else false
+                        }
+                    ) {
                         Text("Volume", color = Color.White, fontSize = 10.sp)
                         Slider(value = volume, onValueChange = { volume = it; player.volume = it }, modifier = Modifier.width(150.dp))
                     }
