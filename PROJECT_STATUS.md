@@ -1,3 +1,9 @@
+## Live checkpoint — 26 December 2026 (Player Lab backdrop and remote controls committed; CI pending)
+
+- Commits `63a6cb9` and `e639923` switch the loading artwork lookup from the poster result (`.first`) to the dedicated landscape backdrop result (`.second`), matching Movie Details' artwork mapping. The dark fallback remains if no backdrop is available.
+- Rewind/play/forward actions are circular; the rewind/forward “10” labels sit smaller beneath their arrows. Transport, bottom rail and settings panel use focus groups; the non-interactive timeline canvas no longer takes D-pad focus.
+- CI and physical TV navigation/artwork validation pending. Changes confined to Player Lab.
+
 ## Live checkpoint — 26 December 2026 (Fire TV launcher icon background committed; CI pending)
 
 - Commit `c478f40` changes the square launcher icon's backing colour from pure black to brand navy `#090615` to better blend the EinthusanTV icon into the Fire TV recent-app tile. This is launcher artwork only; app UI and playback are unchanged.
