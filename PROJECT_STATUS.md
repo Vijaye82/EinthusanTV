@@ -1,3 +1,10 @@
+## Live checkpoint — 26 December 2026 (Player Lab artwork and buffering UI committed; CI pending)
+
+- Active branch: `feature/live-artwork-service`. Player Lab-only UI changes committed: `73439dc` adds a real Media3 buffering indicator in the control row, changes the floating bar to approximately 60% transparent, tightens its proportions, adds a root focus target/focus handoff, and avoids auto-hiding while buffering; `7b6ca35` adds a darkened Jailer 2 poster-art backdrop to the Player Lab no-stream/error screen. Movie Details continues to use its separate landscape artwork field.
+- These changes are committed but not yet CI-verified or physically tested. Do not claim the remote-focus issue is resolved until the user tests the new build on TV. Normal playback and Account UI were not intentionally changed.
+- Previous documentation-only build #1932 passed; it did not include these source changes. A new Android TV workflow should run for the latest source/docs commits; check its result before distributing an APK.
+- The active Player Lab work remains isolated from normal playback; no default-player switch. Main and the protected recovery branch remain untouched.
+
 ## Live checkpoint — 26 December 2026 (Player Lab feature scope agreed; implementation not started)
 
 - Latest verified branch source before this documentation update: c1e9a435e94c22c0026ba283c7d13672f47a131b; Android TV workflow #1931 passed for the latest prior source/documentation commit a239ba6. This documentation update will trigger a fresh build; do not treat it as passed until Actions completes.
