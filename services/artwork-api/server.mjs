@@ -51,7 +51,7 @@ async function tmdbFetchJson(path) {
 }
 
 async function resolveOpenSubtitlesImdbId(title, year) {
-  if (!TMDB_TOKEN || !/^(19|20)\\d{2}$/.test(String(year || ""))) return "";
+  if (!TMDB_TOKEN || !/^(19|20)\d{2}$/.test(String(year || ""))) return "";
   const cacheKey = normaliseMovieTitle(title) + "|" + year;
   const cached = subtitleImdbCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.imdbId;
@@ -64,7 +64,7 @@ async function resolveOpenSubtitlesImdbId(title, year) {
       return "";
     }
     const externalIds = await tmdbFetchJson("/movie/" + encodeURIComponent(match.id) + "/external_ids");
-    const imdbId = /^tt\\d{5,12}$/.test(String(externalIds?.imdb_id || "")) ? externalIds.imdb_id : "";
+    const imdbId = /^tt\d{5,12}$/.test(String(externalIds?.imdb_id || "")) ? externalIds.imdb_id : "";
     subtitleImdbCache.set(cacheKey, { imdbId, expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
     return imdbId;
   } catch {
@@ -77,7 +77,7 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
   const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
   const params = new URLSearchParams({ query, languages: SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase() });
-  if (resolvedImdbId && /^tt?\\d{5,12}$/.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
+  if (resolvedImdbId && /^tt?\d{5,12}$/.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
   const response = await openSubtitlesFetch("/subtitles?" + params.toString());
   const payload = await response.json();
   const data = Array.isArray(payload.data) ? payload.data : [];
@@ -561,7 +561,7 @@ async function runRahmanAllAudit(job) {
       } catch (error) {
         lastError = error;
         const message = error instanceof Error ? error.message : String(error);
-        const retryable = /rate limit|HTTP 5\\d\\d|fetch failed|timed out|timeout/i.test(message);
+        const retryable = /rate limit|HTTP 5\d\d|fetch failed|timed out|timeout/i.test(message);
         if (!retryable || attempt === 4) break;
         const delay = /rate limit/i.test(message) ? 5000 * (attempt + 1) : 1500 * (attempt + 1);
         await new Promise((resolve) => setTimeout(resolve, delay));
@@ -660,7 +660,7 @@ const server = createServer(async (request, response) => {
     const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
     if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many subtitle requests. Please retry shortly." });
     const title = (url.searchParams.get("title") || "").trim().slice(0, 160);
-    const year = String(url.searchParams.get("year") || "").match(/^(19|20)\\d{2}$/)?.[0] || "";
+    const year = String(url.searchParams.get("year") || "").match(/^(19|20)\d{2}$/)?.[0] || "";
     const language = (url.searchParams.get("language") || "").trim().slice(0, 30);
     const imdbId = (url.searchParams.get("imdb_id") || "").replace(/^tt/i, "");
     if (!title || !language) return sendJson(response, 400, { error: "Title and subtitle language are required." });
