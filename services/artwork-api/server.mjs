@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import rahmanTamilAuditInput from "./rahman-tamil-audit-input.mjs";
 import dailyAuditCreditsInput from "./daily-audit-credits-input.mjs";
-import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits } from "./match-policy.mjs";
+import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, selectMusicCredits, findExactMovieIdentityMatch } from "./match-policy.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
@@ -37,10 +37,47 @@ const SUBTITLE_LANGUAGE_CODES = {
   arabic: "ar", japanese: "ja", korean: "ko", chinese: "zh",
 };
 
+const subtitleImdbCache = new Map();
+const SUBTITLE_IMDB_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+async function tmdbFetchJson(path) {
+  if (!TMDB_TOKEN) return null;
+  const response = await fetch(TMDB_API + path, {
+    headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+async function resolveOpenSubtitlesImdbId(title, year) {
+  if (!TMDB_TOKEN || !/^(19|20)\\d{2}$/.test(String(year || ""))) return "";
+  const cacheKey = normaliseMovieTitle(title) + "|" + year;
+  const cached = subtitleImdbCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.imdbId;
+  try {
+    const searchParams = new URLSearchParams({ query: title, year: String(year), include_adult: "false" });
+    const search = await tmdbFetchJson("/search/movie?" + searchParams.toString());
+    const match = findExactMovieIdentityMatch(search?.results, title, year);
+    if (!match) {
+      subtitleImdbCache.set(cacheKey, { imdbId: "", expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
+      return "";
+    }
+    const externalIds = await tmdbFetchJson("/movie/" + encodeURIComponent(match.id) + "/external_ids");
+    const imdbId = /^tt\\d{5,12}$/.test(String(externalIds?.imdb_id || "")) ? externalIds.imdb_id : "";
+    subtitleImdbCache.set(cacheKey, { imdbId, expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
+    return imdbId;
+  } catch {
+    // IMDb resolution is an optional identity enhancement; title/year search remains available.
+    return "";
+  }
+}
+
 async function searchOpenSubtitles({ title, year, language, imdbId }) {
+  const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
   const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
   const params = new URLSearchParams({ query, languages: SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase() });
-  if (imdbId && /^\\d{5,12}$/.test(imdbId)) params.set("imdb_id", imdbId);
+  if (resolvedImdbId && /^tt?\\d{5,12}$/.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
   const response = await openSubtitlesFetch("/subtitles?" + params.toString());
   const payload = await response.json();
   const data = Array.isArray(payload.data) ? payload.data : [];
