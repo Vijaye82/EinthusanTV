@@ -3630,9 +3630,10 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                 } else false
             }
     ) {
+        val playbackEngine = player
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
-                this.player = player
+                this.player = playbackEngine
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
