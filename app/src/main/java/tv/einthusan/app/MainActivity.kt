@@ -2649,7 +2649,23 @@ private fun EinthusanTvApp() {
             if (playerLabOpen) {
                 val resolvedLabMovie = playerLabMovie
                 if (resolvedLabMovie != null) PlayerLabScreen(movie = resolvedLabMovie, onBack = { playerLabOpen = false })
-                else Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                else {
+                    var playerLabBackdropUrl by remember(playerLabOpen) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(playerLabOpen) {
+                        // Player Lab uses poster artwork as its own backdrop; Movie Details keeps
+                        // using the separate landscape still returned by the artwork service.
+                        playerLabBackdropUrl = runCatching {
+                            artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.first
+                        }.getOrNull()
+                    }
+                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                        if (!playerLabBackdropUrl.isNullOrBlank()) {
+                            AsyncImage(model = playerLabBackdropUrl, contentDescription = "Jailer 2 Player Lab background",
+                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Box(Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color(0xAA05070D), Color(0xC905070D), Color(0xE805070D)))
+                        ))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Jailer 2 · Tamil · UHD Player Test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = TextMuted)
@@ -2684,6 +2700,7 @@ private fun EinthusanTvApp() {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://einthusan.tv/movie/watch/2ZEY/?lang=tamil"))) }
                         }) { Text("Open Jailer 2 on Einthusan", color = Color(0xFF63D8E8)) }
                         SecondaryButton("Back", onClick = { playerLabOpen = false })
+                    }
                     }
                 }
             } else if (playerOpen && selectedMovie != null) {
