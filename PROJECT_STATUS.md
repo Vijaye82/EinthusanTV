@@ -1,10 +1,10 @@
-## Live checkpoint — 26 December 2026 (Jailer 2 subtitle identity matching improvement in progress)
+## Live checkpoint — 26 December 2026 (verified IMDb matching committed; Android build pending)
 
-- Active branch `feature/live-artwork-service`, current starting head `d720b5d52b5d75dba09bc4b3ee76880eeacc4d3e`. This is the working branch only; protected recovery branch and `main` remain untouched.
+- Active branch `feature/live-artwork-service`, latest source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468`. This is the working branch only; protected recovery branch and `main` remain untouched.
 - Latest Android TV build observed before this change: workflow #1970 passed for source commit `89f3de02e73600c2a6375f3fea47346e7627f231`. Earlier #1968 failed and #1969 passed; these are distinct runs and #1969/#1970 do not retroactively make #1968 successful.
-- OpenSubtitles Player Lab search currently sends title, year and language. The backend accepts an optional IMDb ID but previously did not resolve one itself. Agreed improvement: resolve IMDb ID via TMDB only on an exact normalized title + exact year + unambiguous match, then pass it to OpenSubtitles; retain title/year fallback if no verified ID is available.
+- Implemented in `services/artwork-api/server.mjs`: backend resolves IMDb IDs through TMDB only when normalized title and year match exactly and the result is unambiguous; otherwise it retains the title/year OpenSubtitles query. Lookup results are cached for six hours. No client secret was added.
 - Test case supplied by user: Jailer 2 (2026), Tamil. The screenshot confirms Einthusan lists it with a CC Subtitle label, but this does not prove OpenSubtitles has a matching subtitle file.
-- No end-to-end live API response or physical TV subtitle search/download/playback is yet verified. Do not mark OpenSubtitles complete until live endpoint smoke test and physical Fire TV/Google TV validation. Player Lab only; normal playback, Account UI, catalogue flows and protected recovery branch remain unchanged.
+- Backend validation workflow #64 passed, including JavaScript syntax, matching tests and service startup. Android APK workflow #1979 for source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468` is pending. Live endpoint response and physical TV subtitle search/download/playback are not yet verified. Do not mark OpenSubtitles complete until live endpoint smoke test and physical Fire TV/Google TV validation. Player Lab only; normal playback, Account UI, catalogue flows and protected recovery branch remain unchanged.
 
 
 
