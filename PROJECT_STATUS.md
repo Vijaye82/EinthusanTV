@@ -1,3 +1,16 @@
+## Live checkpoint — 26 December 2026 (Player Lab feature scope agreed; implementation not started)
+
+- Latest verified branch source before this documentation update: c1e9a435e94c22c0026ba283c7d13672f47a131b; Android TV workflow #1931 passed for the latest prior source/documentation commit a239ba6. This documentation update will trigger a fresh build; do not treat it as passed until Actions completes.
+- User confirms account session persists after app relaunch and Jailer 2 plays in Player Lab. Remote controls are accessible during buffering/loading but inaccessible once playback starts; this is the immediate implementation blocker.
+- New Player Lab scope agreed, all **planned / not implemented**: OpenSubtitles.com search/download for external subtitles (no USB/local file picker); subtitle delay and appearance controls; audio track selection and audio delay; Android TV device volume/mute; capability-gated audio passthrough; actual Einthusan stream quality switching between resolved alternatives; playback speed; Skip Intro and Skip Credits only with reliable timestamps; video fit/fill/zoom and playback diagnostics.
+- Agreed implementation order: remote focus/D-pad fix first; translucent reference-matched controls and device volume; audio/subtitle tracks and delay/style; OpenSubtitles integration; Einthusan quality switching; then passthrough, skip features and diagnostics.
+- Quality menu must reflect actual Einthusan stream alternatives (or actual adaptive Media3 representations), never assumed labels. UHD remains unverified. Skip Intro/Credits must not use guessed timestamps. Passthrough and track choices must reflect device/stream capabilities.
+- Account page presentation is explicitly out of scope: preserve every currently displayed account field and layout. Player Lab remains separate from normal playback; no default-player switch.
+- Latest prior CI: #1931 passed. The current docs commit will trigger the next CI run.
+- Active branch: feature/live-artwork-service; main and protected recovery branch untouched.
+
+---
+
 ## Live checkpoint — 26 December 2026 (session persistence and Player Lab playback confirmed on TV)
 
 - Authentication validation now requires an active server-issued `sid`, an account request that remains on `/account`, and account markup. A successful-looking AJAX response or cached profile/payment-history HTML alone cannot mark the user signed in. Source commits: `9660007` and regression guard `17e652f`.
