@@ -1,3 +1,9 @@
+## Live checkpoint — 26 December 2026 (Coming Soon poster fallback committed; CI pending)
+
+- User identified Anomie missing its poster on Coming Soon although Movie Details has one. Source commit `582037a` adds a shelf-scoped fallback using the existing artwork repository's identity-based lookup and poster result. Existing Coming Soon posters take priority; landscape backdrops are not substituted; enriched results are persisted in the Coming Soon cache.
+- Scope is only Coming Soon poster display/data enrichment. Movie Details, other shelves, catalogue ordering/identity and playback are unchanged. Await CI and physical TV verification.
+- Player Lab follow-up build #1936 was still in progress at the last check for commit `2c46a51`; this separate Coming Soon change triggers another build.
+
 ## Live checkpoint — 26 December 2026 (Player Lab TV feedback follow-up committed; CI pending)
 
 - User physically tested build #1934 (CI passed) and reports: artwork is still absent on the stream-resolving screen; buffering spinner appears in the control bar instead of screen centre; opening the volume row traps D-pad navigation away from the main controls; Playback Settings still contains no actual options.
