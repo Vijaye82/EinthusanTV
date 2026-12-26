@@ -6437,10 +6437,6 @@ private fun MovieDetails(
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
                             Text(resolvedYear ?: "Year unavailable", color = TextMuted, fontSize = 12.sp)
-                            movie.rating?.let {
-                                Text("•", color = TextMuted)
-                                Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
                         }
                         // Einthusan Search-result HTML is the single source of truth
                         // for displayed quality tiers. Do not let playback probes override it.
