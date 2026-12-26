@@ -3671,14 +3671,14 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
-                        Text("↶ 10", color = Color.White, fontSize = 22.sp)
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "rewind" }.background(if (focusedAction == "rewind") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "rewind") 3.dp else 1.dp, if (focusedAction == "rewind") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
+                        Text("↶ 10", color = Color.White, fontSize = 22.sp, fontWeight = if (focusedAction == "rewind") FontWeight.Bold else FontWeight.Normal)
                     }
-                    TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                    TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "play" }.background(if (focusedAction == "play") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
                         Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) {
-                        Text("10 ↷", color = Color.White, fontSize = 22.sp)
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedAction = "forward" }.background(if (focusedAction == "forward") accent.copy(alpha = 0.38f) else Color(0x66000000), CircleShape).border(if (focusedAction == "forward") 3.dp else 1.dp, if (focusedAction == "forward") accent else Color.White.copy(alpha = 0.28f), CircleShape)) {
+                        Text("10 ↷", color = Color.White, fontSize = 22.sp, fontWeight = if (focusedAction == "forward") FontWeight.Bold else FontWeight.Normal)
                     }
                 }
 
