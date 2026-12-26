@@ -1,3 +1,10 @@
+## Active handover — 26 December 2026 (Player Lab controls refinement committed; CI pending)
+
+- Player Lab transport circles reduced in size (rewind/forward 58dp, play/pause 66dp); the 10-second labels are smaller beneath their icons.
+- Video resolution text in the top-right header is now white. Settings is a compact gear icon in the top-right header.
+- Removed the non-functional playback-speed and fullscreen actions from the bottom rail; the progress timeline remains.
+- Commit `6871214`. CI and physical Fire TV validation pending. No claim of verified device appearance until user tests the build.
+
 ## Active handover — 26 December 2026 (Fire TV launcher missing-icon fix committed; CI pending)
 
 - Fire TV Home displayed its generic missing-image tile instead of EinthusanTV. The app manifest had been pointing at custom XML layer-list drawables that reference a generated bitmap. This appears to be a Fire OS launcher compatibility issue; the screenshot confirms the launcher is not rendering the package icon, rather than showing the artwork with the wrong side-bar colour.
