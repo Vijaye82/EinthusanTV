@@ -2231,6 +2231,11 @@ private fun EinthusanTvApp() {
         } ?: CatalogMovie(
             title = "Jailer 2",
             language = "tamil",
+            year = "—",
+            genre = "",
+            leadActor = "",
+            director = "",
+            description = "",
             id = "einthusan_2ZEY",
             einthusanId = "2ZEY",
             languageVerified = true
@@ -2661,7 +2666,7 @@ private fun EinthusanTvApp() {
                                 val source = ready?.sources?.firstOrNull { it.url.isNotBlank() }
                                 if (source != null) {
                                     val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
-                                        ?: CatalogMovie(title = "Jailer 2", language = "tamil", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
+                                        ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                     playerLabMovie = baseMovie.copy(
                                         title = "Jailer 2",
                                         directPlaybackUrl = source.url,
@@ -3439,7 +3444,7 @@ private fun EinthusanTvApp() {
                                                     val source = (result as? PlaybackResult.Ready)?.sources?.firstOrNull { it.url.isNotBlank() }
                                                     if (source != null) {
                                                         val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
-                                                            ?: CatalogMovie(title = "Jailer 2", language = "tamil", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
+                                                            ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                                         playerLabMovie = baseMovie.copy(title = "Jailer 2", directPlaybackUrl = source.url, directPlaybackMimeType = source.mimeType, directPlaybackLabel = source.label.ifBlank { "UHD requested" }, directPlaybackHeaders = source.headers)
                                                     } else playerLabError = if (result == null) "Einthusan UHD resolution timed out." else "No playable UHD stream was returned."
                                                     playerLabLoading = false
