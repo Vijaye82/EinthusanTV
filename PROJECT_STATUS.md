@@ -1,3 +1,9 @@
+## Live checkpoint — 26 December 2026 (Player Lab compile fix committed; CI pending)
+
+- Workflow #1940 failed in `:app:compileDebugKotlin` at `MainActivity.kt:3635`: the PlayerView `apply` scope shadowed the outer ExoPlayer variable, causing “val cannot be reassigned” and “Unresolved label”.
+- Commit `e302021` captures the ExoPlayer as `playbackEngine` before the AndroidView factory and assigns `this.player = playbackEngine`.
+- This is a compile-only correction to the Player Lab redesign. Await a fresh successful Actions run for this exact commit before treating the APK as ready. Prior run #1941/#1942 are not validation of this fix.
+
 ## Live checkpoint — 26 December 2026 (Player Lab controls redesign committed; CI pending)
 
 - User approved the reference design. Commits `2c0f73d` and `435f778` redesign Player Lab controls with top title/back, central transport controls, 10-second seek, translucent bottom timeline/actions and right-side settings panel.
