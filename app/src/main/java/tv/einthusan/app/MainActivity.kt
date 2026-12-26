@@ -3527,8 +3527,9 @@ private fun EinthusanTvApp() {
 private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
-    val firstControlFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
+    val firstControlFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -3537,14 +3538,37 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     var showSettings by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
     var volume by remember { mutableFloatStateOf(1f) }
-    var status by remember { mutableStateOf("Preparing Jailer 2 UHD…") }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var subtitlesEnabled by remember { mutableStateOf(true) }
+    var audioLanguage by remember { mutableStateOf("Auto") }
+    var status by remember { mutableStateOf("Preparing playback…") }
+    var availableAudioLanguages by remember { mutableStateOf(emptyList<String>()) }
+    var availableTextLanguages by remember { mutableStateOf(emptyList<String>()) }
+
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
-                if (playbackState == androidx.media3.common.Player.STATE_READY) status = "UHD"
+                if (playbackState == androidx.media3.common.Player.STATE_READY) status = movie.directPlaybackLabel ?: "Ready"
                 else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
+            }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val audio = linkedSetOf<String>()
+                val text = linkedSetOf<String>()
+                tracks.groups.forEach { group ->
+                    val type = group.type
+                    for (i in 0 until group.length) {
+                        val format = group.getTrackFormat(i)
+                        val label = format.label?.takeIf { it.isNotBlank() }
+                            ?: format.language?.takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it).getDisplayName() }
+                            ?: if (type == androidx.media3.common.C.TRACK_TYPE_AUDIO) "Audio track ${i + 1}" else "Subtitle ${i + 1}"
+                        if (type == androidx.media3.common.C.TRACK_TYPE_AUDIO) audio.add(label)
+                        if (type == androidx.media3.common.C.TRACK_TYPE_TEXT) text.add(label)
+                    }
+                }
+                availableAudioLanguages = audio.toList()
+                availableTextLanguages = text.toList()
             }
         }
         player.addListener(listener)
@@ -3552,9 +3576,10 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     }
     LaunchedEffect(player) {
         val url = movie.directPlaybackUrl
-        if (url.isNullOrBlank()) status = "The confirmed UHD stream URL is missing."
+        if (url.isNullOrBlank()) status = "The confirmed stream URL is missing."
         else {
-            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
+            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setDefaultRequestProperties(movie.directPlaybackHeaders)
             val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
             player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
                 .createMediaSource(androidx.media3.common.MediaItem.fromUri(url)))
@@ -3568,28 +3593,46 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
-    LaunchedEffect(chromeVisible) {
-        delay(80)
-        runCatching { if (chromeVisible) firstControlFocus.requestFocus() else rootFocus.requestFocus() }
+    LaunchedEffect(chromeVisible, showSettings) {
+        delay(90)
+        runCatching {
+            when {
+                showSettings -> settingsFocus.requestFocus()
+                chromeVisible -> firstControlFocus.requestFocus()
+                else -> rootFocus.requestFocus()
+            }
+        }
     }
-    LaunchedEffect(chromeVisible, playing, buffering) {
-        if (chromeVisible && playing && !buffering) { delay(3500); chromeVisible = false }
+    LaunchedEffect(chromeVisible, playing, buffering, showSettings) {
+        if (chromeVisible && playing && !buffering && !showSettings) {
+            delay(5000)
+            chromeVisible = false
+        }
     }
     val timeLabel: (Long) -> String = { ms ->
         val sec = ms.coerceAtLeast(0L) / 1000L
         "%d:%02d".format(sec / 60, sec % 60)
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)
-        .focusRequester(rootFocus).focusable()
-        .onPreviewKeyEvent { event ->
-            if (event.type == KeyEventType.KeyDown && !chromeVisible && event.key != Key.Back && event.key != Key.Escape) {
-                chromeVisible = true
-                true
-            } else false
-        }) {
+    val accent = Color(0xFF20D6DF)
+    val glass = Color(0x6612171B)
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .focusRequester(rootFocus).focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    if (event.key == Key.Back || event.key == Key.Escape) {
+                        if (showSettings) { showSettings = false; true }
+                        else { onBack(); true }
+                    } else if (!chromeVisible) {
+                        chromeVisible = true
+                        true
+                    } else false
+                } else false
+            }
+    ) {
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
-                this.player = player
+                player = this@PlayerLabScreen.player
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
@@ -3597,57 +3640,154 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                 isFocusableInTouchMode = false
             }
         }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
-        AnimatedVisibility(visible = chromeVisible, enter = fadeIn(tween(180)), exit = fadeOut(tween(350)), modifier = Modifier.fillMaxSize()) {
+
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(300)),
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(Modifier.fillMaxSize()) {
-                if (buffering) androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center).size(54.dp),
-                    color = Color(0xFF28D7E2), strokeWidth = 4.dp
-                )
-                Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
-                    .padding(horizontal = 34.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 28.sp) }
-                    Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                // Top title/back row, like the supplied streaming-player reference.
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
+                        .padding(start = 28.dp, end = 30.dp, top = 16.dp, bottom = 34.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBack) { Text("‹", color = Color.White, fontSize = 30.sp) }
+                    Text(movie.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    Text("UHD", color = Color(0xFF63D8E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("PLAYER LAB", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp)
-                    .background(Color(0x661A1D20), RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.focusRequester(firstControlFocus)) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
-                        TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) { Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 18.sp) }
-                        TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) { Text("▶▶", color = Color.White, fontSize = 12.sp) }
-                        Text(timeLabel(position.toLong()), color = Color.White, fontSize = 10.sp)
-                        Slider(value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
-                            onValueChange = { position = it }, onValueChangeFinished = { player.seekTo(position.toLong()) },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), modifier = Modifier.weight(1f).height(28.dp),
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFF28C5D8), activeTrackColor = Color(0xFF28C5D8), inactiveTrackColor = Color.White.copy(alpha = 0.38f)))
-                        Text(timeLabel(duration), color = Color.White, fontSize = 10.sp)
-                        TextButton(onClick = { showVolume = !showVolume }) { Text("◖))", color = Color.White, fontSize = 14.sp) }
-                        TextButton(onClick = { showSettings = true }) { Text("⚙", color = Color.White, fontSize = 17.sp) }
+
+                // Large centre transport controls.
+                Row(
+                    Modifier.align(Alignment.Center).fillMaxWidth(0.48f),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
+                        Text("↶ 10", color = Color.White, fontSize = 22.sp)
+                    }
+                    TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                        Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) {
+                        Text("10 ↷", color = Color.White, fontSize = 22.sp)
+                    }
+                }
+
+                if (buffering) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center).size(58.dp),
+                        color = accent, strokeWidth = 4.dp
+                    )
+                }
+
+                // Floating translucent timeline and action rail.
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 42.dp, vertical = 22.dp)
+                        .background(glass, RoundedCornerShape(18.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Slider(
+                            value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
+                            onValueChange = { position = it },
+                            onValueChangeFinished = { player.seekTo(position.toLong()) },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                            modifier = Modifier.weight(1f).height(25.dp),
+                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.45f))
+                        )
+                        Text(timeLabel(duration), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { playbackSpeed = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }; player.setPlaybackSpeed(playbackSpeed) }) {
+                            Text("◴  Speed (${playbackSpeed}x)", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { showVolume = !showVolume }) { Text("◧  Volume", color = Color.White, fontSize = 12.sp) }
+                        TextButton(onClick = { showSettings = !showSettings }) {
+                            Text("▤  Audio & Subtitles", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { showSettings = true }, modifier = Modifier.focusRequester(firstControlFocus)) {
+                            Text("⚙  Settings", color = if (showSettings) accent else Color.White, fontSize = 12.sp)
+                        }
                         TextButton(onClick = { chromeVisible = false }) { Text("⛶", color = Color.White, fontSize = 18.sp) }
                     }
-                    if (showVolume) Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                runCatching { firstControlFocus.requestFocus() }
-                                true
-                            } else false
+                    if (showVolume) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Volume", color = Color.White, fontSize = 11.sp)
+                            Slider(value = volume, onValueChange = { volume = it; player.volume = it },
+                                modifier = Modifier.width(180.dp),
+                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
                         }
-                    ) {
-                        Text("Volume", color = Color.White, fontSize = 10.sp)
-                        Slider(value = volume, onValueChange = { volume = it; player.volume = it }, modifier = Modifier.width(150.dp))
                     }
-                    if (status != "UHD" && status != "Preparing Jailer 2 UHD…") Text(status, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
+                }
+
+                // Settings panel overlays the video at the right, matching the reference.
+                AnimatedVisibility(
+                    visible = showSettings,
+                    enter = fadeIn(tween(140)),
+                    exit = fadeOut(tween(120)),
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
+                ) {
+                    Column(
+                        Modifier.width(370.dp)
+                            .background(Color(0xE817191B), RoundedCornerShape(18.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("PLAYBACK SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 10.dp, bottom = 5.dp))
+                        TextButton(onClick = { subtitlesEnabled = !subtitlesEnabled; player.trackSelectionParameters =
+                            player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build() },
+                            modifier = Modifier.fillMaxWidth().focusRequester(settingsFocus)) {
+                            Text("CC   Subtitles / CC                         ${if (subtitlesEnabled) "On" else "Off"}", color = Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = {
+                            val next = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }
+                            playbackSpeed = next; player.setPlaybackSpeed(next)
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("◉   Playback speed                     ${playbackSpeed}x", color = Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = {
+                            val languages = availableAudioLanguages
+                            if (languages.isNotEmpty()) {
+                                val nextIndex = (languages.indexOf(audioLanguage).coerceAtLeast(-1) + 1) % languages.size
+                                audioLanguage = languages[nextIndex]
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setPreferredAudioLanguage(audioLanguage.takeIf { it != "Auto" } ?: "")
+                                    .build()
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("♫   Audio track                    ${audioLanguage}", color = Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = {
+                            showSettings = false
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("▣   Quality                         ${movie.directPlaybackLabel ?: "Current stream"}", color = Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text("✕   Close settings", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                if (buffering) {
+                    Text("Loading", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp,
+                        modifier = Modifier.align(Alignment.Center).padding(top = 76.dp))
                 }
             }
         }
     }
-    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Playback settings") },
-        text = { Text("Audio and subtitle choices depend on the tracks supplied by Einthusan for this UHD stream.") },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Close") } })
 }
 
 @Composable
