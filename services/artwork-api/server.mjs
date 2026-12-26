@@ -5,6 +5,88 @@ import { isConfidentMovieMatch, compareMovieCandidates, normaliseMovieTitle, sel
 
 const PORT = Number(process.env.PORT || 10000);
 const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN || "";
+const OPENSUBTITLES_API_KEY = process.env.OPENSUBTITLES_API_KEY || "";
+const OPENSUBTITLES_API = "https://api.opensubtitles.com/api/v1";
+const OPENSUBTITLES_USER_AGENT = "EinthusanTV v1.0";
+const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024;
+
+async function openSubtitlesFetch(path, options = {}) {
+  if (!OPENSUBTITLES_API_KEY) throw new Error("OpenSubtitles is not configured.");
+  const response = await fetch(OPENSUBTITLES_API + path, {
+    ...options,
+    headers: {
+      "Api-Key": OPENSUBTITLES_API_KEY,
+      "User-Agent": OPENSUBTITLES_USER_AGENT,
+      "Accept": "application/json",
+      ...(options.headers || {}),
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    if (response.status === 429) throw new Error("OpenSubtitles rate limit reached. Please try again shortly.");
+    if (response.status === 401 || response.status === 403) throw new Error("OpenSubtitles rejected the application credentials.");
+    throw new Error("OpenSubtitles request failed with HTTP " + response.status);
+  }
+  return response;
+}
+
+const SUBTITLE_LANGUAGE_CODES = {
+  tamil: "ta", telugu: "te", hindi: "hi", malayalam: "ml",
+  kannada: "kn", bengali: "bn", punjabi: "pa", marathi: "mr",
+  english: "en", french: "fr", spanish: "es", german: "de",
+  arabic: "ar", japanese: "ja", korean: "ko", chinese: "zh",
+};
+
+async function searchOpenSubtitles({ title, year, language, imdbId }) {
+  const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
+  const params = new URLSearchParams({ query, languages: SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase() });
+  if (imdbId && /^\\d{5,12}$/.test(imdbId)) params.set("imdb_id", imdbId);
+  const response = await openSubtitlesFetch("/subtitles?" + params.toString());
+  const payload = await response.json();
+  const data = Array.isArray(payload.data) ? payload.data : [];
+  return {
+    totalCount: Number(payload.total_count) || data.length,
+    results: data.slice(0, 30).map((entry) => {
+      const a = entry?.attributes || {};
+      const file = Array.isArray(a.files) ? a.files[0] : null;
+      return {
+        id: String(entry.id || ""),
+        fileId: Number(file?.file_id) || null,
+        fileName: String(file?.file_name || a.release || "Subtitle"),
+        release: String(a.release || ""),
+        language: String(a.language || ""),
+        hearingImpaired: Boolean(a.hearing_impaired),
+        foreignPartsOnly: Boolean(a.foreign_parts_only),
+        machineTranslated: Boolean(a.machine_translated),
+        downloadCount: Number(a.download_count) || 0,
+        rating: Number(a.ratings) || 0,
+        fps: Number(a.fps) || 0,
+        uploadDate: String(a.upload_date || ""),
+      };
+    }).filter((entry) => entry.fileId !== null),
+  };
+}
+
+async function downloadOpenSubtitle(fileId) {
+  const apiResponse = await openSubtitlesFetch("/download", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file_id: fileId }),
+  });
+  const payload = await apiResponse.json();
+  const link = String(payload.link || "");
+  let parsed;
+  try { parsed = new URL(link); } catch { throw new Error("OpenSubtitles returned an invalid download link."); }
+  if (parsed.protocol !== "https:" || !(parsed.hostname === "opensubtitles.com" || parsed.hostname.endsWith(".opensubtitles.com"))) {
+    throw new Error("OpenSubtitles returned an untrusted download host.");
+  }
+  const fileResponse = await fetch(parsed, { redirect: "follow", signal: AbortSignal.timeout(20_000) });
+  if (!fileResponse.ok) throw new Error("Subtitle file download failed.");
+  const bytes = new Uint8Array(await fileResponse.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_SUBTITLE_BYTES) throw new Error("Subtitle file is empty or exceeds the 5 MB limit.");
+  const fileName = String(payload.file_name || "subtitle.srt").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120);
+  return { fileName, contentBase64: Buffer.from(bytes).toString("base64"), remaining: Number(payload.remaining) || null };
+}
 const TMDB_API = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +104,7 @@ function sendJson(response, status, data, cacheControl = "no-store") {
     "content-type": "application/json; charset=utf-8",
     "cache-control": cacheControl,
     "access-control-allow-origin": "*",
-    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "content-type",
     "x-content-type-options": "nosniff",
   });
@@ -534,9 +616,46 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/health") {
     return sendJson(response, 200, { ok: true, service: "einthusantv-live-artwork", tmdbConfigured: Boolean(TMDB_TOKEN), version: process.env.RENDER_GIT_COMMIT || "local" });
   }
-  if (!((request.method === "GET" && ["/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)))) {
+  if (!((request.method === "GET" && ["/v1/subtitles/search", "/v1/artwork", "/v1/discovery/people", "/v1/credits", "/v1/audit/rahman-tamil/start", "/v1/audit/rahman-tamil/status", "/v1/audit/rahman-tamil/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result", "/v1/audit/rahman-all/start", "/v1/audit/rahman-all/status", "/v1/audit/rahman-all/result"].includes(url.pathname)))) {
     return sendJson(response, 404, { error: "Not found" });
   }
+  if (url.pathname === "/v1/subtitles/search" && request.method === "GET") {
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many subtitle requests. Please retry shortly." });
+    const title = (url.searchParams.get("title") || "").trim().slice(0, 160);
+    const year = String(url.searchParams.get("year") || "").match(/^(19|20)\\d{2}$/)?.[0] || "";
+    const language = (url.searchParams.get("language") || "").trim().slice(0, 30);
+    const imdbId = (url.searchParams.get("imdb_id") || "").replace(/^tt/i, "");
+    if (!title || !language) return sendJson(response, 400, { error: "Title and subtitle language are required." });
+    try {
+      const result = await searchOpenSubtitles({ title, year, language, imdbId });
+      return sendJson(response, 200, result, "no-store");
+    } catch (error) {
+      console.error("OpenSubtitles search failed:", error instanceof Error ? error.message : "unknown error");
+      return sendJson(response, 502, { error: error instanceof Error ? error.message : "Subtitle search failed." });
+    }
+  }
+
+  if (url.pathname === "/v1/subtitles/download" && request.method === "POST") {
+    const ip = request.headers["x-forwarded-for"]?.split(",")[0]?.trim() || request.socket.remoteAddress || "unknown";
+    if (isRateLimited(ip)) return sendJson(response, 429, { error: "Too many subtitle requests. Please retry shortly." });
+    let raw = "";
+    try {
+      for await (const chunk of request) {
+        raw += chunk.toString("utf8");
+        if (raw.length > 4096) return sendJson(response, 413, { error: "Request body too large." });
+      }
+      const body = JSON.parse(raw || "{}");
+      const fileId = Number(body.fileId);
+      if (!Number.isSafeInteger(fileId) || fileId <= 0) return sendJson(response, 400, { error: "A valid subtitle fileId is required." });
+      const result = await downloadOpenSubtitle(fileId);
+      return sendJson(response, 200, result, "no-store");
+    } catch (error) {
+      console.error("OpenSubtitles download failed:", error instanceof Error ? error.message : "unknown error");
+      return sendJson(response, 502, { error: error instanceof Error ? error.message : "Subtitle download failed." });
+    }
+  }
+
   if (!TMDB_TOKEN) return sendJson(response, 503, { error: "Artwork service is not configured." });
 
 
