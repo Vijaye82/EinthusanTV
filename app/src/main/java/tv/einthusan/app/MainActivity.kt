@@ -6437,10 +6437,6 @@ private fun MovieDetails(
                             Text(movie.language.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("•", color = TextMuted)
                             Text(resolvedYear ?: "Year unavailable", color = TextMuted, fontSize = 12.sp)
-                            if (movie.genre.isNotBlank() && !movie.genre.equals("Cinema", ignoreCase = true)) {
-                                Text("•", color = TextMuted)
-                                Text(movie.genre, color = TextMuted, fontSize = 12.sp)
-                            }
                             movie.rating?.let {
                                 Text("•", color = TextMuted)
                                 Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
