@@ -1,3 +1,11 @@
+## Active handover — 26 December 2026 (Player Lab artwork and buffering UI implementation)
+
+- Player Lab fallback/error screen now requests the Jailer 2 poster artwork and uses it as a full-screen, darkened backdrop. Movie Details continues to use the separate landscape artwork field, so the two surfaces do not intentionally share the same background asset.
+- Player Lab playback controls now use an animated Material circular progress indicator while Media3 reports STATE_BUFFERING, rather than displaying “Buffering…” in the control bar.
+- Floating control bar alpha changed to 0x66 (approximately 40% opacity / 60% transparent), with slightly tighter corner radius and padding.
+- Added a focusable root target and focus handoff between the hidden player surface and first control. Auto-hide is paused while buffering. CI and physical TV verification pending; do not mark the remote-focus blocker resolved until tested on TV.
+- Source commits: 73439dc and 7b6ca35. Normal playback and Movie Details source paths were not intentionally changed.
+
 ## Active handover — 26 December 2026 (Player Lab feature scope agreed)
 
 - **Newly agreed Player Lab scope — planned, not yet implemented:** OpenSubtitles.com integration only for external subtitles (no USB or local-file subtitle picker); search by movie identity and subtitle language, list matching releases/languages, download and load a selected subtitle, and expose subtitle delay, size, text colour, background/opacity, outline/shadow and position where supported.
