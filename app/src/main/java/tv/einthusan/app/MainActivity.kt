@@ -3482,10 +3482,12 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     val firstControlFocus = remember { FocusRequester() }
+    val rootFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
+    var buffering by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
     var volume by remember { mutableFloatStateOf(1f) }
@@ -3494,8 +3496,8 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == androidx.media3.common.Player.STATE_BUFFERING) status = "Buffering…"
-                else if (playbackState == androidx.media3.common.Player.STATE_READY) status = "UHD"
+                buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
+                if (playbackState == androidx.media3.common.Player.STATE_READY) status = "UHD"
                 else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
             }
         }
@@ -3519,19 +3521,26 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
             delay(250)
         }
     }
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
     LaunchedEffect(chromeVisible) {
-        if (chromeVisible) { delay(80); runCatching { firstControlFocus.requestFocus() } }
+        delay(80)
+        runCatching { if (chromeVisible) firstControlFocus.requestFocus() else rootFocus.requestFocus() }
     }
-    LaunchedEffect(chromeVisible, playing) {
-        if (chromeVisible && playing) { delay(3500); chromeVisible = false }
+    LaunchedEffect(chromeVisible, playing, buffering) {
+        if (chromeVisible && playing && !buffering) { delay(3500); chromeVisible = false }
     }
     val timeLabel: (Long) -> String = { ms ->
         val sec = ms.coerceAtLeast(0L) / 1000L
         "%d:%02d".format(sec / 60, sec % 60)
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown && !chromeVisible) { chromeVisible = true; true } else false
-    }) {
+    Box(Modifier.fillMaxSize().background(Color.Black)
+        .focusRequester(rootFocus).focusable()
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && !chromeVisible && event.key != Key.Back && event.key != Key.Escape) {
+                chromeVisible = true
+                true
+            } else false
+        }) {
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
                 this.player = player
@@ -3553,12 +3562,15 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     Text("UHD", color = Color(0xFF63D8E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp)
-                    .background(Color(0x991A1D20), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    .background(Color(0x661A1D20), RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.focusRequester(firstControlFocus)) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
                         TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) { Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 18.sp) }
                         TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) { Text("▶▶", color = Color.White, fontSize = 12.sp) }
+                        if (buffering) androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp), color = Color(0xFF28D7E2), strokeWidth = 2.dp
+                        )
                         Text(timeLabel(position.toLong()), color = Color.White, fontSize = 10.sp)
                         Slider(value = if (duration > 0L) position.coerceIn(0f, duration.toFloat()) else 0f,
                             onValueChange = { position = it }, onValueChangeFinished = { player.seekTo(position.toLong()) },
@@ -3573,7 +3585,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         Text("Volume", color = Color.White, fontSize = 10.sp)
                         Slider(value = volume, onValueChange = { volume = it; player.volume = it }, modifier = Modifier.width(150.dp))
                     }
-                    if (status != "UHD") Text(status, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
+                    if (status != "UHD" && status != "Preparing Jailer 2 UHD…") Text(status, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
                 }
             }
         }
