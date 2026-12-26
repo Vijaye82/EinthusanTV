@@ -1,3 +1,8 @@
+## Live checkpoint — 26 December 2026 (Movie Details genre removed; CI pending)
+
+- Commit `fc61dead` removes the genre tag from the Movie Details metadata row only. Language/year, rating, quality badges and other metadata remain unchanged. Genre remains available to filters and other existing features.
+- CI pending; no device verification yet.
+
 ## Live checkpoint — 26 December 2026 (Fire TV wide banner exposed; CI pending)
 
 - User confirms the app icon artwork now appears after reboot and opening the app, but Fire TV Recent Apps still shows blue side panels around the square icon.
