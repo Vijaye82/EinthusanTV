@@ -1,4 +1,12 @@
-## Live checkpoint — 26 December 2026 (OpenSubtitles first integration committed; Android CI pending)
+## Live checkpoint — 26 December 2026 (Jailer 2 subtitle identity matching improvement in progress)
+
+- Active branch `feature/live-artwork-service`, current starting head `d720b5d52b5d75dba09bc4b3ee76880eeacc4d3e`. This is the working branch only; protected recovery branch and `main` remain untouched.
+- Latest Android TV build observed before this change: workflow #1970 passed for source commit `89f3de02e73600c2a6375f3fea47346e7627f231`. Earlier #1968 failed and #1969 passed; these are distinct runs and #1969/#1970 do not retroactively make #1968 successful.
+- OpenSubtitles Player Lab search currently sends title, year and language. The backend accepts an optional IMDb ID but previously did not resolve one itself. Agreed improvement: resolve IMDb ID via TMDB only on an exact normalized title + exact year + unambiguous match, then pass it to OpenSubtitles; retain title/year fallback if no verified ID is available.
+- Test case supplied by user: Jailer 2 (2026), Tamil. The screenshot confirms Einthusan lists it with a CC Subtitle label, but this does not prove OpenSubtitles has a matching subtitle file.
+- No end-to-end live API response or physical TV subtitle search/download/playback is yet verified. Do not mark OpenSubtitles complete until live endpoint smoke test and physical Fire TV/Google TV validation. Player Lab only; normal playback, Account UI, catalogue flows and protected recovery branch remain unchanged.
+
+
 
 - Active branch `feature/live-artwork-service`, latest source commit `b20e5ac46d9124c91d23b76595dc4311dc716ac6`.
 - Backend: secure OpenSubtitles REST v1 search/download proxy in `services/artwork-api/server.mjs`; API key remains a Render environment secret. Render deploy for commit `46ecdc101b1836457a3ba66d1a3e35f2f8c9d8dd` is live. Backend validation workflows #55 and #57 passed.
