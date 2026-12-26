@@ -104,6 +104,16 @@ assert 'AccountInlineDetail("ACTIVE", profile.active ?: "Not available")' in UI
 assert 'AccountInlineDetail("REGISTRATION", profile.registration ?: registration ?: "Not available")' in UI
 assert "profile.payments.take(3)" in SOURCE
 assert "AccountProfileHtmlParser.parse(html)" in SOURCE
+
+# Sign-in must be backed by a live server-issued session, not cached profile HTML.
+sign_in_start = SOURCE.index("override suspend fun signIn(")
+sign_in_end = SOURCE.index("private data class BrowserExtraction", sign_in_start)
+sign_in_flow = SOURCE[sign_in_start:sign_in_end]
+assert "val activeSession = hasActiveSessionCookie()" in sign_in_flow
+assert 'accountResponsePath != "/account"' in sign_in_flow
+assert "if (!activeSession || accountResponsePath != \"/account\" || !accountMarkupPresent)" in sign_in_flow
+assert "accountPage.contains(\"PGAccount\", true)" in sign_in_flow
+# Existing Account-page presentation and field guards above remain unchanged.
 assert "Jsoup.parse(html)" in PARSER
 assert "AccountProfileHtmlParser.parse(html)" in SOURCE
 assert "payment.isActive" in UI
