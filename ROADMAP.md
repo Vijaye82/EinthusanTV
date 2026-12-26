@@ -1,3 +1,8 @@
+## Active handover — 26 December 2026 (Fire TV launcher icon background)
+
+- User supplied a Fire TV home-screen photo showing grey-blue side strips around the square EinthusanTV icon in the selected recent-app tile. Commit `c478f40` changes only the backing colour in `einthusantv_current_app_icon.xml` from pure black to the brand-matched dark navy `#090615`, aligning it with the existing launcher background colour. No application screens, playback, or account behaviour changed.
+- Android CI and physical Fire TV appearance verification pending. The Fire TV launcher controls the selected-tile frame itself; if those side strips remain system-rendered outside the app icon, an app icon background colour change cannot recolour them. Confirm on device before claiming visual parity.
+
 ## Active handover — 26 December 2026 (Player Lab controls refinement)
 
 - User TV-tested the redesigned Player Lab and approved further refinements. Commits `f00039a` and `0dfa1e6` replace the thick seek slider with a slim line and solid circular progress thumb; display Media3-reported video dimensions in the top-right (unknown until format is reported); remove the duplicate Audio & Subtitles shortcut and non-working volume slider; initialise ExoPlayer gain to 100%; and add a stronger turquoise focus treatment to the central rewind/play/forward controls.
