@@ -1,3 +1,13 @@
+## Active handover — 26 December 2026 (authentication persistence and Player Lab TV validation)
+
+- **Account/session authentication:** sign-in now requires an active server-issued `sid` cookie, an account-page response that remains on `/account`, and account markup. Cached profile/payment-history HTML is not accepted as proof of a live session. This changes authentication validation only; the Account page layout and displayed profile, Premium, registration, payment-history and expiry fields are intentionally unchanged. Commits `9660007` and `17e652f`.
+- **CI:** Android TV workflow #1928 passed for the sign-in source commit; #1929 passed for the authentication regression guard and current branch head. Latest build: [#1929](https://github.com/Vijaye82/EinthusanTV/actions/runs/51931949998). Universal APK artifact ID `17905558451`, SHA-256 `60056a55de09e68486e92fe3887ae8540fc761c2d370a9fec6b0451410e2a89e`.
+- **Physical TV report after the fix:** user reports the account remains signed in, Jailer 2 video plays in Player Lab, and remote controls are accessible during buffering and after playback starts. This confirms basic session persistence, stream playback and control access on the tested TV.
+- **Player Lab still in progress:** keep it separate from normal playback; do not switch the default player. Actual UHD resolution has not been independently verified. The floating control bar / overall player appearance still differs from the supplied visual reference (including the requested approximately 60% transparency); detailed button actions, seeking, audio/subtitle selection, playback recovery/resume, Back/exit behaviour and normal-player regression still need testing.
+- **Account UI boundary:** do not change the Account page presentation or remove/rearrange any displayed account information as part of further session or playback work.
+- **Previously user-confirmed complete:** Search bits; Account/profile display; Coming Soon shelf; Home vertical scrolling. Their confirmation is recorded here; keep unrelated catalogue and playback behaviour stable.
+- `main` and the protected recovery branch remain untouched. Continue on `feature/live-artwork-service` only.
+
 ## Active handover — 23 December 2026 (Most Watched Test Shelf)
 
 - [ ] **Weekly Most Watched bottom Test Shelf — CI/device validation:** the existing bottom shelf is now titled **TEST – MOST WATCHED** and reads only daily-audit `must_watch=true` records. It selects up to 15 distinct films randomly per selected language, persists the set through restarts, and rotates on the device-local Monday boundary. If fewer than 15 audited films qualify, it displays all of them. Verify the selected language, shelf title, stable set after restart, and Monday regeneration on TV. Commits `dc25f3b`, `dd24802`, `f03e49f`, `af13988`; CI pending.
@@ -19,7 +29,7 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
 
 ## Phase 1 — Search, catalogue lookup and verification
 
-- [ ] **Account profile and payment history parsing:** updated extraction to anchor on the actual mixed-case `PGAccount` section and its nested content/profile structure; read Active and Registration values from their labelled detail blocks; locate the `.payments` list; and prefer the source `<time title>` dates for payment rows. Source commit `be0939c`; CI and physical TV validation pending.
+- [x] **Account profile and payment history display:** parser and existing Account page fields were physically reviewed by the user. Profile, Premium status, registration, payment history and expiry remain displayed. Authentication/session validation is tracked separately in the 26 December handover; do not redesign or remove Account page information.
 
 - [ ] **Composer and Cast portrait styling:** both browse shelves now match Director's circular portraits, with focus/selection rings around the circle and names underneath. Source commit `6e7312a`; CI and physical TV verification pending.
 
@@ -27,12 +37,7 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
 
 - [ ] **My List save identity fix:** Alphabet/search cards save by stable movie ID, while My List previously filtered by title, causing saved search results to be omitted. My List now matches stable IDs and accepts legacy title keys for backward compatibility; Movie Details now toggles the same stable ID. Source commit `786bc83`; Android CI and TV verification pending.
 
-- [ ] **Search page:** Test the new website-backed Search page on the TV app.
-  - [ ] Confirm the Search tile opens the dedicated Search page.
-  - [ ] Confirm search queries return the expected Einthusan website results.
-  - [ ] Check poster artwork, result selection, and playback navigation.
-  - [ ] Check remote-control focus and keyboard behaviour.
-  - [ ] Confirm the existing Alphabet page and its pagination still work unchanged.
+- [x] **Search:** user-confirmed complete (Search bits DONE). Preserve the existing website-backed Search behaviour and Alphabet pagination; reopen only if a regression is reported.
   - [ ] Review Search pagination; it may still need a dedicated page-state path.
 - [ ] **Local-first Cast / Director / Composer landing performance:** initial movie grids bypass the general live catalogue search and use the installed SQLite professional-credit index; selecting a person still enters the existing official Einthusan website-backed filmography path. Follow-up batches Director/Composer preview resolution into one indexed SQLite query per language instead of one query per person, preserving official browse order and publishing the completed preview list atomically. Commits `48b4f77`, `3c095a4`, `fbbaaa1`; Android CI pending, then verify landing speed and D-pad behaviour on TV. Note: browse-person discovery still refreshes from the official website; this change batches the audit movie lookup, it does not remove that website browse-options dependency.
   - CI failure follow-up: runs #1486–#1493 all reached `:app:compileReleaseKotlin` and failed because the root-level search effect referenced `selectedCastPersonId` and `composerQuery`, which are scoped inside `MovieScreen`. The landing decision now uses the shared `websiteBrowseQuery == null` selection boundary and includes `searchSelectedOption` in the effect keys; the guard rejects out-of-scope state references. Source fix `77a4cd7`; guard updates `fe4894a`, `8486d74` and `8f52d74`; the Alphabet guard was aligned to the expanded effect-key list in `2323325`; fresh CI verification pending.
@@ -75,14 +80,14 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
 ## Phase 3 — Custom in-app ExoPlayer (parallel test track)
 
 - [ ] Keep the existing player as the default for all normal movie playback.
-- [ ] Add a separate **Player Lab** area in the app to launch and test the experimental custom player.
-  - [ ] Decide how testers access Player Lab (for example, a clearly labelled section in the app).
-  - [ ] Launch the experimental player with a selected test stream/movie without changing the normal playback route.
-  - [ ] Build a TV-friendly player screen and remote-control interactions.
+- [x] Add a separate **Player Lab** area in the app to launch and test the experimental custom player.
+  - [x] Decide how testers access Player Lab: separate bottom Home shelf.
+  - [x] Launch the Jailer 2 Tamil test stream in a separate ExoPlayer route without changing the normal playback route; user confirms video playback on TV. Actual UHD resolution remains unverified.
+  - [ ] Build/refine the TV player screen and remote-control interactions: remote controls are now reachable during buffering and playback, but visual matching to the supplied reference and full button-action verification remain open.
   - [ ] Implement play/pause, seek, skip, and playback-position display.
   - [ ] Add subtitle selection and audio-track selection where streams provide them.
-  - [ ] Test buffering, errors, playback recovery, and resume behaviour.
-  - [ ] Test stream compatibility on Android TV and Fire TV devices.
+  - [ ] Test buffering, errors, playback recovery, and resume behaviour. Buffering-to-playing and control accessibility are physically confirmed; error/recovery/resume paths remain open.
+  - [ ] Test stream compatibility on Android TV and Fire TV devices. Basic playback has been confirmed on the user's tested TV; other devices and full compatibility remain unverified.
   - [ ] Verify that exiting Player Lab returns to the app cleanly and normal playback remains unaffected.
 - [ ] Compare the experimental player with the existing player and fix issues before considering a default-player change.
 - [ ] **Only after explicit approval and successful testing:** consider switching normal playback to the custom player. Keep a straightforward way to revert if needed.
