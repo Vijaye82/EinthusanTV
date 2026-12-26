@@ -1,3 +1,9 @@
+## Active handover — 26 December 2026 (Player Lab title/resolution and initial focus refined; CI pending)
+
+- Commit `75f8eeb` moves the live video resolution readout directly beneath the movie title in the top-left header, keeping both white. The gear remains top-right.
+- On controls becoming visible, default D-pad focus now targets the central Play/Pause button; Settings has its own focus requester so it is no longer the initial focus target.
+- CI and physical Fire TV validation pending. OpenSubtitles.com integration remains planned, not implemented; use REST API v1, secure API-key handling, in-player search/select/download/load flow, no USB/local picker.
+
 ## Active handover — 26 December 2026 (Movie Details metadata narrowed to language and year; CI pending)
 
 - Follow-up clarification: the Movie Details metadata row must contain only language and year. Commit `c25527d` removes the rating display as well as the previously removed genre. Quality badges and the separate dubbed/subtitle indicators remain in their existing rows; no other screens or catalogue data are changed.
