@@ -1,3 +1,9 @@
+## Active handover — 26 December 2026 (Fire TV recent-app wide banner exposed; CI pending)
+
+- User confirms the raster app icon now appears after a Fire TV reboot and opening the app, but the Recent Apps selected tile still letterboxes the square icon with Fire OS blue side panels.
+- This indicates the package icon is now being decoded; the remaining visual issue is the wide tile artwork path. The application already declares a Leanback banner, but MainActivity did not declare one. Commit `b3dc2bb` adds the same generated brand banner to the launcher activity as well as the application.
+- CI and physical Fire TV validation pending. Reboot/open cycle suggests launcher caching; don't claim this is eliminated until tested after installing the new build.
+
 ## Active handover — 26 December 2026 (Player Lab controls refinement committed; CI pending)
 
 - Player Lab transport circles reduced in size (rewind/forward 58dp, play/pause 66dp); the 10-second labels are smaller beneath their icons.
