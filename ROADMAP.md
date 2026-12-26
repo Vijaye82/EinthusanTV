@@ -1,3 +1,8 @@
+## Active handover — 26 December 2026 (Movie Details metadata narrowed to language and year; CI pending)
+
+- Follow-up clarification: the Movie Details metadata row must contain only language and year. Commit `c25527d` removes the rating display as well as the previously removed genre. Quality badges and the separate dubbed/subtitle indicators remain in their existing rows; no other screens or catalogue data are changed.
+- CI and physical TV verification pending.
+
 ## Active handover — 26 December 2026 (Movie Details genre label removed; CI pending)
 
 - User screenshot showed the movie genre appearing after the year in the Movie Details metadata row (e.g. “Action”). This was an unintended display field, not part of the approved detail-header design.
