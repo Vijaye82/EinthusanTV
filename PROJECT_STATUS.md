@@ -1,3 +1,7 @@
+## Live checkpoint — 26 December 2026 (Movie Details metadata narrowed to language and year; CI pending)
+
+- Commit `c25527d` removes the rating from the Movie Details metadata row. Together with `fc61dead`, the row now contains only language and year. Other badges/rows remain unchanged. CI and device verification pending.
+
 ## Live checkpoint — 26 December 2026 (Movie Details genre removed; CI pending)
 
 - Commit `fc61dead` removes the genre tag from the Movie Details metadata row only. Language/year, rating, quality badges and other metadata remain unchanged. Genre remains available to filters and other existing features.
