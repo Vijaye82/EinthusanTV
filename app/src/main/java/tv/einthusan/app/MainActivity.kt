@@ -3557,6 +3557,7 @@ private fun subtitleLanguageTag(language:String):String=when(language.lowercase(
 @Composable
 private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
