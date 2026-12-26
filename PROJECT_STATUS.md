@@ -1,3 +1,10 @@
+## Live checkpoint — 26 December 2026 (OpenSubtitles first integration committed; Android CI pending)
+
+- Active branch `feature/live-artwork-service`, latest source commit `b20e5ac46d9124c91d23b76595dc4311dc716ac6`.
+- Backend: secure OpenSubtitles REST v1 search/download proxy in `services/artwork-api/server.mjs`; API key remains a Render environment secret. Render deploy for commit `46ecdc101b1836457a3ba66d1a3e35f2f8c9d8dd` is live. Backend validation workflows #55 and #57 passed.
+- Player Lab: initial external subtitle UI and SRT/VTT loading path added in `MainActivity.kt`; Android workflow #1969 for latest commit is pending at last check. No end-to-end API response or physical TV subtitle load has been verified yet.
+- Next: await Android CI; fix any compile/regression failures; smoke-test the live search/download proxy without exposing secrets; then user tests subtitle search, selection and playback on TV. Do not mark complete until device test. Player Lab only; normal playback, Account UI, catalogue and protected recovery branch remain untouched.
+
 ## Live checkpoint — 26 December 2026 (Player Lab resolution placement and initial focus committed; CI pending)
 
 - Commit `75f8eeb` places resolution beneath movie title and sets initial/restore focus to central Play/Pause. Gear settings has independent focus. CI/device validation pending.
