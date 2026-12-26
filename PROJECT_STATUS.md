@@ -1,3 +1,10 @@
+## Live checkpoint — 26 December 2026 (Player Lab control refinements committed; CI pending)
+
+- User tested the new control UI on TV and requested a thin seek line with circular thumb, actual resolution label, removal of duplicate Audio & Subtitles and ineffective Volume controls, 100% default player gain, and clearer D-pad focus.
+- Commits `f00039a` and `0dfa1e6` implement the custom timeline line/thumb, current/total time, Media3-reported video dimensions, remove the bottom duplicate audio/subtitle and volume actions, set ExoPlayer gain to 1.0 at creation, and add a stronger focus background/border to the central transport actions.
+- Settings now labels the current subtitle toggle as embedded subtitles. It controls detected Media3 text tracks only; OpenSubtitles.com external search/download/load is not implemented and remains a separate planned integration.
+- CI and physical TV verification for these changes pending. Player Lab only; normal playback and Account UI unchanged.
+
 ## Live checkpoint — 26 December 2026 (Player Lab compile fix committed; CI pending)
 
 - Workflow #1940 failed in `:app:compileDebugKotlin` at `MainActivity.kt:3635`: the PlayerView `apply` scope shadowed the outer ExoPlayer variable, causing “val cannot be reassigned” and “Unresolved label”.
