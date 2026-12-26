@@ -1,3 +1,7 @@
+import java.awt.Color as AwtColor
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -33,8 +37,8 @@ android {
             ?: "https://einthusantv-crashreporter.onrender.com/crash-report-zip"
         buildConfigField("String", "DIAGNOSTIC_ZIP_URL", "\"$diagnosticZipUrl\"")
         applicationId = "tv.einthusan.app"
-        manifestPlaceholders["launcherIcon"] = "@drawable/einthusantv_current_app_icon"
-        manifestPlaceholders["launcherRoundIcon"] = "@drawable/einthusantv_google_tv_round_icon"
+        manifestPlaceholders["launcherIcon"] = "@mipmap/einthusantv_launcher"
+        manifestPlaceholders["launcherRoundIcon"] = "@mipmap/einthusantv_launcher"
         minSdk = 23
         // Keep the established Android TV target for compatibility with older Fire TV
         // and Google TV devices. This app is distributed as a sideloaded APK, not via Play.
@@ -128,5 +132,21 @@ val generateBrandResources by tasks.registering(Copy::class) {
         rename { "einthusantv_tv_banner.png" }
     }
     into(generatedBrandRes)
+    doLast {
+        // Fire OS launchers are more reliable with a concrete raster mipmap than
+        // a layered XML drawable. Bake the approved artwork over its brand-dark
+        // background so the launcher never has to interpret drawable layer lists.
+        val source = file("src/main/res/raw/einthusantv_app_icon_source.png")
+        val artwork = ImageIO.read(source) ?: error("Unable to read launcher icon source: $source")
+        val raster = BufferedImage(artwork.width, artwork.height, BufferedImage.TYPE_INT_ARGB)
+        val graphics = raster.createGraphics()
+        graphics.color = AwtColor(9, 6, 21, 255)
+        graphics.fillRect(0, 0, raster.width, raster.height)
+        graphics.drawImage(artwork, 0, 0, null)
+        graphics.dispose()
+        val output = File(generatedBrandRes.get().asFile, "mipmap-nodpi/einthusantv_launcher.png")
+        output.parentFile.mkdirs()
+        check(ImageIO.write(raster, "png", output)) { "Unable to write raster launcher icon" }
+    }
 }
 tasks.named("preBuild").configure { dependsOn(generateBrandResources) }
