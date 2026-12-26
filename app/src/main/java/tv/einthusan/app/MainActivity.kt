@@ -3213,7 +3213,7 @@ private fun EinthusanTvApp() {
                                 Text("RELEASE YEAR", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 FilterChips(listOf("All", "2026", "2025", "2024", "2023", "2022", "2021", "2020"), year, upEntryFocus = exploreGenreEntryFocus, downEntryFocus = exploreMoviesEntryFocus, firstChipFocusRequester = exploreYearEntryFocus) { year = it }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("${filtered.size} titles", color = TextMuted, fontSize = 12.sp)
                                 Spacer(Modifier.weight(1f))
                                 SecondaryButton(if (alphabetical) "Sort: A–Z" else "Sort: Featured", onClick = { alphabetical = !alphabetical })
@@ -3481,6 +3481,7 @@ private fun EinthusanTvApp() {
 private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
     val context = LocalContext.current
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    val firstControlFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -3518,6 +3519,9 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
             delay(250)
         }
     }
+    LaunchedEffect(chromeVisible) {
+        if (chromeVisible) { delay(80); runCatching { firstControlFocus.requestFocus() } }
+    }
     LaunchedEffect(chromeVisible, playing) {
         if (chromeVisible && playing) { delay(3500); chromeVisible = false }
     }
@@ -3526,8 +3530,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
         "%d:%02d".format(sec / 60, sec % 60)
     }
     Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown) chromeVisible = true
-        false
+        if (event.type == KeyEventType.KeyDown && !chromeVisible) { chromeVisible = true; true } else false
     }) {
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
@@ -3535,6 +3538,8 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
+                isFocusable = false
+                isFocusableInTouchMode = false
             }
         }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
         AnimatedVisibility(visible = chromeVisible, enter = fadeIn(tween(180)), exit = fadeOut(tween(350)), modifier = Modifier.fillMaxSize()) {
@@ -3547,11 +3552,11 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     Text("UHD", color = Color(0xFF63D8E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 42.dp, vertical = 26.dp)
-                    .background(Color(0xCC17191C), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp)
+                    .background(Color(0xC91A1D20), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
+                        TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.focusRequester(firstControlFocus)) { Text("◀◀", color = Color.White, fontSize = 12.sp) }
                         TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) { Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 18.sp) }
                         TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) { Text("▶▶", color = Color.White, fontSize = 12.sp) }
                         Text(timeLabel(position.toLong()), color = Color.White, fontSize = 10.sp)
