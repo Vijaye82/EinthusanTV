@@ -1,3 +1,10 @@
+## Live checkpoint — 26 December 2026 (Player Lab TV feedback follow-up committed; CI pending)
+
+- User physically tested build #1934 (CI passed) and reports: artwork is still absent on the stream-resolving screen; buffering spinner appears in the control bar instead of screen centre; opening the volume row traps D-pad navigation away from the main controls; Playback Settings still contains no actual options.
+- Follow-up commit `2c46a51` starts the separate Jailer 2 poster-art lookup as soon as Player Lab opens (including while resolving), moves the buffering indicator to the screen centre, and adds a D-pad Up focus return from the volume row to the first control. These are source changes only; fresh CI and physical TV verification pending.
+- Playback Settings remains a placeholder. Real audio/subtitle settings are still planned, not implemented. Do not describe the settings menu as functional.
+- Build #1934 passed for source `7b6ca35`; it did not include follow-up `2c46a51`. Active branch remains `feature/live-artwork-service`; main and recovery branch untouched.
+
 ## Live checkpoint — 26 December 2026 (Player Lab artwork and buffering UI committed; CI pending)
 
 - Active branch: `feature/live-artwork-service`. Player Lab-only UI changes committed: `73439dc` adds a real Media3 buffering indicator in the control row, changes the floating bar to approximately 60% transparent, tightens its proportions, adds a root focus target/focus handoff, and avoids auto-hiding while buffering; `7b6ca35` adds a darkened Jailer 2 poster-art backdrop to the Player Lab no-stream/error screen. Movie Details continues to use its separate landscape artwork field.
