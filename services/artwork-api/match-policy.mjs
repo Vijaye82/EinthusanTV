@@ -19,7 +19,7 @@ export function normaliseMovieTitle(value) {
 export function findExactMovieIdentityMatch(results, title, year) {
   const expectedTitle = normaliseMovieTitle(title);
   const expectedYear = String(year ?? "").trim();
-  if (!expectedTitle || !/^(19|20)\\d{2}$/.test(expectedYear) || !Array.isArray(results)) return null;
+  if (!expectedTitle || !/^(19|20)\d{2}$/.test(expectedYear) || !Array.isArray(results)) return null;
   const matches = results.filter((movie) => {
     if (!movie || !Number.isInteger(Number(movie.id)) || Number(movie.id) <= 0) return false;
     const releaseYear = String(movie.release_date ?? "").slice(0, 4);
