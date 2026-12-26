@@ -1,4 +1,13 @@
-## Active handover — 26 December 2026 (OpenSubtitles first integration committed; Android CI pending)
+## Active handover — 26 December 2026 (Jailer 2 subtitle identity matching improvement in progress)
+
+- Working branch `feature/live-artwork-service`; starting head `d720b5d52b5d75dba09bc4b3ee76880eeacc4d3e`. Do not modify `main` or the protected recovery branch.
+- User's TV test case is Jailer 2 (2026), Tamil. Einthusan's listing screenshot shows a CC Subtitle label; OpenSubtitles availability remains unconfirmed.
+- Agreed improvement: the backend should resolve an IMDb ID through TMDB only when normalized title and release year match exactly and the result is unambiguous, then include that ID in the OpenSubtitles REST v1 search. If no verified IMDb ID is found, retain title/year search fallback.
+- Existing external subtitle feature remains Player Lab only. Keep normal playback, Account UI, catalogue behaviour and SRT/VTT-only scope unchanged. No USB/local-file picker.
+- Latest Android workflow observed before this task: #1970 passed for commit `89f3de02e73600c2a6375f3fea47346e7627f231`; #1968 failed, #1969 passed. These statuses must remain distinct.
+- Still required after implementation: backend validation CI, Android CI, live search/download proxy smoke test, then physical Fire TV/Google TV subtitle search, selection, download and playback. Do not mark the feature complete from CI alone.
+
+
 
 - Render backend in `services/artwork-api/server.mjs` now reads `OPENSUBTITLES_API_KEY` only from the Render environment, exposes `GET /v1/subtitles/search` and `POST /v1/subtitles/download`, caps search results and subtitle bytes, validates the returned download host, and applies the existing per-IP rate limiter. README documents the routes.
 - Player Lab now has an external-subtitle section with language cycling, search, release choices, download and ExoPlayer loading for SRT/VTT. It attempts to preserve playback position and the resolved stream's request headers when re-preparing with the selected subtitle.
