@@ -1,3 +1,9 @@
+## Active handover — 26 December 2026 (Movie Details genre label removed; CI pending)
+
+- User screenshot showed the movie genre appearing after the year in the Movie Details metadata row (e.g. “Action”). This was an unintended display field, not part of the approved detail-header design.
+- Commit `fc61dead` removes only the genre separator/text from the Movie Details metadata row. Language, year, rating, quality badges, dubbed/subtitle indicators and genre usage elsewhere (filters, artwork fallbacks, featured hero) are unchanged.
+- CI pending; no physical TV verification yet.
+
 ## Active handover — 26 December 2026 (Fire TV recent-app wide banner exposed; CI pending)
 
 - User confirms the raster app icon now appears after a Fire TV reboot and opening the app, but the Recent Apps selected tile still letterboxes the square icon with Fire OS blue side panels.
