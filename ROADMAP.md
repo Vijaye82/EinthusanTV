@@ -1,3 +1,11 @@
+## Active handover — 26 December 2026 (Player Lab TV feedback follow-up)
+
+- User tested build #1934 and reports the resolving/loading screen still has no artwork, although the error fallback had a background implementation. Follow-up commit `2c46a51` moves the separate Jailer 2 poster lookup to the whole Player Lab route so it starts while the stream is resolving.
+- User reports the buffering spinner is in the control bar; follow-up moves the indicator to the centre of the playback screen while Media3 is in STATE_BUFFERING.
+- User reports D-pad focus becomes trapped in the expanded volume row; follow-up adds an Up-key focus return to the first playback control. Physical validation pending.
+- Playback Settings remains a placeholder dialog with no real options. Audio/subtitle/track settings are planned in the later agreed implementation stages and are not implemented by this follow-up.
+- Build #1934 passed for source `7b6ca35`; follow-up source `2c46a51` requires a fresh CI run and TV retest.
+
 ## Active handover — 26 December 2026 (Player Lab artwork and buffering UI implementation)
 
 - Player Lab fallback/error screen now requests the Jailer 2 poster artwork and uses it as a full-screen, darkened backdrop. Movie Details continues to use the separate landscape artwork field, so the two surfaces do not intentionally share the same background asset.
