@@ -1,3 +1,11 @@
+## Rating request correction — 27 December 2026
+
+- User supplied the canonical Tamil Rating URL: `/movie/results/?lang=tamil&find=Rating&action=4&comedy=4&romance=4&storyline=4&performance=4&ratecount=1`.
+- Root request mismatch confirmed: the app sent only `find=Rating`, leaving out the five server-side category thresholds and `ratecount=1`.
+- Commit `a102929` now builds the Rating request from the selected Action/Comedy/Romance/Storyline/Performance dropdown values and includes `ratecount=1`. Changes to those filters now retrigger the Rating request.
+- The existing Rating-only response diagnostics from `b5dbd4e` remain in place. This corrects the request shape but does not yet prove the website parser can extract cards from the response.
+- Build and physical TV validation are pending. Do not mark Rating complete until CI succeeds and the page is verified on TV.
+
 ## Rating browse diagnosis — 27 December 2026
 
 - Latest Fire TV photo confirms Rating still returns zero parsed cards in APK build #2007. The failure occurs inside the website-page parser before the Action/Comedy/Romance/Storyline/Performance/Atleast client-side rating thresholds are applied.
