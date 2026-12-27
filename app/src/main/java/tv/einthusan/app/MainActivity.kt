@@ -3707,6 +3707,16 @@ private fun PlayerLabScreen(
                 logoLoadProgress = 1f
                 firstFrameRendered = true
             }
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                val delayMs = (subtitleDelaySeconds * 1000f).toLong()
+                val subtitleView = playerViewRef?.subtitleView
+                if (subtitleView != null) {
+                    if (delayMs <= 0L) subtitleView.setCues(cueGroup.cues)
+                    else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                        { playerViewRef?.subtitleView?.setCues(cueGroup.cues) }, delayMs
+                    )
+                }
+            }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 val audio = linkedSetOf<String>()
                 val text = linkedSetOf<String>()
@@ -3800,6 +3810,7 @@ private fun PlayerLabScreen(
             androidx.media3.ui.PlayerView(viewContext).apply {
                 this.player = playbackEngine
                 playerViewRef = this
+                applyPlayerLabSubtitleStyle(this, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
@@ -4028,7 +4039,7 @@ private fun PlayerLabScreen(
                             TextButton(onClick = {
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                     .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                    .setPreferredTextLanguage(null).build()
+                                    .setPreferredTextLanguage("").build()
                                 activeExternalSubtitle = ""
                                 subtitleStatus = "Embedded subtitle selection set to Auto."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
