@@ -32,6 +32,9 @@ jobs:
       - name: Protect verified Rating search behaviour
         run: python3 tools/guards/check_rating_search_guard.py
 
+      - name: Protect Player Lab subtitle search and remote navigation
+        run: python3 tools/guards/check_player_lab_guard.py
+
       - name: Protect verified Popularity search behaviour
         run: python3 tools/guards/check_popularity_search_guard.py
 
