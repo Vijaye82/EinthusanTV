@@ -3692,7 +3692,8 @@ private fun PlayerLabScreen(
     val forwardFocus = remember { FocusRequester() }
     val subtitleToggleFocus = remember { FocusRequester() }
     val subtitleBackFocus = remember { FocusRequester() }
-    val settingsFocus = remember { FocusRequester() }
+    val settingsGearFocus = remember { FocusRequester() }
+    val settingsMenuFocus = remember { FocusRequester() }
     val seekFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
     var position by remember { mutableFloatStateOf(0f) }
@@ -3805,7 +3806,7 @@ private fun PlayerLabScreen(
         runCatching {
             when {
                 showSubtitleSettings -> subtitleToggleFocus.requestFocus()
-                showSettings -> settingsFocus.requestFocus()
+                showSettings -> settingsMenuFocus.requestFocus()
                 chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
@@ -3909,7 +3910,8 @@ private fun PlayerLabScreen(
                     Spacer(Modifier.weight(1f))
                     TextButton(
                             onClick = { showSettings = true },
-                            modifier = Modifier.focusRequester(settingsFocus)
+                            modifier = Modifier.focusRequester(settingsGearFocus)
+                                .focusProperties { down = settingsMenuFocus }
                                 .onFocusChanged { if (it.isFocused) focusedAction = "settings" }
                                 .size(42.dp)
                                 .background(if (focusedAction == "settings") accent.copy(alpha = 0.28f) else Color.Transparent, CircleShape)
@@ -3940,7 +3942,7 @@ private fun PlayerLabScreen(
                     }
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.focusRequester(playPauseFocus).size(66.dp)
-                            .focusProperties { left = rewindFocus; right = forwardFocus }
+                            .focusProperties { left = rewindFocus; right = forwardFocus; up = settingsGearFocus; down = seekFocus }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && duration > 0L) {
                                     seekFocus.requestFocus()
@@ -3978,6 +3980,7 @@ private fun PlayerLabScreen(
                         var seekFocused by remember { mutableStateOf(false) }
                         Canvas(
                             Modifier.weight(1f).height(30.dp).focusRequester(seekFocus)
+                                .focusProperties { up = playPauseFocus }
                                 .onFocusChanged { seekFocused = it.isFocused }
                                 .focusable(enabled = duration > 0L)
                                 .onPreviewKeyEvent { event ->
@@ -4020,7 +4023,7 @@ private fun PlayerLabScreen(
                         Text("PLAYBACK SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
                         TextButton(onClick = { showSubtitleSettings = true },
-                            modifier = Modifier.fillMaxWidth().focusRequester(settingsFocus)) {
+                            modifier = Modifier.fillMaxWidth().focusRequester(settingsMenuFocus)) {
                             Text("CC   Subtitles                         ${if (subtitlesEnabled) "On" else "Off"}   ›", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
@@ -4069,11 +4072,12 @@ private fun PlayerLabScreen(
                             subtitlesEnabled = !subtitlesEnabled
                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build()
-                        }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleToggleFocus)) {
-                            Text("Subtitles                                  ${if (subtitlesEnabled) "ON" else "OFF"}", color = Color.White, fontSize = 13.sp)
+                        }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleToggleFocus)
+                                .background(if (subtitlesEnabled) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+                                .border(1.dp, if (subtitlesEnabled) accent else Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))) {
+                            Text("CC   Subtitles                         ${if (subtitlesEnabled) "ON" else "OFF"}   •   ${if (subtitlesEnabled) "Tap to turn off" else "Tap to turn on"}", color = if (subtitlesEnabled) accent else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        if (subtitlesEnabled) {
-                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
+                        Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
                             Text("AVAILABLE SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             TextButton(onClick = {
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4170,7 +4174,6 @@ private fun PlayerLabScreen(
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Text background  ${if (subtitleBackgroundEnabled) "On" else "Off"}", color = Color.White, fontSize = 11.sp)
                             }
-                        }
                         TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.fillMaxWidth()) {
                             Text("✕   Back to playback settings", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
                         }
