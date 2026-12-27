@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Player Lab subtitle settings redesigned; build deferred)
+
+- Commits `4d7025b` and `b191158` redesign Player Lab's playback settings. Subtitle tracks now default disabled at player creation. The main playback settings panel is narrower/shorter and its subtitle row opens a dedicated subtitle settings screen.
+- The dedicated screen contains an explicit subtitle On/Off control, embedded-track choices, the OpenSubtitles language/search/release flow, and appearance controls for text delay, size, colour and background. Size/colour/background are applied to Media3's subtitle view; the delay control delays cue display by the selected non-negative interval.
+- Scope remains Player Lab only. No build/CI or physical TV test has been started. Validate D-pad navigation, default-off behaviour, embedded/external selection, cue timing and appearance on Fire TV after the user authorises a build. Do not mark TV-dependent behaviour complete from source inspection.
+
 ## Active handover — 27 December 2026 (Player Lab subtitle search broadened; validation pending)
 
 - Commits `755b3f0`, `0f2a5a7` and `0084a32` update the OpenSubtitles search pipeline and Player Lab client. The service now normalises language names/codes, searches exact title+year first, then retries without IMDb filtering, with title-only and IMDb-only fallbacks when no selectable SRT/VTT file is found. Results are deduplicated by file ID, and non-SRT/VTT files are no longer substituted as if they were loadable subtitles.
