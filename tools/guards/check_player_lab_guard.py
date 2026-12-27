@@ -15,9 +15,9 @@ def require(source: str, fragment: str, description: str) -> None:
 main = MAIN.read_text(encoding="utf-8")
 server = SERVER.read_text(encoding="utf-8")
 
-require(server, r"/^(19|20)\d{2}$/.test(String(year || \"\"))", "Subtitle year validation must accept four-digit release years.")
-require(server, r"/^\d{5,12}$/.test(imdbNumeric)", "IMDb ID validation must accept numeric IDs.")
-require(server, r"/\.(srt|vtt)$/i.test(String(file?.file_name || \"\"))", "OpenSubtitles must recognise real SRT and VTT filenames.")
+require(server, r'/^(19|20)\d{2}$/.test(String(year || ""))', "Subtitle year validation must accept four-digit release years.")
+require(server, r'/^\d{5,12}$/.test(imdbNumeric)', "IMDb ID validation must accept numeric IDs.")
+require(server, r'/\.(srt|vtt)$/i.test(String(file?.file_name || ""))', "OpenSubtitles must recognise real SRT and VTT filenames.")
 require(server, 'params.set("languages", languageCode)', "Search must retain the selected subtitle language filter.")
 require(server, 'addAttempt([titleQuery, yearQuery].filter(Boolean).join(" "), false)', "Search must retry title/year without IMDb filtering.")
 require(server, 'if (results.size > 0) break;', "Search must stop relaxing the query once selectable subtitle files are found.")
