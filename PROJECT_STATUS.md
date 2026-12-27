@@ -1,3 +1,8 @@
+## Active handover — 27 December 2026 (direct D-pad timeline seeking added; CI pending)
+
+- Commit `7e9a6c9` adds an explicit Down-key focus handoff from Player Lab's central Play/Pause control to the slim timeline. Once focused, Left/Right seek in 1-second increments (instead of 10-second jumps), clamped to the start/end of the video. The 10-second circular skip controls remain unchanged. This is Player Lab only; CI and physical remote testing pending.
+- User should be able to focus the timeline using Down from Play/Pause, then hold or tap Left/Right to move through the timeline precisely. Confirm on Fire TV after installing the CI-passed APK; this has not yet been physically verified.
+
 ## Live checkpoint — 27 December 2026 (Player Lab timeline restored; subtitle search fallback added; CI pending)
 
 - Active branch `feature/live-artwork-service`; latest source commit `73f7d320dd50d295f2502b1a0052aaf0db0023c4`. Main and protected recovery branch untouched.
