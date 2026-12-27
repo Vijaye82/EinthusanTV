@@ -1449,6 +1449,12 @@ class EinthusanCatalogRepository(
             return WebsitePage(comingSoonMovies, pageCount, expectedCount)
         }
 
+        val isRatingQuery = runCatching {
+            URI(pageUrl).rawQuery.orEmpty().split("&").any { parameter ->
+                parameter.substringBefore("=").equals("find", ignoreCase = true) &&
+                    URLDecoder.decode(parameter.substringAfter("=", ""), "UTF-8").equals("Rating", ignoreCase = true)
+            }
+        }.getOrDefault(false)
         val watchAnchors = document.select("a[href]").filter {
             it.attr("href").contains("/watch/", ignoreCase = true)
         }
@@ -1456,6 +1462,22 @@ class EinthusanCatalogRepository(
             "EinthusanCatalog",
             "YEAR_PARSE_COUNTS page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl watchLinks=${watchAnchors.size} listItems=${document.select("li").size} block1=${document.select(".block1").size} block2=${document.select(".block2").size}"
         )
+        if (isRatingQuery) {
+            val candidateLinks = document.select("a[href], [data-href], [data-url]").mapNotNull { element ->
+                val href = element.attr("href").ifBlank { element.attr("data-href") }.ifBlank { element.attr("data-url") }
+                href.takeIf { it.contains("watch", ignoreCase = true) }
+                    ?.let { "${element.tagName()}.${element.className()} -> $it" }
+            }.distinct().take(12)
+            val summaryCards = document.select("#UIMovieSummary li, .block1, .block2, [class*=movie]")
+            Log.i(
+                "EinthusanCatalog",
+                "RATING_PAGE_DIAGNOSTICS page=$pageNumber requestedUrl=$pageUrl finalUrl=$responseFinalUrl " +
+                    "status=$responseStatus contentType=$responseContentType htmlChars=${html.length} title=${document.title()} " +
+                    "watchLinks=${watchAnchors.size} summaryCards=${document.select("#UIMovieSummary li").size} " +
+                    "movieLikeNodes=${summaryCards.size} candidateLinks=${candidateLinks.joinToString(" || ")} " +
+                    "bodyStart=${document.body()?.text().orEmpty().take(500)}"
+            )
+        }
         val movies = watchAnchors.mapNotNull { anchor ->
             val watchUrl = runCatching { URI(anchor.attr("abs:href")) }.getOrNull() ?: return@mapNotNull null
             val movieId = Regex("/watch/([^/]+)/?").find(watchUrl.path.orEmpty())
