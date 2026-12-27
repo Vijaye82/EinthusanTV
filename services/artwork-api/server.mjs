@@ -75,45 +75,74 @@ async function resolveOpenSubtitlesImdbId(title, year) {
 
 async function searchOpenSubtitles({ title, year, language, imdbId }) {
   const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
-  const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
-  const languageCode = SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase();
-  const requestSearch = async (includeImdbId) => {
-    const params = new URLSearchParams({ languages: languageCode });
-    if (includeImdbId && resolvedImdbId && /^(?:tt)?\d{5,12}$/i.test(resolvedImdbId)) {
-      params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
-    }
-    params.set("query", query);
-    const response = await openSubtitlesFetch("/subtitles?" + params.toString());
-    return response.json();
+  const normalisedLanguage = String(language || "").trim().toLowerCase().replace(/[_-].*$/, "");
+  const languageCode = SUBTITLE_LANGUAGE_CODES[normalisedLanguage] || normalisedLanguage;
+  if (!languageCode) throw new Error("Choose a subtitle language before searching.");
+
+  const titleQuery = String(title || "").trim().slice(0, 160);
+  const yearQuery = /^(19|20)\\d{2}$/.test(String(year || "")) ? String(year) : "";
+  const imdbNumeric = String(resolvedImdbId || "").replace(/^tt/i, "");
+  const hasImdb = /^\\d{5,12}$/.test(imdbNumeric);
+  const attempts = [];
+  const addAttempt = (query, withImdb) => {
+    if (!query && !withImdb) return;
+    const key = (query || "") + "|" + (withImdb ? imdbNumeric : "");
+    if (!attempts.some((attempt) => attempt.key === key)) attempts.push({ key, query, withImdb });
   };
-  let payload = await requestSearch(true);
-  let data = Array.isArray(payload.data) ? payload.data : [];
-  // A stale/mismatched IMDb mapping must not hide valid title/year subtitle matches.
-  if (data.length === 0 && resolvedImdbId) {
-    payload = await requestSearch(false);
-    data = Array.isArray(payload.data) ? payload.data : [];
+  // Keep the precise query first, then relax it if the index has a different title/year spelling.
+  addAttempt([titleQuery, yearQuery].filter(Boolean).join(" "), hasImdb);
+  addAttempt([titleQuery, yearQuery].filter(Boolean).join(" "), false);
+  if (yearQuery) addAttempt(titleQuery, false);
+  if (hasImdb) addAttempt("", true);
+
+  const results = new Map();
+  let upstreamTotal = 0;
+  let attemptsUsed = 0;
+  let unsupportedFileCount = 0;
+  for (const attempt of attempts) {
+    const params = new URLSearchParams({ languages: languageCode });
+    if (attempt.withImdb) params.set("imdb_id", imdbNumeric);
+    if (attempt.query) params.set("query", attempt.query);
+    const response = await openSubtitlesFetch("/subtitles?" + params.toString());
+    const payload = await response.json();
+    const data = Array.isArray(payload.data) ? payload.data : [];
+    upstreamTotal = Math.max(upstreamTotal, Number(payload.total_count) || data.length);
+    attemptsUsed += 1;
+
+    for (const entry of data) {
+      const attributes = entry?.attributes || {};
+      const files = Array.isArray(attributes.files) ? attributes.files : [];
+      const supported = files.filter((file) => /\\.(srt|vtt)$/i.test(String(file?.file_name || "")) && Number(file?.file_id) > 0);
+      if (!supported.length) {
+        if (files.length) unsupportedFileCount += 1;
+        continue;
+      }
+      const file = supported[0];
+      const fileId = Number(file.file_id);
+      if (results.has(fileId)) continue;
+      results.set(fileId, {
+        id: String(entry.id || ""),
+        fileId,
+        fileName: String(file.file_name),
+        release: String(attributes.release || ""),
+        language: String(attributes.language || language),
+        hearingImpaired: Boolean(attributes.hearing_impaired),
+        foreignPartsOnly: Boolean(attributes.foreign_parts_only),
+        machineTranslated: Boolean(attributes.machine_translated),
+        downloadCount: Number(attributes.download_count) || 0,
+        rating: Number(attributes.ratings) || 0,
+        fps: Number(attributes.fps) || 0,
+        uploadDate: String(attributes.upload_date || ""),
+      });
+    }
+    // Only relax the query when this attempt produced no selectable SRT/VTT files.
+    if (results.size > 0) break;
   }
   return {
-    totalCount: Number(payload.total_count) || data.length,
-    results: data.slice(0, 30).map((entry) => {
-      const a = entry?.attributes || {};
-      const files = Array.isArray(a.files) ? a.files : [];
-      const file = files.find((candidate) => /\.(srt|vtt)$/i.test(String(candidate?.file_name || ""))) || files[0] || null;
-      return {
-        id: String(entry.id || ""),
-        fileId: Number(file?.file_id) || null,
-        fileName: String(file?.file_name || a.release || "Subtitle"),
-        release: String(a.release || ""),
-        language: String(a.language || ""),
-        hearingImpaired: Boolean(a.hearing_impaired),
-        foreignPartsOnly: Boolean(a.foreign_parts_only),
-        machineTranslated: Boolean(a.machine_translated),
-        downloadCount: Number(a.download_count) || 0,
-        rating: Number(a.ratings) || 0,
-        fps: Number(a.fps) || 0,
-        uploadDate: String(a.upload_date || ""),
-      };
-    }).filter((entry) => entry.fileId !== null),
+    totalCount: Math.max(upstreamTotal, results.size),
+    searchAttempts: attemptsUsed,
+    unsupportedFileCount,
+    results: [...results.values()].slice(0, 30),
   };
 }
 
