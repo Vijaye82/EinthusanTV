@@ -1,3 +1,11 @@
+## Live checkpoint — 27 December 2026 (Einthusan sign-in handshake diagnostics added; CI pending)
+
+- Active branch `feature/live-artwork-service`; source commit `4fa5baffecbbcd91890121c752d59a3d294e42cc`. Main and protected recovery branch remain untouched.
+- Reviewed the private TV diagnostic archive. It shows a valid `sid` restored before the user's explicit sign-out. After sign-out, subsequent login attempts sent/received only the tracking cookie and never established `sid`; earlier account-page markup was not proof of successful authentication. This corrects the prior interpretation: no successful login after sign-out is evidenced.
+- Updated `EinthusanAccountRepository.kt` to record privacy-safe login-page and AJAX response metadata: final login-page path, CSRF presence/length, presence of password form, JSON response keys/event, coarse response-message category, response length, and cookie names only. No passwords, cookie values or page contents are logged. No authentication acceptance checks or Account UI were weakened/changed.
+- Next step: install a CI-passed build, make one sign-in attempt, upload diagnostics, and inspect the actual server event/message category to identify whether the rejection is credentials, CSRF, challenge, or another response. Do not claim the sign-in bug fixed yet. Physical TV retest required.
+- Latest prior Android workflow #1982 passed for `b0750500...`; the new diagnostic commit requires its own build. No source changes to normal playback/catalogue behaviour.
+
 ## Live checkpoint — 26 December 2026 (verified IMDb matching committed; Android build pending)
 
 - Active branch `feature/live-artwork-service`, latest source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468`. This is the working branch only; protected recovery branch and `main` remain untouched.
