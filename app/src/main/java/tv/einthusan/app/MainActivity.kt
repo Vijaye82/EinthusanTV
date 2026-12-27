@@ -4868,15 +4868,11 @@ private fun SearchPage(
             "Popularity" -> movies
             // Keep the website's listing and order. Audit scores refine matching website
             // films; missing audit data falls back to the website result.
-            "Rating" -> movies.filter { movie ->
-                ratingFilters.all { (category, minimum) ->
-                    if (minimum <= 0.0) true
-                    else {
-                        val score = if (category == "Atleast") movie.rating else movie.genreRatings[category]
-                        score == null || score >= minimum
-                    }
-                }
-            }
+            // Rating thresholds are sent to Einthusan in the website query above.
+            // Trust that server-filtered result set and preserve its ordering; applying
+            // a second local filter can discard valid cards when optional rating metadata
+            // is absent or represented differently in the parsed movie record.
+            "Rating" -> movies
             else -> movies
         }
     }
