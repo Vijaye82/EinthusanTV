@@ -80,9 +80,9 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   if (!languageCode) throw new Error("Choose a subtitle language before searching.");
 
   const titleQuery = String(title || "").trim().slice(0, 160);
-  const yearQuery = /^(19|20)\\d{2}$/.test(String(year || "")) ? String(year) : "";
+  const yearQuery = /^(19|20)\d{2}$/.test(String(year || "")) ? String(year) : "";
   const imdbNumeric = String(resolvedImdbId || "").replace(/^tt/i, "");
-  const hasImdb = /^\\d{5,12}$/.test(imdbNumeric);
+  const hasImdb = /^\d{5,12}$/.test(imdbNumeric);
   const attempts = [];
   const addAttempt = (query, withImdb) => {
     if (!query && !withImdb) return;
@@ -112,7 +112,7 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
     for (const entry of data) {
       const attributes = entry?.attributes || {};
       const files = Array.isArray(attributes.files) ? attributes.files : [];
-      const supported = files.filter((file) => /\\.(srt|vtt)$/i.test(String(file?.file_name || "")) && Number(file?.file_id) > 0);
+      const supported = files.filter((file) => /\.(srt|vtt)$/i.test(String(file?.file_name || "")) && Number(file?.file_id) > 0);
       if (!supported.length) {
         if (files.length) unsupportedFileCount += 1;
         continue;
