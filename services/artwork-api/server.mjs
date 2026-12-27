@@ -194,6 +194,39 @@ function isRateLimited(ip) {
   return bucket.count > 60;
 }
 
+async function findPlayerLabArtwork(movieId, primaryBackdropPath, preferredLanguage) {
+  try {
+    const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/images");
+    const upstream = await fetch(url, {
+      headers: { authorization: "Bearer " + TMDB_TOKEN, accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!upstream.ok) throw new Error("TMDB Player Lab image lookup failed with HTTP " + upstream.status);
+    const payload = await upstream.json();
+    const backdrops = (Array.isArray(payload.backdrops) ? payload.backdrops : [])
+      .filter((image) => image?.file_path && Number(image.width) >= 1000 && Number(image.height) >= 500)
+      .sort((a, b) =>
+        (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0) ||
+        (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0) ||
+        (Number(b.width) || 0) - (Number(a.width) || 0)
+      );
+    const alternate = backdrops.find((image) => image.file_path !== primaryBackdropPath);
+    const logos = (Array.isArray(payload.logos) ? payload.logos : [])
+      .filter((image) => image?.file_path && Number(image.width) >= 300)
+      .sort((a, b) => {
+        const rank = (image) => image.iso_639_1 === preferredLanguage ? 0 : image.iso_639_1 == null ? 1 : image.iso_639_1 === "en" ? 2 : 3;
+        return rank(a) - rank(b) || (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0) || (Number(b.width) || 0) - (Number(a.width) || 0);
+      })[0];
+    return {
+      backgroundUrl: alternate ? IMAGE_BASE + "/w1280" + alternate.file_path : null,
+      logoUrl: logos ? IMAGE_BASE + "/w780" + logos.file_path : null,
+    };
+  } catch (error) {
+    console.warn("TMDB Player Lab artwork lookup failed", error instanceof Error ? error.message : error);
+    return { backgroundUrl: null, logoUrl: null };
+  }
+}
+
 async function findMovieStill(movieId) {
   try {
     const url = new URL(TMDB_API + "/movie/" + encodeURIComponent(movieId) + "/images");
@@ -341,10 +374,15 @@ async function searchMovie(item) {
       item.includeTrailer ? findMovieTrailer(match.id, match.original_language || item.language) : Promise.resolve(null),
     ])
     : [null, null];
+  const playerLabArtwork = match
+    ? await findPlayerLabArtwork(match.id, backdropPath, VIDEO_LANGUAGE_CODES[String(item.language ?? "").toLowerCase()] || null)
+    : { backgroundUrl: null, logoUrl: null };
   return {
     id: item.id,
     posterUrl: match?.poster_path ? IMAGE_BASE + "/w500" + match.poster_path : null,
     backgroundUrl: backdropPath ? IMAGE_BASE + "/w1280" + backdropPath : null,
+    playerLabBackgroundUrl: playerLabArtwork.backgroundUrl,
+    logoUrl: playerLabArtwork.logoUrl,
     // TMDB original language is a stronger signal than the catalogue request path,
     // which can contain dubbed/re-listed films from another language.
     languageCode: match?.original_language || null,
@@ -456,7 +494,7 @@ async function cachedLookup(item) {
   const lookup = searchMovie(item).then((value) => {
     // Cache only successful artwork matches. A no-match may be transient or
     // caused by an incomplete search and should be eligible for a fresh retry.
-    if (value.posterUrl || value.backgroundUrl || value.trailerId) {
+    if (value.posterUrl || value.backgroundUrl || value.playerLabBackgroundUrl || value.logoUrl || value.trailerId) {
       cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
       if (cache.size > 1000) cache.delete(cache.keys().next().value);
     }
