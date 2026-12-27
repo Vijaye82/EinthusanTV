@@ -3944,10 +3944,11 @@ private fun PlayerLabScreen(
                         modifier = Modifier.focusRequester(playPauseFocus).size(66.dp)
                             .focusProperties { left = rewindFocus; right = forwardFocus; up = settingsGearFocus; down = seekFocus }
                             .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && duration > 0L) {
-                                    seekFocus.requestFocus()
-                                    true
-                                } else false
+                                if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                    Key.DirectionUp -> runCatching { settingsGearFocus.requestFocus() }.isSuccess
+                                    Key.DirectionDown -> if (duration <= 0L) false else runCatching { seekFocus.requestFocus() }.isSuccess
+                                    else -> false
+                                }
                             }.onFocusChanged { if (it.isFocused) focusedAction = "play" }
                             .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
@@ -3981,6 +3982,11 @@ private fun PlayerLabScreen(
                         Canvas(
                             Modifier.weight(1f).height(30.dp).focusRequester(seekFocus)
                                 .focusProperties { up = playPauseFocus }
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                        runCatching { playPauseFocus.requestFocus() }.isSuccess
+                                    } else false
+                                }
                                 .onFocusChanged { seekFocused = it.isFocused }
                                 .focusable(enabled = duration > 0L)
                                 .onPreviewKeyEvent { event ->
@@ -4072,6 +4078,7 @@ private fun PlayerLabScreen(
                             subtitlesEnabled = !subtitlesEnabled
                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build()
+                            if (!subtitlesEnabled) playerViewRef?.subtitleView?.setCues(emptyList())
                         }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleToggleFocus)
                                 .background(if (subtitlesEnabled) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
                                 .border(1.dp, if (subtitlesEnabled) accent else Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))) {
