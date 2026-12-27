@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Rating empty-result diagnosis prepared; build deliberately not triggered)
+
+- Commits `1d9502e` and `359ee97` make Rating an explicit browse mode in the shared website pagination path, retain partial-page publication, and add a Rating-specific empty-result diagnostic with language, requested page window, page count, expected result count and cached-page keys. The user-facing failure no longer incorrectly says “for this year”.
+- The regression guard now checks the explicit Rating mode and diagnostic. No Android build or CI workflow was triggered, per the user's instruction to wait until they explicitly request a build.
+- Important: this is a diagnostic/handling correction, not proof that the underlying upstream HTML response or card extraction issue is fixed. The next authorised build should be installed and tested on the TV; if the result remains empty, capture the `RATING_EMPTY`, `YEAR_HTTP`, `YEAR_PARSE_COUNTS` and `YEAR_PARSE_RESULT` log lines to identify whether Einthusan returned a challenge/redirect, no watch links, or malformed cards. Do not mark Rating fixed or claim 28/28 until verified.
+
 ## Active handover — 27 December 2026 (Rating page partial-result resilience committed; CI pending)
 
 - User screenshot confirms the official Einthusan Rating page has 28 results across five website pages. The Android Rating path requests the official `find=Rating` listing and maps five site pages into one app page.
