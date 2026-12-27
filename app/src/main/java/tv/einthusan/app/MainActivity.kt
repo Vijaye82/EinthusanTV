@@ -1231,6 +1231,7 @@ private fun EinthusanTvApp() {
     var playerLabOpen by remember { mutableStateOf(false) }
     var playerLabMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     var playerLabLoading by remember { mutableStateOf(false) }
+    var playerLabLoadProgress by remember { mutableFloatStateOf(0.08f) }
     var playerLabError by remember { mutableStateOf<String?>(null) }
     val appPreferences = remember { context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE) }
     // Play the branded intro on every cold app launch. Do not persist completion across launches.
@@ -2688,7 +2689,13 @@ private fun EinthusanTvApp() {
                     playerLabLogoUrl = assets?.second
                 }
                 if (resolvedLabMovie != null) {
-                    PlayerLabScreen(movie = resolvedLabMovie, logoUrl = playerLabLogoUrl, onBack = { playerLabOpen = false })
+                    PlayerLabScreen(
+                        movie = resolvedLabMovie,
+                        logoUrl = playerLabLogoUrl,
+                        backdropUrl = playerLabBackdropUrl,
+                        initialLoadProgress = playerLabLoadProgress,
+                        onBack = { playerLabOpen = false }
+                    )
                 } else {
                     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                         if (!playerLabBackdropUrl.isNullOrBlank()) {
@@ -2702,12 +2709,13 @@ private fun EinthusanTvApp() {
                         PlayerLabLogoProgress(
                             logoUrl = playerLabLogoUrl,
                             title = "Jailer 2",
-                            active = playerLabLoading,
+                            progress = playerLabLoadProgress,
                             modifier = Modifier.width(460.dp).height(142.dp)
                         )
                         Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = TextMuted)
                         if (!playerLabLoading) SecondaryButton("Retry UHD stream", onClick = {
                             playerLabLoading = true
+                            playerLabLoadProgress = 0.12f
                             playerLabError = null
                             scope.launch {
                                 val result = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
@@ -2718,6 +2726,7 @@ private fun EinthusanTvApp() {
                                 val ready = result as? PlaybackResult.Ready
                                 val source = ready?.sources?.firstOrNull { it.url.isNotBlank() }
                                 if (source != null) {
+                                    playerLabLoadProgress = 0.58f
                                     val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
                                         ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                     playerLabMovie = baseMovie.copy(
@@ -3485,6 +3494,7 @@ private fun EinthusanTvApp() {
                                             playerLabOpen = true
                                             if (playerLabMovie == null && !playerLabLoading) {
                                                 playerLabLoading = true
+                                                playerLabLoadProgress = 0.12f
                                                 playerLabError = null
                                                 scope.launch {
                                                     val result = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
@@ -3494,6 +3504,7 @@ private fun EinthusanTvApp() {
                                                     }
                                                     val source = (result as? PlaybackResult.Ready)?.sources?.firstOrNull { it.url.isNotBlank() }
                                                     if (source != null) {
+                                                        playerLabLoadProgress = 0.58f
                                                         val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
                                                             ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                                         playerLabMovie = baseMovie.copy(title = "Jailer 2", directPlaybackUrl = source.url, directPlaybackMimeType = source.mimeType, directPlaybackLabel = source.label.ifBlank { "UHD requested" }, directPlaybackHeaders = source.headers)
@@ -3563,20 +3574,10 @@ private fun subtitleLanguageTag(language:String):String=when(language.lowercase(
 private fun PlayerLabLogoProgress(
     logoUrl: String?,
     title: String,
-    active: Boolean,
+    progress: Float,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "playerLabLogoFill")
-    val sweep by transition.animateFloat(
-        initialValue = 0.06f,
-        targetValue = 0.94f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(1900, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "playerLabLogoSweep"
-    )
-    val fraction = if (active) sweep else 1f
+    val fill = progress.coerceIn(0f, 1f)
     BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val logoWidth = maxWidth
         val logoHeight = maxHeight
@@ -3584,12 +3585,12 @@ private fun PlayerLabLogoProgress(
         Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterStart) {
             if (imageAvailable) {
                 AsyncImage(model = logoUrl, contentDescription = "$title logo",
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.28f })
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.24f })
             } else {
-                Text(title, color = Color.White.copy(alpha = 0.28f), fontSize = 34.sp,
+                Text(title, color = Color.White.copy(alpha = 0.24f), fontSize = 34.sp,
                     fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.fillMaxWidth())
             }
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clipToBounds()) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clipToBounds()) {
                 if (imageAvailable) {
                     AsyncImage(model = logoUrl, contentDescription = null, contentScale = ContentScale.Fit,
                         modifier = Modifier.width(logoWidth).height(logoHeight))
@@ -3603,7 +3604,13 @@ private fun PlayerLabLogoProgress(
 }
 
 @Composable
-private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () -> Unit) {
+private fun PlayerLabScreen(
+    movie: CatalogMovie,
+    logoUrl: String?,
+    backdropUrl: String?,
+    initialLoadProgress: Float,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
@@ -3617,6 +3624,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember { mutableStateOf(false) }
+    var logoLoadProgress by remember { mutableFloatStateOf(initialLoadProgress.coerceIn(0f, 0.98f)) }
     var showSettings by remember { mutableStateOf(false) }
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
@@ -3646,6 +3654,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                 else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
             }
             override fun onRenderedFirstFrame() {
+                logoLoadProgress = 1f
                 firstFrameRendered = true
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -3684,7 +3693,16 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L).toFloat()
             duration = player.duration.takeIf { it > 0L } ?: 0L
-            delay(250)
+            if (!firstFrameRendered) {
+                // The resolver milestone is the first part of the fill; ExoPlayer's
+                // buffered percentage drives the final stretch using real stream data.
+                val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
+                logoLoadProgress = maxOf(
+                    logoLoadProgress,
+                    initialLoadProgress.coerceIn(0f, 0.58f) + buffered * 0.40f
+                ).coerceAtMost(0.99f)
+            }
+            delay(200)
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
@@ -3735,10 +3753,44 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                 isFocusable = false
                 isFocusableInTouchMode = false
             }
-        }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
+        }, update = { it.player = player },
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (firstFrameRendered) 1f else 0f })
+
+        if (!firstFrameRendered || buffering) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
+                if (!backdropUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = backdropUrl,
+                        contentDescription = "Player Lab loading background",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color(0x6605070D), Color(0xCC05070D), Color(0xF205070D)))
+                ))
+                Column(
+                    Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    PlayerLabLogoProgress(
+                        logoUrl = logoUrl,
+                        title = movie.title,
+                        progress = if (firstFrameRendered) (0.58f + player.bufferedPercentage.coerceIn(0, 100) / 100f * 0.40f) else logoLoadProgress,
+                        modifier = Modifier.width(460.dp).height(142.dp)
+                    )
+                    Text(
+                        if (!firstFrameRendered) "Preparing your film…" else "Rebuffering…",
+                        color = Color.White.copy(alpha = 0.84f),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
 
         AnimatedVisibility(
-            visible = chromeVisible,
+            visible = chromeVisible && firstFrameRendered,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(300)),
             modifier = Modifier.fillMaxSize()
@@ -3809,21 +3861,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                     }
                 }
 
-                if (buffering || !firstFrameRendered) {
-                    Column(
-                        Modifier.align(Alignment.Center).background(Color(0x6605070D), RoundedCornerShape(18.dp)).padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PlayerLabLogoProgress(
-                            logoUrl = logoUrl,
-                            title = movie.title,
-                            active = buffering,
-                            modifier = Modifier.width(300.dp).height(92.dp)
-                        )
-                        Text("Starting playback…", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp)
-                    }
-                }
+                
 
                 // Floating translucent timeline and action rail.
                 Column(
