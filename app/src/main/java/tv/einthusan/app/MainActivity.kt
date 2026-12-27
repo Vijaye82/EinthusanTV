@@ -3577,7 +3577,12 @@ private fun PlayerLabLogoProgress(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
-    val fill = progress.coerceIn(0f, 1f)
+    val targetFill = progress.coerceIn(0f, 1f)
+    val fill by animateFloatAsState(
+        targetValue = targetFill,
+        animationSpec = tween(180, easing = androidx.compose.animation.core.LinearEasing),
+        label = "playerLabLogoFillProgress"
+    )
     BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val logoWidth = maxWidth
         val logoHeight = maxHeight
