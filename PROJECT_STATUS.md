@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Player Lab subtitle menu and compact playback settings committed; build intentionally skipped)
+
+- Commits `4d7025b` and `b191158` set text tracks disabled by default and replace the tall playback settings panel with a compact panel. Subtitle controls now live on a separate screen with On/Off, embedded subtitle selection, OpenSubtitles search and release selection, plus delay, text size, text colour and background controls.
+- Subtitle size, colour and background are applied to the Media3 SubtitleView. Delay is implemented as a positive cue-display delay (0–5 seconds); negative/early subtitle offsets are not currently exposed.
+- Changes are confined to Player Lab. No build/CI was triggered (`[skip ci]`); compile/API compatibility and physical remote/visual behaviour remain unverified until the user authorises a build and Fire TV test.
+
 ## Active handover — 27 December 2026 (Player Lab subtitle search fallback updated; build intentionally skipped)
 
 - Branch: `feature/live-artwork-service`. Commits `755b3f0`, `0f2a5a7` and `0084a32` broaden OpenSubtitles search: exact title/year + verified IMDb first, then title/year without IMDb, title-only and IMDb-only fallbacks if no supported file is found. Language names/locale variants are normalised; candidate files are restricted to SRT/VTT and deduplicated by file ID.
