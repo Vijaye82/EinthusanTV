@@ -1,3 +1,11 @@
+## Active handover — 27 December 2026 (Player Lab logo fill tied to actual stream readiness; build intentionally skipped)
+
+- Commits `103c18d` and `4367470` replace the repeating timed logo sweep with a monotonic, progress-driven fill. During Einthusan resolution the logo starts at a small initial stage; once the playable source is returned it advances to the resolver milestone. In PlayerLabScreen, ExoPlayer's real buffered percentage drives the remaining fill, and `onRenderedFirstFrame` sets it to 100% and reveals the video in the same UI transition.
+- The Player Lab player view is kept visually hidden until the first video frame; the dedicated Player Lab backdrop remains behind the filling TMDB logo. TMDB text fallback uses the same fill. Controls are hidden until the first frame. Later rebuffering reuses the logo treatment.
+- Changes are limited to Player Lab. Movie Details, normal playback, account, catalogue, subtitles, and standard player remain unchanged.
+- No build was requested or manually started. Source commits use `[skip ci]`; verify no new Android workflow was created for these commits. Compile and physically test on Fire TV only after the user explicitly authorises a build.
+- Caveat: Einthusan's resolver does not expose byte-level progress. The resolver stage therefore advances at the actual source-ready event; the final stage follows ExoPlayer buffered percentage and the first-frame callback, not a fabricated timer. Physical verification is still required for timing/appearance.
+
 ## Active handover — 27 December 2026 (Rating empty-result diagnosis prepared; build deliberately not triggered)
 
 - Commits `1d9502e` and `359ee97` make Rating an explicit browse mode in the shared website pagination path, retain partial-page publication, and add a Rating-specific empty-result diagnostic with language, requested page window, page count, expected result count and cached-page keys. The user-facing failure no longer incorrectly says “for this year”.
