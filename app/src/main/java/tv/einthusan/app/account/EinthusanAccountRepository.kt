@@ -837,9 +837,15 @@ class EinthusanAccountRepository(
         try {
             val language = "tamil"
             val loginPage = request("GET", "/login/?lang=$language", referer = "$baseUrl/")
-                val csrf = Regex("""data-pageid=["'](.*?)["']""", RegexOption.IGNORE_CASE)
+            val loginPagePath = lastResponsePath?.trimEnd('/')
+            val csrf = Regex("""data-pageid=["'](.*?)["']""", RegexOption.IGNORE_CASE)
                 .find(loginPage)?.groupValues?.getOrNull(1)
                 ?.replace("&#43;", "+") ?: return@withContext AccountState.Error("Einthusan did not provide a sign-in token. Please try again.")
+            val loginDocument = Jsoup.parse(loginPage)
+            val loginFormPresent = loginDocument.select("input[type=password], input[name=Password], input[name=password]").isNotEmpty()
+            recordSessionDiagnostic(
+                "login page path=${loginPagePath ?: "unknown"} csrfPresent=true csrfLength=${csrf.length} loginForm=$loginFormPresent htmlLength=${loginPage.length} cookieNames=${cookieNames()}"
+            )
             val payload = JSONObject().put("Email", email).put("Password", password)
             val form = listOf(
                 "xEvent" to "Login",
@@ -856,7 +862,23 @@ class EinthusanAccountRepository(
                 referer = "$baseUrl/login/?lang=$language",
                 body = form
             )
-            val event = runCatching { JSONObject(response).optString("Event") }.getOrNull()
+            val loginJson = runCatching { JSONObject(response) }.getOrNull()
+            val event = loginJson?.optString("Event")?.takeIf { it.isNotBlank() }
+            val responseMessage = loginJson?.optString("Message")
+                ?.takeIf { it.isNotBlank() }
+                ?: loginJson?.optString("message")?.takeIf { it.isNotBlank() }
+            val responseKeys = loginJson?.keys()?.asSequence()?.toList()?.sorted()?.joinToString(",") ?: "non-json"
+            val messageClass = when {
+                responseMessage.isNullOrBlank() -> "none"
+                Regex("(?i)captcha|robot|challenge").containsMatchIn(responseMessage) -> "challenge"
+                Regex("(?i)csrf|token").containsMatchIn(responseMessage) -> "csrf"
+                Regex("(?i)password|credential|email|invalid|incorrect").containsMatchIn(responseMessage) -> "credentials"
+                Regex("(?i)limit|busy|try again|temporar").containsMatchIn(responseMessage) -> "temporary"
+                else -> "other"
+            }
+            recordSessionDiagnostic(
+                "login response json=${loginJson != null} keys=$responseKeys event=${event ?: "none"} messageClass=$messageClass messagePresent=${!responseMessage.isNullOrBlank()} responseLength=${response.length} activeSid=${hasActiveSessionCookie()} cookieNames=${cookieNames()}"
+            )
             if (event != "redirect" && !response.contains("success", true)) {
                 return@withContext AccountState.Error(
                     runCatching { JSONObject(response).optString("message") }.getOrNull()
