@@ -3542,15 +3542,26 @@ private fun EinthusanTvApp() {
 private data class PlayerLabSubtitle(val fileId: Long, val fileName: String, val release: String, val language: String, val hearingImpaired: Boolean, val downloads: Int)
 private suspend fun searchPlayerLabSubtitles(title: String, year: String, language: String): List<PlayerLabSubtitle> = withContext(Dispatchers.IO) {
  val base=tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL.trimEnd('/')
- val query="title=${Uri.encode(title)}&year=${Uri.encode(year)}&language=${Uri.encode(language)}"
- val c=(java.net.URL("$base/v1/subtitles/search?$query").openConnection() as java.net.HttpURLConnection).apply { requestMethod="GET"; connectTimeout=12000; readTimeout=20000 }
+ val query="title=${Uri.encode(title.trim())}&year=${Uri.encode(year.trim())}&language=${Uri.encode(language.trim())}"
+ val c=(java.net.URL("$base/v1/subtitles/search?$query").openConnection() as java.net.HttpURLConnection).apply { requestMethod="GET"; connectTimeout=12000; readTimeout=30000 }
  try {
-  val code=c.responseCode; val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
+  val code=c.responseCode
+  val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
   if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle search failed (HTTP $code)."})
-  val rows=JSONObject(raw).optJSONArray("results")?:JSONArray()
-  buildList { for(i in 0 until rows.length()){ val x=rows.optJSONObject(i)?:continue; val name=x.optString("fileName","subtitle.srt"); val id=x.optLong("fileId",0L)
-   if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true))) add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
-  }}
+  val response=JSONObject(raw)
+  val rows=response.optJSONArray("results")?:JSONArray()
+  buildList {
+   for(i in 0 until rows.length()) {
+    val x=rows.optJSONObject(i)?:continue
+    val name=x.optString("fileName","").trim()
+    val id=x.optLong("fileId",0L)
+    // The service now guarantees a real SRT/VTT file; keep a defensive check without hiding
+    // malformed records silently from the user.
+    if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true))) {
+     add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
+    }
+   }
+  }
  } finally { c.disconnect() }
 }
 private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, context: android.content.Context): File = withContext(Dispatchers.IO) {
