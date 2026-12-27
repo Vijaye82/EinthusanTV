@@ -90,6 +90,9 @@ class EinthusanCatalogRepository(
             val isWebsiteQuery = !websiteQuery.isNullOrBlank() || searchTerm.isNotBlank() || alphabet != null
             val isYearBrowse = websiteQuery?.contains("find=Year", ignoreCase = true) == true ||
                 websiteQuery?.contains("find=Decade", ignoreCase = true) == true
+            val isRatingBrowse = websiteQuery
+                ?.let { Regex("(?i)(?:^|&)find=Rating(?:&|$)").containsMatchIn(it) }
+                ?: false
             fun cacheKey(language: String) = if (isYearBrowse) {
                 // Keep Year/Decade page membership in its own cache namespace.
                 // Alphabet, text Search and Cast retain their existing website-v17 keys.
