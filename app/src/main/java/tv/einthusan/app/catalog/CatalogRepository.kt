@@ -1804,7 +1804,7 @@ class EinthusanCatalogRepository(
         withContext(Dispatchers.IO) {
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
-                ?.let { it.posterUrl to it.backgroundUrl }
+                ?.let { it.playerLabBackgroundUrl to it.logoUrl }
         }
 
     /**
@@ -1992,7 +1992,7 @@ class EinthusanCatalogRepository(
         }
     }
 
-    private data class ArtworkInfo(val posterUrl: String?, val backgroundUrl: String?, val language: String?)
+    private data class ArtworkInfo(val posterUrl: String?, val backgroundUrl: String?, val language: String?, val playerLabBackgroundUrl: String?, val logoUrl: String?)
 
     private fun requestArtwork(
         id: String, title: String, year: String, language: String, serviceUrl: String,
@@ -2033,7 +2033,9 @@ class EinthusanCatalogRepository(
                 "kn" -> "Kannada"; "bn" -> "Bengali"; "pa" -> "Punjabi"; "mr" -> "Marathi"
                 else -> null
             }
-            ArtworkInfo(poster, background, detectedLanguage)
+            val playerLabBackground = result.optString("playerLabBackgroundUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val logo = result.optString("logoUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ArtworkInfo(poster, background, detectedLanguage, playerLabBackground, logo)
         } finally {
             connection.disconnect()
         }
