@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -3687,6 +3688,10 @@ private fun PlayerLabScreen(
     } }
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
+    val rewindFocus = remember { FocusRequester() }
+    val forwardFocus = remember { FocusRequester() }
+    val subtitleToggleFocus = remember { FocusRequester() }
+    val subtitleBackFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     val seekFocus = remember { FocusRequester() }
     var chromeVisible by remember { mutableStateOf(true) }
@@ -3799,7 +3804,7 @@ private fun PlayerLabScreen(
         delay(90)
         runCatching {
             when {
-                showSubtitleSettings -> settingsFocus.requestFocus()
+                showSubtitleSettings -> subtitleToggleFocus.requestFocus()
                 showSettings -> settingsFocus.requestFocus()
                 chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
@@ -3923,7 +3928,9 @@ private fun PlayerLabScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                        modifier = Modifier.size(58.dp).onFocusChanged { if (it.isFocused) focusedAction = "rewind" }
+                        modifier = Modifier.size(58.dp).focusRequester(rewindFocus)
+                            .focusProperties { right = playPauseFocus }
+                            .onFocusChanged { if (it.isFocused) focusedAction = "rewind" }
                             .background(if (focusedAction == "rewind") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "rewind") 3.dp else 1.dp, if (focusedAction == "rewind") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -3933,6 +3940,7 @@ private fun PlayerLabScreen(
                     }
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.focusRequester(playPauseFocus).size(66.dp)
+                            .focusProperties { left = rewindFocus; right = forwardFocus }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && duration > 0L) {
                                     seekFocus.requestFocus()
@@ -3944,7 +3952,9 @@ private fun PlayerLabScreen(
                         Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
-                        modifier = Modifier.size(58.dp).onFocusChanged { if (it.isFocused) focusedAction = "forward" }
+                        modifier = Modifier.size(58.dp).focusRequester(forwardFocus)
+                            .focusProperties { left = playPauseFocus }
+                            .onFocusChanged { if (it.isFocused) focusedAction = "forward" }
                             .background(if (focusedAction == "forward") accent.copy(alpha = 0.42f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "forward") 3.dp else 1.dp, if (focusedAction == "forward") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -4052,14 +4062,14 @@ private fun PlayerLabScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { showSubtitleSettings = false }) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
+                            TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus)) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
                             subtitlesEnabled = !subtitlesEnabled
                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build()
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleToggleFocus)) {
                             Text("Subtitles                                  ${if (subtitlesEnabled) "ON" else "OFF"}", color = Color.White, fontSize = 13.sp)
                         }
                         if (subtitlesEnabled) {
