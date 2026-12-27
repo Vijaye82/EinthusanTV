@@ -16,6 +16,7 @@ require(main, 'val score = if (category == "Atleast") movie.rating', "Atleast mu
 require(main, 'score == null || score >= minimum', "A website result without an audit score must remain visible.")
 require(main, '"Rating" -> movies.filter { movie ->', "Rating membership must be based on live website results.")
 require(main, 'onBrowseHref("find=Rating")', "Rating must request the official website listing.")
+require((ROOT / "app/src/main/java/tv/einthusan/app/catalog/CatalogRepository.kt").read_text(encoding="utf-8"), "allowPartialPageFailures = isYearBrowse ||", "Rating must publish successful website pages when another page fails.")
 require(main, 'runCatching { withContext(Dispatchers.IO) { castSnapshotStore.refreshIfNeeded() } }', "The daily audit must refresh opportunistically without blocking website results.")
 require(main, 'val useAuditEnrichment = true', "Every live website search mode must use the shared batched audit-enrichment path.")
 require(main, 'val auditById = if (useAuditEnrichment)', "Website-backed audit enrichment must be gated by the shared scoped-enrichment decision.")
