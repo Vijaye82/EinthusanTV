@@ -1,3 +1,13 @@
+## Live checkpoint — 27 December 2026 (Player Lab timeline restored; subtitle search fallback added; CI pending)
+
+- Active branch `feature/live-artwork-service`; latest source commit `73f7d320dd50d295f2502b1a0052aaf0db0023c4`. Main and protected recovery branch untouched.
+- User's latest Fire TV screenshots identify a visual regression: the thick Material Slider replaced the previously approved slim turquoise line with a solid circular thumb. Commit `cf9fd465` restores the thin Canvas timeline, keeps it focusable, and supports D-pad left/right seeking in 10-second increments. This is Player Lab only; no normal playback changes. Physical verification pending.
+- Public subtitle indexes list Tamil SRT releases for Jailer 2 (2026), including a release-matched CHORTLE WEB-DL entry. This confirms that compatible community subtitle files exist somewhere in the indexed providers, but does not alone prove the OpenSubtitles API itself returns those exact entries.
+- Commit `73f7d320` changes OpenSubtitles search to retry by title/year/language without the TMDB-resolved IMDb filter when the IMDb-filtered search returns zero results. It also prefers an SRT/VTT file from the upstream file list rather than blindly selecting the first file. These address two plausible causes of an empty app list; neither has been proven as the sole cause until the live API and TV search are tested.
+- Android workflow #52079521214 and API validation workflow #52079521275 are queued/pending for the latest commit. Earlier Android workflow #52079510580 is running for the preceding UI-only commit and does not validate the latest combined head.
+- Render service auto-deploys from this branch; verify deployment and live subtitle endpoint after CI. Then test Jailer 2 Tamil search on Fire TV. Do not claim subtitle discovery/playback fixed until actual TV search, download and playback are confirmed.
+- Sign-in remains physically confirmed by user after app restart; UHD playback also confirmed by user. Do not change the Account UI or authentication flow as part of this subtitle/timeline task.
+
 ## Live checkpoint — 27 December 2026 (Einthusan sign-in handshake diagnostics added; CI pending)
 
 - Active branch `feature/live-artwork-service`; source commit `4fa5baffecbbcd91890121c752d59a3d294e42cc`. Main and protected recovery branch remain untouched.
