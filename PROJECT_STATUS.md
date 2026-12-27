@@ -1,3 +1,9 @@
+## Rating request correction — 27 December 2026
+
+- User provided the canonical Tamil Rating URL with `find=Rating`, five category parameters and `ratecount=1`.
+- Confirmed the app previously sent only `find=Rating`. Commit `a102929` now sends all five category values from the TV dropdowns plus `ratecount=1`, and reissues the request when a category filter changes.
+- Rating response diagnostics remain enabled from `b5dbd4e`. Request correction is committed; successful parsing, CI and physical TV verification remain pending. Rating is not yet marked fixed.
+
 ## Rating browse diagnosis — 27 December 2026
 
 - User reconfirmed Rating browse still fails on Fire TV build #2007. Source confirms the empty-card exception is raised before local rating threshold filters run.
