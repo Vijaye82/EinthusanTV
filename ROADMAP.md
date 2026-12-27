@@ -1,3 +1,11 @@
+## Active handover — 27 December 2026 (Player Lab timeline restored; subtitle search fallback added; validation pending)
+
+- User's reference screenshot shows the previously approved slim turquoise progress line and solid circular thumb. Commit `cf9fd465` restores a thin Canvas timeline in Player Lab with a small solid thumb and stronger focus ring; D-pad left/right seek by 10 seconds. CI and physical TV verification pending.
+- Public subtitle indexes show Tamil SRT listings for Jailer 2 (2026), including a CHORTLE WEB-DL release match. This is evidence that suitable subtitle files exist in external indexes, not proof that OpenSubtitles REST API returns the same results.
+- Commit `73f7d320` adds a title/year/language retry without the resolved IMDb filter when the IMDb-filtered OpenSubtitles query returns no results, and chooses an SRT/VTT file from the upstream files array instead of assuming the first file is supported. Live API response and physical TV validation pending; do not mark subtitle search complete.
+- Android workflow #52079521214 and API validation workflow #52079521275 are pending for combined source head `73f7d320...`. Render auto-deploys the backend from this branch; verify live deployment and endpoint before TV retest.
+- Account sign-in persistence and UHD playback are user-confirmed after app restart. Keep auth/account UI and normal playback unchanged.
+
 ## Active handover — 26 December 2026 (verified IMDb matching committed; Android build pending)
 
 - Working branch `feature/live-artwork-service`; latest source commit `78f8af6a0f6c9cb06c005bd8e6c40e84f1b2d468`. Do not modify `main` or the protected recovery branch.
