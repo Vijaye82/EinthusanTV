@@ -1,3 +1,9 @@
+## Rating browse diagnosis — 27 December 2026
+
+- User reconfirmed Rating browse still fails on Fire TV build #2007. Source confirms the empty-card exception is raised before local rating threshold filters run.
+- Commit `b5dbd4e` adds targeted `RATING_PAGE_DIAGNOSTICS` logging for the requested/final URL, response status/type, page title/size, watch links, known card selectors, movie-like nodes, candidate watch/data URLs and a short page-text sample.
+- No speculative fallback or substitute catalogue data has been added. Next step is to inspect the captured response diagnostics and implement a Rating-only parser against the actual returned markup. Rating remains unresolved; this commit is not a user-installable fix.
+
 ## Player Lab remote focus correction — 27 December 2026
 
 - Commit `a8e9237` addresses two focus defects visible in user photos: the subtitle submenu reused a FocusRequester attached to a hidden parent-screen row, and centre transport controls relied entirely on automatic D-pad focus search.
