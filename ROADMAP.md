@@ -1,3 +1,12 @@
+## Active handover — 27 December 2026 (Player Lab logo-fill startup treatment committed; validation pending)
+
+- Player Lab now requests dedicated artwork assets through the existing TMDB artwork service using a Player Lab-only query flag. The service selects a second verified movie backdrop distinct from Movie Details' primary backdrop and retrieves a transparent TMDB movie logo, preferring the requested original language, then language-neutral, then English.
+- Android artwork repository exposes a separate `lookupPlayerLabArtwork`; the normal `lookupArtwork` contract and Movie Details artwork fields remain unchanged. Extra TMDB images/logo lookup is performed only for Player Lab requests, not catalogue enrichment.
+- Player Lab resolving screen displays the TMDB logo with a left-to-right turquoise fill animation. If no logo exists, it uses the film title text with the same animation. Player Lab's in-player buffering overlay uses the same treatment; the player screen and Movie Details remain otherwise unchanged.
+- Source commits: `67de7a1` (API logo/alternate backdrop), `223b924` (preserve Movie Details lookup and add Player Lab-specific repository method), `ed2ee0b` (scope TMDB image request), `d3c4a36` (Android request flag), `dc17ce6` (loading/buffering UI). Current branch head at this checkpoint: `d3c4a364dc66a37d38acb37762a1dd744c8c44bd`.
+- API validation workflow #68 is running. Android workflow #1994 is pending for current source. Earlier Android runs for intermediate commits do not validate this combined head. Render deployment and actual TMDB logo/backdrop availability still need verification.
+- Physical Fire TV testing required for logo rendering, animation clipping/fill, text fallback, loading-to-first-frame transition and buffering overlay. Do not mark complete from CI alone. Normal playback, Movie Details, Account UI, sign-in and catalogue behaviour must remain unchanged.
+
 ## Active handover — 27 December 2026 (direct D-pad timeline seeking added; CI pending)
 
 - Commit `7e9a6c9` adds an explicit Down-key focus handoff from Player Lab's central Play/Pause control to the slim timeline. Once focused, Left/Right seek in 1-second increments (instead of 10-second jumps), clamped to the start/end of the video. The 10-second circular skip controls remain unchanged. This is Player Lab only; CI and physical remote testing pending.
