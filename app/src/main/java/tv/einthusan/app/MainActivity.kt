@@ -4707,6 +4707,7 @@ private fun SearchPage(
     var composerQuery by session.composerQueryState
     var popularityType by session.popularityTypeState
     var popularityPeriod by session.popularityPeriodState
+    var ratingFilters by session.ratingFiltersState
     val numericalFocusRequester = remember { FocusRequester() }
     val castPaginationFocusRequester = remember { FocusRequester() }
     val directorPaginationFocusRequester = remember { FocusRequester() }
