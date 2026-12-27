@@ -3764,22 +3764,30 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Slider(
-                            value = if (duration > 0L) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f,
-                            onValueChange = { fraction ->
-                                if (duration > 0L) position = (duration * fraction).toFloat()
-                            },
-                            onValueChangeFinished = {
-                                if (duration > 0L) player.seekTo(position.toLong().coerceIn(0L, duration))
-                            },
-                            enabled = duration > 0L,
-                            modifier = Modifier.weight(1f).height(36.dp).focusRequester(seekFocus),
-                            colors = SliderDefaults.colors(
-                                thumbColor = accent,
-                                activeTrackColor = accent,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.42f)
-                            )
-                        )
+                        var seekFocused by remember { mutableStateOf(false) }
+                        Canvas(
+                            Modifier.weight(1f).height(30.dp).focusRequester(seekFocus)
+                                .onFocusChanged { seekFocused = it.isFocused }
+                                .focusable(enabled = duration > 0L)
+                                .onPreviewKeyEvent { event ->
+                                    if (duration <= 0L || event.type != KeyEventType.KeyDown) false
+                                    else when (event.key) {
+                                        Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); true }
+                                        Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)); true }
+                                        else -> false
+                                    }
+                                }
+                        ) {
+                            val cy = size.height / 2f
+                            val endX = size.width
+                            val fraction = if (duration > 0L) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f
+                            val thumbX = (endX * fraction).coerceIn(0f, endX)
+                            val trackWidth = if (seekFocused) 3.dp.toPx() else 2.dp.toPx()
+                            drawLine(Color.White.copy(alpha = 0.38f), androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(endX, cy), trackWidth, StrokeCap.Round)
+                            if (thumbX > 0f) drawLine(accent, androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(thumbX, cy), trackWidth, StrokeCap.Round)
+                            if (seekFocused) drawCircle(accent.copy(alpha = 0.22f), 10.dp.toPx(), androidx.compose.ui.geometry.Offset(thumbX, cy))
+                            drawCircle(accent, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(thumbX, cy))
+                        }
                         Text("${timeLabel(position.toLong())} / ${timeLabel(duration)}", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
                     }
 
