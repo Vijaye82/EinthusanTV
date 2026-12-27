@@ -1,3 +1,9 @@
+## Build failure follow-up — 27 December 2026
+
+- Android TV workflow runs `2003` and `2004` both failed during Kotlin compilation, before APK packaging. The exact error was `CatalogRepository.kt:187:76 Unresolved reference: isRatingBrowse`. The Rating browse flag was declared inside `requestWebsiteResults` but referenced earlier in the outer `search` method.
+- Commit `47fe0c0` declares the Rating browse predicate in the outer search scope, where the partial-page policy uses it. The existing inner declaration remains for the page-fetch diagnostics.
+- Fix committed with `[skip ci]`; no build rerun has been started. Verify compilation and APK packaging on the next explicitly authorised build. The Player Lab subtitle UI changes have not yet been validated by CI.
+
 ## Active handover — 27 December 2026 (Player Lab subtitle settings redesigned; build deferred)
 
 - Commits `4d7025b` and `b191158` redesign Player Lab's playback settings. Subtitle tracks now default disabled at player creation. The main playback settings panel is narrower/shorter and its subtitle row opens a dedicated subtitle settings screen.
