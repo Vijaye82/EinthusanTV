@@ -4750,16 +4750,27 @@ private fun SearchPage(
     // Keep every source-provided year available in Years mode. The user can scroll
     // across the complete live list instead of being silently restricted to 2020s.
     val yearsInDecade = browseData?.years?.map { it.label }.orEmpty()
-    LaunchedEffect(selectedOption, selectedLanguage, popularityType, popularityPeriod) {
+    LaunchedEffect(selectedOption, selectedLanguage, popularityType, popularityPeriod, ratingFilters) {
         if (selectedOption == "Popularity") {
             val popularityLanguage = selectedLanguage.lowercase().takeIf { it != "all" } ?: "tamil"
             onAlphabetPage(0)
             onBrowseHref("find=Popularity&lang=$popularityLanguage&ptype=$popularityType&tp=$popularityPeriod")
         } else if (selectedOption == "Rating") {
-            // Rating is an official Einthusan results listing; the audit only enriches
-            // the returned movie IDs and never supplies additional films.
+            // Match Einthusan's actual Rating form request. The website applies these
+            // five category thresholds before returning its movie cards; sending only
+            // find=Rating omits the filters and is not equivalent to the browser page.
+            // ratecount=1 is the website's default minimum rating-count parameter.
+            val ratingParameters = listOf(
+                "action" to "Action",
+                "comedy" to "Comedy",
+                "romance" to "Romance",
+                "storyline" to "Storyline",
+                "performance" to "Performance"
+            ).joinToString("&") { (parameter, category) ->
+                "$parameter=${(ratingFilters[category] ?: 0.0).toInt()}"
+            }
             onAlphabetPage(0)
-            onBrowseHref("find=Rating")
+            onBrowseHref("find=Rating&$ratingParameters&ratecount=1")
         }
     }
 
