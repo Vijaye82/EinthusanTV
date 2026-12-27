@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Player Lab TMDB logo fill held through first frame; CI pending)
+
+- Commit `dfc7ea0` keeps the logo-fill overlay visible after Media3 enters READY until `onRenderedFirstFrame` fires, so the logo reaches full colour before revealing the first video frame. During later buffering, the same logo sweep reappears. This is Player Lab only.
+- Latest source includes distinct TMDB Player Lab backdrop/logo lookup, text fallback, logo fill animation and first-frame transition. API validation and Android build for the final combined source commit are still required; TV visual verification remains required.
+- Preserve normal Movie Details artwork lookup and all standard playback/account/catalogue flows.
+
 ## Active handover — 27 December 2026 (Player Lab logo-fill startup treatment committed; validation pending)
 
 - Player Lab now requests dedicated artwork assets through the existing TMDB artwork service using a Player Lab-only query flag. The service selects a second verified movie backdrop distinct from Movie Details' primary backdrop and retrieves a transparent TMDB movie logo, preferring the requested original language, then language-neutral, then English.
