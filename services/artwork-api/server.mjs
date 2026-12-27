@@ -76,16 +76,29 @@ async function resolveOpenSubtitlesImdbId(title, year) {
 async function searchOpenSubtitles({ title, year, language, imdbId }) {
   const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
   const query = [title, year].filter(Boolean).join(" ").slice(0, 180);
-  const params = new URLSearchParams({ query, languages: SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase() });
-  if (resolvedImdbId && /^(?:tt)?\d{5,12}$/i.test(resolvedImdbId)) params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
-  const response = await openSubtitlesFetch("/subtitles?" + params.toString());
-  const payload = await response.json();
-  const data = Array.isArray(payload.data) ? payload.data : [];
+  const languageCode = SUBTITLE_LANGUAGE_CODES[String(language).toLowerCase()] || String(language).toLowerCase();
+  const requestSearch = async (includeImdbId) => {
+    const params = new URLSearchParams({ languages: languageCode });
+    if (includeImdbId && resolvedImdbId && /^(?:tt)?\d{5,12}$/i.test(resolvedImdbId)) {
+      params.set("imdb_id", resolvedImdbId.replace(/^tt/i, ""));
+    }
+    params.set("query", query);
+    const response = await openSubtitlesFetch("/subtitles?" + params.toString());
+    return response.json();
+  };
+  let payload = await requestSearch(true);
+  let data = Array.isArray(payload.data) ? payload.data : [];
+  // A stale/mismatched IMDb mapping must not hide valid title/year subtitle matches.
+  if (data.length === 0 && resolvedImdbId) {
+    payload = await requestSearch(false);
+    data = Array.isArray(payload.data) ? payload.data : [];
+  }
   return {
     totalCount: Number(payload.total_count) || data.length,
     results: data.slice(0, 30).map((entry) => {
       const a = entry?.attributes || {};
-      const file = Array.isArray(a.files) ? a.files[0] : null;
+      const files = Array.isArray(a.files) ? a.files : [];
+      const file = files.find((candidate) => /\.(srt|vtt)$/i.test(String(candidate?.file_name || ""))) || files[0] || null;
       return {
         id: String(entry.id || ""),
         fileId: Number(file?.file_id) || null,
