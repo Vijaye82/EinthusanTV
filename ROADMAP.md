@@ -1,3 +1,10 @@
+## Player Lab remote focus correction — 27 December 2026
+
+- User photos showed the subtitle submenu opening without a usable selected item and unreliable D-pad movement among playback transport controls.
+- Commit `a8e9237` gives the subtitle submenu its own focus targets and explicitly moves focus to the Subtitles On/Off row when the submenu opens. The previous implementation incorrectly reused the playback-settings row's FocusRequester while that row was hidden.
+- Rewind, Play/Pause and Forward now have explicit left/right focus links, reducing reliance on TV-device geometric focus search.
+- Source change only. Android compile/CI and physical remote testing are pending. Subtitle search/download/render correctness remains unverified and is not claimed fixed.
+
 ## Player Lab loading logo alignment fix — 27 December 2026
 
 - User-provided Fire TV photos showed the progress logo/fallback title appearing doubled or wrapped while loading. Root cause was the foreground progress layer being measured at the clipped fill width, causing Compose to re-scale the image or wrap the fallback title independently of the dim base layer.
