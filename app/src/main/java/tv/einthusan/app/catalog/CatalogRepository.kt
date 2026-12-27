@@ -1804,6 +1804,14 @@ class EinthusanCatalogRepository(
         withContext(Dispatchers.IO) {
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
             if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
+                ?.let { it.posterUrl to it.backgroundUrl }
+        }
+
+    /** Player Lab uses a distinct verified TMDB backdrop and transparent title logo. */
+    suspend fun lookupPlayerLabArtwork(id: String, title: String, year: String, language: String): Pair<String?, String?>? =
+        withContext(Dispatchers.IO) {
+            val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
+            if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
                 ?.let { it.playerLabBackgroundUrl to it.logoUrl }
         }
 
