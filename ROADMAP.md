@@ -1,3 +1,10 @@
+## Rating browse diagnosis — 27 December 2026
+
+- Latest Fire TV photo confirms Rating still returns zero parsed cards in APK build #2007. The failure occurs inside the website-page parser before the Action/Comedy/Romance/Storyline/Performance/Atleast client-side rating thresholds are applied.
+- Commit `b5dbd4e` adds Rating-only response diagnostics: requested/final URL, HTTP status/content type, HTML size/title, standard watch-link count, #UIMovieSummary card count, movie-like node count, candidate watch-related href/data-href/data-url values, and a short visible-text sample.
+- No movie fallback or alternate catalogue source has been introduced. This is deliberate: do not fabricate Rating entries or substitute another category. Inspect a TV diagnostic capture containing `RATING_PAGE_DIAGNOSTICS` before writing a Rating-specific parser.
+- Android build and physical TV validation for this diagnostic commit are pending. Rating remains unresolved.
+
 ## Player Lab remote focus correction — 27 December 2026
 
 - User photos showed the subtitle submenu opening without a usable selected item and unreliable D-pad movement among playback transport controls.
