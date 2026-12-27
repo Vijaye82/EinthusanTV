@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Player Lab subtitle search fallback updated; build intentionally skipped)
+
+- Branch: `feature/live-artwork-service`. Commits `755b3f0`, `0f2a5a7` and `0084a32` broaden OpenSubtitles search: exact title/year + verified IMDb first, then title/year without IMDb, title-only and IMDb-only fallbacks if no supported file is found. Language names/locale variants are normalised; candidate files are restricted to SRT/VTT and deduplicated by file ID.
+- Android Player Lab search now uses a longer service response timeout and surfaces HTTP/API errors rather than silently treating unsupported formats as available. Download/playback selection remains a separate follow-up; no claim that subtitles are now visible.
+- No Android build/CI was triggered (`[skip ci]`); build is still deferred pending explicit user approval. Live service smoke test, compile/CI and physical Fire TV verification remain outstanding.
+
 ## Active handover — 27 December 2026 (Player Lab logo fill tied to actual stream readiness; build intentionally skipped)
 
 - Commits `103c18d` and `4367470` replace the repeating timed logo sweep with a monotonic, progress-driven fill. During Einthusan resolution the logo starts at a small initial stage; once the playable source is returned it advances to the resolver milestone. In PlayerLabScreen, ExoPlayer's real buffered percentage drives the remaining fill, and `onRenderedFirstFrame` sets it to 100% and reveals the video in the same UI transition.
