@@ -1,3 +1,9 @@
+## Authorised Android TV build — 27 December 2026
+
+- User explicitly authorised the full Android TV build after compile fix `47fe0c0`.
+- This handover-only commit intentionally triggers the `Android TV APK` workflow on `feature/live-artwork-service`. Build source includes the compile fix and all pending Player Lab changes at the branch head.
+- Await workflow result; inspect tests, Kotlin compilation, APK packaging, signing mode and artifact availability. CI is not physical Fire TV testing.
+
 ## Build failure follow-up — 27 December 2026
 
 - Android TV workflow runs `2003` and `2004` both failed during Kotlin compilation, before APK packaging. The exact error was `CatalogRepository.kt:187:76 Unresolved reference: isRatingBrowse`. The Rating browse flag was declared inside `requestWebsiteResults` but referenced earlier in the outer `search` method.
