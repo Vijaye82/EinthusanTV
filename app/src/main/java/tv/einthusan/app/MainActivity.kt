@@ -3732,7 +3732,13 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                         }
                     }
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.focusRequester(playPauseFocus).size(66.dp).onFocusChanged { if (it.isFocused) focusedAction = "play" }
+                        modifier = Modifier.focusRequester(playPauseFocus).size(66.dp)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && duration > 0L) {
+                                    seekFocus.requestFocus()
+                                    true
+                                } else false
+                            }.onFocusChanged { if (it.isFocused) focusedAction = "play" }
                             .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -3772,8 +3778,8 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                                 .onPreviewKeyEvent { event ->
                                     if (duration <= 0L || event.type != KeyEventType.KeyDown) false
                                     else when (event.key) {
-                                        Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); true }
-                                        Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)); true }
+                                        Key.DirectionLeft -> { player.seekTo((player.currentPosition - 1_000L).coerceAtLeast(0L)); true }
+                                        Key.DirectionRight -> { player.seekTo((player.currentPosition + 1_000L).coerceAtMost(duration)); true }
                                         else -> false
                                     }
                                 }
