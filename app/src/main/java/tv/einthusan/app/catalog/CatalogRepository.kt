@@ -181,7 +181,11 @@ class EinthusanCatalogRepository(
                                 cachedSearchPages[language], cacheKey(language),
                                 pagesPerAppPage = if (selectedLanguages.size > 1) 1 else 5,
                                 prepareVisiblePerLanguage = false,
-                                allowPartialPageFailures = isYearBrowse,
+                                // Rating spans several live Einthusan pages. Keep successful
+                                // pages visible if one page times out or is challenged, rather than
+                                // failing the whole category and leaving the grid empty.
+                                allowPartialPageFailures = isYearBrowse ||
+                                    websiteQuery?.let { Regex("(?i)(?:^|&)find=Rating(?:&|$)").containsMatchIn(it) } == true,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
