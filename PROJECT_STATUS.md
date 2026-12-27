@@ -1,3 +1,11 @@
+## Player Lab subtitle search and remote navigation — 27 December 2026
+
+- Active branch: `feature/live-artwork-service`. Implementation commit: `dde74126a966a6afe107c4554f41a3fd70588928`; follow-up guard correction is being committed.
+- OpenSubtitles search now uses canonical sorted query parameters, separate year filtering and bounded IMDb/title fallbacks. SRT/VTT file selection and search fallback have automated Node tests. API validation workflow #70 passed.
+- Player Lab D-pad now explicitly hands focus Up from Play/Pause to Settings and Down to the progress timeline; Up from the timeline returns to Play/Pause. The subtitle On/Off control remains in the subtitle screen and clears cues immediately when disabled.
+- Android build/guard and physical TV verification are pending. Subtitle search is not yet confirmed against the live OpenSubtitles service or Fire TV. Do not claim fixed until live search, download and rendering are tested.
+- Rating browse source and guard remain unchanged.
+
 ## Rating request correction — 27 December 2026
 
 - User provided the canonical Tamil Rating URL with `find=Rating`, five category parameters and `ratecount=1`.

@@ -1,3 +1,11 @@
+## Player Lab subtitle search and remote navigation — 27 December 2026
+
+- Commit `dde74126a966a6afe107c4554f41a3fd70588928` refactors OpenSubtitles search into a separately tested helper. The API now receives canonical alphabetically sorted parameters, a separate release-year filter, normalised language/IMDb identifiers, and bounded IMDb/title/year fallbacks. All valid SRT/VTT files with positive file IDs are collected and deduplicated instead of taking only the first supported file per listing.
+- Added Node tests for search fallback ordering, year/IMDb validation, canonical query construction and SRT/VTT file filtering. API validation workflow #70 passed, including JavaScript syntax, `npm test` and service startup.
+- Player Lab keeps its dedicated subtitle On/Off control; turning subtitles off now clears visible cues immediately. D-pad Up/Down from Play/Pause now explicitly requests focus on Settings/the timeline, and Up from the timeline explicitly returns to Play/Pause.
+- Added/updated `check_player_lab_guard.py` to protect subtitle search, toggle and focus behaviour in Android CI. Android workflow #2021 is pending for the implementation commit; physical Fire TV subtitle search/download/render and remote-navigation verification remain outstanding. Do not mark this feature complete until tested on device.
+- Rating browse implementation and its existing regression guard were not changed.
+
 ## Rating request correction — 27 December 2026
 
 - User supplied the canonical Tamil Rating URL: `/movie/results/?lang=tamil&find=Rating&action=4&comedy=4&romance=4&storyline=4&performance=4&ratecount=1`.
