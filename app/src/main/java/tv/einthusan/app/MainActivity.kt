@@ -80,12 +80,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -3594,31 +3596,58 @@ private fun PlayerLabLogoProgress(
         animationSpec = tween(180, easing = androidx.compose.animation.core.LinearEasing),
         label = "playerLabLogoFillProgress"
     )
-    BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        val logoWidth = maxWidth
-        val logoHeight = maxHeight
-        val imageAvailable = !logoUrl.isNullOrBlank()
-        Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterStart) {
+    val imageAvailable = !logoUrl.isNullOrBlank()
+    Box(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        // Both layers are measured at the exact same full size. Only the drawing
+        // of the foreground layer is clipped; narrowing its layout would cause
+        // Compose to re-scale the image or wrap the fallback title into a second line.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
             if (imageAvailable) {
-                AsyncImage(model = logoUrl, contentDescription = "$title logo",
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.24f })
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = "$title logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.24f }
+                )
             } else {
-                Text(title, color = Color.White.copy(alpha = 0.24f), fontSize = 34.sp,
-                    fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.fillMaxWidth())
+                Text(
+                    title,
+                    color = Color.White.copy(alpha = 0.24f),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clipToBounds()) {
-                if (imageAvailable) {
-                    AsyncImage(model = logoUrl, contentDescription = null, contentScale = ContentScale.Fit,
-                        modifier = Modifier.width(logoWidth).height(logoHeight))
-                } else {
-                    Text(title, color = Color(0xFF35E2E5), fontSize = 34.sp,
-                        fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.width(logoWidth))
+        }
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                clipRect(right = size.width * fill) {
+                    this@drawWithContent.drawContent()
                 }
+            },
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (imageAvailable) {
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    title,
+                    color = Color(0xFF35E2E5),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
 }
-
 private fun applyPlayerLabSubtitleStyle(
     playerView: androidx.media3.ui.PlayerView?,
     textSizeSp: Float,
