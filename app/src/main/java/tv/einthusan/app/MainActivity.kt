@@ -3619,6 +3619,28 @@ private fun PlayerLabLogoProgress(
     }
 }
 
+private fun applyPlayerLabSubtitleStyle(
+    playerView: androidx.media3.ui.PlayerView?,
+    textSizeSp: Float,
+    colourIndex: Int,
+    backgroundEnabled: Boolean
+) {
+    val foreground = when (colourIndex.coerceIn(0, 3)) {
+        1 -> android.graphics.Color.YELLOW
+        2 -> android.graphics.Color.CYAN
+        3 -> android.graphics.Color.GREEN
+        else -> android.graphics.Color.WHITE
+    }
+    val background = if (backgroundEnabled) 0x99000000.toInt() else android.graphics.Color.TRANSPARENT
+    playerView?.subtitleView?.apply {
+        setStyle(androidx.media3.ui.CaptionStyleCompat(
+            foreground, background, android.graphics.Color.TRANSPARENT,
+            androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null
+        ))
+        setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+    }
+}
+
 @Composable
 private fun PlayerLabScreen(
     movie: CatalogMovie,
@@ -3629,7 +3651,11 @@ private fun PlayerLabScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
+    val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+        volume = 1f
+        trackSelectionParameters = trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
+    } }
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
@@ -3645,7 +3671,13 @@ private fun PlayerLabScreen(
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
-    var subtitlesEnabled by remember { mutableStateOf(true) }
+    var subtitlesEnabled by remember { mutableStateOf(false) }
+    var showSubtitleSettings by remember { mutableStateOf(false) }
+    var subtitleTextSize by remember { mutableFloatStateOf(24f) }
+    var subtitleDelaySeconds by remember { mutableFloatStateOf(0f) }
+    var subtitleTextColour by remember { mutableIntStateOf(0) }
+    var subtitleBackgroundEnabled by remember { mutableStateOf(true) }
+    var playerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var audioLanguage by remember { mutableStateOf("Auto") }
     var status by remember { mutableStateOf("Preparing playback…") }
     var availableAudioLanguages by remember { mutableStateOf(emptyList<String>()) }
@@ -3656,7 +3688,9 @@ private fun PlayerLabScreen(
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
 
-    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showSettings || showSubtitleSettings) {
+        if (showSubtitleSettings) showSubtitleSettings = false else showSettings = false
+    }
 
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -3722,10 +3756,11 @@ private fun PlayerLabScreen(
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
-    LaunchedEffect(chromeVisible, showSettings) {
+    LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings) {
         delay(90)
         runCatching {
             when {
+                showSubtitleSettings -> settingsFocus.requestFocus()
                 showSettings -> settingsFocus.requestFocus()
                 chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
@@ -3750,7 +3785,8 @@ private fun PlayerLabScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     if (event.key == Key.Back || event.key == Key.Escape) {
-                        if (showSettings) { showSettings = false; true }
+                        if (showSubtitleSettings) { showSubtitleSettings = false; true }
+                        else if (showSettings) { showSettings = false; true }
                         else { onBack(); true }
                     } else if (!chromeVisible) {
                         chromeVisible = true
@@ -3763,6 +3799,7 @@ private fun PlayerLabScreen(
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
                 this.player = playbackEngine
+                playerViewRef = this
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
@@ -3917,32 +3954,30 @@ private fun PlayerLabScreen(
 
                 }
 
-                // Settings panel overlays the video at the right, matching the reference.
+                // Compact playback settings; subtitle controls open a dedicated screen.
                 AnimatedVisibility(
-                    visible = showSettings,
-                    enter = fadeIn(tween(140)),
-                    exit = fadeOut(tween(120)),
+                    visible = showSettings && !showSubtitleSettings,
+                    enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
                 ) {
                     Column(
-                        Modifier.width(370.dp).heightIn(max = 620.dp).verticalScroll(rememberScrollState()).focusGroup()
-                            .background(Color(0xE817191B), RoundedCornerShape(18.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Modifier.width(292.dp).heightIn(max = 470.dp).verticalScroll(rememberScrollState()).focusGroup()
+                            .background(Color(0xE817191B), RoundedCornerShape(16.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
-                        Text("PLAYBACK SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 10.dp, bottom = 5.dp))
-                        TextButton(onClick = { subtitlesEnabled = !subtitlesEnabled; player.trackSelectionParameters =
-                            player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build() },
+                        Text("PLAYBACK SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
+                        TextButton(onClick = { showSubtitleSettings = true },
                             modifier = Modifier.fillMaxWidth().focusRequester(settingsFocus)) {
-                            Text("CC   Embedded subtitles              ${if (subtitlesEnabled) "On" else "Off"}", color = Color.White, fontSize = 13.sp)
+                            Text("CC   Subtitles                         ${if (subtitlesEnabled) "On" else "Off"}   ›", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             val next = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }
                             playbackSpeed = next; player.setPlaybackSpeed(next)
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text("◉   Playback speed                     ${playbackSpeed}x", color = Color.White, fontSize = 13.sp)
+                            Text("◉   Playback speed                 ${playbackSpeed}x", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             val languages = availableAudioLanguages
@@ -3950,60 +3985,144 @@ private fun PlayerLabScreen(
                                 val nextIndex = (languages.indexOf(audioLanguage).coerceAtLeast(-1) + 1) % languages.size
                                 audioLanguage = languages[nextIndex]
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                    .setPreferredAudioLanguage(audioLanguage.takeIf { it != "Auto" } ?: "")
-                                    .build()
+                                    .setPreferredAudioLanguage(audioLanguage.takeIf { it != "Auto" } ?: "").build()
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text("♫   Audio track                    ${audioLanguage}", color = Color.White, fontSize = 13.sp)
+                            Text("♫   Audio track                    ${audioLanguage}", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text("▣   Quality                         ${movie.directPlaybackLabel ?: "Current"}", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text("✕   Close settings", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showSettings && showSubtitleSettings,
+                    enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
+                ) {
+                    Column(
+                        Modifier.width(370.dp).heightIn(max = 650.dp).verticalScroll(rememberScrollState()).focusGroup()
+                            .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showSubtitleSettings = false }) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
+                            Text("SUBTITLE SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
-                            showSettings = false
+                            subtitlesEnabled = !subtitlesEnabled
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build()
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text("▣   Quality                         ${movie.directPlaybackLabel ?: "Current stream"}", color = Color.White, fontSize = 13.sp)
+                            Text("Subtitles                                  ${if (subtitlesEnabled) "ON" else "OFF"}", color = Color.White, fontSize = 13.sp)
                         }
-                        Divider(color = Color.White.copy(alpha = 0.18f), modifier = Modifier.padding(vertical = 5.dp))
-                        Text("EXTERNAL SUBTITLES", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Language: $subtitleSearchLanguage", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { val options=listOf("Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi","English"); subtitleSearchLanguage=options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1)+1)%options.size] }) { Text("Change", color=accent, fontSize=11.sp) }
-                        }
-                        TextButton(enabled=!subtitleBusy,onClick={
-                            subtitleBusy=true; subtitleStatus="Searching OpenSubtitles…"; subtitleResults=emptyList()
-                            scope.launch { try { subtitleResults=searchPlayerLabSubtitles(movie.title,movie.year,subtitleSearchLanguage); subtitleStatus=if(subtitleResults.isEmpty())"No SRT/VTT subtitles found." else "Choose a subtitle release:" }
-                                catch(error:Exception){subtitleStatus=error.message?:"Subtitle search failed."} finally{subtitleBusy=false} }
-                        },modifier=Modifier.fillMaxWidth()){Text(if(subtitleBusy)"Searching…" else "⌕   Search OpenSubtitles",color=Color.White,fontSize=13.sp)}
-                        if(subtitleStatus.isNotBlank()) Text(
-                            subtitleStatus + if (subtitleResults.isEmpty() && !subtitleBusy && subtitleStatus.startsWith("No SRT/VTT")) "  Change language or close settings to return to playback." else "",
-                            color=Color.White.copy(alpha=.78f),fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp)
-                        )
-                        subtitleResults.take(6).forEach { subtitle ->
-                            TextButton(enabled=!subtitleBusy,onClick={
-                                subtitleBusy=true; subtitleStatus="Downloading ${subtitle.fileName}…"
-                                scope.launch { try {
-                                    val file=downloadPlayerLabSubtitle(subtitle.fileId,subtitle.fileName,context)
-                                    val mime=if(file.extension.equals("vtt",true))"text/vtt" else "application/x-subrip"
-                                    val config=androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file)).setMimeType(mime)
-                                        .setLanguage(subtitleLanguageTag(subtitle.language.ifBlank{subtitleSearchLanguage}))
-                                        .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-                                    val resumeAt=player.currentPosition.coerceAtLeast(0L)
-                                    val httpFactory=androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
-                                    val dataFactory=androidx.media3.datasource.DefaultDataSource.Factory(context,httpFactory)
-                                    val item=androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty()).setSubtitleConfigurations(listOf(config)).build()
-                                    player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item),resumeAt)
-                                    player.prepare();player.playWhenReady=true
-                                    player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,false).build()
-                                    activeExternalSubtitle=subtitle.fileName;subtitleStatus="Loaded: ${subtitle.fileName}";showSettings=false;chromeVisible=true
-                                } catch(error:Exception){subtitleStatus=error.message?:"Could not load subtitle."} finally{subtitleBusy=false} }
-                            },modifier=Modifier.fillMaxWidth()){
-                                Column(Modifier.fillMaxWidth()){
-                                    Text(subtitle.release.ifBlank{subtitle.fileName}.take(54),color=Color.White,fontSize=11.sp,maxLines=2)
-                                    Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if(subtitle.hearingImpaired)" • SDH" else ""}",color=Color.White.copy(alpha=.62f),fontSize=9.sp)
+                        if (subtitlesEnabled) {
+                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
+                            Text("AVAILABLE SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = {
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                                    .setPreferredTextLanguage(null).build()
+                                activeExternalSubtitle = ""
+                                subtitleStatus = "Embedded subtitle selection set to Auto."
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
+                            availableTextLanguages.forEach { language ->
+                                TextButton(onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                                        .setPreferredTextLanguage(language).build()
+                                    subtitlesEnabled = true
+                                    subtitleStatus = "Selected $language"
+                                }, modifier = Modifier.fillMaxWidth()) { Text(language, color = Color.White, fontSize = 11.sp) }
+                            }
+                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
+                            Text("EXTERNAL SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Search language: $subtitleSearchLanguage", color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    val options = listOf("Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi","English")
+                                    subtitleSearchLanguage = options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1) + 1) % options.size]
+                                }) { Text("Change", color = accent, fontSize = 10.sp) }
+                            }
+                            TextButton(enabled = !subtitleBusy, onClick = {
+                                subtitleBusy = true; subtitleStatus = "Searching OpenSubtitles…"; subtitleResults = emptyList()
+                                scope.launch {
+                                    try {
+                                        subtitleResults = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
+                                        subtitleStatus = if (subtitleResults.isEmpty()) "No SRT/VTT subtitles found." else "Choose a release:"
+                                    } catch (error: Exception) { subtitleStatus = error.message ?: "Subtitle search failed." }
+                                    finally { subtitleBusy = false }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 11.sp)
+                            }
+                            if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 10.sp)
+                            subtitleResults.take(6).forEach { subtitle ->
+                                TextButton(enabled = !subtitleBusy, onClick = {
+                                    subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
+                                    scope.launch {
+                                        try {
+                                            val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
+                                            val mime = if (file.extension.equals("vtt", true)) "text/vtt" else "application/x-subrip"
+                                            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+                                                .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
+                                                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
+                                            val resumeAt = player.currentPosition.coerceAtLeast(0L)
+                                            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                                                .setDefaultRequestProperties(movie.directPlaybackHeaders)
+                                            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                                            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
+                                                .setSubtitleConfigurations(listOf(config)).build()
+                                            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
+                                            player.prepare(); player.playWhenReady = true
+                                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                                            subtitlesEnabled = true
+                                            activeExternalSubtitle = subtitle.fileName
+                                            subtitleStatus = "Selected: ${subtitle.fileName}"
+                                        } catch (error: Exception) { subtitleStatus = error.message ?: "Could not load subtitle." }
+                                        finally { subtitleBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 11.sp, maxLines = 2)
+                                        Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if (subtitle.hearingImpaired) " • SDH" else ""}",
+                                            color = Color.White.copy(alpha = .62f), fontSize = 9.sp)
+                                    }
                                 }
                             }
+                            if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 10.sp)
+                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
+                            Text("SUBTITLE APPEARANCE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Delay  ${"%.1f".format(subtitleDelaySeconds)} s", color = Color.White, fontSize = 11.sp)
+                            Slider(value = subtitleDelaySeconds, onValueChange = { subtitleDelaySeconds = it },
+                                valueRange = 0f..5f, steps = 19, modifier = Modifier.fillMaxWidth().height(30.dp))
+                            Text("Text size  ${subtitleTextSize.toInt()} sp", color = Color.White, fontSize = 11.sp)
+                            Slider(value = subtitleTextSize, onValueChange = {
+                                subtitleTextSize = it
+                                applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
+                            }, valueRange = 18f..36f, steps = 8, modifier = Modifier.fillMaxWidth().height(30.dp))
+                            TextButton(onClick = {
+                                subtitleTextColour = (subtitleTextColour + 1) % 4
+                                applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Text colour  ${listOf("White","Yellow","Cyan","Green")[subtitleTextColour]}  ›", color = Color.White, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = {
+                                subtitleBackgroundEnabled = !subtitleBackgroundEnabled
+                                applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Text background  ${if (subtitleBackgroundEnabled) "On" else "Off"}", color = Color.White, fontSize = 11.sp)
+                            }
                         }
-                        if(activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle",color=accent,fontSize=10.sp,modifier=Modifier.padding(horizontal=10.dp))
-                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
-                            Text("✕   Close settings", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+                        TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text("✕   Back to playback settings", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
                         }
                     }
                 }
