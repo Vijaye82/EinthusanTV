@@ -3614,6 +3614,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
+    var firstFrameRendered by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
@@ -3641,6 +3642,9 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
                 if (playbackState == androidx.media3.common.Player.STATE_READY) status = movie.directPlaybackLabel ?: "Ready"
                 else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
+            }
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 val audio = linkedSetOf<String>()
@@ -3803,7 +3807,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                     }
                 }
 
-                if (buffering) {
+                if (buffering || !firstFrameRendered) {
                     Column(
                         Modifier.align(Alignment.Center).background(Color(0x6605070D), RoundedCornerShape(18.dp)).padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -3812,7 +3816,7 @@ private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () ->
                         PlayerLabLogoProgress(
                             logoUrl = logoUrl,
                             title = movie.title,
-                            active = true,
+                            active = buffering,
                             modifier = Modifier.width(300.dp).height(92.dp)
                         )
                         Text("Starting playback…", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp)
