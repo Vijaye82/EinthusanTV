@@ -1,3 +1,8 @@
+## Player Lab loading logo alignment fix — 27 December 2026
+
+- User photos exposed a layout bug in the Player Lab progress logo: the clipped foreground was also being measured at its reduced width. This caused the image to shrink/shift and the text fallback to wrap, creating doubled/ghosted lettering.
+- Commit `67f667d` keeps both layers full-size and clips only the foreground drawing with `drawWithContent` + `clipRect`. This affects the resolving screen and the preparing/rebuffering overlay only.
+- No Android build/CI or physical Fire TV validation has yet been run for this commit. The earlier successful build #2005 is for commit `c291cc4` and does not include this visual correction.
 ## Build failure follow-up — 27 December 2026
 
 - Inspected Android TV workflow runs `2003` and `2004`: both failed at `:app:compileDebugKotlin`, before APK packaging. Exact compiler error: `CatalogRepository.kt:187:76 Unresolved reference 'isRatingBrowse'`.
