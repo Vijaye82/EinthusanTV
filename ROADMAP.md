@@ -1,3 +1,9 @@
+## Active handover — 27 December 2026 (Player Lab subtitle search broadened; validation pending)
+
+- Commits `755b3f0`, `0f2a5a7` and `0084a32` update the OpenSubtitles search pipeline and Player Lab client. The service now normalises language names/codes, searches exact title+year first, then retries without IMDb filtering, with title-only and IMDb-only fallbacks when no selectable SRT/VTT file is found. Results are deduplicated by file ID, and non-SRT/VTT files are no longer substituted as if they were loadable subtitles.
+- Android no longer silently treats arbitrary upstream filenames as supported; the service only returns real SRT/VTT candidates. HTTP/API failures remain visible in the Player Lab subtitle status.
+- Changes are Player Lab/subtitle-service scoped. No Android build was started (`[skip ci]`); build remains deferred until explicitly authorised. Live OpenSubtitles endpoint smoke test, Android CI/compile and physical TV search/selection testing are still pending. Do not mark subtitles complete until a real search returns selectable files on TV.
+
 ## Active handover — 27 December 2026 (Player Lab logo fill tied to actual stream readiness; build intentionally skipped)
 
 - Commits `103c18d` and `4367470` replace the repeating timed logo sweep with a monotonic, progress-driven fill. During Einthusan resolution the logo starts at a small initial stage; once the playable source is returned it advances to the resolver milestone. In PlayerLabScreen, ExoPlayer's real buffered percentage drives the remaining fill, and `onRenderedFirstFrame` sets it to 100% and reveals the video in the same UI transition.
