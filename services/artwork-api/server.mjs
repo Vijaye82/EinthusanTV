@@ -374,7 +374,7 @@ async function searchMovie(item) {
       item.includeTrailer ? findMovieTrailer(match.id, match.original_language || item.language) : Promise.resolve(null),
     ])
     : [null, null];
-  const playerLabArtwork = match
+  const playerLabArtwork = match && item.includePlayerLabAssets
     ? await findPlayerLabArtwork(match.id, backdropPath, VIDEO_LANGUAGE_CODES[String(item.language ?? "").toLowerCase()] || null)
     : { backgroundUrl: null, logoUrl: null };
   return {
@@ -486,7 +486,7 @@ async function cachedCreditsLookup(item) {
 }
 
 async function cachedLookup(item) {
-  const key = [item.title, item.year ?? "", item.language ?? "", item.includeTrailer ? "trailer" : "artwork"].join("|").toLocaleLowerCase();
+  const key = [item.title, item.year ?? "", item.language ?? "", item.includeTrailer ? "trailer" : "artwork", item.includePlayerLabAssets ? "player-lab" : "standard"].join("|").toLocaleLowerCase();
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return { ...hit.value, id: item.id };
   if (inFlight.has(key)) return { ...(await inFlight.get(key)), id: item.id };
@@ -842,6 +842,7 @@ const server = createServer(async (request, response) => {
     year: url.searchParams.get("year"),
     language: url.searchParams.get("language"),
     includeTrailer: url.searchParams.get("includeTrailer") !== "false",
+    includePlayerLabAssets: url.searchParams.get("playerLab") === "true",
   };
   if (!item.id || !item.title.trim()) {
     return sendJson(response, 400, { error: "Both id and title query parameters are required." });
