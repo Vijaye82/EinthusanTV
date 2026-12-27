@@ -3578,6 +3578,8 @@ private fun PlayerLabLogoProgress(
     )
     val fraction = if (active) sweep else 1f
     BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        val logoWidth = maxWidth
+        val logoHeight = maxHeight
         val imageAvailable = !logoUrl.isNullOrBlank()
         Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterStart) {
             if (imageAvailable) {
@@ -3590,10 +3592,10 @@ private fun PlayerLabLogoProgress(
             Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clipToBounds()) {
                 if (imageAvailable) {
                     AsyncImage(model = logoUrl, contentDescription = null, contentScale = ContentScale.Fit,
-                        modifier = Modifier.width(maxWidth).height(maxHeight))
+                        modifier = Modifier.width(logoWidth).height(logoHeight))
                 } else {
                     Text(title, color = Color(0xFF35E2E5), fontSize = 34.sp,
-                        fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.width(maxWidth))
+                        fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.width(logoWidth))
                 }
             }
         }
