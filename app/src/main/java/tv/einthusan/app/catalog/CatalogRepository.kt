@@ -1811,7 +1811,7 @@ class EinthusanCatalogRepository(
     suspend fun lookupPlayerLabArtwork(id: String, title: String, year: String, language: String): Pair<String?, String?>? =
         withContext(Dispatchers.IO) {
             val serviceUrl = artworkServiceBaseUrl.trim().trimEnd('/')
-            if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl)
+            if (serviceUrl.isBlank()) null else requestArtwork(id, title, year, language, serviceUrl, includePlayerLabAssets = true)
                 ?.let { it.playerLabBackgroundUrl to it.logoUrl }
         }
 
@@ -2004,14 +2004,16 @@ class EinthusanCatalogRepository(
 
     private fun requestArtwork(
         id: String, title: String, year: String, language: String, serviceUrl: String,
-        includeTrailer: Boolean = true
+        includeTrailer: Boolean = true,
+        includePlayerLabAssets: Boolean = false
     ): ArtworkInfo? = runCatching {
         val query = listOf(
             "id" to id,
             "title" to title,
             "year" to year,
             "language" to language,
-            "includeTrailer" to includeTrailer.toString()
+            "includeTrailer" to includeTrailer.toString(),
+            "playerLab" to includePlayerLabAssets.toString()
         ).joinToString("&") { (key, value) ->
             "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
