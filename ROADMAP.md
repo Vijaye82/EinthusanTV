@@ -1,3 +1,8 @@
+## Rating page investigation note — 27 December 2026
+
+- Commits `1d9502e` and `359ee97` add explicit Rating browse identification and Rating-specific empty-result diagnostics while preserving official Einthusan membership/order and partial-page recovery.
+- No build was triggered, in accordance with the user's build approval instruction. The root cause of zero parsed cards is not yet confirmed; verify with the next authorised build and TV logs before marking this item complete.
+
 ## Active handover — 27 December 2026 (Rating page partial-result resilience committed; CI pending)
 
 - User screenshot confirms the official Einthusan Rating page has 28 results across five website pages. The Android Rating path requests the official `find=Rating` listing and maps five site pages into one app page.
