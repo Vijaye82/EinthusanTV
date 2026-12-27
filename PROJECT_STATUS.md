@@ -1,3 +1,9 @@
+## Player Lab remote focus correction — 27 December 2026
+
+- Commit `a8e9237` addresses two focus defects visible in user photos: the subtitle submenu reused a FocusRequester attached to a hidden parent-screen row, and centre transport controls relied entirely on automatic D-pad focus search.
+- Subtitle submenu now receives focus on its On/Off row when opened; rewind/play/forward controls have explicit horizontal focus links.
+- This is a source-level correction only. No Android build or Fire TV test has run for this commit. Subtitle file loading/rendering itself remains unverified.
+
 ## Player Lab loading logo alignment fix — 27 December 2026
 
 - User photos exposed a layout bug in the Player Lab progress logo: the clipped foreground was also being measured at its reduced width. This caused the image to shrink/shift and the text fallback to wrap, creating doubled/ghosted lettering.
