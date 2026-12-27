@@ -184,8 +184,7 @@ class EinthusanCatalogRepository(
                                 // Rating spans several live Einthusan pages. Keep successful
                                 // pages visible if one page times out or is challenged, rather than
                                 // failing the whole category and leaving the grid empty.
-                                allowPartialPageFailures = isYearBrowse ||
-                                    websiteQuery?.let { Regex("(?i)(?:^|&)find=Rating(?:&|$)").containsMatchIn(it) } == true,
+                                allowPartialPageFailures = isYearBrowse || isRatingBrowse,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
@@ -716,6 +715,9 @@ class EinthusanCatalogRepository(
         val isYearBrowse = query.websiteQuery
             ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
             ?: false
+        val isRatingBrowse = query.websiteQuery
+            ?.let { Regex("(?i)(?:^|&)find=Rating(?:&|$)").containsMatchIn(it.trimStart('?')) }
+            ?: false
         val isComingSoonBrowse = query.websiteQuery
             ?.let { Regex("(?i)(?:^|&)find=ComingSoon(?:&|$)").containsMatchIn(it.trimStart('?')) }
             ?: false
@@ -1012,6 +1014,17 @@ class EinthusanCatalogRepository(
                 "cachedMovies=${allMovies.size} expectedCount=$expectedCount"
         )
         if (allowPartialPageFailures && requestedPageMovies.isEmpty()) {
+            if (isRatingBrowse) {
+                Log.e(
+                    "EinthusanCatalog",
+                    "RATING_EMPTY language=$language pageWindow=$targetFirstPage..$firstWindowEnd " +
+                        "pageCount=$pageCount expectedCount=$expectedCount cachedPages=${pages.keys.sorted()}"
+                )
+                throw IllegalStateException(
+                    "Einthusan's Rating listing reported ${expectedCount ?: "an unknown number of"} results, " +
+                        "but the app received no movie cards for $language. Check the connection and retry."
+                )
+            }
             throw IllegalStateException(
                 "Einthusan returned no movie cards for this year. The result count may be available, but the movie-card data could not be extracted. Please retry in a moment."
             )
