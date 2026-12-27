@@ -1,3 +1,10 @@
+## Player Lab loading logo alignment fix — 27 December 2026
+
+- User-provided Fire TV photos showed the progress logo/fallback title appearing doubled or wrapped while loading. Root cause was the foreground progress layer being measured at the clipped fill width, causing Compose to re-scale the image or wrap the fallback title independently of the dim base layer.
+- Commit `67f667d` changes only `PlayerLabLogoProgress`: both base and foreground now retain identical full-size layout constraints, while `drawWithContent`/ `clipRect` clips only the foreground drawing to the animated fill width. This keeps the logo aligned and prevents the fallback title from wrapping into a second line.
+- Applies to both the pre-resolve Player Lab screen and the in-player preparing/rebuffering overlay. No normal playback, artwork lookup, subtitle, account, catalogue or updater behaviour is changed.
+- Source committed on `feature/live-artwork-service`. Android build/CI and physical TV verification are still pending; do not claim the visual fix is confirmed until installed and checked on Fire TV.
+
 ## Authorised Android TV build — 27 December 2026
 
 - User explicitly authorised the full Android TV build after compile fix `47fe0c0`.
