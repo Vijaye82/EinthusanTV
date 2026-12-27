@@ -2677,15 +2677,18 @@ private fun EinthusanTvApp() {
             if (playerLabOpen) {
                 val resolvedLabMovie = playerLabMovie
                 var playerLabBackdropUrl by remember { mutableStateOf<String?>(null) }
+                var playerLabLogoUrl by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
-                    // Resolve a distinct poster asset as soon as Player Lab opens, including
-                    // while the watch stream is still being resolved.
-                    playerLabBackdropUrl = runCatching {
-                        artworkRepository.lookupArtwork("2ZEY", "Jailer 2", "", "Tamil")?.second
+                    // Player Lab deliberately requests a different verified TMDB backdrop
+                    // and the movie's transparent logo; Movie Details keeps its own artwork.
+                    val assets = runCatching {
+                        artworkRepository.lookupPlayerLabArtwork("2ZEY", "Jailer 2", "2026", "Tamil")
                     }.getOrNull()
+                    playerLabBackdropUrl = assets?.first
+                    playerLabLogoUrl = assets?.second
                 }
                 if (resolvedLabMovie != null) {
-                    PlayerLabScreen(movie = resolvedLabMovie, onBack = { playerLabOpen = false })
+                    PlayerLabScreen(movie = resolvedLabMovie, logoUrl = playerLabLogoUrl, onBack = { playerLabOpen = false })
                 } else {
                     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                         if (!playerLabBackdropUrl.isNullOrBlank()) {
@@ -2696,7 +2699,12 @@ private fun EinthusanTvApp() {
                             Brush.verticalGradient(listOf(Color(0x8805070D), Color(0xA805070D), Color(0xC805070D)))
                         ))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Jailer 2 · Tamil · UHD Player Test", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        PlayerLabLogoProgress(
+                            logoUrl = playerLabLogoUrl,
+                            title = "Jailer 2",
+                            active = playerLabLoading,
+                            modifier = Modifier.width(460.dp).height(142.dp)
+                        )
                         Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = TextMuted)
                         if (!playerLabLoading) SecondaryButton("Retry UHD stream", onClick = {
                             playerLabLoading = true
@@ -3552,7 +3560,48 @@ private fun subtitleLanguageTag(language:String):String=when(language.lowercase(
 }
 
 @Composable
-private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
+private fun PlayerLabLogoProgress(
+    logoUrl: String?,
+    title: String,
+    active: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "playerLabLogoFill")
+    val sweep by transition.animateFloat(
+        initialValue = 0.06f,
+        targetValue = 0.94f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(1900, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "playerLabLogoSweep"
+    )
+    val fraction = if (active) sweep else 1f
+    BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        val imageAvailable = !logoUrl.isNullOrBlank()
+        Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterStart) {
+            if (imageAvailable) {
+                AsyncImage(model = logoUrl, contentDescription = "$title logo",
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.28f })
+            } else {
+                Text(title, color = Color.White.copy(alpha = 0.28f), fontSize = 34.sp,
+                    fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.fillMaxWidth())
+            }
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clipToBounds()) {
+                if (imageAvailable) {
+                    AsyncImage(model = logoUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(maxWidth).height(maxHeight))
+                } else {
+                    Text(title, color = Color(0xFF35E2E5), fontSize = 34.sp,
+                        fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.width(maxWidth))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerLabScreen(movie: CatalogMovie, logoUrl: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { volume = 1f } }
@@ -3755,10 +3804,19 @@ private fun PlayerLabScreen(movie: CatalogMovie, onBack: () -> Unit) {
                 }
 
                 if (buffering) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center).size(58.dp),
-                        color = accent, strokeWidth = 4.dp
-                    )
+                    Column(
+                        Modifier.align(Alignment.Center).background(Color(0x6605070D), RoundedCornerShape(18.dp)).padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PlayerLabLogoProgress(
+                            logoUrl = logoUrl,
+                            title = movie.title,
+                            active = true,
+                            modifier = Modifier.width(300.dp).height(92.dp)
+                        )
+                        Text("Starting playback…", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp)
+                    }
                 }
 
                 // Floating translucent timeline and action rail.
