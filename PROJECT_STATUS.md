@@ -1,3 +1,10 @@
+## Build failure follow-up — 27 December 2026
+
+- Inspected Android TV workflow runs `2003` and `2004`: both failed at `:app:compileDebugKotlin`, before APK packaging. Exact compiler error: `CatalogRepository.kt:187:76 Unresolved reference 'isRatingBrowse'`.
+- Root cause: `isRatingBrowse` existed only as a local variable inside `requestWebsiteResults`, but was referenced in the outer `search` scope to decide whether partial page failures were allowed.
+- Commit `47fe0c0` adds the same Rating query predicate in the outer search scope. It is a narrowly scoped compile fix; inner predicate retained for Rating-specific empty-result diagnostics.
+- Fix uses `[skip ci]`; build not rerun. Next explicitly authorised build must confirm Kotlin compilation and APK packaging. Player Lab subtitle menu remains unverified by CI and physical Fire TV test.
+
 ## Active handover — 27 December 2026 (Player Lab subtitle menu and compact playback settings committed; build intentionally skipped)
 
 - Commits `4d7025b` and `b191158` set text tracks disabled by default and replace the tall playback settings panel with a compact panel. Subtitle controls now live on a separate screen with On/Off, embedded subtitle selection, OpenSubtitles search and release selection, plus delay, text size, text colour and background controls.
