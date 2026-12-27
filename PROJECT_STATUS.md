@@ -1,3 +1,11 @@
+## Active handover — 27 December 2026 (Rating page partial-result resilience committed; CI pending)
+
+- User screenshot confirms the official Einthusan Rating page has 28 results across five website pages. The Android Rating path requests the official `find=Rating` listing and maps five site pages into one app page.
+- Source inspection found Rating used all-or-nothing page fetching: if any one of the five page requests failed, the entire search threw before publishing any results, leaving the app grid empty even when other pages succeeded. Year/Decade already had a partial-page recovery path, but Rating did not.
+- Commit `9b08fee` enables the existing bounded retry + incremental publish path for Rating too. Successful pages can now appear when another page times out or is challenged; this does not invent movies or change Einthusan ordering/IDs. Commit `5647985` adds a Rating regression-guard assertion.
+- Android CI and guard execution are pending. The app should show successful pages while retry failures are logged; full 28/28 parity still depends on the five source requests succeeding. Verify on TV and inspect diagnostics if results remain incomplete.
+- Existing default filters remain 4+ for Action, Comedy, Romance, Storyline and Performance; overall Atleast remains ANY. Audit enrichment remains metadata-only; website results remain authoritative.
+
 ## Active handover — 27 December 2026 (Player Lab TMDB logo fill held through first frame; CI pending)
 
 - Commit `dfc7ea0` keeps the logo-fill overlay visible after Media3 enters READY until `onRenderedFirstFrame` fires, so the logo reaches full colour before revealing the first video frame. During later buffering, the same logo sweep reappears. This is Player Lab only.
