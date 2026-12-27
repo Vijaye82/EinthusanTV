@@ -1353,19 +1353,8 @@ class EinthusanCatalogRepository(
     private data class WebsitePage(val movies: List<Movie>, val pageCount: Int, val expectedCount: Int?)
 
     private fun fetchWebsitePage(base: String, firstQuery: String, pageNumber: Int, language: String): WebsitePage {
-        // Einthusan's Rating pager uses zero-based URL values (page=0 is
-        // the first result page, page=1 the second). Other browse modes retain
-        // the existing one-based request convention.
-        val isRatingQuery = runCatching {
-            URI("$base?$firstQuery").rawQuery.orEmpty().split("&").any { parameter ->
-                parameter.substringBefore("=").equals("find", ignoreCase = true) &&
-                    URLDecoder.decode(parameter.substringAfter("=", ""), "UTF-8").equals("Rating", ignoreCase = true)
-            }
-        }.getOrDefault(false)
-        val pageUrl = if (isRatingQuery) {
-            "$base?$firstQuery&page=${pageNumber - 1}"
-        } else if (pageNumber == 1) "$base?$firstQuery"
-        else "$base?$firstQuery&page=$pageNumber"
+        val pageUrl = if (pageNumber == 1) "$base?$firstQuery"
+            else "$base?$firstQuery&page=$pageNumber"
         val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12_000
