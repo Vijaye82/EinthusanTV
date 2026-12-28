@@ -3877,13 +3877,12 @@ private fun PlayerLabScreen(
             position = player.currentPosition.coerceAtLeast(0L).toFloat()
             duration = player.duration.takeIf { it > 0L } ?: 0L
             if (!firstFrameRendered) {
-                // The resolver milestone is the first part of the fill; ExoPlayer's
-                // buffered percentage drives the final stretch using real stream data.
+                // Keep the cinematic logo visibly filling even when the network buffer
+                // pauses between updates; real buffered data can advance it faster.
                 val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
-                logoLoadProgress = maxOf(
-                    logoLoadProgress,
-                    initialLoadProgress.coerceIn(0f, 0.58f) + buffered * 0.40f
-                ).coerceAtMost(0.99f)
+                val timeDriven = (logoLoadProgress + 0.0035f).coerceAtMost(0.92f)
+                val bufferDriven = initialLoadProgress.coerceIn(0f, 0.58f) + buffered * 0.40f
+                logoLoadProgress = maxOf(timeDriven, bufferDriven).coerceAtMost(0.98f)
             }
             delay(200)
         }
