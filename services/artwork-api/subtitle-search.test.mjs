@@ -33,10 +33,12 @@ test("TMDB ID lookup adds movie type and strips leading zeroes", () => {
   });
   assert.equal(url,"https://api.opensubtitles.com/api/v1/subtitles?languages=ta&tmdb_id=1234&type=movie");
 });
-test("only valid SRT/VTT files with positive integer IDs are selectable", () => {
+test("only valid SRT/VTT/SSA/ASS files with positive integer IDs are selectable", () => {
   assert.deepEqual(supportedSubtitleFiles([
     {file_id:10,file_name:"Tamil.srt"},{file_id:11,file_name:"captions.VTT"},
+    {file_id:13,file_name:"Tamil.ass"},{file_id:14,file_name:"Tamil.ssa"},
     {file_id:12,file_name:"archive.zip"},{file_id:0,file_name:"empty.srt"},
     {file_id:"bad",file_name:"bad.vtt"},
-  ]), [{file_id:10,file_name:"Tamil.srt"},{file_id:11,file_name:"captions.VTT"}]);
+  ]), [{file_id:10,file_name:"Tamil.srt"},{file_id:11,file_name:"captions.VTT"},
+   {file_id:13,file_name:"Tamil.ass"},{file_id:14,file_name:"Tamil.ssa"}]);
 });
