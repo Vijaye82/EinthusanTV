@@ -8566,7 +8566,9 @@ private fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build().apply { playWhenReady = false } }
-    var playbackStatus by remember(movie.id) { mutableStateOf("Checking your Einthusan account and finding a stream…") }
+    var playbackStatus by remember(movie.id) { mutableStateOf("Finding your stream…") }
+    var playbackReady by remember(movie.id) { mutableStateOf(false) }
+    var logoFillProgress by remember(movie.id) { mutableFloatStateOf(0.08f) }
     var quality by remember(movie.id) {
         mutableStateOf(
             if (guestMode && initialQuality in setOf(PlaybackRequest.Quality.AUTO, PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
@@ -8576,9 +8578,34 @@ private fun PlayerScreen(
     }
     var playerChromeVisible by remember(movie.id) { mutableStateOf(true) }
     DisposableEffect(player) {
+        val readinessListener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playbackReady = playbackState == androidx.media3.common.Player.STATE_READY
+                if (playbackReady) playbackStatus = "Playing"
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playbackReady = false
+                playbackStatus = error.message ?: "Unable to load this stream."
+            }
+        }
+        player.addListener(readinessListener)
         onDispose {
+            player.removeListener(readinessListener)
             if (player.duration > 0L) onProgress(player.currentPosition, player.duration, quality.name)
             player.release()
+        }
+    }
+
+    // Keep one loading surface visible while stream resolution and preparation run.
+    LaunchedEffect(playbackReady) {
+        if (playbackReady) {
+            logoFillProgress = 1f
+        } else {
+            while (logoFillProgress < 0.88f) {
+                delay(180)
+                logoFillProgress = (logoFillProgress + 0.008f).coerceAtMost(0.88f)
+            }
         }
     }
     LaunchedEffect(player, quality) {
@@ -8601,7 +8628,9 @@ private fun PlayerScreen(
 
     LaunchedEffect(movie.id, quality) {
         player.stop()
-        playbackStatus = "Checking Einthusan access…"
+        playbackReady = false
+        logoFillProgress = 0.08f
+        playbackStatus = "Finding your stream…"
         val playbackResult = movie.directPlaybackUrl?.let { url ->
             PlaybackResult.Ready(
                 listOf(
@@ -8642,7 +8671,7 @@ private fun PlayerScreen(
                 player.prepare()
                 if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
                 player.playWhenReady = true
-                playbackStatus = "Playing • " + source.label
+                playbackStatus = "Loading video…"
             }
             is PlaybackResult.Unavailable -> playbackStatus = result.message
             is PlaybackResult.Failure -> playbackStatus = result.message
@@ -8669,7 +8698,36 @@ private fun PlayerScreen(
             update = { it.player = player },
             modifier = Modifier.fillMaxSize()
         )
-        if (playerChromeVisible) {
+        if (!playbackReady) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0xFF080615)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    val logo = painterResource(R.drawable.einthusantv_current_app_icon)
+                    Image(painter = logo, contentDescription = "EinthusanTV", modifier = Modifier.size(156.dp), alpha = 0.18f)
+                    Image(
+                        painter = logo,
+                        contentDescription = null,
+                        modifier = Modifier.size(156.dp).drawWithContent {
+                            clipRect(right = size.width * logoFillProgress) {
+                                this@drawWithContent.drawContent()
+                            }
+                        }
+                    )
+                    Text(
+                        if (playbackStatus.startsWith("Finding") || playbackStatus.startsWith("Loading")) playbackStatus else "Preparing video…",
+                        color = Color.White.copy(alpha = 0.82f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+        if (playbackReady && playerChromeVisible) {
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0xCC10091A)).padding(horizontal = 28.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
