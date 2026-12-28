@@ -4212,6 +4212,12 @@ private fun PlayerLabScreen(
                                     try {
                                         val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
                                         subtitleResults = searchResult.subtitles
+                                        if (searchResult.subtitles.isNotEmpty()) {
+                                            // Move D-pad focus into the new results so the first
+                                            // release can be selected immediately on TV remotes.
+                                            delay(120)
+                                            subtitleResultFocus.firstOrNull()?.requestFocus()
+                                        }
                                         subtitleStatus = if (subtitleResults.isEmpty()) {
                                             "No downloadable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; valid file IDs: ${searchResult.upstreamMatches - searchResult.unsupportedFiles}; invalid IDs: ${searchResult.invalidFileIds}."
                                         } else {
@@ -4258,6 +4264,18 @@ private fun PlayerLabScreen(
                                     }
                                 }, modifier = Modifier.fillMaxWidth()
                                     .focusRequester(subtitleResultFocus[resultIndex])
+                                    .onFocusChanged { state -> focusedAction = if (state.isFocused) "subtitle-result-$resultIndex" else if (focusedAction == "subtitle-result-$resultIndex") "" }
+                                    .background(
+                                        if (focusedAction == "subtitle-result-$resultIndex") accent.copy(alpha = 0.42f)
+                                        else Color.White.copy(alpha = 0.07f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .border(
+                                        if (focusedAction == "subtitle-result-$resultIndex") 3.dp else 1.dp,
+                                        if (focusedAction == "subtitle-result-$resultIndex") accent
+                                        else Color.White.copy(alpha = 0.28f),
+                                        RoundedCornerShape(8.dp)
+                                    )
                                     .focusProperties {
                                         up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
                                         down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
