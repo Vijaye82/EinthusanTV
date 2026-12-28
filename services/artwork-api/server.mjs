@@ -108,6 +108,11 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   let upstreamTotal = 0;
   let attemptsUsed = 0;
   let unsupportedFileCount = 0;
+  let filesSeen = 0;
+  let unsupportedExtensionCount = 0;
+  let invalidFileIdCount = 0;
+  let entriesWithoutFiles = 0;
+  const rejectedFileSamples = [];
   const attemptDiagnostics = [];
   for (const attempt of attempts) {
     let payload;
@@ -129,6 +134,25 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
     for (const entry of data) {
       const attributes = entry?.attributes || {};
       const files = Array.isArray(attributes.files) ? attributes.files : [];
+      if (files.length === 0) entriesWithoutFiles += 1;
+      filesSeen += files.length;
+      for (const file of files) {
+        const fileName = String(file?.file_name || "").trim();
+        const fileId = Number(file?.file_id);
+        const hasSupportedExtension = /\.(srt|vtt|ass|ssa)$/i.test(fileName);
+        const hasValidFileId = Number.isSafeInteger(fileId) && fileId > 0;
+        if (!hasSupportedExtension) unsupportedExtensionCount += 1;
+        if (!hasValidFileId) invalidFileIdCount += 1;
+        if ((!hasSupportedExtension || !hasValidFileId) && rejectedFileSamples.length < 8) {
+          rejectedFileSamples.push({
+            fileName: fileName.slice(0, 120),
+            fileIdType: typeof file?.file_id,
+            fileIdPresent: file?.file_id !== undefined && file?.file_id !== null,
+            reason: !hasSupportedExtension && !hasValidFileId ? "extension-and-id"
+              : !hasSupportedExtension ? "extension" : "file-id",
+          });
+        }
+      }
       const supported = supportedSubtitleFiles(files);
       unsupportedFileCount += files.length - supported.length;
       supportedCount += supported.length;
@@ -159,6 +183,11 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
     searchAttempts: attempts.length,
     completedAttempts: attemptDiagnostics.length,
     unsupportedFileCount,
+    filesSeen,
+    unsupportedExtensionCount,
+    invalidFileIdCount,
+    entriesWithoutFiles,
+    rejectedFileSamples,
     attemptDiagnostics,
     results: [...results.values()].slice(0, 30),
   };
