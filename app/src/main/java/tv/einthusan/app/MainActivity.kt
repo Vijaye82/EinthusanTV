@@ -3854,11 +3854,15 @@ private fun PlayerLabScreen(
                 firstFrameRendered = true
             }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                val delayMs = (subtitleDelaySeconds * 1000f).toLong()
-                val subtitleView = playerViewRef?.subtitleView
-                if (subtitleView != null) {
-                    if (delayMs <= 0L) subtitleView.setCues(cueGroup.cues)
-                    else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                // Media3 delivers cues only when their presentation time is reached.
+                // Positive offsets can be applied by holding the cue; negative offsets
+                // require shifting the subtitle timestamps before the track is loaded.
+                val delayMs = (subtitleDelaySeconds.coerceAtLeast(0f) * 1000f).toLong()
+                val subtitleView = playerViewRef?.subtitleView ?: return
+                if (delayMs == 0L) {
+                    subtitleView.setCues(cueGroup.cues)
+                } else {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
                         { playerViewRef?.subtitleView?.setCues(cueGroup.cues) }, delayMs
                     )
                 }
@@ -4021,6 +4025,16 @@ private fun PlayerLabScreen(
                     }
                     focusedAction == "subtitle-delay" && event.key == Key.DirectionRight -> {
                         subtitleDelaySeconds = (subtitleDelaySeconds + 1f).coerceAtMost(120f)
+                        true
+                    }
+                    focusedAction == "subtitle-text-size" && event.key == Key.DirectionLeft -> {
+                        subtitleTextSize = (subtitleTextSize - 1f).coerceAtLeast(18f)
+                        applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
+                        true
+                    }
+                    focusedAction == "subtitle-text-size" && event.key == Key.DirectionRight -> {
+                        subtitleTextSize = (subtitleTextSize + 1f).coerceAtMost(36f)
+                        applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
                         true
                     }
                     event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE.toLong()) ||
@@ -4349,6 +4363,7 @@ private fun PlayerLabScreen(
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleTextSizeFocus)
                                     .then(settingsFocusModifier("subtitle-text-size"))
+                                    .focusable()
                                     .focusProperties { up = subtitleDelayFocus; down = subtitleTextColourFocus })
                             TextButton(onClick = {
                                 subtitleTextColour = (subtitleTextColour + 1) % 4
