@@ -2739,7 +2739,8 @@ private fun EinthusanTvApp() {
                         movie = resolvedLabMovie,
                         logoUrl = playerLabLogoUrl,
                         backdropUrl = playerLabBackdropUrl,
-                        initialLoadProgress = playerLabLoadProgress,
+                        loadProgress = playerLabLoadProgress,
+                        onLoadProgress = { playerLabLoadProgress = maxOf(playerLabLoadProgress, it) },
                         onBack = { playerLabOpen = false }
                     )
                 } else {
@@ -2788,7 +2789,6 @@ private fun EinthusanTvApp() {
                                 playerLabLoading = false
                             }
                         })
-                        SecondaryButton("Back", onClick = { playerLabOpen = false })
                     }
                     }
                 }
@@ -3722,7 +3722,7 @@ private fun PlayerLabLogoProgress(
         targetValue = targetFill,
         // Buffer milestones update in short intervals. A spring follows those
         // updates continuously instead of restarting a long tween on every poll.
-        animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
+        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
         label = "playerLabLogoFillProgress"
     )
     val imageAvailable = !logoUrl.isNullOrBlank()
@@ -3804,7 +3804,8 @@ private fun PlayerLabScreen(
     movie: CatalogMovie,
     logoUrl: String?,
     backdropUrl: String?,
-    initialLoadProgress: Float,
+    loadProgress: Float,
+    onLoadProgress: (Float) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -3869,7 +3870,6 @@ private fun PlayerLabScreen(
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember { mutableStateOf(false) }
-    var logoLoadProgress by remember { mutableFloatStateOf(initialLoadProgress.coerceIn(0f, 0.98f)) }
     var showSettings by remember { mutableStateOf(false) }
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
@@ -4009,9 +4009,9 @@ private fun PlayerLabScreen(
                 // Keep the cinematic logo visibly filling even when the network buffer
                 // pauses between updates; real buffered data can advance it faster.
                 val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
-                val timeDriven = (logoLoadProgress + 0.0035f).coerceAtMost(0.92f)
-                val bufferDriven = initialLoadProgress.coerceIn(0f, 0.58f) + buffered * 0.40f
-                logoLoadProgress = maxOf(timeDriven, bufferDriven).coerceAtMost(0.98f)
+                val timeDriven = (loadProgress + 0.0035f).coerceAtMost(0.92f)
+                val bufferDriven = loadProgress.coerceAtMost(0.58f) + buffered * 0.40f
+                onLoadProgress(maxOf(timeDriven, bufferDriven).coerceAtMost(0.98f))
             }
             delay(200)
         }
@@ -4198,7 +4198,7 @@ private fun PlayerLabScreen(
                     PlayerLabLogoProgress(
                         logoUrl = logoUrl,
                         title = movie.title,
-                        progress = if (firstFrameRendered) (0.58f + player.bufferedPercentage.coerceIn(0, 100) / 100f * 0.40f) else logoLoadProgress,
+                        progress = loadProgress,
                         modifier = Modifier.width(460.dp).height(142.dp)
                     )
                     Text(
