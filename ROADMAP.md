@@ -1,3 +1,11 @@
+## Android CI failure repair — 28 December 2026
+
+- Investigated the three latest failed Android TV APK workflows: #2088 (c04304c), #2089 (5cab0a7) and #2090 (55d61a9).
+- Workflows #2088 and #2089 both failed Kotlin compilation in PlayerLabScreen: a LaunchedEffect for subtitle-delay reloading was placed before the local Compose state declarations it referenced (subtitleDelaySeconds, externalSubtitleSourceFile, appliedSubtitleDelaySeconds, subtitle status/language/resume state). Moved the effect below all related declarations without changing its behaviour.
+- Workflow #2090 failed tools/guards/check_player_lab_guard.py: the logo progress animation had been changed from the approved spring to a 200 ms tween. Restored spring(dampingRatio = 1f, stiffness = 42f); retained the shared monotonic progress callback across Player Lab phases.
+- Combined source repair committed on feature/live-artwork-service: 1167e45fbc1c60ee63a43f7dc3d6a190f95720a8.
+- Source placement and branch head were rechecked after commit. CI for the repair commit has not yet been observed or verified; no APK artifact is claimed. Do not mark the build or device checks complete until a workflow for this exact commit passes and physical TV testing is performed.
+
 ## Player Lab subtitle search and remote navigation — 27 December 2026
 
 - Commit `dde74126a966a6afe107c4554f41a3fd70588928` refactors OpenSubtitles search into a separately tested helper. The API now receives canonical alphabetically sorted parameters, a separate release-year filter, normalised language/IMDb identifiers, and bounded IMDb/title/year fallbacks. All valid SRT/VTT files with positive file IDs are collected and deduplicated instead of taking only the first supported file per listing.
