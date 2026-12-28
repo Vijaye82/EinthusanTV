@@ -78,7 +78,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.nativeKeyEvent
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.draw.clip
@@ -3962,21 +3961,21 @@ private fun PlayerLabScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false
                 else when {
-                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
-                        event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PLAY ||
-                        event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                        when (event.nativeKeyEvent.keyCode) {
-                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> player.play()
-                            AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause()
+                    event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE.toLong()) ||
+                        event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY.toLong()) ||
+                        event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PAUSE.toLong()) -> {
+                        when (event.key) {
+                            Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY.toLong()) -> player.play()
+                            Key(AndroidKeyEvent.KEYCODE_MEDIA_PAUSE.toLong()) -> player.pause()
                             else -> if (player.isPlaying) player.pause() else player.play()
                         }
                         true
                     }
-                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD.toLong()) -> {
                         player.seekTo((player.currentPosition + 10_000L).coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
                         true
                     }
-                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_REWIND.toLong()) -> {
                         player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
                         true
                     }
@@ -4314,7 +4313,8 @@ private fun PlayerLabScreen(
                         }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-language"))) {
                             Text("Change language", color = accent, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
-                        TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleSearchFocus).then(settingsFocusModifier("subtitle-search"))) {
+                        TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleSearchFocus).then(settingsFocusModifier("subtitle-search"))
+                            .focusProperties { down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
                             Text(if (subtitleBusy) "Searching…" else "Search OpenSubtitles", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
                         if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
@@ -4340,12 +4340,15 @@ private fun PlayerLabScreen(
                                             activeExternalSubtitle = subtitle.fileName; pendingExternalSubtitleLanguage = languageTag
                                             subtitleStatus = "Loading " + subtitle.fileName + "…"
                                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                                .setPreferredTextLanguage(languageTag).setSelectUndeterminedTextLanguage(true).build()
+                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })).setSelectUndeterminedTextLanguage(true).build()
                                             player.prepare(); player.playWhenReady = resumePlayback; showSubtitleSearch = false
                                         } catch (error: Exception) { player.playWhenReady = resumePlayback; subtitleStatus = error.message ?: "Could not load subtitle." }
                                         finally { subtitleBusy = false }
                                     }
-                                }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleResultFocus[resultIndex])) {
+                                }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleResultFocus[resultIndex]).focusProperties {
+                                    up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
+                                    down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
+                                }) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                         Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if (subtitle.hearingImpaired) " • SDH" else ""}", color = Color.White.copy(alpha = .62f), fontSize = 8.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
