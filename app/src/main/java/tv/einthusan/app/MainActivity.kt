@@ -4258,6 +4258,12 @@ private fun PlayerLabScreen(
                                     try {
                                         val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
                                         subtitleResults = searchResult.subtitles
+                                        // Move focus onto the first result as soon as the new
+                                        // result buttons enter composition. No panel exit/re-entry.
+                                        if (subtitleResults.isNotEmpty()) {
+                                            delay(120)
+                                            runCatching { subtitleResultFocus.firstOrNull()?.requestFocus() }
+                                        }
                                         subtitleStatus = if (subtitleResults.isEmpty()) {
                                             "No downloadable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; valid file IDs: ${searchResult.upstreamMatches - searchResult.unsupportedFiles}; invalid IDs: ${searchResult.invalidFileIds}."
                                         } else {
@@ -4275,6 +4281,12 @@ private fun PlayerLabScreen(
                             if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 10.sp)
                             subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
+                                    // Freeze the exact movie position before network I/O.
+                                    // Otherwise playback advances during the subtitle download
+                                    // and the replacement source starts at a later timestamp.
+                                    val resumeAt = player.currentPosition.coerceAtLeast(0L)
+                                    val resumePlayback = player.playWhenReady
+                                    player.pause()
                                     subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
                                     scope.launch {
                                         try {
@@ -4287,7 +4299,6 @@ private fun PlayerLabScreen(
                                             val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
                                                 .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
                                                 .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-                                            val resumeAt = player.currentPosition.coerceAtLeast(0L)
                                             val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                                                 .setDefaultRequestProperties(movie.directPlaybackHeaders)
                                             val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
@@ -4304,9 +4315,11 @@ private fun PlayerLabScreen(
                                                 .setSelectUndeterminedTextLanguage(true)
                                                 .build()
                                             player.prepare()
-                                            player.playWhenReady = true
-                                        } catch (error: Exception) { subtitleStatus = error.message ?: "Could not load subtitle." }
-                                        finally { subtitleBusy = false }
+                                            player.playWhenReady = resumePlayback
+                                        } catch (error: Exception) {
+                                            player.playWhenReady = resumePlayback
+                                            subtitleStatus = error.message ?: "Could not load subtitle."
+                                        } finally { subtitleBusy = false }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()
                                     .focusRequester(subtitleResultFocus[resultIndex])
