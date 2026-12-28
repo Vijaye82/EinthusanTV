@@ -836,6 +836,16 @@ class EinthusanAccountRepository(
         if (email.isBlank() || password.isBlank()) return@withContext AccountState.Error("Enter your email and password.")
         try {
             val language = "tamil"
+            // Sign-out must not discard Einthusan's CSRF/device cookies. If this
+            // installation has no CSRF cookie, visit the site root first so the
+            // server can issue a fresh one before requesting the login form.
+            if (cookies.cookieStore.cookies.none { it.name.equals("_gorilla_csrf", true) && !it.hasExpired() }) {
+                request("GET", "/?lang=$language", referer = "$baseUrl/")
+            }
+            val csrfCookiePresent = cookies.cookieStore.cookies.any {
+                it.name.equals("_gorilla_csrf", true) && !it.hasExpired()
+            }
+            recordSessionDiagnostic("login preflight csrfCookie=$csrfCookiePresent cookieNames=${cookieNames()}")
             val loginPage = request("GET", "/login/?lang=$language", referer = "$baseUrl/")
             val loginPagePath = lastResponsePath?.trimEnd('/')
             val csrf = Regex("""data-pageid=["'](.*?)["']""", RegexOption.IGNORE_CASE)
@@ -844,8 +854,18 @@ class EinthusanAccountRepository(
             val loginDocument = Jsoup.parse(loginPage)
             val loginFormPresent = loginDocument.select("input[type=password], input[name=Password], input[name=password]").isNotEmpty()
             recordSessionDiagnostic(
-                "login page path=${loginPagePath ?: "unknown"} csrfPresent=true csrfLength=${csrf.length} loginForm=$loginFormPresent htmlLength=${loginPage.length} cookieNames=${cookieNames()}"
+                "login page path=${loginPagePath ?: "unknown"} csrfPresent=true csrfCookie=$csrfCookiePresent csrfLength=${csrf.length} loginForm=$loginFormPresent htmlLength=${loginPage.length} cookieNames=${cookieNames()}"
             )
+            if (!loginFormPresent) {
+                return@withContext AccountState.Error(
+                    "Einthusan did not return its sign-in form. Please wait a little and try again; your password was not submitted."
+                )
+            }
+            if (!csrfCookiePresent) {
+                return@withContext AccountState.Error(
+                    "Einthusan did not issue its sign-in security cookie. Please try again shortly; your password was not submitted."
+                )
+            }
             val payload = JSONObject().put("Email", email).put("Password", password)
             val form = listOf(
                 "xEvent" to "Login",
@@ -1394,8 +1414,18 @@ class EinthusanAccountRepository(
         recordSessionDiagnostic("explicit sign out requested")
         signedIn = false
         signedInName = null
-        cookies.cookieStore.removeAll()
-        sessionPrefs.edit().clear().commit()
+        // Remove only the authenticated session. Keep _gorilla_csrf and tid:
+        // Einthusan's login POST requires the CSRF/device context created before
+        // sign-in, and clearing every cookie made the next login fail on this TV.
+        cookies.cookieStore.cookies.toList()
+            .filter { it.name.equals("sid", ignoreCase = true) }
+            .forEach { cookie ->
+                val domain = (cookie.domain ?: "einthusan.tv").removePrefix(".")
+                val path = cookie.path ?: "/"
+                runCatching { cookies.cookieStore.remove(URI("https://$domain$path"), cookie) }
+            }
+        persistCookies()
+        recordSessionDiagnostic("sign out complete retainedCookieNames=${cookieNames()} activeSid=${hasActiveSessionCookie()}")
         Unit
     }
 
