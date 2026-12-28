@@ -4155,7 +4155,7 @@ private fun PlayerLabScreen(
                 AnimatedVisibility(
                     visible = showSettings && !showSubtitleSettings,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
                 ) {
                     Column(
                         Modifier.width(260.dp).heightIn(max = 410.dp).verticalScroll(rememberScrollState()).focusGroup()
@@ -4342,7 +4342,7 @@ private fun PlayerLabScreen(
                             Text("SUBTITLE APPEARANCE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("Delay  ${"%.1f".format(subtitleDelaySeconds)} s", color = Color.White, fontSize = 11.sp)
                             Slider(value = subtitleDelaySeconds, onValueChange = { subtitleDelaySeconds = it },
-                                valueRange = 0f..5f, steps = 19,
+                                valueRange = -5f..5f, steps = 39,
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleDelayFocus)
                                     .then(settingsFocusModifier("subtitle-delay"))
@@ -4381,10 +4381,7 @@ private fun PlayerLabScreen(
                     }
                 }
 
-                if (buffering) {
-                    Text("Loading", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.Center).padding(top = 76.dp))
-                }
+                // Keep the last rendered frame visible during seeks/rebuffering.
             }
         }
     }
@@ -8747,6 +8744,7 @@ private fun PlayerScreen(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     this.player = player
+                    setKeepContentOnPlayerReset(true)
                     useController = true
                     controllerAutoShow = true
                     keepScreenOn = true
