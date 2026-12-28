@@ -3592,11 +3592,22 @@ private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, co
   c.outputStream.bufferedWriter().use{it.write(JSONObject().put("fileId",fileId).toString())}
   val code=c.responseCode; val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
   if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle download failed (HTTP $code)."})
-  val bytes=android.util.Base64.decode(JSONObject(raw).getString("contentBase64"),android.util.Base64.DEFAULT)
+  val response=JSONObject(raw)
+  val bytes=android.util.Base64.decode(response.getString("contentBase64"),android.util.Base64.DEFAULT)
   require(bytes.isNotEmpty()&&bytes.size<=5*1024*1024){"Subtitle file is empty or too large."}
-  val ext=fileName.substringAfterLast(".", "srt").lowercase(Locale.ROOT)
-  require(ext in setOf("srt","vtt","ass","ssa")){"Unsupported subtitle format."}
-  File(context.cacheDir,"playerlab_subtitle_$fileId.$ext").apply{writeBytes(bytes)}
+  // Search-result file_name is a release label and commonly has no extension.
+  // Use the authoritative filename from the /download response; if it also
+  // lacks one, inspect the subtitle text signature before defaulting to SRT.
+  val downloadedName=response.optString("fileName").ifBlank{fileName}
+  val responseExt=downloadedName.substringAfterLast(".", "").lowercase(Locale.ROOT)
+  val textPreview=bytes.toString(Charsets.UTF_8).trimStart('\uFEFF',' ','\n','\r')
+  val detectedExt=when {
+   responseExt in setOf("srt","vtt","ass","ssa") -> responseExt
+   textPreview.startsWith("WEBVTT",true) -> "vtt"
+   textPreview.startsWith("[Script Info]",true) -> "ass"
+   else -> "srt"
+  }
+  File(context.cacheDir,"playerlab_subtitle_$fileId.$detectedExt").apply{writeBytes(bytes)}
  } finally { c.disconnect() }
 }
 private fun subtitleLanguageTag(language:String):String=when(language.lowercase(Locale.ROOT)){
