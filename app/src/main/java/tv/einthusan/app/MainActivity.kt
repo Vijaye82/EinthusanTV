@@ -4412,12 +4412,12 @@ private fun PlayerLabScreen(
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                             subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
+                                    val resumePlayback = player.playWhenReady
                                     subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
                                     scope.launch {
                                         try {
                                             val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
-                                            // Preserve the user's actual playback state and live position at attach time.
-                                            val resumePlayback = player.playWhenReady
+                                            // Capture the live position after the download, so playback can continue during download.
                                             val resumeAt = player.currentPosition.coerceAtLeast(0L)
                                             val mime = when (file.extension.lowercase(Locale.ROOT)) { "vtt" -> "text/vtt"; "ass", "ssa" -> "text/x-ssa"; else -> "application/x-subrip" }
                                             val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
