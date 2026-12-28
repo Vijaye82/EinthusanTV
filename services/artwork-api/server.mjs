@@ -123,7 +123,7 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
       throw error;
     }
     const data = Array.isArray(payload.data) ? payload.data : [];
-    upstreamTotal += data.length;
+    upstreamTotal = Math.max(upstreamTotal, Number(payload.total_count) || data.length);
     attemptsUsed += 1;
     let supportedCount = 0;
     for (const entry of data) {
@@ -157,7 +157,7 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   return {
     totalCount: upstreamTotal,
     searchAttempts: attempts.length,
-    completedAttempts: attemptsUsed,
+    completedAttempts: attemptDiagnostics.length,
     unsupportedFileCount,
     attemptDiagnostics,
     results: [...results.values()].slice(0, 30),

@@ -3569,7 +3569,7 @@ private suspend fun searchPlayerLabSubtitles(title: String, year: String, langua
     }
    }
   }
-  PlayerLabSubtitleSearchResult(subtitles, response.optInt("searchAttempts",0), response.optInt("totalCount",0), response.optInt("unsupportedFileCount",0))
+  PlayerLabSubtitleSearchResult(subtitles, response.optInt("completedAttempts", response.optInt("searchAttempts",0)), response.optInt("totalCount",0), response.optInt("unsupportedFileCount",0))
  } finally { c.disconnect() }
 }
 private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, context: android.content.Context): File = withContext(Dispatchers.IO) {
