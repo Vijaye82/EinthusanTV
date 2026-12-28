@@ -22,7 +22,7 @@ require(search, "values.year = String(attempt.year)", "Year must be sent as a se
 require(search, 'cleanYear + " - " + candidate', "Search must try year-prefixed release names.")
 require(search, 'if (cleanImdb) add("imdb")', "IMDb searches must be separate from title filters.")
 require(search, "Object.keys(values).sort()", "OpenSubtitles parameters must be alphabetically sorted.")
-require(search, r"/\.(srt|vtt)$/i.test(name)", "SRT/VTT/SSA/ASS recognition must be case-insensitive.")
+require(search, r"/\.(srt|vtt|ass|ssa)$/i.test(name)", "SRT/VTT/SSA/ASS recognition must be case-insensitive.")
 require(main, "val settingsGearFocus = remember { FocusRequester() }", "Gear must have its own focus target.")
 require(main, "val settingsMenuFocus = remember { FocusRequester() }", "Settings menu must have a separate focus target.")
 require(main, 'focusedAction == "play" && event.key == Key.DirectionUp -> {', "One Up press from Play/Pause must open Settings.")
