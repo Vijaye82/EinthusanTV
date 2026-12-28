@@ -3547,7 +3547,11 @@ private data class PlayerLabSubtitleSearchResult(
     val subtitles: List<PlayerLabSubtitle>,
     val attempts: Int,
     val upstreamMatches: Int,
-    val unsupportedFiles: Int
+    val unsupportedFiles: Int,
+    val filesSeen: Int,
+    val unsupportedExtensions: Int,
+    val invalidFileIds: Int,
+    val entriesWithoutFiles: Int
 )
 private suspend fun searchPlayerLabSubtitles(title: String, year: String, language: String): PlayerLabSubtitleSearchResult = withContext(Dispatchers.IO) {
  val base=tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL.trimEnd('/')
@@ -3569,7 +3573,16 @@ private suspend fun searchPlayerLabSubtitles(title: String, year: String, langua
     }
    }
   }
-  PlayerLabSubtitleSearchResult(subtitles, response.optInt("completedAttempts", response.optInt("searchAttempts",0)), response.optInt("totalCount",0), response.optInt("unsupportedFileCount",0))
+  PlayerLabSubtitleSearchResult(
+   subtitles,
+   response.optInt("completedAttempts", response.optInt("searchAttempts",0)),
+   response.optInt("totalCount",0),
+   response.optInt("unsupportedFileCount",0),
+   response.optInt("filesSeen",0),
+   response.optInt("unsupportedExtensionCount",0),
+   response.optInt("invalidFileIdCount",0),
+   response.optInt("entriesWithoutFiles",0)
+  )
  } finally { c.disconnect() }
 }
 private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, context: android.content.Context): File = withContext(Dispatchers.IO) {
@@ -4149,7 +4162,7 @@ private fun PlayerLabScreen(
                                         val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
                                         subtitleResults = searchResult.subtitles
                                         subtitleStatus = if (subtitleResults.isEmpty()) {
-                                            "No results after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; unsupported files: ${searchResult.unsupportedFiles}. Try another language."
+                                            "No usable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; files inspected: ${searchResult.filesSeen}; rejected extensions: ${searchResult.unsupportedExtensions}; invalid IDs: ${searchResult.invalidFileIds}; entries without files: ${searchResult.entriesWithoutFiles}."
                                         } else {
                                             "${subtitleResults.size} subtitle files found. Choose a release:"
                                         }
