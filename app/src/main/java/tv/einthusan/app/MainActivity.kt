@@ -871,8 +871,40 @@ internal object TrailerDiagnostics {
     }
 }
 
+private object PlayerLabRemoteKeys {
+    @Volatile var activePlayer: androidx.media3.common.Player? = null
+}
+
 class MainActivity : ComponentActivity() {
     private val crashFile by lazy { File(filesDir, "startup-crash.txt") }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            val activePlayer = PlayerLabRemoteKeys.activePlayer
+            if (activePlayer != null) {
+                when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> { activePlayer.play(); return true }
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> { activePlayer.pause(); return true }
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    android.view.KeyEvent.KEYCODE_HEADSETHOOK -> {
+                        if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
+                        return true
+                    }
+                    android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                        val target = activePlayer.currentPosition + 10_000L
+                        val duration = activePlayer.duration
+                        activePlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
+                        return true
+                    }
+                    android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                        activePlayer.seekTo((activePlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onResume() {
         super.onResume()
@@ -3727,6 +3759,12 @@ private fun PlayerLabScreen(
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
     } }
+    DisposableEffect(player) {
+        PlayerLabRemoteKeys.activePlayer = player
+        onDispose {
+            if (PlayerLabRemoteKeys.activePlayer === player) PlayerLabRemoteKeys.activePlayer = null
+        }
+    }
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
     val rewindFocus = remember { FocusRequester() }
