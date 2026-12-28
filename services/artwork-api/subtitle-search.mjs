@@ -50,8 +50,10 @@ export function buildCanonicalSubtitleSearchUrl(baseUrl, languageCode, attempt) 
 export function supportedSubtitleFiles(files) {
   if (!Array.isArray(files)) return [];
   return files.filter((file) => {
-    const name = String(file?.file_name || "").trim();
     const id = Number(file?.file_id);
-    return /\.(srt|vtt|ass|ssa)$/i.test(name) && Number.isSafeInteger(id) && id > 0;
+    // OpenSubtitles file_name is often a release label without an extension.
+    // A positive file_id is the authoritative downloadable file reference;
+    // validate the actual format after /download returns its filename.
+    return Number.isSafeInteger(id) && id > 0;
   });
 }
