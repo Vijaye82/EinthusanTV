@@ -3881,6 +3881,15 @@ private fun PlayerLabScreen(
     }
     val accent = Color(0xFF20D6DF)
     val glass = Color(0x6612171B)
+    // Strong, consistent focus treatment for every interactive Settings row.
+    fun settingsFocusModifier(action: String): Modifier = Modifier
+        .onFocusChanged { state ->
+            if (state.isFocused) focusedAction = action
+            else if (focusedAction == action) focusedAction = ""
+        }
+        .background(if (focusedAction == action) accent.copy(alpha = 0.28f) else Color.Transparent, RoundedCornerShape(8.dp))
+        .border(if (focusedAction == action) 2.dp else 1.dp,
+            if (focusedAction == action) accent else Color.Transparent, RoundedCornerShape(8.dp))
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(rootFocus).focusable()
@@ -4105,13 +4114,13 @@ private fun PlayerLabScreen(
                             modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
                         TextButton(onClick = { showSubtitleSettings = true },
                             modifier = Modifier.fillMaxWidth().focusRequester(settingsMenuFocus)
-                                .onFocusChanged { if (it.isFocused) focusedAction = "settings-menu" }) {
+                                .then(settingsFocusModifier("settings-menu"))) {
                             Text("CC   Subtitles                         ${if (subtitlesEnabled) "On" else "Off"}   ›", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             val next = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }
                             playbackSpeed = next; player.setPlaybackSpeed(next)
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("settings-speed"))) {
                             Text("◉   Playback speed                 ${playbackSpeed}x", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
@@ -4122,13 +4131,13 @@ private fun PlayerLabScreen(
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                     .setPreferredAudioLanguage(audioLanguage.takeIf { it != "Auto" } ?: "").build()
                             }
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("settings-audio"))) {
                             Text("♫   Audio track                    ${audioLanguage}", color = Color.White, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("settings-quality"))) {
                             Text("▣   Quality                         ${movie.directPlaybackLabel ?: "Current"}", color = Color.White, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("settings-close"))) {
                             Text("✕   Close settings", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
                         }
                     }
@@ -4147,7 +4156,7 @@ private fun PlayerLabScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus)) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
+                            TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus).then(settingsFocusModifier("subtitle-back"))) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(
@@ -4168,6 +4177,7 @@ private fun PlayerLabScreen(
                                     if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())
                                 },
                                 modifier = Modifier.focusRequester(subtitleToggleFocus)
+                                    .then(settingsFocusModifier("subtitle-toggle"))
                                     .focusProperties { down = subtitleAutoFocus },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
@@ -4187,7 +4197,7 @@ private fun PlayerLabScreen(
                                     .setPreferredTextLanguage("").build()
                                 activeExternalSubtitle = ""
                                 subtitleStatus = "Embedded subtitle selection set to Auto."
-                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus)) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
+                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus).then(settingsFocusModifier("subtitle-auto"))) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
                             availableTextLanguages.forEach { language ->
                                 TextButton(onClick = {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4222,6 +4232,7 @@ private fun PlayerLabScreen(
                                 }
                             }, modifier = Modifier.fillMaxWidth()
                                 .focusRequester(subtitleSearchFocus)
+                                .then(settingsFocusModifier("subtitle-search"))
                                 .focusProperties { down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
                                 Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 11.sp)
                             }
@@ -4280,6 +4291,7 @@ private fun PlayerLabScreen(
                                 valueRange = 0f..5f, steps = 19,
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleDelayFocus)
+                                    .then(settingsFocusModifier("subtitle-delay"))
                                     .focusProperties {
                                         up = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.last() else subtitleSearchFocus
                                         down = subtitleTextSizeFocus
@@ -4291,6 +4303,7 @@ private fun PlayerLabScreen(
                             }, valueRange = 18f..36f, steps = 8,
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleTextSizeFocus)
+                                    .then(settingsFocusModifier("subtitle-text-size"))
                                     .focusProperties { up = subtitleDelayFocus })
                             TextButton(onClick = {
                                 subtitleTextColour = (subtitleTextColour + 1) % 4
