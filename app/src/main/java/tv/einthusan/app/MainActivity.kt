@@ -3761,6 +3761,7 @@ private fun PlayerLabScreen(
     var subtitleBusy by remember { mutableStateOf(false) }
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
+    var pendingExternalSubtitleLanguage by remember { mutableStateOf<String?>(null) }
     val subtitleSearchFocus = remember { FocusRequester() }
     val subtitleDelayFocus = remember { FocusRequester() }
     val subtitleTextSizeFocus = remember { FocusRequester() }
@@ -3814,6 +3815,35 @@ private fun PlayerLabScreen(
                 }
                 availableAudioLanguages = audio.toList()
                 availableTextLanguages = text.toList()
+
+                // Explicitly select the side-loaded track group. Preferred-language
+                // matching alone is unreliable on some Fire TV / Media3 builds.
+                val pendingLanguage = pendingExternalSubtitleLanguage
+                if (pendingLanguage != null) {
+                    val matchingGroup = tracks.groups.firstOrNull { group ->
+                        group.type == androidx.media3.common.C.TRACK_TYPE_TEXT &&
+                            (0 until group.length).any { index ->
+                                val trackLanguage = group.getTrackFormat(index).language.orEmpty()
+                                trackLanguage.equals(pendingLanguage, true) ||
+                                    trackLanguage.startsWith("$pendingLanguage-", true)
+                            }
+                    }
+                    if (matchingGroup != null) {
+                        val matchingIndex = (0 until matchingGroup.length).firstOrNull { index ->
+                            val trackLanguage = matchingGroup.getTrackFormat(index).language.orEmpty()
+                            trackLanguage.equals(pendingLanguage, true) ||
+                                trackLanguage.startsWith("$pendingLanguage-", true)
+                        } ?: 0
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                            .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+                            .addOverride(androidx.media3.common.TrackSelectionOverride(matchingGroup.mediaTrackGroup, listOf(matchingIndex)))
+                            .build()
+                        pendingExternalSubtitleLanguage = null
+                        subtitlesEnabled = true
+                        subtitleStatus = "Loaded: " + activeExternalSubtitle
+                    }
+                }
             }
         }
         player.addListener(listener)
@@ -4258,15 +4288,17 @@ private fun PlayerLabScreen(
                                             val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
                                                 .setSubtitleConfigurations(listOf(config)).build()
                                             player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
-                                            player.prepare(); player.playWhenReady = true
+                                            val languageTag = subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })
+                                            activeExternalSubtitle = subtitle.fileName
+                                            pendingExternalSubtitleLanguage = languageTag
+                                            subtitleStatus = "Loading " + subtitle.fileName + "…"
                                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
+                                                .setPreferredTextLanguage(languageTag)
                                                 .setSelectUndeterminedTextLanguage(true)
                                                 .build()
-                                            subtitlesEnabled = true
-                                            activeExternalSubtitle = subtitle.fileName
-                                            subtitleStatus = "Selected: ${subtitle.fileName}"
+                                            player.prepare()
+                                            player.playWhenReady = true
                                         } catch (error: Exception) { subtitleStatus = error.message ?: "Could not load subtitle." }
                                         finally { subtitleBusy = false }
                                     }
