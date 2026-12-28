@@ -4311,18 +4311,37 @@ private fun PlayerLabScreen(
                         }
                         if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                             Text("SUBTITLE APPEARANCE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            Text("Delay  ${"%.1f".format(subtitleDelaySeconds)} s", color = Color.White, fontSize = 11.sp)
-                            Slider(value = subtitleDelaySeconds, onValueChange = { subtitleDelaySeconds = it },
-                                valueRange = -5f..5f, steps = 39,
-                                modifier = Modifier.fillMaxWidth().height(30.dp)
+                            Text("Delay  ${if (subtitleDelaySeconds > 0f) "+" else ""}${subtitleDelaySeconds.toInt()} s  (Left: early / Right: late)", color = Color.White, fontSize = 11.sp)
+                            Slider(
+                                value = subtitleDelaySeconds,
+                                onValueChange = { subtitleDelaySeconds = it },
+                                valueRange = -120f..120f,
+                                steps = 239,
+                                modifier = Modifier.fillMaxWidth().height(36.dp)
                                     .focusRequester(subtitleDelayFocus)
                                     .then(settingsFocusModifier("subtitle-delay"))
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                                            false
+                                        } else {
+                                            when (event.key) {
+                                                androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                                                    subtitleDelaySeconds = (subtitleDelaySeconds - 1f).coerceAtLeast(-120f)
+                                                    true
+                                                }
+                                                androidx.compose.ui.input.key.Key.DirectionRight -> {
+                                                    subtitleDelaySeconds = (subtitleDelaySeconds + 1f).coerceAtMost(120f)
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        }
+                                    }
                                     .focusProperties {
-                                        // Search results live on another page and are
-                                        // detached here; move Up to the visible search row.
                                         up = subtitleOpenSearchFocus
                                         down = subtitleTextSizeFocus
-                                    })
+                                    }
+                            )
                             Text("Text size  ${subtitleTextSize.toInt()} sp", color = Color.White, fontSize = 11.sp)
                             Slider(value = subtitleTextSize, onValueChange = {
                                 subtitleTextSize = it
