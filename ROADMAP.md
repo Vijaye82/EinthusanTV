@@ -4,7 +4,7 @@
 - Workflows #2088 and #2089 both failed Kotlin compilation in PlayerLabScreen: a LaunchedEffect for subtitle-delay reloading was placed before the local Compose state declarations it referenced (subtitleDelaySeconds, externalSubtitleSourceFile, appliedSubtitleDelaySeconds, subtitle status/language/resume state). Moved the effect below all related declarations without changing its behaviour.
 - Workflow #2090 failed tools/guards/check_player_lab_guard.py: the logo progress animation had been changed from the approved spring to a 200 ms tween. Restored spring(dampingRatio = 1f, stiffness = 42f); retained the shared monotonic progress callback across Player Lab phases.
 - Combined source repair committed on feature/live-artwork-service: 1167e45fbc1c60ee63a43f7dc3d6a190f95720a8.
-- Source placement and branch head were rechecked after commit. CI for the repair commit has not yet been observed or verified; no APK artifact is claimed. Do not mark the build or device checks complete until a workflow for this exact commit passes and physical TV testing is performed.
+- Source placement and branch head were rechecked after commit. Android workflow #2091 is running against exact source repair commit 1167e45fbc1c60ee63a43f7dc3d6a190f95720a8. All regression-guard steps passed, including Player Lab; production account-parser JVM tests are in progress, with APK packaging and artifact upload pending. No successful APK is claimed yet. Do not mark the build or device checks complete until a workflow for this exact commit passes and physical TV testing is performed.
 
 ## Player Lab subtitle search and remote navigation — 27 December 2026
 
