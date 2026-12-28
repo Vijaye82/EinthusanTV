@@ -33,7 +33,9 @@ require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to 
 require(main, "Switch(", "Subtitle toggle must use a native sliding switch.")
 require(main, 'response.optString("fileName")', "Downloaded subtitle format must come from download metadata.")
 require(main, "if(id>0) {", "Android must keep extensionless OpenSubtitles release names with valid file IDs.")
-require(main, "name.endsWith(\".srt\"", "Download selection must not depend on release-name extensions.")
+if "name.endsWith(\".srt\"" in main or "name.endsWith(\".vtt\"" in main:
+    print("PLAYER LAB GUARD FAILED: Android must not filter extensionless release names.", file=sys.stderr)
+    raise SystemExit(1)
 require(main, 'textPreview.startsWith("WEBVTT",true)', "Extensionless WebVTT files must be detected from content.")
 require(main, "setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled)", "Toggle must enable/disable Media3 text tracks.")
 require(main, "if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())", "Turning subtitles off must clear displayed cues.")
