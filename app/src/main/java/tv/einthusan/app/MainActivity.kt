@@ -4212,12 +4212,6 @@ private fun PlayerLabScreen(
                                     try {
                                         val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
                                         subtitleResults = searchResult.subtitles
-                                        if (searchResult.subtitles.isNotEmpty()) {
-                                            // Move D-pad focus into the new results so the first
-                                            // release can be selected immediately on TV remotes.
-                                            delay(120)
-                                            subtitleResultFocus.firstOrNull()?.requestFocus()
-                                        }
                                         subtitleStatus = if (subtitleResults.isEmpty()) {
                                             "No downloadable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; valid file IDs: ${searchResult.upstreamMatches - searchResult.unsupportedFiles}; invalid IDs: ${searchResult.invalidFileIds}."
                                         } else {
@@ -4255,7 +4249,10 @@ private fun PlayerLabScreen(
                                             player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
                                             player.prepare(); player.playWhenReady = true
                                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
+                                                .setSelectUndeterminedTextLanguage(true)
+                                                .build()
                                             subtitlesEnabled = true
                                             activeExternalSubtitle = subtitle.fileName
                                             subtitleStatus = "Selected: ${subtitle.fileName}"
@@ -4264,24 +4261,6 @@ private fun PlayerLabScreen(
                                     }
                                 }, modifier = Modifier.fillMaxWidth()
                                     .focusRequester(subtitleResultFocus[resultIndex])
-                                    .onFocusChanged { state ->
-                                        if (state.isFocused) {
-                                            focusedAction = "subtitle-result-$resultIndex"
-                                        } else if (focusedAction == "subtitle-result-$resultIndex") {
-                                            focusedAction = ""
-                                        }
-                                    }
-                                    .background(
-                                        if (focusedAction == "subtitle-result-$resultIndex") accent.copy(alpha = 0.42f)
-                                        else Color.White.copy(alpha = 0.07f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .border(
-                                        if (focusedAction == "subtitle-result-$resultIndex") 3.dp else 1.dp,
-                                        if (focusedAction == "subtitle-result-$resultIndex") accent
-                                        else Color.White.copy(alpha = 0.28f),
-                                        RoundedCornerShape(8.dp)
-                                    )
                                     .focusProperties {
                                         up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
                                         down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
