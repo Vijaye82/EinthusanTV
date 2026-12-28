@@ -113,6 +113,11 @@ assert "val activeSession = hasActiveSessionCookie()" in sign_in_flow
 assert 'accountResponsePath != "/account"' in sign_in_flow
 assert "if (!activeSession || accountResponsePath != \"/account\" || !accountMarkupPresent)" in sign_in_flow
 assert "accountPage.contains(\"PGAccount\", true)" in sign_in_flow
+assert 'request("GET", "/?lang=$language", referer = "$baseUrl/")' in sign_in_flow, "Sign-in must prime site cookies before requesting login."
+assert "csrfCookiePresent" in sign_in_flow and "if (!csrfCookiePresent)" in sign_in_flow, "Do not POST credentials without the CSRF cookie."
+assert "if (!loginFormPresent)" in sign_in_flow, "Never submit credentials when Einthusan returned a non-login page."
+assert "cookies.cookieStore.cookies.toList()" in SOURCE[SOURCE.index("override suspend fun signOut()"):SOURCE.index("private fun decodeHtml", SOURCE.index("override suspend fun signOut()"))], "Sign-out must selectively remove the authenticated session cookie."
+assert "cookies.cookieStore.removeAll()" not in SOURCE[SOURCE.index("override suspend fun signOut()"):SOURCE.index("private fun decodeHtml", SOURCE.index("override suspend fun signOut()"))], "Sign-out must retain Einthusan CSRF/device cookies."
 # Existing Account-page presentation and field guards above remain unchanged.
 assert "Jsoup.parse(html)" in PARSER
 assert "AccountProfileHtmlParser.parse(html)" in SOURCE
