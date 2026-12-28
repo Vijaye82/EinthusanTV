@@ -2751,14 +2751,14 @@ private fun EinthusanTvApp() {
                         Box(Modifier.fillMaxSize().background(
                             Brush.verticalGradient(listOf(Color(0x6605070D), Color(0xCC05070D), Color(0xF205070D)))
                         ))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         PlayerLabLogoProgress(
                             logoUrl = playerLabLogoUrl,
                             title = "Jailer 2",
                             progress = playerLabLoadProgress,
                             modifier = Modifier.width(460.dp).height(142.dp)
                         )
-                        Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                        Text(playerLabError ?: "Loading film…", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
                         if (!playerLabLoading) SecondaryButton("Retry UHD stream", onClick = {
                             playerLabLoading = true
                             playerLabLoadProgress = 0.12f
@@ -4062,6 +4062,7 @@ private fun PlayerLabScreen(
         AndroidView(factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
                 this.player = playbackEngine
+                setKeepContentOnPlayerReset(true)
                 playerViewRef = this
                 applyPlayerLabSubtitleStyle(this, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
                 useController = false
@@ -4095,7 +4096,7 @@ private fun PlayerLabScreen(
                     Brush.verticalGradient(listOf(Color(0x6605070D), Color(0xCC05070D), Color(0xF205070D)))
                 ))
                 Column(
-                    Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
+                    Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -4106,7 +4107,7 @@ private fun PlayerLabScreen(
                         modifier = Modifier.width(460.dp).height(142.dp)
                     )
                     Text(
-                        if (!firstFrameRendered) "Preparing your film…" else "Rebuffering…",
+                        "Loading film…",
                         color = Color.White.copy(alpha = 0.84f),
                         fontSize = 12.sp
                     )
@@ -4317,9 +4318,13 @@ private fun PlayerLabScreen(
                                 onValueChange = { subtitleDelaySeconds = it },
                                 valueRange = -120f..120f,
                                 steps = 239,
+                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                                    inactiveTrackColor = accent.copy(alpha = 0.28f), activeTickColor = accent,
+                                    inactiveTickColor = accent.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth().height(36.dp)
                                     .focusRequester(subtitleDelayFocus)
                                     .then(settingsFocusModifier("subtitle-delay"))
+                                    .focusable()
                                     .onPreviewKeyEvent { event ->
                                         if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
                                             false
@@ -4347,6 +4352,9 @@ private fun PlayerLabScreen(
                                 subtitleTextSize = it
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
                             }, valueRange = 18f..36f, steps = 8,
+                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                                    inactiveTrackColor = accent.copy(alpha = 0.28f), activeTickColor = accent,
+                                    inactiveTickColor = accent.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleTextSizeFocus)
                                     .then(settingsFocusModifier("subtitle-text-size"))
@@ -4398,12 +4406,13 @@ private fun PlayerLabScreen(
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                             subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
-                                    val resumeAt = player.currentPosition.coerceAtLeast(0L)
                                     val resumePlayback = player.playWhenReady
-                                    player.pause(); subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
+                                    subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
                                     scope.launch {
                                         try {
                                             val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
+                                            // Keep playback running during download, then capture its current position for the short source attach/rebuffer.
+                                            val resumeAt = player.currentPosition.coerceAtLeast(0L)
                                             val mime = when (file.extension.lowercase(Locale.ROOT)) { "vtt" -> "text/vtt"; "ass", "ssa" -> "text/x-ssa"; else -> "application/x-subrip" }
                                             val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
                                                 .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
