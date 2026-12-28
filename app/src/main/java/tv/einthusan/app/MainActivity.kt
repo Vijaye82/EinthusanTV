@@ -3755,6 +3755,13 @@ private fun PlayerLabScreen(
     var subtitleBusy by remember { mutableStateOf(false) }
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
+    val subtitleSearchFocus = remember { FocusRequester() }
+    val subtitleDelayFocus = remember { FocusRequester() }
+    val subtitleTextSizeFocus = remember { FocusRequester() }
+    val subtitleAutoFocus = remember { FocusRequester() }
+    val subtitleResultFocus = remember(subtitleResults) {
+        List(subtitleResults.take(6).size) { FocusRequester() }
+    }
 
     BackHandler(enabled = showSettings || showSubtitleSettings) {
         if (showSubtitleSettings) showSubtitleSettings = false else showSettings = false
@@ -4151,7 +4158,8 @@ private fun PlayerLabScreen(
                                         .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
                                     if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())
                                 },
-                                modifier = Modifier.focusRequester(subtitleToggleFocus),
+                                modifier = Modifier.focusRequester(subtitleToggleFocus)
+                                    .focusProperties { down = subtitleAutoFocus },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = Color(0xFF30D158),
@@ -4170,7 +4178,7 @@ private fun PlayerLabScreen(
                                     .setPreferredTextLanguage("").build()
                                 activeExternalSubtitle = ""
                                 subtitleStatus = "Embedded subtitle selection set to Auto."
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
+                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus)) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
                             availableTextLanguages.forEach { language ->
                                 TextButton(onClick = {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4203,11 +4211,13 @@ private fun PlayerLabScreen(
                                     } catch (error: Exception) { subtitleStatus = error.message ?: "Subtitle search failed." }
                                     finally { subtitleBusy = false }
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) {
+                            }, modifier = Modifier.fillMaxWidth()
+                                .focusRequester(subtitleSearchFocus)
+                                .focusProperties { down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
                                 Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 11.sp)
                             }
                             if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 10.sp)
-                            subtitleResults.take(6).forEach { subtitle ->
+                            subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
                                     subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
                                     scope.launch {
@@ -4237,7 +4247,12 @@ private fun PlayerLabScreen(
                                         } catch (error: Exception) { subtitleStatus = error.message ?: "Could not load subtitle." }
                                         finally { subtitleBusy = false }
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) {
+                                }, modifier = Modifier.fillMaxWidth()
+                                    .focusRequester(subtitleResultFocus[resultIndex])
+                                    .focusProperties {
+                                        up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
+                                        down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
+                                    }) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 11.sp, maxLines = 2)
                                         Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if (subtitle.hearingImpaired) " • SDH" else ""}",
@@ -4250,12 +4265,21 @@ private fun PlayerLabScreen(
                             Text("SUBTITLE APPEARANCE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("Delay  ${"%.1f".format(subtitleDelaySeconds)} s", color = Color.White, fontSize = 11.sp)
                             Slider(value = subtitleDelaySeconds, onValueChange = { subtitleDelaySeconds = it },
-                                valueRange = 0f..5f, steps = 19, modifier = Modifier.fillMaxWidth().height(30.dp))
+                                valueRange = 0f..5f, steps = 19,
+                                modifier = Modifier.fillMaxWidth().height(30.dp)
+                                    .focusRequester(subtitleDelayFocus)
+                                    .focusProperties {
+                                        up = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.last() else subtitleSearchFocus
+                                        down = subtitleTextSizeFocus
+                                    })
                             Text("Text size  ${subtitleTextSize.toInt()} sp", color = Color.White, fontSize = 11.sp)
                             Slider(value = subtitleTextSize, onValueChange = {
                                 subtitleTextSize = it
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
-                            }, valueRange = 18f..36f, steps = 8, modifier = Modifier.fillMaxWidth().height(30.dp))
+                            }, valueRange = 18f..36f, steps = 8,
+                                modifier = Modifier.fillMaxWidth().height(30.dp)
+                                    .focusRequester(subtitleTextSizeFocus)
+                                    .focusProperties { up = subtitleDelayFocus })
                             TextButton(onClick = {
                                 subtitleTextColour = (subtitleTextColour + 1) % 4
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
