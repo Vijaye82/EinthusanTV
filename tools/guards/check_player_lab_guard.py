@@ -32,6 +32,8 @@ require(main, ".focusProperties { down = settingsMenuFocus }", "Gear must naviga
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "Switch(", "Subtitle toggle must use a native sliding switch.")
 require(main, 'response.optString("fileName")', "Downloaded subtitle format must come from download metadata.")
+require(main, "if(id>0) {", "Android must keep extensionless OpenSubtitles release names with valid file IDs.")
+require(main, "name.endsWith(\".srt\"", "Download selection must not depend on release-name extensions.")
 require(main, 'textPreview.startsWith("WEBVTT",true)', "Extensionless WebVTT files must be detected from content.")
 require(main, "setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled)", "Toggle must enable/disable Media3 text tracks.")
 require(main, "if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())", "Turning subtitles off must clear displayed cues.")
