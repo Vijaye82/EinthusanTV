@@ -44,7 +44,7 @@ if "chromeVisible = true" in first_frame:
 require(main, "subtitleSearchFocus = remember { FocusRequester() }", "Subtitle search must have a stable focus target.")
 require(main, "subtitleDelayFocus = remember { FocusRequester() }", "Subtitle delay must be reachable by remote focus.")
 require(main, "subtitleResultFocus.firstOrNull()?.requestFocus()", "New subtitle search results must receive initial D-pad focus.")
-require(main, 'focusedAction = if (state.isFocused) "subtitle-result-$resultIndex"', "Subtitle result focus must be tracked visibly.")
+require(main, 'focusedAction = "subtitle-result-$resultIndex"', "Subtitle result focus must be tracked visibly.")
 require(main, 'accent.copy(alpha = 0.42f)', "Focused subtitle results must have a high-contrast highlight.")
 require(main, "subtitleTextSizeFocus = remember { FocusRequester() }", "Subtitle text size must be reachable by remote focus.")
 require(main, "down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus", "Search must navigate into results or directly to subtitle appearance controls.")
