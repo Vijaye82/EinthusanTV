@@ -2714,6 +2714,15 @@ private fun EinthusanTvApp() {
             } else {
             if (playerLabOpen) {
                 val resolvedLabMovie = playerLabMovie
+                // Continue the resolver logo fill until PlayerLabScreen takes over.
+                LaunchedEffect(playerLabOpen, playerLabLoading, resolvedLabMovie) {
+                    if (playerLabOpen && playerLabLoading && resolvedLabMovie == null) {
+                        while (true) {
+                            delay(200)
+                            playerLabLoadProgress = (playerLabLoadProgress + 0.0035f).coerceAtMost(0.56f)
+                        }
+                    }
+                }
                 var playerLabBackdropUrl by remember { mutableStateOf<String?>(null) }
                 var playerLabLogoUrl by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
@@ -2737,19 +2746,19 @@ private fun EinthusanTvApp() {
                     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                         if (!playerLabBackdropUrl.isNullOrBlank()) {
                             AsyncImage(model = playerLabBackdropUrl, contentDescription = "Jailer 2 Player Lab background",
-                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f })
                         }
                         Box(Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color(0x8805070D), Color(0xA805070D), Color(0xC805070D)))
+                            Brush.verticalGradient(listOf(Color(0x6605070D), Color(0xCC05070D), Color(0xF205070D)))
                         ))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         PlayerLabLogoProgress(
                             logoUrl = playerLabLogoUrl,
                             title = "Jailer 2",
                             progress = playerLabLoadProgress,
                             modifier = Modifier.width(460.dp).height(142.dp)
                         )
-                        Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = TextMuted)
+                        Text(playerLabError ?: if (playerLabLoading) "Resolving the UHD stream from Einthusan…" else "Ready to resolve the UHD stream.", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
                         if (!playerLabLoading) SecondaryButton("Retry UHD stream", onClick = {
                             playerLabLoading = true
                             playerLabLoadProgress = 0.12f
@@ -2763,7 +2772,7 @@ private fun EinthusanTvApp() {
                                 val ready = result as? PlaybackResult.Ready
                                 val source = ready?.sources?.firstOrNull { it.url.isNotBlank() }
                                 if (source != null) {
-                                    playerLabLoadProgress = 0.58f
+                                    playerLabLoadProgress = maxOf(playerLabLoadProgress, 0.58f)
                                     val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
                                         ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                     playerLabMovie = baseMovie.copy(
@@ -3545,7 +3554,7 @@ private fun EinthusanTvApp() {
                                                     }
                                                     val source = (result as? PlaybackResult.Ready)?.sources?.firstOrNull { it.url.isNotBlank() }
                                                     if (source != null) {
-                                                        playerLabLoadProgress = 0.58f
+                                                        playerLabLoadProgress = maxOf(playerLabLoadProgress, 0.58f)
                                                         val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
                                                             ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
                                                         playerLabMovie = baseMovie.copy(title = "Jailer 2", directPlaybackUrl = source.url, directPlaybackMimeType = source.mimeType, directPlaybackLabel = source.label.ifBlank { "UHD requested" }, directPlaybackHeaders = source.headers)
