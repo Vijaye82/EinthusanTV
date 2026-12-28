@@ -78,6 +78,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.nativeKeyEvent
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -3748,6 +3750,7 @@ private fun PlayerLabScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var subtitlesEnabled by remember { mutableStateOf(false) }
     var showSubtitleSettings by remember { mutableStateOf(false) }
+    var showSubtitleSearch by remember { mutableStateOf(false) }
     var subtitleTextSize by remember { mutableFloatStateOf(24f) }
     var subtitleDelaySeconds by remember { mutableFloatStateOf(0f) }
     var subtitleTextColour by remember { mutableIntStateOf(0) }
@@ -3775,8 +3778,8 @@ private fun PlayerLabScreen(
         List(subtitleResults.take(6).size) { FocusRequester() }
     }
 
-    BackHandler(enabled = showSettings || showSubtitleSettings) {
-        if (showSubtitleSettings) showSubtitleSettings = false else showSettings = false
+    BackHandler(enabled = showSettings || showSubtitleSettings || showSubtitleSearch) {
+        if (showSubtitleSearch) showSubtitleSearch = false else if (showSubtitleSettings) showSubtitleSettings = false else showSettings = false
     }
 
     DisposableEffect(player) {
@@ -3959,8 +3962,27 @@ private fun PlayerLabScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false
                 else when {
+                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                        event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PLAY ||
+                        event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        when (event.nativeKeyEvent.keyCode) {
+                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> player.play()
+                            AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause()
+                            else -> if (player.isPlaying) player.pause() else player.play()
+                        }
+                        true
+                    }
+                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                        player.seekTo((player.currentPosition + 10_000L).coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+                        true
+                    }
+                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> {
+                        player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
+                        true
+                    }
                     event.key == Key.Back || event.key == Key.Escape -> {
-                        if (showSubtitleSettings) showSubtitleSettings = false
+                        if (showSubtitleSearch) showSubtitleSearch = false
+                        else if (showSubtitleSettings) showSubtitleSettings = false
                         else if (showSettings) showSettings = false
                         else onBack()
                         true
