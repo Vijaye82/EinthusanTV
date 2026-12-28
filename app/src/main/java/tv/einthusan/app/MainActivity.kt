@@ -4197,10 +4197,17 @@ private fun PlayerLabScreen(
                     ) {
                         Text("PLAYBACK SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 1.dp), textAlign = TextAlign.End)
-                        TextButton(onClick = { showSubtitleSettings = true },
-                            modifier = Modifier.fillMaxWidth().focusRequester(settingsMenuFocus)
-                                .then(settingsFocusModifier("settings-menu"))) {
-                            Text("CC   Subtitles     ${if (subtitlesEnabled) "On" else "Off"}   ›", color = Color.White, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showSubtitleSettings = true },
+                                modifier = Modifier.weight(1f).focusRequester(settingsMenuFocus).then(settingsFocusModifier("settings-menu"))) {
+                                Text("CC   Subtitles   ›", color = Color.White, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                            }
+                            Switch(checked = subtitlesEnabled, onCheckedChange = { enabled ->
+                                subtitlesEnabled = enabled
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
+                                if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList()) else if (subtitleResults.isEmpty()) beginSubtitleSearch()
+                            }, modifier = Modifier.then(settingsFocusModifier("settings-subtitle-toggle")),
+                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF30D158), checkedBorderColor = Color(0xFF30D158), uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF50545B), uncheckedBorderColor = Color(0xFF737780)))
                         }
                         TextButton(onClick = {
                             val next = when (playbackSpeed) { 0.75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 0.75f }
@@ -4244,133 +4251,10 @@ private fun PlayerLabScreen(
                             TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus).then(settingsFocusModifier("subtitle-back"))) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Subtitles", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-                                Text(if (subtitlesEnabled) "On" else "Off", color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp, textAlign = TextAlign.End)
-                            }
-                            Switch(
-                                checked = subtitlesEnabled,
-                                onCheckedChange = { enabled ->
-                                    subtitlesEnabled = enabled
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
-                                    if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList()) else if (subtitleResults.isEmpty()) beginSubtitleSearch()
-                                },
-                                modifier = Modifier.focusRequester(subtitleToggleFocus)
-                                    .then(settingsFocusModifier("subtitle-toggle"))
-                                    .focusProperties { down = subtitleAutoFocus },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF30D158),
-                                    checkedBorderColor = Color(0xFF30D158),
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = Color(0xFF50545B),
-                                    uncheckedBorderColor = Color(0xFF737780)
-                                )
-                            )
+                        TextButton(onClick = { showSubtitleSearch = true }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-open-search"))) {
+                            Text("⌕  Search external subtitles   ›", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
-                        Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
-                            Text("AVAILABLE SUBTITLES", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            TextButton(onClick = {
-                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                    .setPreferredTextLanguage("").build()
-                                activeExternalSubtitle = ""
-                                subtitleStatus = "Embedded subtitle selection set to Auto."
-                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus).then(settingsFocusModifier("subtitle-auto"))
-                                .focusProperties { up = subtitleToggleFocus; down = if (availableTextLanguages.isNotEmpty()) subtitleLanguageFocus else subtitleSearchFocus }) { Text("Auto / embedded", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
-                            availableTextLanguages.forEach { language ->
-                                TextButton(onClick = {
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                        .setPreferredTextLanguage(language).build()
-                                    subtitlesEnabled = true
-                                    subtitleStatus = "Selected $language"
-                                }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-embedded"))
-                                    .focusProperties { up = subtitleAutoFocus; down = subtitleSearchFocus }) { Text(language, color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
-                            }
-                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
-                            Text("EXTERNAL SUBTITLES", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Search language: $subtitleSearchLanguage", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-                                TextButton(onClick = {
-                                    val options = listOf("Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi","English")
-                                    subtitleSearchLanguage = options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1) + 1) % options.size]
-                                }, modifier = Modifier.focusRequester(subtitleLanguageFocus).then(settingsFocusModifier("subtitle-language"))
-                                    .focusProperties { up = if (availableTextLanguages.isNotEmpty()) subtitleAutoFocus else subtitleAutoFocus; down = subtitleSearchFocus }) { Text("Change", color = accent, fontSize = 10.sp) }
-                            }
-                            TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth()
-                                .focusRequester(subtitleSearchFocus)
-                                .then(settingsFocusModifier("subtitle-search"))
-                                .focusProperties { up = subtitleLanguageFocus; down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
-                                Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            }
-                            if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            Column(Modifier.fillMaxWidth().heightIn(max = 112.dp).verticalScroll(rememberScrollState())) {
-                            subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
-                                TextButton(enabled = !subtitleBusy, onClick = {
-                                    // Freeze the exact movie position before network I/O.
-                                    // Otherwise playback advances during the subtitle download
-                                    // and the replacement source starts at a later timestamp.
-                                    val resumeAt = player.currentPosition.coerceAtLeast(0L)
-                                    val resumePlayback = player.playWhenReady
-                                    player.pause()
-                                    subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
-                                    scope.launch {
-                                        try {
-                                            val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
-                                            val mime = when (file.extension.lowercase(Locale.ROOT)) {
-                                                "vtt" -> "text/vtt"
-                                                "ass", "ssa" -> "text/x-ssa"
-                                                else -> "application/x-subrip"
-                                            }
-                                            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
-                                                .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
-                                                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-                                            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                                                .setDefaultRequestProperties(movie.directPlaybackHeaders)
-                                            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-                                            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
-                                                .setSubtitleConfigurations(listOf(config)).build()
-                                            pendingExternalSubtitleResumePositionMs = resumeAt
-                                            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
-                                            val languageTag = subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })
-                                            activeExternalSubtitle = subtitle.fileName
-                                            pendingExternalSubtitleLanguage = languageTag
-                                            subtitleStatus = "Loading " + subtitle.fileName + "…"
-                                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
-                                                .setSelectUndeterminedTextLanguage(true)
-                                                .build()
-                                            player.prepare()
-                                            player.playWhenReady = resumePlayback
-                                        } catch (error: Exception) {
-                                            player.playWhenReady = resumePlayback
-                                            subtitleStatus = error.message ?: "Could not load subtitle."
-                                        } finally { subtitleBusy = false }
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()
-                                    .focusRequester(subtitleResultFocus[resultIndex])
-                                    .focusProperties {
-                                        up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
-                                        down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
-                                    }) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                                        Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if (subtitle.hearingImpaired) " • SDH" else ""}",
-                                            color = Color.White.copy(alpha = .62f), fontSize = 8.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                                    }
-                                }
-                            }
-                            }
-                            if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                            Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
+                        if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                             Text("SUBTITLE APPEARANCE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                             Text("Delay  ${"%.1f".format(subtitleDelaySeconds)} s", color = Color.White, fontSize = 11.sp)
                             Slider(value = subtitleDelaySeconds, onValueChange = { subtitleDelaySeconds = it },
