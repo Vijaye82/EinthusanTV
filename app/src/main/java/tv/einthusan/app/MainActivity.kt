@@ -3564,7 +3564,7 @@ private suspend fun searchPlayerLabSubtitles(title: String, year: String, langua
     val x=rows.optJSONObject(i)?:continue
     val name=x.optString("fileName","").trim()
     val id=x.optLong("fileId",0L)
-    if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true))) {
+    if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true)||name.endsWith(".ass",true)||name.endsWith(".ssa",true))) {
      add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
     }
    }
@@ -3581,7 +3581,8 @@ private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, co
   if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle download failed (HTTP $code)."})
   val bytes=android.util.Base64.decode(JSONObject(raw).getString("contentBase64"),android.util.Base64.DEFAULT)
   require(bytes.isNotEmpty()&&bytes.size<=5*1024*1024){"Subtitle file is empty or too large."}
-  val ext=if(fileName.endsWith(".vtt",true))"vtt" else "srt"
+  val ext=fileName.substringAfterLast(".", "srt").lowercase(Locale.ROOT)
+  require(ext in setOf("srt","vtt","ass","ssa")){"Unsupported subtitle format."}
   File(context.cacheDir,"playerlab_subtitle_$fileId.$ext").apply{writeBytes(bytes)}
  } finally { c.disconnect() }
 }
@@ -4165,7 +4166,11 @@ private fun PlayerLabScreen(
                                     scope.launch {
                                         try {
                                             val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
-                                            val mime = if (file.extension.equals("vtt", true)) "text/vtt" else "application/x-subrip"
+                                            val mime = when (file.extension.lowercase(Locale.ROOT)) {
+                                                "vtt" -> "text/vtt"
+                                                "ass", "ssa" -> "text/x-ssa"
+                                                else -> "application/x-subrip"
+                                            }
                                             val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
                                                 .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
                                                 .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
