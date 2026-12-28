@@ -3205,6 +3205,8 @@ private fun EinthusanTvApp() {
                         "SIGN IN" -> SignInPage(
                             state = accountState,
                             onSignIn = { email, password ->
+                                context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                                    .edit().putString("remembered_account_username", email.trim()).apply()
                                 accountState = AccountState.SigningIn
                                 scope.launch {
                                     accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray()))
@@ -3223,7 +3225,9 @@ private fun EinthusanTvApp() {
                             },
                             emailFocus = signInEmailFocus,
                             passwordFocus = signInPasswordFocus,
-                            submitFocus = signInSubmitFocus
+                            submitFocus = signInSubmitFocus,
+                            rememberedUsername = context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+                                .getString("remembered_account_username", "").orEmpty()
                         )
                         "TRAILER DIAGNOSTICS" -> TrailerDiagnosticsPage(
                             report = TrailerDiagnostics.read(context),
@@ -8436,9 +8440,10 @@ private fun SignInPage(
     onContinueGuest: () -> Unit,
     emailFocus: FocusRequester,
     passwordFocus: FocusRequester,
-    submitFocus: FocusRequester
+    submitFocus: FocusRequester,
+    rememberedUsername: String = ""
 ) {
-    var email by remember { mutableStateOf("") }
+    var email by remember(rememberedUsername) { mutableStateOf(rememberedUsername) }
     var password by remember { mutableStateOf("") }
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
@@ -8478,6 +8483,9 @@ private fun SignInPage(
                         PrimaryButton("Continue as Guest", onContinueGuest, modifier = Modifier.fillMaxWidth())
                         Text("Browse with SD/HD where available. My List and Continue Watching stay on this device. UHD and 4K are not included.", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
                         Text("OR SIGN IN", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        if (rememberedUsername.isNotBlank()) {
+                            Text("Your account is remembered on this TV. Enter your password to sign in again.", color = TextMuted, fontSize = 10.sp, lineHeight = 13.sp)
+                        }
                         OutlinedTextField(
                             value = email, onValueChange = { email = it },
                             label = { Text("Email address", fontSize = 14.sp) }, singleLine = true,
