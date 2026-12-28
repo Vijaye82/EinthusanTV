@@ -4040,7 +4040,8 @@ private fun PlayerLabScreen(
                         Text("PLAYBACK SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
                         TextButton(onClick = { showSubtitleSettings = true },
-                            modifier = Modifier.fillMaxWidth().focusRequester(settingsMenuFocus)) {
+                            modifier = Modifier.fillMaxWidth().focusRequester(settingsMenuFocus)
+                                .onFocusChanged { if (it.isFocused) focusedAction = "settings-menu" }) {
                             Text("CC   Subtitles                         ${if (subtitlesEnabled) "On" else "Off"}   ›", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
