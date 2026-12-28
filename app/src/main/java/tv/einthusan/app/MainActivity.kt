@@ -3762,6 +3762,7 @@ private fun PlayerLabScreen(
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
     var pendingExternalSubtitleLanguage by remember { mutableStateOf<String?>(null) }
+    var pendingExternalSubtitleResumePositionMs by remember { mutableStateOf<Long?>(null) }
     val subtitleSearchFocus = remember { FocusRequester() }
     val subtitleDelayFocus = remember { FocusRequester() }
     val subtitleTextSizeFocus = remember { FocusRequester() }
@@ -3785,8 +3786,16 @@ private fun PlayerLabScreen(
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
-                if (playbackState == androidx.media3.common.Player.STATE_READY) status = movie.directPlaybackLabel ?: "Ready"
-                else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
+                if (playbackState == androidx.media3.common.Player.STATE_READY) {
+                    status = movie.directPlaybackLabel ?: "Ready"
+                    // Some Fire TV devices ignore the initial start position while the
+                    // replacement media source is still resolving its timeline. Re-apply
+                    // the saved position once the new timeline is ready.
+                    pendingExternalSubtitleResumePositionMs?.let { savedPosition ->
+                        player.seekTo(savedPosition)
+                        pendingExternalSubtitleResumePositionMs = null
+                    }
+                } else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
             }
             override fun onRenderedFirstFrame() {
                 logoLoadProgress = 1f
@@ -3989,7 +3998,7 @@ private fun PlayerLabScreen(
         }, update = { it.player = player },
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (firstFrameRendered) 1f else 0f })
 
-        if (!firstFrameRendered || buffering) {
+        if (!firstFrameRendered) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
                 // Player Lab uses its dedicated verified backdrop only. Never fall
                 // back to Movie Details artwork or the portrait poster here; if no
@@ -4155,7 +4164,7 @@ private fun PlayerLabScreen(
                 AnimatedVisibility(
                     visible = showSettings && !showSubtitleSettings,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
                 ) {
                     Column(
                         Modifier.width(260.dp).heightIn(max = 410.dp).verticalScroll(rememberScrollState()).focusGroup()
@@ -4200,10 +4209,10 @@ private fun PlayerLabScreen(
                 AnimatedVisibility(
                     visible = showSettings && showSubtitleSettings,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
                 ) {
                     Column(
-                        Modifier.width(286.dp).heightIn(max = 680.dp).focusGroup()
+                        Modifier.width(260.dp).fillMaxHeight(0.96f).focusGroup()
                             .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                             .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -4306,6 +4315,7 @@ private fun PlayerLabScreen(
                                             val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
                                             val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
                                                 .setSubtitleConfigurations(listOf(config)).build()
+                                            pendingExternalSubtitleResumePositionMs = resumeAt
                                             player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
                                             val languageTag = subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })
                                             activeExternalSubtitle = subtitle.fileName
