@@ -1,3 +1,10 @@
+## Android CI follow-up — 28 December 2026
+
+- Follow-up workflows #2091 (source commit 1167e45) and #2092 (documentation commit 32fe55d) both reached the Android compile stage and failed at the same Kotlin error: `MainActivity.kt:3935:17 Unresolved reference: logoLoadProgress`. All regression guards passed; the APK build, artifact upload and preview release were skipped. The step label "Run production account parser JVM tests" is misleading here: the Gradle task `:app:testDebugUnitTest` failed during `:app:compileDebugKotlin`, before unit tests could execute.
+- Root cause: the Player Lab `onRenderedFirstFrame` listener retained an obsolete assignment to `logoLoadProgress` after progress ownership had moved to the `onLoadProgress` callback.
+- Fixed on `feature/live-artwork-service` in commit `d43126ee35d38ab45d88db671a0287ea44e8260e`: first-frame callback now calls `onLoadProgress(1f)` before revealing the first frame. This preserves the shared monotonic progress flow and Player Lab-only scope.
+- Android workflow #2094 is queued for exact fix commit `d43126ee35d38ab45d88db671a0287ea44e8260e`. Await its result before claiming Kotlin compilation, APK packaging or artifact availability. Physical TV checks remain separate and outstanding.
+
 ## Android CI failure repair — 28 December 2026
 
 - Investigated the three latest failed Android TV APK workflows: #2088 (c04304c), #2089 (5cab0a7) and #2090 (55d61a9).
