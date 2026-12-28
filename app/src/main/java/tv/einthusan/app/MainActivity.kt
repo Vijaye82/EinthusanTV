@@ -3543,7 +3543,13 @@ private fun EinthusanTvApp() {
 
 
 private data class PlayerLabSubtitle(val fileId: Long, val fileName: String, val release: String, val language: String, val hearingImpaired: Boolean, val downloads: Int)
-private suspend fun searchPlayerLabSubtitles(title: String, year: String, language: String): List<PlayerLabSubtitle> = withContext(Dispatchers.IO) {
+private data class PlayerLabSubtitleSearchResult(
+    val subtitles: List<PlayerLabSubtitle>,
+    val attempts: Int,
+    val upstreamMatches: Int,
+    val unsupportedFiles: Int
+)
+private suspend fun searchPlayerLabSubtitles(title: String, year: String, language: String): PlayerLabSubtitleSearchResult = withContext(Dispatchers.IO) {
  val base=tv.einthusan.app.BuildConfig.ARTWORK_SERVICE_BASE_URL.trimEnd('/')
  val query="title=${Uri.encode(title.trim())}&year=${Uri.encode(year.trim())}&language=${Uri.encode(language.trim())}"
  val c=(java.net.URL("$base/v1/subtitles/search?$query").openConnection() as java.net.HttpURLConnection).apply { requestMethod="GET"; connectTimeout=12000; readTimeout=30000 }
@@ -3553,18 +3559,17 @@ private suspend fun searchPlayerLabSubtitles(title: String, year: String, langua
   if(code !in 200..299) throw IllegalStateException(runCatching{JSONObject(raw).optString("error")}.getOrNull().orEmpty().ifBlank{"Subtitle search failed (HTTP $code)."})
   val response=JSONObject(raw)
   val rows=response.optJSONArray("results")?:JSONArray()
-  buildList {
+  val subtitles=buildList {
    for(i in 0 until rows.length()) {
     val x=rows.optJSONObject(i)?:continue
     val name=x.optString("fileName","").trim()
     val id=x.optLong("fileId",0L)
-    // The service now guarantees a real SRT/VTT file; keep a defensive check without hiding
-    // malformed records silently from the user.
     if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true))) {
      add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
     }
    }
   }
+  PlayerLabSubtitleSearchResult(subtitles, response.optInt("searchAttempts",0), response.optInt("totalCount",0), response.optInt("unsupportedFileCount",0))
  } finally { c.disconnect() }
 }
 private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, context: android.content.Context): File = withContext(Dispatchers.IO) {
@@ -3828,16 +3833,28 @@ private fun PlayerLabScreen(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(rootFocus).focusable()
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) {
-                    if (event.key == Key.Back || event.key == Key.Escape) {
-                        if (showSubtitleSettings) { showSubtitleSettings = false; true }
-                        else if (showSettings) { showSettings = false; true }
-                        else { onBack(); true }
-                    } else if (!chromeVisible) {
-                        chromeVisible = true
+                if (event.type != KeyEventType.KeyDown) false
+                else when {
+                    event.key == Key.Back || event.key == Key.Escape -> {
+                        if (showSubtitleSettings) showSubtitleSettings = false
+                        else if (showSettings) showSettings = false
+                        else onBack()
                         true
-                    } else false
-                } else false
+                    }
+                    !chromeVisible -> { chromeVisible = true; true }
+                    focusedAction == "play" && event.key == Key.DirectionUp -> {
+                        showSettings = true
+                        showSubtitleSettings = false
+                        true
+                    }
+                    focusedAction == "play" && event.key == Key.DirectionDown -> {
+                        runCatching { seekFocus.requestFocus() }.isSuccess
+                    }
+                    focusedAction == "seek" && event.key == Key.DirectionUp -> {
+                        runCatching { playPauseFocus.requestFocus() }.isSuccess
+                    }
+                    else -> false
+                }
             }
     ) {
         val playbackEngine = player
@@ -3943,13 +3960,7 @@ private fun PlayerLabScreen(
                     TextButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.focusRequester(playPauseFocus).size(66.dp)
                             .focusProperties { left = rewindFocus; right = forwardFocus; up = settingsGearFocus; down = seekFocus }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-                                    Key.DirectionUp -> runCatching { settingsGearFocus.requestFocus() }.isSuccess
-                                    Key.DirectionDown -> if (duration <= 0L) false else runCatching { seekFocus.requestFocus() }.isSuccess
-                                    else -> false
-                                }
-                            }.onFocusChanged { if (it.isFocused) focusedAction = "play" }
+.onFocusChanged { if (it.isFocused) focusedAction = "play" }
                             .background(if (focusedAction == "play") accent.copy(alpha = 0.46f) else Color(0x66000000), CircleShape)
                             .border(if (focusedAction == "play") 3.dp else 1.dp, if (focusedAction == "play") accent else Color.White.copy(alpha = 0.34f), CircleShape)) {
                         Text(if (playing) "Ⅱ" else "▶", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -3987,8 +3998,8 @@ private fun PlayerLabScreen(
                                         runCatching { playPauseFocus.requestFocus() }.isSuccess
                                     } else false
                                 }
-                                .onFocusChanged { seekFocused = it.isFocused }
-                                .focusable(enabled = duration > 0L)
+                                .onFocusChanged { if (it.isFocused) { seekFocused = true; focusedAction = "seek" } else seekFocused = false }
+                                .focusable()
                                 .onPreviewKeyEvent { event ->
                                     if (duration <= 0L || event.type != KeyEventType.KeyDown) false
                                     else when (event.key) {
@@ -4074,15 +4085,33 @@ private fun PlayerLabScreen(
                             TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus)) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        TextButton(onClick = {
-                            subtitlesEnabled = !subtitlesEnabled
-                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled).build()
-                            if (!subtitlesEnabled) playerViewRef?.subtitleView?.setCues(emptyList())
-                        }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleToggleFocus)
-                                .background(if (subtitlesEnabled) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
-                                .border(1.dp, if (subtitlesEnabled) accent else Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))) {
-                            Text("CC   Subtitles                         ${if (subtitlesEnabled) "ON" else "OFF"}   •   ${if (subtitlesEnabled) "Tap to turn off" else "Tap to turn on"}", color = if (subtitlesEnabled) accent else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Subtitles", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (subtitlesEnabled) "On" else "Off", color = Color.White.copy(alpha = 0.58f), fontSize = 10.sp)
+                            }
+                            Switch(
+                                checked = subtitlesEnabled,
+                                onCheckedChange = { enabled ->
+                                    subtitlesEnabled = enabled
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
+                                    if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())
+                                },
+                                modifier = Modifier.focusRequester(subtitleToggleFocus),
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFF30D158),
+                                    checkedBorderColor = Color(0xFF30D158),
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = Color(0xFF50545B),
+                                    uncheckedBorderColor = Color(0xFF737780)
+                                )
+                            )
                         }
                         Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
                             Text("AVAILABLE SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -4115,8 +4144,13 @@ private fun PlayerLabScreen(
                                 subtitleBusy = true; subtitleStatus = "Searching OpenSubtitles…"; subtitleResults = emptyList()
                                 scope.launch {
                                     try {
-                                        subtitleResults = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
-                                        subtitleStatus = if (subtitleResults.isEmpty()) "No SRT/VTT subtitles found." else "Choose a release:"
+                                        val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
+                                        subtitleResults = searchResult.subtitles
+                                        subtitleStatus = if (subtitleResults.isEmpty()) {
+                                            "No results after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; unsupported files: ${searchResult.unsupportedFiles}. Try another language."
+                                        } else {
+                                            "${subtitleResults.size} subtitle files found. Choose a release:"
+                                        }
                                     } catch (error: Exception) { subtitleStatus = error.message ?: "Subtitle search failed." }
                                     finally { subtitleBusy = false }
                                 }

@@ -24,9 +24,13 @@ async function openSubtitlesFetch(path, options = {}) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
-    if (response.status === 429) throw new Error("OpenSubtitles rate limit reached. Please try again shortly.");
-    if (response.status === 401 || response.status === 403) throw new Error("OpenSubtitles rejected the application credentials.");
-    throw new Error("OpenSubtitles request failed with HTTP " + response.status);
+    const error = new Error(response.status === 429
+      ? "OpenSubtitles rate limit reached. Please try again shortly."
+      : response.status === 401 || response.status === 403
+        ? "OpenSubtitles rejected the application credentials."
+        : "OpenSubtitles request failed with HTTP " + response.status);
+    error.status = response.status;
+    throw error;
   }
   return response;
 }
@@ -51,35 +55,53 @@ async function tmdbFetchJson(path) {
   return response.json();
 }
 
-async function resolveOpenSubtitlesImdbId(title, year) {
-  if (!TMDB_TOKEN || !/^(19|20)\d{2}$/.test(String(year || ""))) return "";
+async function resolveOpenSubtitlesMovieIdentity(title, year) {
+  if (!TMDB_TOKEN || !/^(19|20)\d{2}$/.test(String(year || ""))) {
+    return { imdbId: "", tmdbId: "", titles: [] };
+  }
   const cacheKey = normaliseMovieTitle(title) + "|" + year;
   const cached = subtitleImdbCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.imdbId;
+  if (cached && cached.expiresAt > Date.now()) return cached.identity;
   try {
     const searchParams = new URLSearchParams({ query: title, year: String(year), include_adult: "false" });
     const search = await tmdbFetchJson("/search/movie?" + searchParams.toString());
     const match = findExactMovieIdentityMatch(search?.results, title, year);
     if (!match) {
-      subtitleImdbCache.set(cacheKey, { imdbId: "", expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
-      return "";
+      const identity = { imdbId: "", tmdbId: "", titles: [] };
+      subtitleImdbCache.set(cacheKey, { identity, expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
+      return identity;
     }
-    const externalIds = await tmdbFetchJson("/movie/" + encodeURIComponent(match.id) + "/external_ids");
+    const [externalIds, alternatives] = await Promise.all([
+      tmdbFetchJson("/movie/" + encodeURIComponent(match.id) + "/external_ids"),
+      tmdbFetchJson("/movie/" + encodeURIComponent(match.id) + "/alternative_titles"),
+    ]);
     const imdbId = /^tt\d{5,12}$/.test(String(externalIds?.imdb_id || "")) ? externalIds.imdb_id : "";
-    subtitleImdbCache.set(cacheKey, { imdbId, expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
-    return imdbId;
+    const titles = [
+      match.title,
+      match.original_title,
+      ...(Array.isArray(alternatives?.titles) ? alternatives.titles.map((item) => item?.title) : []),
+    ].map((value) => String(value || "").trim()).filter(Boolean);
+    const identity = {
+      imdbId,
+      tmdbId: /^\d+$/.test(String(match.id || "")) ? String(match.id) : "",
+      titles: [...new Set(titles)],
+    };
+    subtitleImdbCache.set(cacheKey, { identity, expiresAt: Date.now() + SUBTITLE_IMDB_CACHE_TTL_MS });
+    return identity;
   } catch {
-    // IMDb resolution is an optional identity enhancement; title/year search remains available.
-    return "";
+    return { imdbId: "", tmdbId: "", titles: [] };
   }
 }
 
 async function searchOpenSubtitles({ title, year, language, imdbId }) {
-  const resolvedImdbId = imdbId || await resolveOpenSubtitlesImdbId(title, year);
+  const identity = await resolveOpenSubtitlesMovieIdentity(title, year);
   const normalisedLanguage = String(language || "").trim().toLowerCase().replace(/[_-].*$/, "");
   const languageCode = SUBTITLE_LANGUAGE_CODES[normalisedLanguage] || normalisedLanguage;
   if (!languageCode) throw new Error("Choose a subtitle language before searching.");
-  const attempts = buildSubtitleSearchAttempts({ title, year, imdbId: resolvedImdbId });
+
+  const attempts = buildSubtitleSearchAttempts({
+    title, year, imdbId: imdbId || identity.imdbId, tmdbId: identity.tmdbId, aliases: identity.titles,
+  });
   if (!attempts.length) throw new Error("Enter a movie title before searching.");
 
   const results = new Map();
@@ -88,21 +110,27 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
   let unsupportedFileCount = 0;
   const attemptDiagnostics = [];
   for (const attempt of attempts) {
-    const searchUrl = buildCanonicalSubtitleSearchUrl(OPENSUBTITLES_API + "/subtitles", languageCode, attempt);
-    const response = await openSubtitlesFetch(searchUrl.replace(OPENSUBTITLES_API, ""));
-    const payload = await response.json();
+    let payload;
+    let httpStatus = 200;
+    try {
+      const searchUrl = buildCanonicalSubtitleSearchUrl(OPENSUBTITLES_API + "/subtitles", languageCode, attempt);
+      const response = await openSubtitlesFetch(searchUrl.replace(OPENSUBTITLES_API, ""));
+      payload = await response.json();
+    } catch (error) {
+      httpStatus = Number(error?.status) || 0;
+      attemptDiagnostics.push({ mode: attempt.mode, httpStatus, upstreamCount: 0, supportedFiles: 0 });
+      if (httpStatus === 400) continue;
+      throw error;
+    }
     const data = Array.isArray(payload.data) ? payload.data : [];
-    upstreamTotal = Math.max(upstreamTotal, Number(payload.total_count) || data.length);
+    upstreamTotal += data.length;
     attemptsUsed += 1;
     let supportedCount = 0;
     for (const entry of data) {
       const attributes = entry?.attributes || {};
       const files = Array.isArray(attributes.files) ? attributes.files : [];
       const supported = supportedSubtitleFiles(files);
-      if (!supported.length) {
-        if (files.length) unsupportedFileCount += 1;
-        continue;
-      }
+      unsupportedFileCount += files.length - supported.length;
       supportedCount += supported.length;
       for (const file of supported) {
         const fileId = Number(file.file_id);
@@ -123,12 +151,13 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
         });
       }
     }
-    attemptDiagnostics.push({ hasQuery: Boolean(attempt.query), hasYear: Boolean(attempt.year), usedImdb: Boolean(attempt.imdbId), upstreamCount: data.length, supportedFiles: supportedCount });
+    attemptDiagnostics.push({ mode: attempt.mode, httpStatus, upstreamCount: data.length, supportedFiles: supportedCount });
     if (results.size > 0) break;
   }
   return {
-    totalCount: Math.max(upstreamTotal, results.size),
-    searchAttempts: attemptsUsed,
+    totalCount: upstreamTotal,
+    searchAttempts: attempts.length,
+    completedAttempts: attemptsUsed,
     unsupportedFileCount,
     attemptDiagnostics,
     results: [...results.values()].slice(0, 30),
