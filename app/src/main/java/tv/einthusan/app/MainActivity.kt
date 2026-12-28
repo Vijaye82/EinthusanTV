@@ -4264,7 +4264,13 @@ private fun PlayerLabScreen(
                                     }
                                 }, modifier = Modifier.fillMaxWidth()
                                     .focusRequester(subtitleResultFocus[resultIndex])
-                                    .onFocusChanged { state -> focusedAction = if (state.isFocused) "subtitle-result-$resultIndex" else if (focusedAction == "subtitle-result-$resultIndex") "" }
+                                    .onFocusChanged { state ->
+                                        if (state.isFocused) {
+                                            focusedAction = "subtitle-result-$resultIndex"
+                                        } else if (focusedAction == "subtitle-result-$resultIndex") {
+                                            focusedAction = ""
+                                        }
+                                    }
                                     .background(
                                         if (focusedAction == "subtitle-result-$resultIndex") accent.copy(alpha = 0.42f)
                                         else Color.White.copy(alpha = 0.07f),
