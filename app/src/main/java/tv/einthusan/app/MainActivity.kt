@@ -4236,7 +4236,7 @@ private fun PlayerLabScreen(
                 }
 
                 AnimatedVisibility(
-                    visible = showSettings && showSubtitleSettings,
+                    visible = showSettings && showSubtitleSettings && !showSubtitleSearch,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
                 ) {
@@ -4297,6 +4297,64 @@ private fun PlayerLabScreen(
                     }
                 }
 
+                AnimatedVisibility(visible = showSettings && showSubtitleSettings && showSubtitleSearch,
+                    enter = fadeIn(tween(140)), exit = fadeOut(tween(120)), modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Column(Modifier.width(224.dp).heightIn(max = 520.dp).focusGroup()
+                        .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showSubtitleSearch = false }, modifier = Modifier.then(settingsFocusModifier("subtitle-search-back"))) { Text("‹ BACK", color = accent, fontSize = 10.sp) }
+                            Text("SEARCH SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                        }
+                        Text("Language: $subtitleSearchLanguage", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = {
+                            val options = listOf("English","Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi")
+                            subtitleSearchLanguage = options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1) + 1) % options.size]
+                        }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-language"))) {
+                            Text("Change language", color = accent, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        }
+                        TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleSearchFocus).then(settingsFocusModifier("subtitle-search"))) {
+                            Text(if (subtitleBusy) "Searching…" else "Search OpenSubtitles", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        }
+                        if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                            subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
+                                TextButton(enabled = !subtitleBusy, onClick = {
+                                    val resumeAt = player.currentPosition.coerceAtLeast(0L)
+                                    val resumePlayback = player.playWhenReady
+                                    player.pause(); subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
+                                    scope.launch {
+                                        try {
+                                            val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
+                                            val mime = when (file.extension.lowercase(Locale.ROOT)) { "vtt" -> "text/vtt"; "ass", "ssa" -> "text/x-ssa"; else -> "application/x-subrip" }
+                                            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+                                                .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
+                                                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
+                                            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
+                                            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                                            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty()).setSubtitleConfigurations(listOf(config)).build()
+                                            pendingExternalSubtitleResumePositionMs = resumeAt
+                                            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
+                                            val languageTag = subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })
+                                            activeExternalSubtitle = subtitle.fileName; pendingExternalSubtitleLanguage = languageTag
+                                            subtitleStatus = "Loading " + subtitle.fileName + "…"
+                                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                                                .setPreferredTextLanguage(languageTag).setSelectUndeterminedTextLanguage(true).build()
+                                            player.prepare(); player.playWhenReady = resumePlayback; showSubtitleSearch = false
+                                        } catch (error: Exception) { player.playWhenReady = resumePlayback; subtitleStatus = error.message ?: "Could not load subtitle." }
+                                        finally { subtitleBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleResultFocus[resultIndex])) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                        Text("${subtitle.language.uppercase()} • ${subtitle.downloads} downloads${if (subtitle.hearingImpaired) " • SDH" else ""}", color = Color.White.copy(alpha = .62f), fontSize = 8.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 // Keep the last rendered frame visible during seeks/rebuffering.
             }
         }
