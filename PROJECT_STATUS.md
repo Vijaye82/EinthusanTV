@@ -1,12 +1,12 @@
 ## Live checkpoint — 28 December 2026
 
 - Active branch: feature/live-artwork-service.
-- Current source repair commit: 1167e45fbc1c60ee63a43f7dc3d6a190f95720a8.
-- The three latest Android TV APK workflows before the repair were #2088, #2089 and #2090; all failed. #2088/#2089 shared a Kotlin scope error caused by a subtitle-delay LaunchedEffect preceding its local state declarations. #2090 failed the Player Lab guard because the logo progress animation no longer used the approved spring.
-- Repair: moved the subtitle-delay effect after its state declarations and restored the guarded spring animation. Shared Player Lab loading progress remains in place.
-- Android workflow #2091 is running against exact source repair commit 1167e45fbc1c60ee63a43f7dc3d6a190f95720a8. All regression-guard steps passed, including Player Lab; production account-parser JVM tests are in progress, with APK packaging and artifact upload pending. No successful APK is claimed yet. Physical TV sign-in, subtitle search/rendering and playback validation remain outstanding.
-- Next: verify Android workflow/guard/Kotlin compilation/APK packaging against the repair commit. If a new run does not start automatically, obtain an authorised workflow run before claiming CI success. Follow ROADMAP.md as the master checklist; reconcile statuses only against actual CI and device evidence.
-- Preserve all existing branch protections: work only on feature/live-artwork-service; leave backup/nearly-working-app-2026-12-12 read-only; do not modify main; keep experimental Player Lab isolated from normal playback; do not change updater or catalogue behaviour outside approved scope.
+- Latest source fix: `d43126ee35d38ab45d88db671a0287ea44e8260e` (Player Lab first-frame progress callback).
+- Workflows #2091 and #2092 both failed during `:app:compileDebugKotlin` with `MainActivity.kt:3935:17 Unresolved reference: logoLoadProgress`. All regression guards passed; the APK, artifact and preview-release steps were skipped. Despite the workflow step label, the Gradle task `:app:testDebugUnitTest` failed at Kotlin compilation before unit tests ran.
+- Root cause fixed: `onRenderedFirstFrame` still assigned the removed `logoLoadProgress` variable. It now calls the existing `onLoadProgress(1f)` callback and then marks the first frame rendered.
+- Android workflow #2094 is queued for exact source commit `d43126ee35d38ab45d88db671a0287ea44e8260e`. No successful APK is claimed yet. Physical Fire TV/Google TV checks remain outstanding.
+- Preserve branch rules: work only on `feature/live-artwork-service`; keep `backup/nearly-working-app-2026-12-12` read-only; do not modify `main`; keep Player Lab isolated from normal playback; do not change updater or catalogue behaviour outside approved scope.
+
 
 ## Rating request correction — 27 December 2026
 
