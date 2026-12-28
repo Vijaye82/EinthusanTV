@@ -842,12 +842,12 @@ class EinthusanAccountRepository(
             if (cookies.cookieStore.cookies.none { it.name.equals("_gorilla_csrf", true) && !it.hasExpired() }) {
                 request("GET", "/?lang=$language", referer = "$baseUrl/")
             }
+            recordSessionDiagnostic("login preflight cookieNames=${cookieNames()}")
+            val loginPage = request("GET", "/login/?lang=$language", referer = "$baseUrl/")
+            val loginPagePath = lastResponsePath?.trimEnd('/')
             val csrfCookiePresent = cookies.cookieStore.cookies.any {
                 it.name.equals("_gorilla_csrf", true) && !it.hasExpired()
             }
-            recordSessionDiagnostic("login preflight csrfCookie=$csrfCookiePresent cookieNames=${cookieNames()}")
-            val loginPage = request("GET", "/login/?lang=$language", referer = "$baseUrl/")
-            val loginPagePath = lastResponsePath?.trimEnd('/')
             val csrf = Regex("""data-pageid=["'](.*?)["']""", RegexOption.IGNORE_CASE)
                 .find(loginPage)?.groupValues?.getOrNull(1)
                 ?.replace("&#43;", "+") ?: return@withContext AccountState.Error("Einthusan did not provide a sign-in token. Please try again.")
