@@ -3932,7 +3932,7 @@ private fun PlayerLabScreen(
                 } else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
             }
             override fun onRenderedFirstFrame() {
-                logoLoadProgress = 1f
+                onLoadProgress(1f)
                 firstFrameRendered = true
             }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
