@@ -3734,7 +3734,7 @@ private fun PlayerLabScreen(
     val settingsGearFocus = remember { FocusRequester() }
     val settingsMenuFocus = remember { FocusRequester() }
     val seekFocus = remember { FocusRequester() }
-    var chromeVisible by remember { mutableStateOf(true) }
+    var chromeVisible by remember { mutableStateOf(false) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
@@ -3787,9 +3787,6 @@ private fun PlayerLabScreen(
             override fun onRenderedFirstFrame() {
                 logoLoadProgress = 1f
                 firstFrameRendered = true
-                // Always reveal the transport controls with the first visible frame.
-                // Playback can become PLAYING before the first frame is actually rendered.
-                chromeVisible = true
             }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val delayMs = (subtitleDelaySeconds * 1000f).toLong()
@@ -3872,8 +3869,7 @@ private fun PlayerLabScreen(
         }
     }
     LaunchedEffect(chromeVisible, firstFrameRendered, playing, buffering, showSettings) {
-        // Do not start the auto-hide countdown until a video frame is on screen.
-        // Otherwise slow startup can hide the controls before the viewer ever sees them.
+        // Controls are shown only after remote input. Auto-hide after inactivity.
         if (firstFrameRendered && chromeVisible && playing && !buffering && !showSettings) {
             delay(5000)
             chromeVisible = false
