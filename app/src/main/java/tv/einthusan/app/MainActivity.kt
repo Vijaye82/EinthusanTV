@@ -3940,10 +3940,14 @@ private fun PlayerLabScreen(
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
-    LaunchedEffect(subtitleResults) {
-        if (showSubtitleSettings && subtitleResults.isNotEmpty()) {
+    LaunchedEffect(subtitleResults, showSubtitleSearch) {
+        // Result rows only exist on the dedicated search page. Never request
+        // focus on their FocusRequesters while that page is hidden.
+        if (showSubtitleSearch && subtitleResults.isNotEmpty()) {
             withFrameNanos { }
-            runCatching { subtitleResultFocus.firstOrNull()?.requestFocus() }
+            subtitleResultFocus.firstOrNull()?.let { requester ->
+                runCatching { requester.requestFocus() }
+            }
         }
     }
     LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings, showSubtitleSearch) {
@@ -4300,7 +4304,9 @@ private fun PlayerLabScreen(
                             TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus).then(settingsFocusModifier("subtitle-back"))) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
-                        TextButton(onClick = { showSubtitleSearch = true }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleOpenSearchFocus).then(settingsFocusModifier("subtitle-open-search"))) {
+                        TextButton(onClick = { showSubtitleSearch = true }, modifier = Modifier.fillMaxWidth()
+                            .focusRequester(subtitleOpenSearchFocus).then(settingsFocusModifier("subtitle-open-search"))
+                            .focusProperties { down = subtitleDelayFocus }) {
                             Text("⌕  Search external subtitles   ›", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
                         if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
@@ -4312,7 +4318,9 @@ private fun PlayerLabScreen(
                                     .focusRequester(subtitleDelayFocus)
                                     .then(settingsFocusModifier("subtitle-delay"))
                                     .focusProperties {
-                                        up = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.last() else subtitleSearchFocus
+                                        // Search results live on another page and are
+                                        // detached here; move Up to the visible search row.
+                                        up = subtitleOpenSearchFocus
                                         down = subtitleTextSizeFocus
                                     })
                             Text("Text size  ${subtitleTextSize.toInt()} sp", color = Color.White, fontSize = 11.sp)
@@ -4323,7 +4331,7 @@ private fun PlayerLabScreen(
                                 modifier = Modifier.fillMaxWidth().height(30.dp)
                                     .focusRequester(subtitleTextSizeFocus)
                                     .then(settingsFocusModifier("subtitle-text-size"))
-                                    .focusProperties { up = subtitleDelayFocus })
+                                    .focusProperties { up = subtitleDelayFocus; down = subtitleTextColourFocus })
                             TextButton(onClick = {
                                 subtitleTextColour = (subtitleTextColour + 1) % 4
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
