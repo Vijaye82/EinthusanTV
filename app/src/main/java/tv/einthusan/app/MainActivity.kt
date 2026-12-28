@@ -4015,6 +4015,14 @@ private fun PlayerLabScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false
                 else when {
+                    focusedAction == "subtitle-delay" && event.key == Key.DirectionLeft -> {
+                        subtitleDelaySeconds = (subtitleDelaySeconds - 1f).coerceAtLeast(-120f)
+                        true
+                    }
+                    focusedAction == "subtitle-delay" && event.key == Key.DirectionRight -> {
+                        subtitleDelaySeconds = (subtitleDelaySeconds + 1f).coerceAtMost(120f)
+                        true
+                    }
                     event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE.toLong()) ||
                         event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PLAY.toLong()) ||
                         event.key == Key(AndroidKeyEvent.KEYCODE_MEDIA_PAUSE.toLong()) -> {
@@ -4325,23 +4333,6 @@ private fun PlayerLabScreen(
                                     .focusRequester(subtitleDelayFocus)
                                     .then(settingsFocusModifier("subtitle-delay"))
                                     .focusable()
-                                    .onPreviewKeyEvent { event ->
-                                        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                                            false
-                                        } else {
-                                            when (event.key) {
-                                                androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                                                    subtitleDelaySeconds = (subtitleDelaySeconds - 1f).coerceAtLeast(-120f)
-                                                    true
-                                                }
-                                                androidx.compose.ui.input.key.Key.DirectionRight -> {
-                                                    subtitleDelaySeconds = (subtitleDelaySeconds + 1f).coerceAtMost(120f)
-                                                    true
-                                                }
-                                                else -> false
-                                            }
-                                        }
-                                    }
                                     .focusProperties {
                                         up = subtitleOpenSearchFocus
                                         down = subtitleTextSizeFocus
@@ -4406,12 +4397,12 @@ private fun PlayerLabScreen(
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                             subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
-                                    val resumePlayback = player.playWhenReady
                                     subtitleBusy = true; subtitleStatus = "Downloading ${subtitle.fileName}…"
                                     scope.launch {
                                         try {
                                             val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
-                                            // Keep playback running during download, then capture its current position for the short source attach/rebuffer.
+                                            // Preserve the user's actual playback state and live position at attach time.
+                                            val resumePlayback = player.playWhenReady
                                             val resumeAt = player.currentPosition.coerceAtLeast(0L)
                                             val mime = when (file.extension.lowercase(Locale.ROOT)) { "vtt" -> "text/vtt"; "ass", "ssa" -> "text/x-ssa"; else -> "application/x-subrip" }
                                             val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
