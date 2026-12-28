@@ -31,6 +31,6 @@ require(main, 'focusedAction == "seek" && event.key == Key.DirectionUp -> {', "U
 require(main, ".focusProperties { down = settingsMenuFocus }", "Gear must navigate into settings.")
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "Switch(", "Subtitle toggle must use a native sliding switch.")
-require(main, "setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !subtitlesEnabled)", "Toggle must enable/disable Media3 text tracks.")
+require(main, "setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled)", "Toggle must enable/disable Media3 text tracks.")
 require(main, "if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())", "Turning subtitles off must clear displayed cues.")
 print("Player Lab regression guard passed.")
