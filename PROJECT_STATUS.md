@@ -1,10 +1,13 @@
-## Player Lab subtitle search and remote navigation — 27 December 2026
+## Player Lab subtitle search and navigation — 28 December 2026
 
-- Active branch: `feature/live-artwork-service`. Implementation commit: `dde74126a966a6afe107c4554f41a3fd70588928`; follow-up guard correction is being committed.
-- OpenSubtitles search now uses canonical sorted query parameters, separate year filtering and bounded IMDb/title fallbacks. SRT/VTT file selection and search fallback have automated Node tests. API validation workflow #70 passed.
-- Player Lab D-pad now explicitly hands focus Up from Play/Pause to Settings and Down to the progress timeline; Up from the timeline returns to Play/Pause. The subtitle On/Off control remains in the subtitle screen and clears cues immediately when disabled.
-- Android build/guard and physical TV verification are pending. Subtitle search is not yet confirmed against the live OpenSubtitles service or Fire TV. Do not claim fixed until live search, download and rendering are tested.
-- Rating browse source and guard remain unchanged.
+- Current source commit: `6d0c86133929e7235b64f399bd4c1f5226c7456a` on `feature/live-artwork-service`.
+- Subtitle control is now a native Material 3 sliding switch styled like the iPhone toggle (green when enabled). Disabling it turns off Media3 text tracks and immediately clears displayed cues.
+- OpenSubtitles search now uses external IMDb/TMDB IDs as separate precise searches, then title + year, year-prefixed release-name, title-only and TMDB original/alternative-title queries. A rejected HTTP 400 query no longer aborts the remaining fallbacks. Query parameters are sorted and lowercase; year is only sent with a text query. SRT/VTT filtering and query construction have automated tests.
+- Empty search results now include the number of completed searches, upstream matches and unsupported file count rather than the generic “No SRT/VTT subtitles found” message. Render has `OPENSUBTITLES_API_KEY` and `TMDB_READ_ACCESS_TOKEN` configured (names only verified; secret values were not read).
+- Player D-pad routing is handled at the player root: one Up from Play/Pause opens Playback Settings and focuses the first settings row; one Down focuses the progress bar even before duration is known; one Up from the progress bar returns to Play/Pause. Settings focus state is updated explicitly to prevent stale focus routing.
+- API validation workflow #72 passed. Android build #2025 passed all regression guards; JVM tests/APK packaging are still running. Android build #2026 is queued for the latest source commit.
+- Render service auto-deploys from this branch; the search implementation commit `0b386b9` is live. The latest response-diagnostics follow-up is awaiting its deploy. Live OpenSubtitles results and physical Fire TV D-pad behaviour still require user-device verification. Do not mark fixed until those tests succeed.
+- Rating browse implementation and its existing regression guard were not changed.
 
 ## Rating request correction — 27 December 2026
 
