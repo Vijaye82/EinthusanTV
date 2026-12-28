@@ -178,6 +178,15 @@ async function searchOpenSubtitles({ title, year, language, imdbId }) {
     attemptDiagnostics.push({ mode: attempt.mode, httpStatus, upstreamCount: data.length, supportedFiles: supportedCount });
     if (results.size > 0) break;
   }
+  console.info("[subtitles] file diagnostics", JSON.stringify({
+    filesSeen,
+    unsupportedFileCount,
+    unsupportedExtensionCount,
+    invalidFileIdCount,
+    entriesWithoutFiles,
+    rejectedFileSamples,
+    supportedResults: results.size,
+  }));
   return {
     totalCount: upstreamTotal,
     searchAttempts: attempts.length,
