@@ -52,6 +52,6 @@ export function supportedSubtitleFiles(files) {
   return files.filter((file) => {
     const name = String(file?.file_name || "").trim();
     const id = Number(file?.file_id);
-    return /\.(srt|vtt)$/i.test(name) && Number.isSafeInteger(id) && id > 0;
+    return /\.(srt|vtt|ass|ssa)$/i.test(name) && Number.isSafeInteger(id) && id > 0;
   });
 }
