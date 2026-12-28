@@ -3756,7 +3756,7 @@ private fun PlayerLabScreen(
     var status by remember { mutableStateOf("Preparing playback…") }
     var availableAudioLanguages by remember { mutableStateOf(emptyList<String>()) }
     var availableTextLanguages by remember { mutableStateOf(emptyList<String>()) }
-    var subtitleSearchLanguage by remember { mutableStateOf(movie.language.ifBlank { "Tamil" }.replaceFirstChar { it.uppercase() }) }
+    var subtitleSearchLanguage by remember { mutableStateOf("English") }
     var subtitleResults by remember { mutableStateOf(emptyList<PlayerLabSubtitle>()) }
     var subtitleBusy by remember { mutableStateOf(false) }
     var subtitleStatus by remember { mutableStateOf("") }
@@ -3880,6 +3880,12 @@ private fun PlayerLabScreen(
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+    LaunchedEffect(subtitleResults) {
+        if (showSubtitleSettings && subtitleResults.isNotEmpty()) {
+            withFrameNanos { }
+            runCatching { subtitleResultFocus.firstOrNull()?.requestFocus() }
+        }
+    }
     LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings) {
         // Focus a real, visible target after each overlay transition. When the
         // chrome is hidden, the root owns focus so the next remote key can wake it.
@@ -3914,6 +3920,21 @@ private fun PlayerLabScreen(
     }
     val accent = Color(0xFF20D6DF)
     val glass = Color(0x6612171B)
+    fun beginSubtitleSearch() {
+        if (subtitleBusy) return
+        subtitleBusy = true
+        subtitleStatus = "Searching OpenSubtitles…"
+        subtitleResults = emptyList()
+        scope.launch {
+            try {
+                val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
+                subtitleResults = searchResult.subtitles
+                subtitleStatus = if (searchResult.subtitles.isEmpty()) "No downloadable files after ${searchResult.attempts} searches." else "${searchResult.subtitles.size} subtitle files found. Choose a release:"
+            } catch (error: Exception) {
+                subtitleStatus = error.message ?: "Subtitle search failed."
+            } finally { subtitleBusy = false }
+        }
+    }
     // Strong, consistent focus treatment for every interactive Settings row.
     fun settingsFocusModifier(action: String): Modifier = Modifier
         .onFocusChanged { state ->
@@ -4179,14 +4200,14 @@ private fun PlayerLabScreen(
                 AnimatedVisibility(
                     visible = showSettings && showSubtitleSettings,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)),
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
                 ) {
                     Column(
-                        Modifier.width(320.dp).heightIn(max = 570.dp).verticalScroll(rememberScrollState()).focusGroup()
+                        Modifier.width(286.dp).heightIn(max = 680.dp).focusGroup()
                             .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus).then(settingsFocusModifier("subtitle-back"))) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
@@ -4207,7 +4228,7 @@ private fun PlayerLabScreen(
                                     subtitlesEnabled = enabled
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                         .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
-                                    if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())
+                                    if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList()) else if (subtitleResults.isEmpty()) beginSubtitleSearch()
                                 },
                                 modifier = Modifier.focusRequester(subtitleToggleFocus)
                                     .then(settingsFocusModifier("subtitle-toggle"))
@@ -4252,33 +4273,14 @@ private fun PlayerLabScreen(
                                 }, modifier = Modifier.focusRequester(subtitleLanguageFocus).then(settingsFocusModifier("subtitle-language"))
                                     .focusProperties { up = if (availableTextLanguages.isNotEmpty()) subtitleAutoFocus else subtitleAutoFocus; down = subtitleSearchFocus }) { Text("Change", color = accent, fontSize = 10.sp) }
                             }
-                            TextButton(enabled = !subtitleBusy, onClick = {
-                                subtitleBusy = true; subtitleStatus = "Searching OpenSubtitles…"; subtitleResults = emptyList()
-                                scope.launch {
-                                    try {
-                                        val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
-                                        subtitleResults = searchResult.subtitles
-                                        // Move focus onto the first result as soon as the new
-                                        // result buttons enter composition. No panel exit/re-entry.
-                                        if (subtitleResults.isNotEmpty()) {
-                                            delay(120)
-                                            runCatching { subtitleResultFocus.firstOrNull()?.requestFocus() }
-                                        }
-                                        subtitleStatus = if (subtitleResults.isEmpty()) {
-                                            "No downloadable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; valid file IDs: ${searchResult.upstreamMatches - searchResult.unsupportedFiles}; invalid IDs: ${searchResult.invalidFileIds}."
-                                        } else {
-                                            "${subtitleResults.size} subtitle files found. Choose a release:"
-                                        }
-                                    } catch (error: Exception) { subtitleStatus = error.message ?: "Subtitle search failed." }
-                                    finally { subtitleBusy = false }
-                                }
-                            }, modifier = Modifier.fillMaxWidth()
+                            TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth()
                                 .focusRequester(subtitleSearchFocus)
                                 .then(settingsFocusModifier("subtitle-search"))
                                 .focusProperties { up = subtitleLanguageFocus; down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
                                 Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 11.sp)
                             }
                             if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 10.sp)
+                            Column(Modifier.fillMaxWidth().heightIn(max = 112.dp).verticalScroll(rememberScrollState())) {
                             subtitleResults.take(6).forEachIndexed { resultIndex, subtitle ->
                                 TextButton(enabled = !subtitleBusy, onClick = {
                                     // Freeze the exact movie position before network I/O.
@@ -4333,6 +4335,7 @@ private fun PlayerLabScreen(
                                             color = Color.White.copy(alpha = .62f), fontSize = 9.sp)
                                     }
                                 }
+                            }
                             }
                             if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 10.sp)
                             Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
