@@ -3666,7 +3666,7 @@ private fun createShiftedPlayerLabSubtitle(source: File, offsetSeconds: Float, c
     val original = source.readText(Charsets.UTF_8)
     val shifted = when (extension) {
         "srt", "vtt" -> {
-            val timestamp = Regex("""(?<!\\d)(\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{3})(?!\\d)""")
+            val timestamp = Regex("""(?<!\d)(\d{1,2}:\d{2}:\d{2}[,.]\d{3})(?!\d)""")
             timestamp.replace(original) { match ->
                 val raw = match.value
                 val parts = raw.replace(',', '.').split(':')
@@ -3684,7 +3684,7 @@ private fun createShiftedPlayerLabSubtitle(source: File, offsetSeconds: Float, c
             }
         }
         "ass", "ssa" -> {
-            val dialogue = Regex("""(?m)^(Dialogue:\\s*[^,]*,)(\\d+:\\d{2}:\\d{2}\\.\\d{2})(,)(\\d+:\\d{2}:\\d{2}\\.\\d{2})(,)""")
+            val dialogue = Regex("""(?m)^(Dialogue:\s*[^,]*,)(\d+:\d{2}:\d{2}\.\d{2})(,)(\d+:\d{2}:\d{2}\.\d{2})(,)""")
             dialogue.replace(original) { match ->
                 fun shiftAss(value: String): String {
                     val p = value.split(':')
