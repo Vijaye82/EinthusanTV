@@ -3935,10 +3935,10 @@ private fun PlayerLabScreen(
                 // Player Lab uses its dedicated verified backdrop only. Never fall
                 // back to Movie Details artwork or the portrait poster here; if no
                 // separate landscape still is available, keep the cinematic gradient.
-                if (!loadingBackdrop.isNullOrBlank()) {
+                if (!backdropUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(loadingBackdrop)
+                            .data(backdropUrl)
                             .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                             .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                             .crossfade(220)
