@@ -44,7 +44,7 @@ if "chromeVisible = true" in first_frame:
 require(main, "subtitleSearchFocus = remember { FocusRequester() }", "Subtitle search must have a stable focus target.")
 require(main, "subtitleDelayFocus = remember { FocusRequester() }", "Subtitle delay must be reachable by remote focus.")
 require(main, "subtitleResultFocus[resultIndex]", "Subtitle results must remain reachable by D-pad focus.")
-if 'focusedAction = "subtitle-result-$resultIndex"' in main or 'accent.copy(alpha = 0.42f)' in main:
+if 'focusedAction = "subtitle-result-$resultIndex"' in main or 'focusedAction == "subtitle-result-$resultIndex"' in main:
     print("PLAYER LAB GUARD FAILED: Subtitle result rows must retain their original, unembellished appearance.", file=sys.stderr)
     raise SystemExit(1)
 require(main, 'settingsFocusModifier("settings-menu")', "Playback settings focus must be clearly highlighted.")
