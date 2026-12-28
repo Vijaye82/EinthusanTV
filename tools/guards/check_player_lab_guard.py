@@ -35,7 +35,12 @@ if ".focusProperties { down = settingsMenuFocus }" in main:
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "runCatching { rootFocus.requestFocus() }", "Hidden controls must return focus to the player root.")
 require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 42f)", "Logo progress must smoothly follow frequent buffered milestones.")
-require(main, "loadingBackdrop = backdropUrl?.takeIf", "Loading artwork must fall back to the movie background or poster.")
+require(main, "if (!backdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop.")
+require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
+first_frame = main.split("override fun onRenderedFirstFrame()", 1)[1].split("override fun onCues", 1)[0]
+if "chromeVisible = true" in first_frame:
+    print("PLAYER LAB GUARD FAILED: First video frame must not reveal navigation controls.", file=sys.stderr)
+    raise SystemExit(1)
 require(main, "subtitleSearchFocus = remember { FocusRequester() }", "Subtitle search must have a stable focus target.")
 require(main, "subtitleDelayFocus = remember { FocusRequester() }", "Subtitle delay must be reachable by remote focus.")
 require(main, "subtitleTextSizeFocus = remember { FocusRequester() }", "Subtitle text size must be reachable by remote focus.")
