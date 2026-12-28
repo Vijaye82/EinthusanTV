@@ -1,6 +1,7 @@
 package tv.einthusan.app
 
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import android.content.ContentValues
 import android.content.Intent
 import android.content.ClipData
