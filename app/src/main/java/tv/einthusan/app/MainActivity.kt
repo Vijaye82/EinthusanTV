@@ -3627,7 +3627,9 @@ private fun PlayerLabLogoProgress(
     val targetFill = progress.coerceIn(0f, 1f)
     val fill by animateFloatAsState(
         targetValue = targetFill,
-        animationSpec = tween(720, easing = androidx.compose.animation.core.LinearEasing),
+        // Buffer milestones update in short intervals. A spring follows those
+        // updates continuously instead of restarting a long tween on every poll.
+        animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
         label = "playerLabLogoFillProgress"
     )
     val imageAvailable = !logoUrl.isNullOrBlank()
@@ -3983,7 +3985,9 @@ private fun PlayerLabScreen(
                     TextButton(
                             onClick = { showSettings = true },
                             modifier = Modifier.focusRequester(settingsGearFocus)
-                                .focusProperties { down = settingsMenuFocus }
+                                // The settings menu is conditionally composed. Do not register it as a
+                                // directional target while it is hidden: Compose focus search
+                                // can otherwise reach an unattached FocusRequester on Fire OS.
                                 .onFocusChanged { if (it.isFocused) focusedAction = "settings" }
                                 .size(42.dp)
                                 .background(if (focusedAction == "settings") accent.copy(alpha = 0.28f) else Color.Transparent, CircleShape)
