@@ -3627,7 +3627,7 @@ private fun PlayerLabLogoProgress(
     val targetFill = progress.coerceIn(0f, 1f)
     val fill by animateFloatAsState(
         targetValue = targetFill,
-        animationSpec = tween(180, easing = androidx.compose.animation.core.LinearEasing),
+        animationSpec = tween(720, easing = androidx.compose.animation.core.LinearEasing),
         label = "playerLabLogoFillProgress"
     )
     val imageAvailable = !logoUrl.isNullOrBlank()
@@ -3835,7 +3835,9 @@ private fun PlayerLabScreen(
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
     LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings) {
-        delay(90)
+        // Focus a real, visible target after each overlay transition. When the
+        // chrome is hidden, the root owns focus so the next remote key can wake it.
+        delay(120)
         runCatching {
             when {
                 showSubtitleSettings -> subtitleToggleFocus.requestFocus()
@@ -3843,6 +3845,14 @@ private fun PlayerLabScreen(
                 chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
+        }
+    }
+    LaunchedEffect(chromeVisible) {
+        if (!chromeVisible) {
+            // The controls are removed from composition by AnimatedVisibility.
+            // Move focus before that happens, otherwise Fire TV can leave focus
+            // attached to a node that no longer exists.
+            runCatching { rootFocus.requestFocus() }
         }
     }
     LaunchedEffect(chromeVisible, playing, buffering, showSettings) {
@@ -3871,9 +3881,11 @@ private fun PlayerLabScreen(
                     }
                     !chromeVisible -> { chromeVisible = true; true }
                     focusedAction == "play" && event.key == Key.DirectionUp -> {
-                        showSettings = true
+                        // Up moves to the visible gear first. Select on the gear
+                        // is the deliberate action that opens the settings panel.
+                        showSettings = false
                         showSubtitleSettings = false
-                        true
+                        runCatching { settingsGearFocus.requestFocus() }.isSuccess
                     }
                     focusedAction == "play" && event.key == Key.DirectionDown -> {
                         runCatching { seekFocus.requestFocus() }.isSuccess
@@ -3902,9 +3914,17 @@ private fun PlayerLabScreen(
 
         if (!firstFrameRendered || buffering) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
-                if (!backdropUrl.isNullOrBlank()) {
+                val loadingBackdrop = backdropUrl?.takeIf { it.isNotBlank() }
+                    ?: movie.backgroundUrl?.takeIf { it.isNotBlank() }
+                    ?: movie.posterUrl?.takeIf { it.isNotBlank() }
+                if (!loadingBackdrop.isNullOrBlank()) {
                     AsyncImage(
-                        model = backdropUrl,
+                        model = ImageRequest.Builder(context)
+                            .data(loadingBackdrop)
+                            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                            .crossfade(220)
+                            .build(),
                         contentDescription = "Player Lab loading background",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }
