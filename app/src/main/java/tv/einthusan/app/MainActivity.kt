@@ -3766,6 +3766,9 @@ private fun PlayerLabScreen(
     val subtitleDelayFocus = remember { FocusRequester() }
     val subtitleTextSizeFocus = remember { FocusRequester() }
     val subtitleAutoFocus = remember { FocusRequester() }
+    val subtitleLanguageFocus = remember { FocusRequester() }
+    val subtitleTextColourFocus = remember { FocusRequester() }
+    val subtitleBackgroundFocus = remember { FocusRequester() }
     val subtitleResultFocus = remember(subtitleResults) {
         List(subtitleResults.take(6).size) { FocusRequester() }
     }
@@ -4134,10 +4137,10 @@ private fun PlayerLabScreen(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
                 ) {
                     Column(
-                        Modifier.width(292.dp).heightIn(max = 470.dp).verticalScroll(rememberScrollState()).focusGroup()
+                        Modifier.width(260.dp).heightIn(max = 410.dp).verticalScroll(rememberScrollState()).focusGroup()
                             .background(Color(0xE817191B), RoundedCornerShape(16.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         Text("PLAYBACK SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -4179,10 +4182,10 @@ private fun PlayerLabScreen(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 38.dp)
                 ) {
                     Column(
-                        Modifier.width(370.dp).heightIn(max = 650.dp).verticalScroll(rememberScrollState()).focusGroup()
+                        Modifier.width(320.dp).heightIn(max = 570.dp).verticalScroll(rememberScrollState()).focusGroup()
                             .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -4190,7 +4193,7 @@ private fun PlayerLabScreen(
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -4227,7 +4230,8 @@ private fun PlayerLabScreen(
                                     .setPreferredTextLanguage("").build()
                                 activeExternalSubtitle = ""
                                 subtitleStatus = "Embedded subtitle selection set to Auto."
-                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus).then(settingsFocusModifier("subtitle-auto"))) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
+                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleAutoFocus).then(settingsFocusModifier("subtitle-auto"))
+                                .focusProperties { up = subtitleToggleFocus; down = if (availableTextLanguages.isNotEmpty()) subtitleLanguageFocus else subtitleSearchFocus }) { Text("Auto / embedded", color = Color.White, fontSize = 11.sp) }
                             availableTextLanguages.forEach { language ->
                                 TextButton(onClick = {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4235,7 +4239,8 @@ private fun PlayerLabScreen(
                                         .setPreferredTextLanguage(language).build()
                                     subtitlesEnabled = true
                                     subtitleStatus = "Selected $language"
-                                }, modifier = Modifier.fillMaxWidth()) { Text(language, color = Color.White, fontSize = 11.sp) }
+                                }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-embedded"))
+                                    .focusProperties { up = subtitleAutoFocus; down = subtitleSearchFocus }) { Text(language, color = Color.White, fontSize = 11.sp) }
                             }
                             Divider(color = Color.White.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 4.dp))
                             Text("EXTERNAL SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -4244,7 +4249,8 @@ private fun PlayerLabScreen(
                                 TextButton(onClick = {
                                     val options = listOf("Tamil","Telugu","Hindi","Malayalam","Kannada","Bengali","Punjabi","Marathi","English")
                                     subtitleSearchLanguage = options[(options.indexOf(subtitleSearchLanguage).coerceAtLeast(-1) + 1) % options.size]
-                                }) { Text("Change", color = accent, fontSize = 10.sp) }
+                                }, modifier = Modifier.focusRequester(subtitleLanguageFocus).then(settingsFocusModifier("subtitle-language"))
+                                    .focusProperties { up = if (availableTextLanguages.isNotEmpty()) subtitleAutoFocus else subtitleAutoFocus; down = subtitleSearchFocus }) { Text("Change", color = accent, fontSize = 10.sp) }
                             }
                             TextButton(enabled = !subtitleBusy, onClick = {
                                 subtitleBusy = true; subtitleStatus = "Searching OpenSubtitles…"; subtitleResults = emptyList()
@@ -4263,7 +4269,7 @@ private fun PlayerLabScreen(
                             }, modifier = Modifier.fillMaxWidth()
                                 .focusRequester(subtitleSearchFocus)
                                 .then(settingsFocusModifier("subtitle-search"))
-                                .focusProperties { down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
+                                .focusProperties { up = subtitleLanguageFocus; down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
                                 Text(if (subtitleBusy) "Searching…" else "⌕   Search OpenSubtitles", color = Color.White, fontSize = 11.sp)
                             }
                             if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 10.sp)
@@ -4340,13 +4346,17 @@ private fun PlayerLabScreen(
                             TextButton(onClick = {
                                 subtitleTextColour = (subtitleTextColour + 1) % 4
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
-                            }, modifier = Modifier.fillMaxWidth()) {
+                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleTextColourFocus)
+                                .then(settingsFocusModifier("subtitle-colour"))
+                                .focusProperties { up = subtitleTextSizeFocus }) {
                                 Text("Text colour  ${listOf("White","Yellow","Cyan","Green")[subtitleTextColour]}  ›", color = Color.White, fontSize = 11.sp)
                             }
                             TextButton(onClick = {
                                 subtitleBackgroundEnabled = !subtitleBackgroundEnabled
                                 applyPlayerLabSubtitleStyle(playerViewRef, subtitleTextSize, subtitleTextColour, subtitleBackgroundEnabled)
-                            }, modifier = Modifier.fillMaxWidth()) {
+                            }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleBackgroundFocus)
+                                .then(settingsFocusModifier("subtitle-background"))
+                                .focusProperties { up = subtitleTextColourFocus }) {
                                 Text("Text background  ${if (subtitleBackgroundEnabled) "On" else "Off"}", color = Color.White, fontSize = 11.sp)
                             }
                         TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.fillMaxWidth()) {
