@@ -3722,7 +3722,7 @@ private fun PlayerLabLogoProgress(
         targetValue = targetFill,
         // Buffer milestones update in short intervals. A spring follows those
         // updates continuously instead of restarting a long tween on every poll.
-        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
         label = "playerLabLogoFillProgress"
     )
     val imageAvailable = !logoUrl.isNullOrBlank()
@@ -3815,40 +3815,6 @@ private fun PlayerLabScreen(
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
     } }
-    LaunchedEffect(subtitleDelaySeconds, externalSubtitleSourceFile) {
-        val sourceFile = externalSubtitleSourceFile ?: return@LaunchedEffect
-        if (kotlin.math.abs(subtitleDelaySeconds - appliedSubtitleDelaySeconds) < 0.01f) return@LaunchedEffect
-        delay(450)
-        val wasPlaying = player.playWhenReady
-        val resumeAt = player.currentPosition.coerceAtLeast(0L)
-        subtitleStatus = "Applying subtitle delay…"
-        runCatching {
-            val shiftedFile = withContext(Dispatchers.IO) {
-                createShiftedPlayerLabSubtitle(sourceFile, subtitleDelaySeconds, context)
-            }
-            val mime = when (shiftedFile.extension.lowercase(Locale.ROOT)) {
-                "vtt" -> "text/vtt"
-                "ass", "ssa" -> "text/x-ssa"
-                else -> "application/x-subrip"
-            }
-            val language = pendingExternalSubtitleLanguage ?: subtitleLanguageTag(subtitleSearchLanguage)
-            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedFile))
-                .setMimeType(mime).setLanguage(language)
-                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setDefaultRequestProperties(movie.directPlaybackHeaders)
-            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
-                .setSubtitleConfigurations(listOf(config)).build()
-            pendingExternalSubtitleResumePositionMs = resumeAt
-            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
-            player.prepare()
-            player.playWhenReady = wasPlaying
-            appliedSubtitleDelaySeconds = subtitleDelaySeconds
-            subtitleStatus = "Subtitle delay: ${if (subtitleDelaySeconds > 0) "+" else ""}${subtitleDelaySeconds.toInt()} s"
-        }.onFailure { subtitleStatus = it.message ?: "Could not apply subtitle delay." }
-    }
-
     DisposableEffect(player) {
         PlayerLabRemoteKeys.activePlayer = player
         onDispose {
@@ -3906,6 +3872,40 @@ private fun PlayerLabScreen(
     val subtitleBackgroundFocus = remember { FocusRequester() }
     val subtitleResultFocus = remember(subtitleResults) {
         List(subtitleResults.take(6).size) { FocusRequester() }
+    }
+
+    LaunchedEffect(subtitleDelaySeconds, externalSubtitleSourceFile) {
+        val sourceFile = externalSubtitleSourceFile ?: return@LaunchedEffect
+        if (kotlin.math.abs(subtitleDelaySeconds - appliedSubtitleDelaySeconds) < 0.01f) return@LaunchedEffect
+        delay(450)
+        val wasPlaying = player.playWhenReady
+        val resumeAt = player.currentPosition.coerceAtLeast(0L)
+        subtitleStatus = "Applying subtitle delay…"
+        runCatching {
+            val shiftedFile = withContext(Dispatchers.IO) {
+                createShiftedPlayerLabSubtitle(sourceFile, subtitleDelaySeconds, context)
+            }
+            val mime = when (shiftedFile.extension.lowercase(Locale.ROOT)) {
+                "vtt" -> "text/vtt"
+                "ass", "ssa" -> "text/x-ssa"
+                else -> "application/x-subrip"
+            }
+            val language = pendingExternalSubtitleLanguage ?: subtitleLanguageTag(subtitleSearchLanguage)
+            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedFile))
+                .setMimeType(mime).setLanguage(language)
+                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
+            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setDefaultRequestProperties(movie.directPlaybackHeaders)
+            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
+                .setSubtitleConfigurations(listOf(config)).build()
+            pendingExternalSubtitleResumePositionMs = resumeAt
+            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
+            player.prepare()
+            player.playWhenReady = wasPlaying
+            appliedSubtitleDelaySeconds = subtitleDelaySeconds
+            subtitleStatus = "Subtitle delay: ${if (subtitleDelaySeconds > 0) "+" else ""}${subtitleDelaySeconds.toInt()} s"
+        }.onFailure { subtitleStatus = it.message ?: "Could not apply subtitle delay." }
     }
 
     BackHandler(enabled = showSettings || showSubtitleSettings || showSubtitleSearch) {
