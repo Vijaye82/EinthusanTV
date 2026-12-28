@@ -3767,6 +3767,8 @@ private fun PlayerLabScreen(
     var pendingExternalSubtitleLanguage by remember { mutableStateOf<String?>(null) }
     var pendingExternalSubtitleResumePositionMs by remember { mutableStateOf<Long?>(null) }
     val subtitleSearchFocus = remember { FocusRequester() }
+    val subtitleSearchBackFocus = remember { FocusRequester() }
+    val subtitleOpenSearchFocus = remember { FocusRequester() }
     val subtitleDelayFocus = remember { FocusRequester() }
     val subtitleTextSizeFocus = remember { FocusRequester() }
     val subtitleAutoFocus = remember { FocusRequester() }
@@ -3897,13 +3899,14 @@ private fun PlayerLabScreen(
             runCatching { subtitleResultFocus.firstOrNull()?.requestFocus() }
         }
     }
-    LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings) {
+    LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings, showSubtitleSearch) {
         // Focus a real, visible target after each overlay transition. When the
         // chrome is hidden, the root owns focus so the next remote key can wake it.
         delay(120)
         runCatching {
             when {
-                showSubtitleSettings -> subtitleToggleFocus.requestFocus()
+                showSubtitleSearch -> subtitleSearchBackFocus.requestFocus()
+                showSubtitleSettings -> subtitleBackFocus.requestFocus()
                 showSettings -> settingsMenuFocus.requestFocus()
                 chromeVisible -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
@@ -4250,7 +4253,7 @@ private fun PlayerLabScreen(
                             TextButton(onClick = { showSubtitleSettings = false }, modifier = Modifier.focusRequester(subtitleBackFocus).then(settingsFocusModifier("subtitle-back"))) { Text("‹  BACK", color = accent, fontSize = 11.sp) }
                             Text("SUBTITLE SETTINGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
-                        TextButton(onClick = { showSubtitleSearch = true }, modifier = Modifier.fillMaxWidth().then(settingsFocusModifier("subtitle-open-search"))) {
+                        TextButton(onClick = { showSubtitleSearch = true }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleOpenSearchFocus).then(settingsFocusModifier("subtitle-open-search"))) {
                             Text("⌕  Search external subtitles   ›", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
                         if (activeExternalSubtitle.isNotBlank()) Text("Active: $activeExternalSubtitle", color = accent, fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
@@ -4303,7 +4306,7 @@ private fun PlayerLabScreen(
                         .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { showSubtitleSearch = false }, modifier = Modifier.then(settingsFocusModifier("subtitle-search-back"))) { Text("‹ BACK", color = accent, fontSize = 10.sp) }
+                            TextButton(onClick = { showSubtitleSearch = false }, modifier = Modifier.focusRequester(subtitleSearchBackFocus).then(settingsFocusModifier("subtitle-search-back"))) { Text("‹ BACK", color = accent, fontSize = 10.sp) }
                             Text("SEARCH SUBTITLES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
                         Text("Language: $subtitleSearchLanguage", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
