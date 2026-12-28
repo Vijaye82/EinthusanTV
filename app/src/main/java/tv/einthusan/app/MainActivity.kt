@@ -4294,7 +4294,7 @@ private fun PlayerLabScreen(
                                             subtitleStatus = "Loading " + subtitle.fileName + "…"
                                             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                                .setPreferredTextLanguage(languageTag)
+                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
                                                 .setSelectUndeterminedTextLanguage(true)
                                                 .build()
                                             player.prepare()
