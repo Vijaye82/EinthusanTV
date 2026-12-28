@@ -3787,6 +3787,9 @@ private fun PlayerLabScreen(
             override fun onRenderedFirstFrame() {
                 logoLoadProgress = 1f
                 firstFrameRendered = true
+                // Always reveal the transport controls with the first visible frame.
+                // Playback can become PLAYING before the first frame is actually rendered.
+                chromeVisible = true
             }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val delayMs = (subtitleDelaySeconds * 1000f).toLong()
@@ -3868,8 +3871,10 @@ private fun PlayerLabScreen(
             runCatching { rootFocus.requestFocus() }
         }
     }
-    LaunchedEffect(chromeVisible, playing, buffering, showSettings) {
-        if (chromeVisible && playing && !buffering && !showSettings) {
+    LaunchedEffect(chromeVisible, firstFrameRendered, playing, buffering, showSettings) {
+        // Do not start the auto-hide countdown until a video frame is on screen.
+        // Otherwise slow startup can hide the controls before the viewer ever sees them.
+        if (firstFrameRendered && chromeVisible && playing && !buffering && !showSettings) {
             delay(5000)
             chromeVisible = false
         }
@@ -3927,9 +3932,9 @@ private fun PlayerLabScreen(
 
         if (!firstFrameRendered || buffering) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
-                val loadingBackdrop = backdropUrl?.takeIf { it.isNotBlank() }
-                    ?: movie.backgroundUrl?.takeIf { it.isNotBlank() }
-                    ?: movie.posterUrl?.takeIf { it.isNotBlank() }
+                // Player Lab uses its dedicated verified backdrop only. Never fall
+                // back to Movie Details artwork or the portrait poster here; if no
+                // separate landscape still is available, keep the cinematic gradient.
                 if (!loadingBackdrop.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
