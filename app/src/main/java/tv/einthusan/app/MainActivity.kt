@@ -3568,8 +3568,11 @@ private suspend fun searchPlayerLabSubtitles(title: String, year: String, langua
     val x=rows.optJSONObject(i)?:continue
     val name=x.optString("fileName","").trim()
     val id=x.optLong("fileId",0L)
-    if(id>0&&(name.endsWith(".srt",true)||name.endsWith(".vtt",true)||name.endsWith(".ass",true)||name.endsWith(".ssa",true))) {
-     add(PlayerLabSubtitle(id,name,x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
+    // OpenSubtitles file_name is a release label, not a guaranteed extension.
+    // The API has already validated the positive file_id; the real format is
+    // determined from the downloaded file metadata/content.
+    if(id>0) {
+     add(PlayerLabSubtitle(id,name.ifBlank { "Subtitle file $id" },x.optString("release").ifBlank{name},x.optString("language",language),x.optBoolean("hearingImpaired"),x.optInt("downloadCount")))
     }
    }
   }
@@ -4173,7 +4176,7 @@ private fun PlayerLabScreen(
                                         val searchResult = searchPlayerLabSubtitles(movie.title, movie.year, subtitleSearchLanguage)
                                         subtitleResults = searchResult.subtitles
                                         subtitleStatus = if (subtitleResults.isEmpty()) {
-                                            "No usable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; files inspected: ${searchResult.filesSeen}; rejected extensions: ${searchResult.unsupportedExtensions}; invalid IDs: ${searchResult.invalidFileIds}; entries without files: ${searchResult.entriesWithoutFiles}."
+                                            "No downloadable files after ${searchResult.attempts} searches. API matches: ${searchResult.upstreamMatches}; valid file IDs: ${searchResult.upstreamMatches - searchResult.unsupportedFiles}; invalid IDs: ${searchResult.invalidFileIds}."
                                         } else {
                                             "${subtitleResults.size} subtitle files found. Choose a release:"
                                         }
