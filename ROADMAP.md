@@ -1,3 +1,9 @@
+## Android CI #2135/#2136 nullable artwork fix — 29 December 2026
+
+- Both workflows passed all 14 regression guards, then failed Kotlin compilation at MainActivity.kt lines 2818 and 3898. Both diagnostics were the same nullable String issue: `backgroundUrl.takeIf { it.isNotBlank() }` called a String extension on a nullable value.
+- Source commit `5939bc2` changes both expressions to safe-call `backgroundUrl?.takeIf { it.isNotBlank() }`, preserving the fallback semantics when a background exists and returning null otherwise.
+- Guard commit `4e51377` now asserts the nullable-safe expressions. A fresh workflow must pass Kotlin compilation, JVM tests and APK packaging before this fix is considered verified.
+
 ## Logo spring regression guard correction — 29 December 2026
 
 - Workflows #2132, #2133 and #2134 all failed before compilation at the Player Lab guard. The guard still required the previous spring stiffness `42f`, while the approved smoothing change uses `180f`.
