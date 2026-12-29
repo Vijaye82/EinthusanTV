@@ -1,3 +1,9 @@
+## Player Lab cached-backdrop guard correction — 29 December 2026
+
+- Android workflows #2124, #2125, #2126 and #2127 all failed at the Player Lab regression guard before compilation. The failing assertion still required `if (!backdropUrl.isNullOrBlank())`, but the artwork implementation now correctly uses `activeBackdropUrl` for the cached/fallback image state.
+- Guard-only correction `bc9196bceb165cc16e737c5d30d660b655d52b82` updates the assertion. No player source changes were made for this correction.
+- Fresh CI is required; compilation, JVM tests, APK packaging and Fire TV/Google TV visual checks are not yet verified.
+
 ## Default player loading artwork cache — 29 December 2026
 
 - Fixed the missing loading artwork path reported on the TV. Normal movie launches had been passing null logo/backdrop values.
