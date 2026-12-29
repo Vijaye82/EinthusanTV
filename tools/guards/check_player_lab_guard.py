@@ -82,6 +82,10 @@ require(main, "parsePlayerLabSubtitleCues(file)", "Downloaded external subtitles
 require(main, "externalSubtitleCues.firstOrNull", "External subtitle cues must be timed against the live playback clock.")
 require(main, "playbackMs >= it.startMs + offsetMs && playbackMs < it.endMs + offsetMs", "Subtitle delay must shift cue timing without replacing the video source.")
 require(main, 'Text(\n                subtitleOverlayText,', "External subtitles must render in a non-disruptive overlay.")
+playback_effect = main.split("LaunchedEffect(player) {", 1)[1].split("LaunchedEffect(Unit)", 1)[0]
+if "Text(" in playback_effect or "Modifier.align(Alignment.BottomCenter)" in playback_effect:
+    print("PLAYER LAB GUARD FAILED: Subtitle UI must stay in the Compose layout, outside the playback coroutine.", file=sys.stderr)
+    raise SystemExit(1)
 require(main, ".focusProperties { exit = { FocusRequester.Cancel } }", "Settings focus must not escape to player transport controls.")
 subtitle_delay_effect = main.split("LaunchedEffect(subtitleDelaySeconds, externalSubtitleSourceFile)", 1)[1].split("BackHandler(enabled", 1)[0]
 if "setMediaSource" in subtitle_delay_effect or "player.prepare()" in subtitle_delay_effect:
