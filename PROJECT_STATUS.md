@@ -1,3 +1,9 @@
+## Player Lab default-route guard correction — 29 December 2026
+
+- Workflows #2120 and #2121 failed at the Player Lab guard before compilation. The assertion expected the literal `EinthusanAccountRepository` in the normal launch branch, but the branch correctly passes the existing `accountRepository` object to `PlayerLabScreen`.
+- Guard-only correction `4daa28160d33584c389dcf056b3d117650ad8a54` now verifies `accountRepository = accountRepository`, `guestMode = guestMode`, and the actual `EinthusanPlaybackRepository(accountRepository)` / `PlaybackRequest` implementation. No playback source change was made.
+- Fresh CI is required. Do not infer compile/APK success from passing guards; physical TV validation remains outstanding.
+
 ## Player Lab promoted to default movie route — 29 December 2026
 
 - User authorised making Player Lab the default player for all normal videos.
