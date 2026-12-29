@@ -2730,6 +2730,11 @@ private fun EinthusanTvApp() {
                 if (resolvedLabMovie != null) {
                     PlayerLabScreen(
                         movie = resolvedLabMovie,
+                        accountRepository = accountRepository,
+                        guestMode = guestMode,
+                        initialQuality = PlaybackRequest.Quality.UHD,
+                        resumePositionMs = 0L,
+                        onProgress = { _, _, _ -> },
                         logoUrl = playerLabLogoUrl,
                         backdropUrl = playerLabBackdropUrl,
                         loadProgress = playerLabLoadProgress,
@@ -2786,6 +2791,7 @@ private fun EinthusanTvApp() {
                     }
                 }
             } else if (playerOpen && selectedMovie != null) {
+                var normalPlayerProgress by remember(selectedMovie?.id) { mutableFloatStateOf(0.08f) }
                 PlayerLabScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
@@ -2805,8 +2811,8 @@ private fun EinthusanTvApp() {
                     },
                     logoUrl = null,
                     backdropUrl = null,
-                    loadProgress = 0.08f,
-                    onLoadProgress = {},
+                    loadProgress = normalPlayerProgress,
+                    onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) },
                     onBack = {
                         playerOpen = false
                         if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
