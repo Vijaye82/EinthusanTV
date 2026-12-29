@@ -70,6 +70,18 @@ if "name.endsWith(\".srt\"" in main or "name.endsWith(\".vtt\"" in main:
     print("PLAYER LAB GUARD FAILED: Android must not filter extensionless release names.", file=sys.stderr)
     raise SystemExit(1)
 require(main, 'textPreview.startsWith("WEBVTT",true)', "Extensionless WebVTT files must be detected from content.")
-require(main, "setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled)", "Toggle must enable/disable Media3 text tracks.")
-require(main, "if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList())", "Turning subtitles off must clear displayed cues.")
+require(main, "if (!enabled) subtitleOverlayText = \"\"", "Turning subtitles off must clear external subtitle overlay text.")
+require(main, "parsePlayerLabSubtitleCues(file)", "Downloaded external subtitles must be parsed off the playback thread.")
+require(main, "externalSubtitleCues.firstOrNull", "External subtitle cues must be timed against the live playback clock.")
+require(main, "playbackMs >= it.startMs + offsetMs && playbackMs < it.endMs + offsetMs", "Subtitle delay must shift cue timing without replacing the video source.")
+require(main, 'Text(\n                subtitleOverlayText,', "External subtitles must render in a non-disruptive overlay.")
+require(main, ".focusProperties { exit = { FocusRequester.Cancel } }", "Settings focus must not escape to player transport controls.")
+subtitle_delay_effect = main.split("LaunchedEffect(subtitleDelaySeconds, externalSubtitleSourceFile)", 1)[1].split("BackHandler(enabled", 1)[0]
+if "setMediaSource" in subtitle_delay_effect or "player.prepare()" in subtitle_delay_effect:
+    print("PLAYER LAB GUARD FAILED: Changing subtitle delay must not rebuild or prepare the video source.", file=sys.stderr)
+    raise SystemExit(1)
+subtitle_download = main.split("val file = downloadPlayerLabSubtitle", 1)[1].split("finally { subtitleBusy = false }", 1)[0]
+if "setMediaSource" in subtitle_download or "player.prepare()" in subtitle_download or "player.pause()" in subtitle_download:
+    print("PLAYER LAB GUARD FAILED: Loading external subtitles must not interrupt video playback.", file=sys.stderr)
+    raise SystemExit(1)
 print("Player Lab regression guard passed.")
