@@ -1,3 +1,12 @@
+## Player Lab promoted to default movie route — 29 December 2026
+
+- User authorised making Player Lab the default player for all normal videos.
+- Commits `e8a2fe894d288d57d74a0942bc286ee42b374ec0` and `053e6c3010935608cf8a09565507fdfbe512b6f7` update PlayerLabScreen to perform standard account/guest-aware Einthusan stream resolution, respect the selected initial quality, restore resume position and persist watch progress. The normal movie launch branch now calls PlayerLabScreen rather than PlayerScreen.
+- Old PlayerScreen code is retained as a source fallback; it is no longer the default route. The isolated Jailer 2 test shelf remains separate.
+- Regression guard commit `ad4cd0cd0407487f44184f5e1013074cbb2bbf40` asserts default route wiring and preservation of resolution/watch-progress hooks.
+- Pre-promotion snapshot created: `backup/player-lab-promotion-candidate-2026-12-29`. Protected recovery branch `backup/nearly-working-app-2026-12-12` was not changed or deleted.
+- Await CI for this exact promotion and guard. Physical device verification is still required for varied stream formats, quality, account/guest, resume, remote focus, subtitles and playback continuity. Do not claim rollout is verified until both CI and device checks pass.
+
 ## Player Lab Compose focus API opt-in — 29 December 2026
 
 - Workflow #2115 passed all regression guards, including Player Lab, but failed at `:app:compileDebugKotlin` on the experimental Compose UI API used by `FocusRequester.Cancel` in the three Player Lab focus-group exit declarations. The account parser JVM test task failed before tests could execute; APK packaging/upload/release were skipped.
