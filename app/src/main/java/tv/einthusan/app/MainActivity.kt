@@ -2714,15 +2714,7 @@ private fun EinthusanTvApp() {
             } else {
             if (playerLabOpen) {
                 val resolvedLabMovie = playerLabMovie
-                // Continue the resolver logo fill until PlayerLabScreen takes over.
-                LaunchedEffect(playerLabOpen, playerLabLoading, resolvedLabMovie) {
-                    if (playerLabOpen && playerLabLoading && resolvedLabMovie == null) {
-                        while (true) {
-                            delay(200)
-                            playerLabLoadProgress = (playerLabLoadProgress + 0.0035f).coerceAtMost(0.56f)
-                        }
-                    }
-                }
+                // Resolver progress is event-based: hold at the initial stage until a playable source is returned.
                 var playerLabBackdropUrl by remember { mutableStateOf<String?>(null) }
                 var playerLabLogoUrl by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
@@ -3764,7 +3756,8 @@ private fun PlayerLabLogoProgress(
     logoUrl: String?,
     title: String,
     progress: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFillComplete: (() -> Unit)? = null
 ) {
     val targetFill = progress.coerceIn(0f, 1f)
     val fill by animateFloatAsState(
@@ -3772,7 +3765,8 @@ private fun PlayerLabLogoProgress(
         // Buffer milestones update in short intervals. A spring follows those
         // updates continuously instead of restarting a long tween on every poll.
         animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
-        label = "playerLabLogoFillProgress"
+        label = "playerLabLogoFillProgress",
+        finishedListener = { value -> if (value >= 0.999f) onFillComplete?.invoke() }
     )
     val imageAvailable = !logoUrl.isNullOrBlank()
     Box(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
@@ -3885,6 +3879,7 @@ private fun PlayerLabScreen(
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember { mutableStateOf(false) }
+    var logoFillComplete by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
@@ -4054,9 +4049,10 @@ private fun PlayerLabScreen(
                 // Keep the cinematic logo visibly filling even when the network buffer
                 // pauses between updates; real buffered data can advance it faster.
                 val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
-                val timeDriven = (loadProgress + 0.0035f).coerceAtMost(0.92f)
+                // Real buffered data drives the remaining fill; first-frame readiness
+                // is the sole event that requests 100%. No timer invents progress.
                 val bufferDriven = loadProgress.coerceAtMost(0.58f) + buffered * 0.40f
-                onLoadProgress(maxOf(timeDriven, bufferDriven).coerceAtMost(0.98f))
+                onLoadProgress(maxOf(loadProgress, bufferDriven).coerceAtMost(0.98f))
             }
             delay(200)
         }
@@ -4222,9 +4218,9 @@ private fun PlayerLabScreen(
                 isFocusableInTouchMode = false
             }
         }, update = { it.player = player },
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (firstFrameRendered) 1f else 0f })
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (logoFillComplete) 1f else 0f })
 
-        if (!firstFrameRendered) {
+        if (!logoFillComplete) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
                 // Player Lab uses its dedicated verified backdrop only. Never fall
                 // back to Movie Details artwork or the portrait poster here; if no
@@ -4254,7 +4250,8 @@ private fun PlayerLabScreen(
                         logoUrl = logoUrl,
                         title = movie.title,
                         progress = loadProgress,
-                        modifier = Modifier.width(460.dp).height(142.dp)
+                        modifier = Modifier.width(460.dp).height(142.dp),
+                        onFillComplete = { logoFillComplete = true }
                     )
                     Text(
                         "Loading film…",
