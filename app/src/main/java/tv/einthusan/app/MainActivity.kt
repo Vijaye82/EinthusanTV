@@ -3928,6 +3928,8 @@ private fun PlayerLabScreen(
     var buffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember { mutableStateOf(false) }
     var logoFillComplete by remember { mutableStateOf(false) }
+    var streamPrepared by remember { mutableStateOf(false) }
+    var logoProgress by remember(movie.id) { mutableFloatStateOf(loadProgress.coerceIn(0.08f, 0.72f)) }
     var showSettings by remember { mutableStateOf(false) }
     var videoDimensions by remember { mutableStateOf("— × —") }
     var focusedAction by remember { mutableStateOf("") }
@@ -4086,6 +4088,8 @@ private fun PlayerLabScreen(
         player.stop()
         firstFrameRendered = false
         logoFillComplete = false
+        streamPrepared = false
+        logoProgress = maxOf(logoProgress, loadProgress.coerceIn(0.08f, 0.72f))
         playbackError = null
         resumeApplied = false
         status = "Finding your stream…"
@@ -4136,6 +4140,7 @@ private fun PlayerLabScreen(
                         .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
                     player.setMediaSource(mediaSource)
                     player.prepare()
+                    streamPrepared = true
                     player.playWhenReady = true
                     status = source.label.ifBlank { "Loading video…" }
                     // A valid resolver URL can still fail at the CDN. Do not leave
@@ -4154,6 +4159,28 @@ private fun PlayerLabScreen(
             is PlaybackResult.Unavailable -> status = result.message
             is PlaybackResult.Failure -> status = result.message
             null -> status = "Unable to resolve this stream."
+        }
+    }
+    LaunchedEffect(loadProgress) {
+        // Keep genuine resolver/buffer milestones, but let the visual fill move
+        // continuously between them rather than waiting for the next network event.
+        logoProgress = maxOf(logoProgress, loadProgress.coerceIn(0f, 1f))
+    }
+    LaunchedEffect(movie.id, streamPrepared, firstFrameRendered, playbackError) {
+        if (playbackError != null) return@LaunchedEffect
+        if (firstFrameRendered) {
+            logoProgress = 1f
+            return@LaunchedEffect
+        }
+        // Presentation progress is not a claim that the stream is ready:
+        // it eases slowly to 72% while resolving, then accelerates to 96% only
+        // after a playable source has been prepared. First frame completes it.
+        val phaseLimit = if (streamPrepared) 0.96f else 0.72f
+        val step = if (streamPrepared) 0.010f else 0.008f
+        val interval = if (streamPrepared) 120L else 200L
+        while (logoProgress < phaseLimit && !firstFrameRendered && playbackError == null) {
+            logoProgress = (logoProgress + step).coerceAtMost(phaseLimit)
+            delay(interval)
         }
     }
     LaunchedEffect(player) {
@@ -4368,7 +4395,7 @@ private fun PlayerLabScreen(
                     PlayerLabLogoProgress(
                         logoUrl = activeLogoUrl,
                         title = movie.title,
-                        progress = loadProgress,
+                        progress = logoProgress,
                         modifier = Modifier.width(460.dp).height(142.dp),
                         onFillComplete = { logoFillComplete = true; player.volume = 1f }
                     )
