@@ -1,3 +1,10 @@
+## Fire TV FocusRequester crash — 29 December 2026
+
+- Reviewed user-submitted crash issue [#36](https://github.com/Vijaye82/EinthusanTV/issues/36): app 0.1.2095 on Amazon AFTKRT / Fire OS 11 (SDK 30). The main-thread crash is `IllegalStateException: FocusRequester is not initialized`, raised by Compose focus search while dispatching a remote key.
+- Root cause found in Player Lab subtitle search: Down navigation from the Search button and final result row could target `subtitleDelayFocus`, but that focus target belongs to the subtitle-settings panel, which is removed while the search panel is displayed. With zero results or from the last result, Fire TV could therefore traverse to an unattached FocusRequester.
+- Fixed on `feature/live-artwork-service` in commit `e6ef27ada6f2463cd27e7a3c44df0fa6cff6a5b9`: search navigation now only assigns Down to a result requester when that result exists; the last result and empty state leave Down to Compose's normal focus search. No normal playback, updater or catalogue behaviour was changed.
+- Android workflow #2094 passed for earlier source commit `d43126ee35d38ab45d88db671a0287ea44e8260e`, including all 14 regression guards, Gradle JVM tests, universal APK packaging, artifact upload and preview release. Its APK does **not** include this later focus fix. CI and physical Fire TV verification for `e6ef27a` remain pending; keep issue #36 open until the fix is built and tested on the affected device.
+
 ## Android CI follow-up — 28 December 2026
 
 - Follow-up workflows #2091 (source commit 1167e45) and #2092 (documentation commit 32fe55d) both reached the Android compile stage and failed at the same Kotlin error: `MainActivity.kt:3935:17 Unresolved reference: logoLoadProgress`. All regression guards passed; the APK build, artifact upload and preview release were skipped. The step label "Run production account parser JVM tests" is misleading here: the Gradle task `:app:testDebugUnitTest` failed during `:app:compileDebugKotlin`, before unit tests could execute.
