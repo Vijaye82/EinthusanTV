@@ -44,7 +44,7 @@ require(main, "if (!logoFillComplete)", "The cinematic loading layer must remain
 if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress + 0.0035f)" in main:
     print("PLAYER LAB GUARD FAILED: Logo progress must not be advanced by an artificial timer.", file=sys.stderr)
     raise SystemExit(1)
-require(main, "if (!backdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop.")
+require(main, "if (!activeBackdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop, including cached/fallback artwork.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
 normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("} else {", 1)[0]
 require(normal_route, "PlayerLabScreen(", "All normal movie launches must use the promoted Player Lab player.")
