@@ -1,3 +1,9 @@
+## CI #2141–#2146 loading-layer guard correction — 29 December 2026
+
+- Runs #2141 through #2146 all failed before compilation at one stale Player Lab assertion. The expired-stream UX correctly changed the loading-layer condition to `if (!firstFrameRendered && playbackError == null)`, so an explicit playback error can replace the loading screen. The guard still expected the older `if (!logoFillComplete)` condition.
+- Guard-only commit `d56ba39` updates the assertion to match the intended error-aware loading layer. No application source changed in this correction.
+- CI runs #2147/#2148 must be checked separately; this guard correction needs a fresh successful run before claiming the stream timeout/session UX or staged logo progress builds cleanly.
+
 ## Continuous staged logo progress — 29 December 2026
 
 - User supplied a 22.6-second Fire TV recording showing the loading artwork/logo remaining visually static for much of the resolver wait, followed by a rapid completion/error transition.
