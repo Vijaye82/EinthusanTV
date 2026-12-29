@@ -52,7 +52,15 @@ require(main, 'settingsFocusModifier("subtitle-search")', "Subtitle settings con
 require(main, 'setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))', "Selecting an external subtitle must prefer its actual language.")
 require(main, "setSelectUndeterminedTextLanguage(true)", "External subtitle selection must allow undetermined-language tracks.")
 require(main, "subtitleTextSizeFocus = remember { FocusRequester() }", "Subtitle text size must be reachable by remote focus.")
-require(main, "down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus", "Search must navigate into results or directly to subtitle appearance controls.")
+require(main, "if (subtitleResultFocus.isNotEmpty()) down = subtitleResultFocus.first()", "Search must navigate into available results without targeting hidden subtitle controls.")
+require(main, "if (resultIndex < subtitleResultFocus.lastIndex) {", "The final subtitle result must not point Down to a hidden settings control.")
+require(main, "down = subtitleResultFocus[resultIndex + 1]", "Subtitle result rows must navigate to the next available result.")
+if "down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus" in main:
+    print("PLAYER LAB GUARD FAILED: Empty search results must not target the hidden subtitle-delay control.", file=sys.stderr)
+    raise SystemExit(1)
+if "down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus" in main:
+    print("PLAYER LAB GUARD FAILED: The final subtitle result must not target the hidden subtitle-delay control.", file=sys.stderr)
+    raise SystemExit(1)
 require(main, "down = subtitleTextSizeFocus", "Subtitle delay must navigate to text size.")
 require(main, "showSettings = false\n                        showSubtitleSettings = false\n                        runCatching { settingsGearFocus.requestFocus() }.isSuccess", "Up from Play/Pause must focus the gear before the settings panel opens.")
 require(main, "Switch(", "Subtitle toggle must use a native sliding switch.")
