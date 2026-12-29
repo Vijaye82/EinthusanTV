@@ -4478,7 +4478,11 @@ private fun PlayerLabScreen(
                             Text("Change language", color = accent, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
                         TextButton(enabled = !subtitleBusy, onClick = { beginSubtitleSearch() }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleSearchFocus).then(settingsFocusModifier("subtitle-search"))
-                            .focusProperties { down = if (subtitleResultFocus.isNotEmpty()) subtitleResultFocus.first() else subtitleDelayFocus }) {
+                            .focusProperties {
+                                // The subtitle-delay control is removed while search is open.
+                                // With no results, leave Down to Compose default focus search.
+                                if (subtitleResultFocus.isNotEmpty()) down = subtitleResultFocus.first()
+                            }) {
                             Text(if (subtitleBusy) "Searching…" else "Search OpenSubtitles", color = Color.White, fontSize = 10.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                         }
                         if (subtitleStatus.isNotBlank()) Text(subtitleStatus, color = Color.White.copy(alpha = .78f), fontSize = 9.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
@@ -4517,7 +4521,11 @@ private fun PlayerLabScreen(
                                     }
                                 }, modifier = Modifier.fillMaxWidth().focusRequester(subtitleResultFocus[resultIndex]).focusProperties {
                                     up = if (resultIndex == 0) subtitleSearchFocus else subtitleResultFocus[resultIndex - 1]
-                                    down = if (resultIndex == subtitleResultFocus.lastIndex) subtitleDelayFocus else subtitleResultFocus[resultIndex + 1]
+                                    // Do not point the last result at subtitleDelayFocus: that
+                                    // control belongs to the hidden settings panel during search.
+                                    if (resultIndex < subtitleResultFocus.lastIndex) {
+                                        down = subtitleResultFocus[resultIndex + 1]
+                                    }
                                 }) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(subtitle.release.ifBlank { subtitle.fileName }.take(54), color = Color.White, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
