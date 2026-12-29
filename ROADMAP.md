@@ -1,3 +1,9 @@
+## Player Lab cached-backdrop guard correction — 29 December 2026
+
+- Workflows #2124–#2127 all stopped at the Player Lab regression guard before Kotlin compilation. The artwork change uses `activeBackdropUrl` to support cached artwork and a fallback lookup, while the pre-existing guard still expected the old `backdropUrl` conditional.
+- Guard-only correction `bc9196b` updates that assertion to the new state variable. No application source changed in this correction.
+- A fresh Android CI run is required to establish compilation, JVM tests and APK packaging. Device artwork verification remains outstanding.
+
 ## Default player loading artwork cache — 29 December 2026
 
 - The user reported that normal movie playback showed only a dark loading screen and title. The normal route passed null artwork URLs, while the dedicated Jailer 2 Player Lab entry fetched its own artwork.
