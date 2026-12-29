@@ -1,3 +1,10 @@
+## Continuous staged logo progress — 29 December 2026
+
+- Reviewed the user's latest 22.6-second Fire TV recording. The logo fill looked stalled during stream resolution, then rushed through the remaining portion.
+- Commits `eabab3aa93b938a117322fee81207eb685e68055` and `105c69cc71eb87d6e1bf1b221623061bd5d12fef` separate visual fill from raw resolver/buffer milestones. It now advances continuously and slowly to 72% while resolving, accelerates in small steps to 96% once a playable source is prepared, and only completes on the actual first video frame. Buffer milestone jumps cannot snap the visible fill. Existing timeout and playback error handling are unchanged.
+- Guard `4e02ad92c39313a03684850c60f6fb07fc5ab348` protects the staged progress behaviour.
+- CI and Fire TV/Google TV visual verification are pending. Progress is explicitly a cinematic readiness animation, not a literal download percentage; video reveal and audio unmute still require first-frame/logo completion.
+
 ## Expired-session and stalled-stream feedback — 29 December 2026
 
 - User observed that another Fire TV still appeared signed in after session expiry, while UHD playback remained on the loading artwork.
