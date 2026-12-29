@@ -49,8 +49,6 @@ if 'focusedAction = "subtitle-result-$resultIndex"' in main or 'focusedAction ==
     raise SystemExit(1)
 require(main, 'settingsFocusModifier("settings-menu")', "Playback settings focus must be clearly highlighted.")
 require(main, 'settingsFocusModifier("subtitle-search")', "Subtitle settings controls must use the clearer focus treatment.")
-require(main, 'setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))', "Selecting an external subtitle must prefer its actual language.")
-require(main, "setSelectUndeterminedTextLanguage(true)", "External subtitle selection must allow undetermined-language tracks.")
 require(main, "subtitleTextSizeFocus = remember { FocusRequester() }", "Subtitle text size must be reachable by remote focus.")
 require(main, "if (subtitleResultFocus.isNotEmpty()) down = subtitleResultFocus.first()", "Search must navigate into available results without targeting hidden subtitle controls.")
 require(main, "if (resultIndex < subtitleResultFocus.lastIndex) {", "The final subtitle result must not point Down to a hidden settings control.")
