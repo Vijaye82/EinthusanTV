@@ -1,3 +1,12 @@
+## Player Lab modal settings and uninterrupted subtitles — 29 December 2026
+
+- User requested that focus remain inside player settings until backing out, and that external subtitle loading/delay changes must not pause or restart a playing film.
+- Source commit `d409c6226f07ea1e397973c96232519894490e56` adds `FocusRequester.Cancel` as the focus-group exit for playback settings, subtitle settings and subtitle search. The Back handler continues to close nested panels in stages.
+- External OpenSubtitles files are downloaded and parsed on IO, then rendered as timed Compose subtitle cues against the current ExoPlayer playback position. Delay changes shift cue timing in the overlay; subtitle selection and delay no longer call `setMediaSource` or `prepare()` and therefore do not intentionally reset/rebuffer the video.
+- Supports basic SRT, WebVTT and ASS/SSA text parsing. This is a Player Lab-only experimental renderer; styling is applied to the overlay. Embedded Media3 subtitle tracks remain separate.
+- CI follow-up: #2099 failed because the guard still asserted the old Media3 source-replacement behaviour; #2100 failed because its checked-out guard still required the removed Media3 language-selection calls. Updated the guard in commits `ce07e13` and `79deb5b` to assert modal focus containment and non-disruptive subtitle rendering instead. A fresh run against the final source + guard is still required; do not claim compile success or device verification yet.
+- Physical Fire TV validation remains necessary for D-pad focus trapping, subtitle timing (positive/negative delay), all supported file formats, and uninterrupted playback during download/adjustment.
+
 ## Fire TV FocusRequester crash — 29 December 2026
 
 - Reviewed user-submitted crash issue [#36](https://github.com/Vijaye82/EinthusanTV/issues/36): app 0.1.2095 on Amazon AFTKRT / Fire OS 11 (SDK 30). The main-thread crash is `IllegalStateException: FocusRequester is not initialized`, raised by Compose focus search while dispatching a remote key.
