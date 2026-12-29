@@ -1,3 +1,9 @@
+## Player Lab Compose focus API opt-in — 29 December 2026
+
+- Android workflow #2115 passed all 14 regression guards, then failed during `:app:compileDebugKotlin` at three Player Lab `focusProperties { exit = { FocusRequester.Cancel } }` sites (MainActivity.kt lines 4397, 4449 and 4522). The diagnostics were experimental Compose UI API errors; account parser tests did not execute because compilation failed first.
+- Commit `c4c8584` adds the narrowly scoped `@OptIn(ExperimentalComposeUiApi::class)` annotation to `PlayerLabScreen` and imports the corresponding Compose UI annotation. It does not change focus behaviour or affect normal playback.
+- A fresh Android CI run is needed to verify Kotlin compilation, JVM tests and APK packaging. No build or device success is claimed yet.
+
 ## Player Lab subtitle overlay Kotlin compile fix — 29 December 2026
 
 - Investigated failed Android workflows #2101 and #2103. Both passed the regression guards and reached Kotlin compilation, then failed because the external subtitle `Text` composable and its `Modifier.align` were mistakenly placed inside the `LaunchedEffect(player)` playback polling coroutine. This is a source-scope error, not an account-parser unit-test assertion failure; APK packaging was skipped.
