@@ -2786,7 +2786,7 @@ private fun EinthusanTvApp() {
                     }
                 }
             } else if (playerOpen && selectedMovie != null) {
-                PlayerScreen(
+                PlayerLabScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
                     guestMode = guestMode,
@@ -2803,6 +2803,10 @@ private fun EinthusanTvApp() {
                             }
                         }
                     },
+                    logoUrl = null,
+                    backdropUrl = null,
+                    loadProgress = 0.08f,
+                    onLoadProgress = {},
                     onBack = {
                         playerOpen = false
                         if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
@@ -3850,6 +3854,11 @@ private fun applyPlayerLabSubtitleStyle(
 @Composable
 private fun PlayerLabScreen(
     movie: CatalogMovie,
+    accountRepository: EinthusanAccountRepository,
+    guestMode: Boolean,
+    initialQuality: PlaybackRequest.Quality,
+    resumePositionMs: Long,
+    onProgress: (Long, Long, String) -> Unit,
     logoUrl: String?,
     backdropUrl: String?,
     loadProgress: Float,
@@ -3899,6 +3908,14 @@ private fun PlayerLabScreen(
     var playerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var audioLanguage by remember { mutableStateOf("Auto") }
     var status by remember { mutableStateOf("Preparing playback…") }
+    var quality by remember(movie.id) {
+        mutableStateOf(
+            if (guestMode && initialQuality in setOf(PlaybackRequest.Quality.AUTO, PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
+                if ("HD" in websiteQualityLabels(movie.qualityLabel)) PlaybackRequest.Quality.HD else PlaybackRequest.Quality.SD
+            } else initialQuality
+        )
+    }
+    var resumeApplied by remember(movie.id) { mutableStateOf(false) }
     var availableAudioLanguages by remember { mutableStateOf(emptyList<String>()) }
     var availableTextLanguages by remember { mutableStateOf(emptyList<String>()) }
     var subtitleSearchLanguage by remember { mutableStateOf("English") }
@@ -3949,6 +3966,10 @@ private fun PlayerLabScreen(
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
                 if (playbackState == androidx.media3.common.Player.STATE_READY) {
                     status = movie.directPlaybackLabel ?: "Ready"
+                    if (!resumeApplied && resumePositionMs > 0L) {
+                        player.seekTo(resumePositionMs)
+                        resumeApplied = true
+                    }
                     // Some Fire TV devices ignore the initial start position while the
                     // replacement media source is still resolving its timeline. Re-apply
                     // the saved position once the new timeline is ready.
@@ -4015,33 +4036,75 @@ private fun PlayerLabScreen(
             }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener); player.release() }
+        onDispose {
+            player.removeListener(listener)
+            if (player.duration > 0L) onProgress(player.currentPosition, player.duration, quality.name)
+            player.release()
+        }
+    }
+    LaunchedEffect(player, movie.id, quality) {
+        player.stop()
+        firstFrameRendered = false
+        logoFillComplete = false
+        resumeApplied = false
+        status = "Finding your stream…"
+        val result = movie.directPlaybackUrl?.let { url ->
+            PlaybackResult.Ready(listOf(PlaybackSource(
+                url = url,
+                label = movie.directPlaybackLabel ?: "Resolved stream",
+                mimeType = movie.directPlaybackMimeType,
+                headers = movie.directPlaybackHeaders
+            )))
+        } ?: run {
+            val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) PlaybackRequest.Quality.UHD else quality
+            EinthusanPlaybackRepository(accountRepository).resolve(
+                PlaybackRequest(
+                    movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
+                    movie.language.lowercase(),
+                    resolverQuality,
+                    guestMode = guestMode
+                )
+            )
+        }
+        when (result) {
+            is PlaybackResult.Ready -> {
+                val source = result.sources.firstOrNull { it.url.isNotBlank() }
+                if (source == null) status = "No playable stream was returned."
+                else {
+                    val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                        .setDefaultRequestProperties(source.headers)
+                    val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                    val mediaSource = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
+                        .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
+                    player.setMediaSource(mediaSource)
+                    player.prepare()
+                    player.playWhenReady = true
+                    status = source.label.ifBlank { "Loading video…" }
+                }
+            }
+            is PlaybackResult.Unavailable -> status = result.message
+            is PlaybackResult.Failure -> status = result.message
+            null -> status = "Unable to resolve this stream."
+        }
     }
     LaunchedEffect(player) {
-        val url = movie.directPlaybackUrl
-        if (url.isNullOrBlank()) status = "The confirmed stream URL is missing."
-        else {
-            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setDefaultRequestProperties(movie.directPlaybackHeaders)
-            val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
-                .createMediaSource(androidx.media3.common.MediaItem.fromUri(url)))
-            player.prepare()
-            player.playWhenReady = true
-        }
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L).toFloat()
             duration = player.duration.takeIf { it > 0L } ?: 0L
-        if (!firstFrameRendered) {
-                // Keep the cinematic logo visibly filling even when the network buffer
-                // pauses between updates; real buffered data can advance it faster.
+            if (!firstFrameRendered) {
                 val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
-                // Real buffered data drives the remaining fill; first-frame readiness
-                // is the sole event that requests 100%. No timer invents progress.
                 val bufferDriven = loadProgress.coerceAtMost(0.58f) + buffered * 0.40f
                 onLoadProgress(maxOf(loadProgress, bufferDriven).coerceAtMost(0.98f))
             }
             delay(200)
+        }
+    }
+    LaunchedEffect(player, quality) {
+        while (true) {
+            delay(8_000)
+            if (player.duration > 0L && player.currentPosition > 0L) {
+                onProgress(player.currentPosition, player.duration, quality.name)
+            }
         }
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
