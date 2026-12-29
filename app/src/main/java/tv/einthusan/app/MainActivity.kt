@@ -3854,7 +3854,7 @@ private fun PlayerLabScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
-        volume = 1f
+        volume = 0f // Keep audio behind the logo until the first-frame handoff completes.
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
     } }
@@ -4251,7 +4251,7 @@ private fun PlayerLabScreen(
                         title = movie.title,
                         progress = loadProgress,
                         modifier = Modifier.width(460.dp).height(142.dp),
-                        onFillComplete = { logoFillComplete = true }
+                        onFillComplete = { logoFillComplete = true; player.volume = 1f }
                     )
                     Text(
                         "Loading film…",
