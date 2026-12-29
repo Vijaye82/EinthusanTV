@@ -1,7 +1,7 @@
 ## Player Lab logo progress and first-frame handoff — 29 December 2026
 
 - User video showed the logo fill stalling around halfway before the movie appeared. Source inspection found two artificial progress timers: one advanced resolver progress by 0.0035 every 200 ms, and another advanced player progress independently of actual buffering. The first-frame callback requested 100%, but the video was revealed immediately while the logo spring could still be mid-fill.
-- Commits `c7d3ad7`, `fab03b0` and guard `4fbc823` remove timer-driven progress, keep progress tied to resolver/buffer/first-frame events, and gate video visibility and player controls on the logo animation's completion callback. The first rendered frame is held behind the loading treatment until the logo reaches full fill.
+- Commits `c7d3ad7`, `fab03b0`, `0186f0e` and guards `4fbc823`/`e83b1f9` remove timer-driven progress, keep progress tied to resolver/buffer/first-frame events, and gate video visibility, player controls and audio on the logo animation's completion callback. The first rendered frame is held behind the loading treatment, with audio muted, until the logo reaches full fill.
 - Player Lab only. Normal playback, updater and catalogue flows are untouched. CI/compile and physical Fire TV visual validation are still required; do not claim the issue is fully verified until those pass.
 
 ## Player Lab modal settings and uninterrupted subtitles — 29 December 2026
