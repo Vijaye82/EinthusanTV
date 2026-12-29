@@ -3760,8 +3760,11 @@ private fun PlayerLabLogoProgress(
     onFillComplete: (() -> Unit)? = null
 ) {
     val targetFill = progress.coerceIn(0f, 1f)
+    // Ease-in curve: early progress advances gently, then naturally accelerates
+    // toward completion without a resolver-stage half-screen jump.
+    val easedTargetFill = targetFill * targetFill
     val fill by animateFloatAsState(
-        targetValue = targetFill,
+        targetValue = easedTargetFill,
         // Buffer milestones update in short intervals. A spring follows those
         // updates continuously instead of restarting a long tween on every poll.
         animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
