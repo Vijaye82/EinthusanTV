@@ -1,3 +1,10 @@
+## Continuous staged logo progress — 29 December 2026
+
+- User supplied a 22.6-second Fire TV recording showing the loading artwork/logo remaining visually static for much of the resolver wait, followed by a rapid completion/error transition.
+- Source commits `eabab3a` and `105c69c` add a separate visual progress state: gradual continuous fill capped at 72% while resolving, a faster but still incremental fill capped at 96% after a playable source is prepared, and completion only after the actual first video frame. Raw buffer milestones no longer snap the logo to their value. Playback/error timeout behaviour is unchanged.
+- Guard commit `4e02ad9` checks staged progress, gradual increments, first-frame completion and separation from raw buffer milestones.
+- CI and physical TV visual validation are pending. This is a presentation progress indicator, not a measured percentage of network bytes downloaded; the actual video readiness gate remains first-frame rendering.
+
 ## Expired-session and stalled-stream feedback — 29 December 2026
 
 - User reported a second Fire TV showing a stale signed-in appearance after the Einthusan session had expired; UHD playback stayed on the cinematic loading screen.
