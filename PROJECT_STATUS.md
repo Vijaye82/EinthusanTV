@@ -1,3 +1,13 @@
+## Live checkpoint — 29 December 2026
+
+- Active branch: `feature/live-artwork-service`.
+- Latest source fix: `e6ef27ada6f2463cd27e7a3c44df0fa6cff6a5b9` (Player Lab subtitle-search focus targets).
+- Reviewed user-submitted crash issue [#36](https://github.com/Vijaye82/EinthusanTV/issues/36), from app 0.1.2095 on Amazon AFTKRT / Fire OS 11 (SDK 30). The crash is a main-thread Compose `FocusRequester is not initialized` exception during remote-key dispatch.
+- Root cause: while the subtitle-search panel was displayed, its Search button's empty-results Down fallback and the final result row's Down target pointed at `subtitleDelayFocus`, which is attached only to the hidden subtitle-settings panel. The source fix removes those dangling focus links; it leaves normal Compose focus search in place when there is no next result.
+- Source fix committed as `e6ef27ada6f2463cd27e7a3c44df0fa6cff6a5b9`. CI for this exact commit has not yet been confirmed, and physical reproduction/verification on the affected Amazon AFTKRT remains outstanding. Keep issue #36 open until both are checked.
+- Android workflow #2094 passed for earlier source commit `d43126ee35d38ab45d88db671a0287ea44e8260e`: all 14 regression guards, Gradle JVM tests, universal APK build, artifact upload and preview release succeeded. That artifact predates the FocusRequester fix and must not be presented as containing it.
+- Preserve branch rules: work only on `feature/live-artwork-service`; keep `backup/nearly-working-app-2026-12-12` read-only; do not modify `main`; keep Player Lab isolated from normal playback; do not change updater or catalogue behaviour outside approved scope.
+
 ## Live checkpoint — 28 December 2026
 
 - Active branch: feature/live-artwork-service.
