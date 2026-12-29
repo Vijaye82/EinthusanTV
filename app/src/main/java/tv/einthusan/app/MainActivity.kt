@@ -4030,24 +4030,6 @@ private fun PlayerLabScreen(
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L).toFloat()
             duration = player.duration.takeIf { it > 0L } ?: 0L
-            if (firstFrameRendered && subtitlesEnabled && subtitleOverlayText.isNotBlank()) {
-            Text(
-                subtitleOverlayText,
-                color = when (subtitleTextColour) {
-                    1 -> Color.Yellow
-                    2 -> Color.Cyan
-                    3 -> Color.Green
-                    else -> Color.White
-                },
-                fontSize = subtitleTextSize.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(start = 56.dp, end = 56.dp, bottom = if (chromeVisible) 158.dp else 42.dp)
-                    .background(if (subtitleBackgroundEnabled) Color(0x99000000) else Color.Transparent, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
-
         if (!firstFrameRendered) {
                 // Keep the cinematic logo visibly filling even when the network buffer
                 // pauses between updates; real buffered data can advance it faster.
@@ -4263,6 +4245,24 @@ private fun PlayerLabScreen(
                     )
                 }
             }
+        }
+
+        if (firstFrameRendered && subtitlesEnabled && subtitleOverlayText.isNotBlank()) {
+            Text(
+                subtitleOverlayText,
+                color = when (subtitleTextColour) {
+                    1 -> Color.Yellow
+                    2 -> Color.Cyan
+                    3 -> Color.Green
+                    else -> Color.White
+                },
+                fontSize = subtitleTextSize.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(start = 56.dp, end = 56.dp, bottom = if (chromeVisible) 158.dp else 42.dp)
+                    .background(if (subtitleBackgroundEnabled) Color(0x99000000) else Color.Transparent, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
 
         AnimatedVisibility(
