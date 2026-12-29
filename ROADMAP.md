@@ -1,3 +1,9 @@
+## Player Lab subtitle overlay Kotlin compile fix — 29 December 2026
+
+- Investigated failed Android workflows #2101 and #2103. Both passed the regression guards and reached Kotlin compilation, then failed because the external subtitle `Text` composable and its `Modifier.align` were mistakenly placed inside the `LaunchedEffect(player)` playback polling coroutine. This is a source-scope error, not an account-parser unit-test assertion failure; APK packaging was skipped.
+- Commit `d90b1e0` moves the subtitle overlay back into the root Compose `Box` layout, outside the playback coroutine. Guard commit `653583d` protects that separation.
+- A fresh workflow for this correction is required. Do not claim compile or APK success until it completes. Fire TV visual/timing validation remains outstanding.
+
 ## Player Lab logo fill easing — 29 December 2026
 
 - Follow-up to the loading-video report: the logo fill now applies an ease-in curve (`progress × progress`) to the monotonic resolver/buffer progress. Early movement is deliberately gentle and the fill accelerates as it approaches completion, smoothing the resolver milestone instead of displaying a large mid-way jump.
