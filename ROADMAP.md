@@ -1,3 +1,12 @@
+## Player Lab promoted to default movie route — 29 December 2026
+
+- User authorised promotion of the experimental Player Lab experience to the default player for all normal movie launches.
+- Source commits `e8a2fe8` and `053e6c3` adapt PlayerLabScreen to resolve ordinary Einthusan movies itself, retain account/guest-aware quality resolution, restore saved watch position and report progress for Continue Watching. The normal `playerOpen && selectedMovie != null` route now launches PlayerLabScreen. The old PlayerScreen implementation remains in source as a fallback, not the default.
+- The dedicated Jailer 2 test entry remains separate and still uses its explicit test resolver; the new normal route does not hardcode that movie.
+- Guard commit `ad4cd0c` asserts normal movie launches use PlayerLabScreen and retain account-aware resolution and watch-progress callbacks.
+- Backup snapshot branch `backup/player-lab-promotion-candidate-2026-12-29` was created before promotion. The protected recovery branch `backup/nearly-working-app-2026-12-12` remains untouched.
+- Promotion is source-committed but not yet CI/device-verified. Run Android regression/compile/JVM/APK checks and test diverse movies, quality tiers, account/guest playback, resume/progress, D-pad/Back, embedded/external subtitles and playback continuity on Fire TV/Google TV before calling rollout verified.
+
 ## Player Lab Compose focus API opt-in — 29 December 2026
 
 - Android workflow #2115 passed all 14 regression guards, then failed during `:app:compileDebugKotlin` at three Player Lab `focusProperties { exit = { FocusRequester.Cancel } }` sites (MainActivity.kt lines 4397, 4449 and 4522). The diagnostics were experimental Compose UI API errors; account parser tests did not execute because compilation failed first.
