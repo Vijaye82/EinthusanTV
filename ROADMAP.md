@@ -1,3 +1,9 @@
+## Player Lab artwork guard scope correction — 29 December 2026
+
+- Workflow #2128 passed the updated backdrop assertion but then failed the new cached-logo assertion. The guard extracted the normal player route using the first `} else {`, which occurs inside the progress callback before the artwork arguments. The implementation did pass the logo/backdrop cache values; the guard's substring ended too early.
+- Guard-only commit `efd3bf8` checks those artwork arguments against the full source instead of the prematurely truncated route substring. No application code changed.
+- Await a fresh CI run for compilation, JVM tests and APK packaging. Device visual verification remains outstanding.
+
 ## Player Lab cached-backdrop guard correction — 29 December 2026
 
 - Workflows #2124–#2127 all stopped at the Player Lab regression guard before Kotlin compilation. The artwork change uses `activeBackdropUrl` to support cached artwork and a fallback lookup, while the pre-existing guard still expected the old `backdropUrl` conditional.
