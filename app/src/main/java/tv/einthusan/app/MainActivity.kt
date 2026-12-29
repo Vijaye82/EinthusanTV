@@ -2815,7 +2815,7 @@ private fun EinthusanTvApp() {
                     },
                     logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
                     backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first
-                        ?: selectedMovie!!.backgroundUrl.takeIf { it.isNotBlank() },
+                        ?: selectedMovie!!.backgroundUrl?.takeIf { it.isNotBlank() },
                     onLookupPlayerLabArtwork = { movie ->
                         artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
                     },
@@ -3895,7 +3895,7 @@ private fun PlayerLabScreen(
         if (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()) {
             val assets = runCatching { onLookupPlayerLabArtwork(movie) }.getOrNull()
             if (activeBackdropUrl.isNullOrBlank()) {
-                activeBackdropUrl = assets?.first ?: movie.backgroundUrl.takeIf { it.isNotBlank() }
+                activeBackdropUrl = assets?.first ?: movie.backgroundUrl?.takeIf { it.isNotBlank() }
             }
             if (activeLogoUrl.isNullOrBlank()) activeLogoUrl = assets?.second
         }
