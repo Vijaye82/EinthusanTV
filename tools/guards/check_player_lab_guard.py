@@ -111,4 +111,12 @@ subtitle_download = main.split("val file = downloadPlayerLabSubtitle", 1)[1].spl
 if "setMediaSource" in subtitle_download or "player.prepare()" in subtitle_download or "player.pause()" in subtitle_download:
     print("PLAYER LAB GUARD FAILED: Loading external subtitles must not interrupt video playback.", file=sys.stderr)
     raise SystemExit(1)
+require(main, "accountRepository.currentState()", "UHD/4K playback must verify the saved Einthusan session instead of trusting a stale sid cookie.")
+require(main, "session.sessionRejected", "A server-rejected session must stop UHD/4K playback with a sign-in prompt.")
+require(main, "override fun onPlayerError(error: androidx.media3.common.PlaybackException)", "CDN/player errors must be surfaced instead of leaving the loading artwork indefinitely.")
+require(main, "withTimeoutOrNull(30_000L)", "Playback must time out if no first video frame arrives.")
+require(main, "Stream unavailable. Check your Einthusan login status", "Playback errors must explain that the stream may be unavailable or the login session expired.")
+require(main, "if (!firstFrameRendered && playbackError == null)", "The loading screen must be replaced by a clear error state after playback fails.")
+require(main, "Press Back to return to Movie Details and check your Account sign-in.", "The error state must explain how to recover.")
+require(main, ".data(activeBackdropUrl)", "The loading artwork must render the resolved cached/fallback backdrop URL.")
 print("Player Lab regression guard passed.")
