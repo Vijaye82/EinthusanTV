@@ -1,3 +1,9 @@
+## Logo spring regression guard correction — 29 December 2026
+
+- Workflows #2132, #2133 and #2134 all failed before compilation at the Player Lab guard. The guard still required the previous spring stiffness `42f`, while the approved smoothing change uses `180f`.
+- Guard-only commit `46ff50d` updates the assertion to the current responsive spring. No application source changed in this correction.
+- Fresh CI is required to verify compile, JVM tests and APK packaging for the smoothing/fallback change.
+
 ## Smoother logo fill and missing-artwork fallback — 29 December 2026
 
 - Reviewed the user's two TV recordings and screenshot. The progress curve was using a squared target plus a low-stiffness spring, which could lag behind frequent resolver/buffer milestones and then catch up abruptly.
