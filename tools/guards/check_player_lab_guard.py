@@ -35,6 +35,12 @@ if ".focusProperties { down = settingsMenuFocus }" in main:
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "runCatching { rootFocus.requestFocus() }", "Hidden controls must return focus to the player root.")
 require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 42f)", "Logo progress must smoothly follow frequent buffered milestones.")
+require(main, "onFillComplete = { logoFillComplete = true }", "Playback must wait until the logo fill animation actually completes.")
+require(main, "alpha = if (logoFillComplete) 1f else 0f", "The first video frame must remain hidden until the completed logo is revealed.")
+require(main, "if (!logoFillComplete)", "The cinematic loading layer must remain visible until logo animation completion.")
+if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress + 0.0035f)" in main:
+    print("PLAYER LAB GUARD FAILED: Logo progress must not be advanced by an artificial timer.", file=sys.stderr)
+    raise SystemExit(1)
 require(main, "if (!backdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
 first_frame = main.split("override fun onRenderedFirstFrame()", 1)[1].split("override fun onCues", 1)[0]
