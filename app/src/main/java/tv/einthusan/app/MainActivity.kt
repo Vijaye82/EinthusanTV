@@ -4347,7 +4347,7 @@ private fun PlayerLabScreen(
                 if (!activeBackdropUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(backdropUrl)
+                            .data(activeBackdropUrl)
                             .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                             .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
                             .crossfade(220)
