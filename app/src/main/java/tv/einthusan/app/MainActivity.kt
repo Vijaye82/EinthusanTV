@@ -135,6 +135,7 @@ import tv.einthusan.app.account.AccountProfile
 import tv.einthusan.app.account.AccountPayment
 import tv.einthusan.app.account.SignInRequest
 import tv.einthusan.app.account.EinthusanAccountRepository
+import tv.einthusan.app.account.AccountState
 import tv.einthusan.app.playback.EinthusanPlaybackRepository
 import tv.einthusan.app.playback.PlaybackRequest
 import tv.einthusan.app.playback.PlaybackResult
@@ -3941,6 +3942,7 @@ private fun PlayerLabScreen(
     var playerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var audioLanguage by remember { mutableStateOf("Auto") }
     var status by remember { mutableStateOf("Preparing playback…") }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     var quality by remember(movie.id) {
         mutableStateOf(
             if (guestMode && initialQuality in setOf(PlaybackRequest.Quality.AUTO, PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
@@ -3994,6 +3996,11 @@ private fun PlayerLabScreen(
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 videoDimensions = if (videoSize.width > 0 && videoSize.height > 0) "${videoSize.width} × ${videoSize.height}" else "— × —"
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playbackError = "Stream unavailable. Check your Einthusan login status; if your session has expired, sign in again."
+                status = playbackError.orEmpty()
+                player.playWhenReady = false
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
@@ -4079,8 +4086,26 @@ private fun PlayerLabScreen(
         player.stop()
         firstFrameRendered = false
         logoFillComplete = false
+        playbackError = null
         resumeApplied = false
         status = "Finding your stream…"
+        // A saved sid cookie alone does not prove the session is still accepted.
+        // UHD/4K requires an authenticated account, so verify it before resolving.
+        if (!guestMode && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
+            when (val session = accountRepository.currentState()) {
+                AccountState.SignedOut -> {
+                    playbackError = "Stream unavailable. Your Einthusan session is no longer signed in. Return to Account and sign in again."
+                    status = playbackError.orEmpty()
+                    return@LaunchedEffect
+                }
+                is AccountState.Error -> if (session.sessionRejected) {
+                    playbackError = "Stream unavailable. Einthusan has rejected this TV's saved session. Please sign in again."
+                    status = playbackError.orEmpty()
+                    return@LaunchedEffect
+                }
+                else -> Unit
+            }
+        }
         val result = movie.directPlaybackUrl?.let { url ->
             PlaybackResult.Ready(listOf(PlaybackSource(
                 url = url,
@@ -4113,6 +4138,17 @@ private fun PlayerLabScreen(
                     player.prepare()
                     player.playWhenReady = true
                     status = source.label.ifBlank { "Loading video…" }
+                    // A valid resolver URL can still fail at the CDN. Do not leave
+                    // the cinematic loading screen up indefinitely without a frame.
+                    withTimeoutOrNull(30_000L) {
+                        while (!firstFrameRendered && playbackError == null) delay(250)
+                    }
+                    if (!firstFrameRendered && playbackError == null) {
+                        playbackError = "Stream unavailable. The video did not start. Check your Einthusan login status and try signing in again if your session has expired."
+                        status = playbackError.orEmpty()
+                        player.playWhenReady = false
+                        player.stop()
+                    }
                 }
             }
             is PlaybackResult.Unavailable -> status = result.message
@@ -4303,7 +4339,7 @@ private fun PlayerLabScreen(
         }, update = { it.player = player },
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (logoFillComplete) 1f else 0f })
 
-        if (!logoFillComplete) {
+        if (!firstFrameRendered && playbackError == null) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
                 // Player Lab uses its dedicated verified backdrop only. Never fall
                 // back to Movie Details artwork or the portrait poster here; if no
@@ -4337,10 +4373,28 @@ private fun PlayerLabScreen(
                         onFillComplete = { logoFillComplete = true; player.volume = 1f }
                     )
                     Text(
-                        "Loading film…",
+                        status.ifBlank { "Loading film…" },
                         color = Color.White.copy(alpha = 0.84f),
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
                     )
+                }
+            }
+        }
+
+        if (playbackError != null) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0xE605070D)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.widthIn(max = 680.dp).padding(40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Text("STREAM UNAVAILABLE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(playbackError.orEmpty(), color = Color.White.copy(alpha = 0.88f), fontSize = 18.sp, textAlign = TextAlign.Center)
+                    Text("Press Back to return to Movie Details and check your Account sign-in.", color = Color(0xFF20D6DF), fontSize = 15.sp, textAlign = TextAlign.Center)
                 }
             }
         }
