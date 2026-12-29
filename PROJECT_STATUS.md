@@ -1,3 +1,11 @@
+## Expired-session and stalled-stream feedback — 29 December 2026
+
+- User observed that another Fire TV still appeared signed in after session expiry, while UHD playback remained on the loading artwork.
+- Commit `23cbdb9a1310004840fb6fbb335623ab0b308bd5` validates the live account state before UHD/4K resolution. Explicit signed-out or server-rejected sessions produce a sign-in prompt; inconclusive checks preserve the saved session and allow normal resolution.
+- Player errors now replace the loading screen with a stream-unavailable message, and a 30-second no-first-frame timeout prevents indefinite loading. The prompt advises checking Einthusan login status and returning to Account to sign in again.
+- Commit `c25b053d92fe08eb7683deee2927259344c2c471` fixes the loading image to use the resolved cached/fallback backdrop state. Guard `0f604109a391e9ba5c357dbc98ad35fc7d2da9f8` protects the new behaviour.
+- CI and physical session-expiry validation on both Fire TV devices are outstanding. Do not claim that a session was expired unless the server explicitly rejected it.
+
 ## Android CI #2135/#2136 nullable artwork fix — 29 December 2026
 
 - Runs #2135 and #2136 both failed during Kotlin compilation at MainActivity.kt lines 2818 and 3898. Both were caused by calling `takeIf` on nullable `backgroundUrl` values without a safe call.
