@@ -34,7 +34,7 @@ if ".focusProperties { down = settingsMenuFocus }" in main:
     raise SystemExit(1)
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "runCatching { rootFocus.requestFocus() }", "Hidden controls must return focus to the player root.")
-require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 42f)", "Logo progress must smoothly follow frequent buffered milestones.")
+require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 180f)", "Logo progress must smoothly follow frequent buffered milestones.")
 require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 180f)", "Logo fill must smoothly follow real progress milestones without a long lagging spring.")
 require(main, "textAlign = TextAlign.Center", "The fallback movie title must be centred when no transparent logo exists.")
 require(main, "fontSize = 50.sp", "The fallback movie title must be large enough to read on TV.")
