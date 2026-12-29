@@ -1,3 +1,11 @@
+## Expired-session and stalled-stream feedback — 29 December 2026
+
+- User reported a second Fire TV showing a stale signed-in appearance after the Einthusan session had expired; UHD playback stayed on the cinematic loading screen.
+- Source commit `23cbdb9` checks the live account state before authenticated UHD/4K resolution. A confirmed signed-out or server-rejected session now stops playback with a clear sign-in prompt; inconclusive account checks do not force sign-out.
+- Player errors are surfaced, and playback now times out after 30 seconds without a first frame instead of remaining on “Loading film…”. The error explains that the stream may be unavailable and recommends checking Einthusan sign-in. The loading UI shows the current status.
+- Follow-up source commit `c25b053` ensures the loading screen renders the resolved cached/fallback backdrop URL. Guard commit `0f60410` protects session validation, player-error handling, timeout, user guidance and artwork binding.
+- CI and physical two-device session-expiry validation are pending. A session can only be declared rejected when Einthusan explicitly rejects it; inconclusive network/challenge responses must not clear saved cookies.
+
 ## Android CI #2135/#2136 nullable artwork fix — 29 December 2026
 
 - Both workflows passed all 14 regression guards, then failed Kotlin compilation at MainActivity.kt lines 2818 and 3898. Both diagnostics were the same nullable String issue: `backgroundUrl.takeIf { it.isNotBlank() }` called a String extension on a nullable value.
