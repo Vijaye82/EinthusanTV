@@ -1,3 +1,10 @@
+## CI #2141–#2150 failure audit and duplicate import fix — 29 December 2026
+
+- Audited Actions #2141–#2150. Runs #2141–#2148 failed at the Player Lab regression guard because it still expected the old loading-layer condition after the stream-error UI was added. Guard-only commit `d56ba39` corrected that assertion.
+- Runs #2149 and #2150 then reached Kotlin compilation and exposed a second issue: `MainActivity.kt` imported `tv.einthusan.app.account.AccountState` twice (lines 133 and 138). Source commit `84e410c` removes the duplicate import.
+- Guard commit `cd8129c` asserts that AccountState is imported exactly once.
+- The latest source/guard commits need a fresh CI run. Do not mark the stream-error, session validation or logo progress work as CI-verified until compilation, JVM tests and APK packaging all pass.
+
 ## CI #2141–#2146 loading-layer guard correction — 29 December 2026
 
 - Runs #2141 through #2146 all failed before compilation at one stale Player Lab assertion. The expired-stream UX correctly changed the loading-layer condition to `if (!firstFrameRendered && playbackError == null)`, so an explicit playback error can replace the loading screen. The guard still expected the older `if (!logoFillComplete)` condition.
