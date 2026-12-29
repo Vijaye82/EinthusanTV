@@ -4263,7 +4263,7 @@ private fun PlayerLabScreen(
         }
 
         AnimatedVisibility(
-            visible = chromeVisible && firstFrameRendered,
+            visible = chromeVisible && logoFillComplete,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(300)),
             modifier = Modifier.fillMaxSize()
