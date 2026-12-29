@@ -46,6 +46,12 @@ if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress
     raise SystemExit(1)
 require(main, "if (!backdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
+normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("} else {", 1)[0]
+require(normal_route, "PlayerLabScreen(", "All normal movie launches must use the promoted Player Lab player.")
+require(normal_route, "EinthusanAccountRepository", "The promoted player route must retain account-aware stream resolution.")
+require(normal_route, "resumePositionMs =", "The promoted player route must restore watch progress.")
+require(normal_route, "onProgress =", "The promoted player route must continue saving watch progress.")
+
 first_frame = main.split("override fun onRenderedFirstFrame()", 1)[1].split("override fun onCues", 1)[0]
 if "chromeVisible = true" in first_frame:
     print("PLAYER LAB GUARD FAILED: First video frame must not reveal navigation controls.", file=sys.stderr)
