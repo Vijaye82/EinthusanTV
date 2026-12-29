@@ -1,3 +1,9 @@
+## Player Lab default-route guard correction — 29 December 2026
+
+- Android workflows #2120 and #2121 both stopped at the Player Lab regression guard before compilation. The guard incorrectly searched the normal movie route for the literal `EinthusanAccountRepository`, although the route correctly passes the existing `accountRepository` instance into `PlayerLabScreen`.
+- Commit `4daa281` corrects the guard to assert that the route passes `accountRepository` and `guestMode`, and that PlayerLabScreen uses `EinthusanPlaybackRepository(accountRepository)` with a standard `PlaybackRequest`. No application playback source was changed for this guard-only correction.
+- Re-run Android CI on the corrected guard. The Player Lab promotion is still not considered verified until JVM tests and APK packaging pass, followed by Fire TV/Google TV device checks.
+
 ## Player Lab promoted to default movie route — 29 December 2026
 
 - User authorised promotion of the experimental Player Lab experience to the default player for all normal movie launches.
