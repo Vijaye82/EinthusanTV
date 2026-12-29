@@ -1,3 +1,9 @@
+## Smoother logo fill and missing-artwork fallback — 29 December 2026
+
+- Reviewed both user recordings and the TV screenshot. The prior squared progress target combined with a low-stiffness spring caused visible lag and catch-up between real progress milestones.
+- Commit `cfb01c063f9c78d9ad4b87f84cf4aced13c57b7f` now animates directly toward real resolver/buffer progress with a more responsive spring. No artificial timer progress was added. If no dedicated loading backdrop exists, reuse the movie's own background. If no logo exists, centre the title and increase it to 50sp.
+- Regression guard `4c742600523297e896de687532b2358f35527d85` checks the smoother animation and fallback rules. CI #2130 passed all guards, JVM tests and APK build for the previous artwork-cache commit; this follow-up still needs its own CI run and TV visual verification.
+
 ## Player Lab artwork guard scope correction — 29 December 2026
 
 - Workflow #2128 failed at the cached-logo guard after the backdrop assertion was corrected. The guard's normal-route substring was cut off at an inner `} else {` in the progress callback, before the artwork arguments later in the PlayerLabScreen call.
