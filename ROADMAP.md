@@ -1,3 +1,9 @@
+## Smoother logo fill and missing-artwork fallback — 29 December 2026
+
+- Reviewed the user's two TV recordings and screenshot. The progress curve was using a squared target plus a low-stiffness spring, which could lag behind frequent resolver/buffer milestones and then catch up abruptly.
+- Source commit `cfb01c0` removes the compounded ease-in target and uses a more responsive spring following real resolver/buffer progress; it does not invent or time-drive completion. When no dedicated Player Lab loading backdrop exists, the player now reuses the movie's existing Movie Details background. When no transparent logo exists, the title is larger (50sp) and centred.
+- Guard commit `4c74260` protects the new animation and artwork fallback behaviour. Await CI and verify the visual result on Fire TV/Google TV; CI #2130 verified the previous artwork-cache implementation, not this follow-up.
+
 ## Player Lab artwork guard scope correction — 29 December 2026
 
 - Workflow #2128 passed the updated backdrop assertion but then failed the new cached-logo assertion. The guard extracted the normal player route using the first `} else {`, which occurs inside the progress callback before the artwork arguments. The implementation did pass the logo/backdrop cache values; the guard's substring ended too early.
