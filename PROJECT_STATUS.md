@@ -1,3 +1,9 @@
+## Player Lab artwork guard scope correction — 29 December 2026
+
+- Workflow #2128 failed at the cached-logo guard after the backdrop assertion was corrected. The guard's normal-route substring was cut off at an inner `} else {` in the progress callback, before the artwork arguments later in the PlayerLabScreen call.
+- Guard-only commit `efd3bf86656d87c102fb741bdc338adc9afecd16` checks the artwork handoff against the complete source. No app source changes.
+- Fresh CI is required; do not claim compile/APK or TV verification until confirmed.
+
 ## Player Lab cached-backdrop guard correction — 29 December 2026
 
 - Android workflows #2124, #2125, #2126 and #2127 all failed at the Player Lab regression guard before compilation. The failing assertion still required `if (!backdropUrl.isNullOrBlank())`, but the artwork implementation now correctly uses `activeBackdropUrl` for the cached/fallback image state.
