@@ -1,3 +1,9 @@
+## Player Lab logo fill easing — 29 December 2026
+
+- Follow-up to the loading-video report: the logo fill now applies an ease-in curve (`progress × progress`) to the monotonic resolver/buffer progress. Early movement is deliberately gentle and the fill accelerates as it approaches completion, smoothing the resolver milestone instead of displaying a large mid-way jump.
+- Source commit `113ea2d`; regression guard commit `fedaaa8`. The full-fill handoff, hidden video/controls and muted audio remain in place.
+- Player Lab only. Android CI and physical TV validation remain outstanding; verify that the visual curve feels natural on Fire TV and that long buffering remains honestly represented.
+
 ## Player Lab logo progress and first-frame handoff — 29 December 2026
 
 - User video showed the logo fill stalling around halfway before the movie appeared. Source inspection found two artificial progress timers: one advanced resolver progress by 0.0035 every 200 ms, and another advanced player progress independently of actual buffering. The first-frame callback requested 100%, but the video was revealed immediately while the logo spring could still be mid-fill.
