@@ -35,6 +35,8 @@ if ".focusProperties { down = settingsMenuFocus }" in main:
 require(main, "showSettings -> settingsMenuFocus.requestFocus()", "Returning to settings must restore focus.")
 require(main, "runCatching { rootFocus.requestFocus() }", "Hidden controls must return focus to the player root.")
 require(main, "animationSpec = spring(dampingRatio = 1f, stiffness = 42f)", "Logo progress must smoothly follow frequent buffered milestones.")
+require(main, "val easedTargetFill = targetFill * targetFill", "Logo fill must ease in gradually and accelerate toward completion.")
+require(main, "targetValue = easedTargetFill", "The displayed logo fill must use the eased progress target.")
 require(main, "onFillComplete = { logoFillComplete = true; player.volume = 1f }", "Playback audio must remain muted until the completed logo handoff.")
 require(main, "volume = 0f // Keep audio behind the logo until the first-frame handoff completes.", "Player Lab audio must not start beneath the loading logo.")
 require(main, "alpha = if (logoFillComplete) 1f else 0f", "The first video frame must remain hidden until the completed logo is revealed.")
