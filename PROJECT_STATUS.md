@@ -1,6 +1,16 @@
 ## Live checkpoint — 29 December 2026
 
 - Active branch: `feature/live-artwork-service`.
+- Latest Player Lab source change: `d409c6226f07ea1e397973c96232519894490e56`; latest guard update: `79deb5b4eafa129164bc2a947e6d8d9381553731`.
+- Player settings, subtitle settings and subtitle search now use focus-group exit cancellation so D-pad focus stays inside the active panel; Back continues to close nested panels in stages.
+- External OpenSubtitles SRT/VTT/ASS/SSA text is downloaded and parsed on IO, then rendered against ExoPlayer's live playback clock. Delay changes adjust cue timing only. The external subtitle flow no longer replaces the media source or calls prepare(), avoiding a deliberate playback reset.
+- Android workflow #2099 failed at the Player Lab guard because its assertions had not yet been updated for the new subtitle renderer. #2100 also failed at that guard because its checked-out guard version still required removed Media3 subtitle-language calls. Guard corrections are now committed in #79deb5b; a fresh CI run for the final source and guard is still outstanding.
+- Do not claim Kotlin compilation, APK packaging or successful Fire TV behaviour until a workflow for the final branch head passes. Device testing must cover focus containment, Back behaviour, positive/negative subtitle delay, SRT/VTT/ASS/SSA and playback continuity.
+- Issue #36's FocusRequester crash fix remains pending CI/device verification. Preserve branch rules: work only on `feature/live-artwork-service`; keep `backup/nearly-working-app-2026-12-12` read-only; do not modify `main`; keep Player Lab isolated from normal playback.
+
+## Live checkpoint — 29 December 2026
+
+- Active branch: `feature/live-artwork-service`.
 - Latest source fix: `e6ef27ada6f2463cd27e7a3c44df0fa6cff6a5b9` (Player Lab subtitle-search focus targets).
 - Reviewed user-submitted crash issue [#36](https://github.com/Vijaye82/EinthusanTV/issues/36), from app 0.1.2095 on Amazon AFTKRT / Fire OS 11 (SDK 30). The crash is a main-thread Compose `FocusRequester is not initialized` exception during remote-key dispatch.
 - Root cause: while the subtitle-search panel was displayed, its Search button's empty-results Down fallback and the final result row's Down target pointed at `subtitleDelayFocus`, which is attached only to the hidden subtitle-settings panel. The source fix removes those dangling focus links; it leaves normal Compose focus search in place when there is no next result.
