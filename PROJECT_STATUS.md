@@ -1,3 +1,9 @@
+## Logo spring regression guard correction — 29 December 2026
+
+- Workflows #2132–#2134 failed at the same pre-compilation guard: it expected spring stiffness `42f`, but the smoother animation implementation uses `180f`.
+- Guard-only commit `46ff50d636eae52df6919dbe3746f3a60d575d4e` updates the assertion. No app source changed.
+- Re-run CI to validate compilation, JVM tests and APK packaging. Fire TV/Google TV visual testing remains outstanding.
+
 ## Smoother logo fill and missing-artwork fallback — 29 December 2026
 
 - Reviewed both user recordings and the TV screenshot. The prior squared progress target combined with a low-stiffness spring caused visible lag and catch-up between real progress milestones.
