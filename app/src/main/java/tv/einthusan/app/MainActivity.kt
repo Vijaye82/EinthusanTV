@@ -1165,6 +1165,7 @@ private fun EinthusanTvApp() {
     var director by remember { mutableStateOf("") }
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    var playerLoadingArtwork by remember { mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap()) }
     // Experimental Home shelf: only selections from this shelf use the cinematic reveal.
     var cinematicPreviewActive by remember { mutableStateOf(false) }
     var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
@@ -2737,6 +2738,9 @@ private fun EinthusanTvApp() {
                         onProgress = { _, _, _ -> },
                         logoUrl = playerLabLogoUrl,
                         backdropUrl = playerLabBackdropUrl,
+                        onLookupPlayerLabArtwork = { movie ->
+                            artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
+                        },
                         loadProgress = playerLabLoadProgress,
                         onLoadProgress = { playerLabLoadProgress = maxOf(playerLabLoadProgress, it) },
                         onBack = { playerLabOpen = false }
@@ -2809,8 +2813,8 @@ private fun EinthusanTvApp() {
                             }
                         }
                     },
-                    logoUrl = null,
-                    backdropUrl = null,
+                    logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
+                    backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first,
                     loadProgress = normalPlayerProgress,
                     onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) },
                     onBack = {
@@ -3025,6 +3029,12 @@ private fun EinthusanTvApp() {
                             guestMode = guestMode,
                             accountRepository = accountRepository,
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
+                            onLookupPlayerLabArtwork = { movie ->
+                                artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
+                            },
+                            onPlayerLabArtworkResolved = { movieId, assets ->
+                                playerLoadingArtwork = playerLoadingArtwork + (movieId to assets)
+                            },
                             onLookupMarkers = { movie ->
                                 val identityMovie = tv.einthusan.app.catalog.Movie(
                                     id = movie.id,
@@ -3867,12 +3877,22 @@ private fun PlayerLabScreen(
     onProgress: (Long, Long, String) -> Unit,
     logoUrl: String?,
     backdropUrl: String?,
+    onLookupPlayerLabArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     loadProgress: Float,
     onLoadProgress: (Float) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var activeLogoUrl by remember(movie.id) { mutableStateOf(logoUrl) }
+    var activeBackdropUrl by remember(movie.id) { mutableStateOf(backdropUrl) }
+    LaunchedEffect(movie.id, logoUrl, backdropUrl) {
+        if (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()) {
+            val assets = runCatching { onLookupPlayerLabArtwork(movie) }.getOrNull()
+            if (activeBackdropUrl.isNullOrBlank()) activeBackdropUrl = assets?.first
+            if (activeLogoUrl.isNullOrBlank()) activeLogoUrl = assets?.second
+        }
+    }
     val player = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
         volume = 0f // Keep audio behind the logo until the first-frame handoff completes.
         trackSelectionParameters = trackSelectionParameters.buildUpon()
@@ -4281,7 +4301,7 @@ private fun PlayerLabScreen(
                 // Player Lab uses its dedicated verified backdrop only. Never fall
                 // back to Movie Details artwork or the portrait poster here; if no
                 // separate landscape still is available, keep the cinematic gradient.
-                if (!backdropUrl.isNullOrBlank()) {
+                if (!activeBackdropUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(backdropUrl)
@@ -4303,7 +4323,7 @@ private fun PlayerLabScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     PlayerLabLogoProgress(
-                        logoUrl = logoUrl,
+                        logoUrl = activeLogoUrl,
                         title = movie.title,
                         progress = loadProgress,
                         modifier = Modifier.width(460.dp).height(142.dp),
@@ -7008,6 +7028,8 @@ private fun QualityPlayButton(
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
+    onLookupPlayerLabArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
+    onPlayerLabArtworkResolved: (String, Pair<String?, String?>) -> Unit,
     onLookupMarkers: suspend (CatalogMovie) -> tv.einthusan.app.catalog.Movie?,
     onMarkersResolved: (tv.einthusan.app.catalog.Movie) -> Unit,
     onLookupYear: suspend (CatalogMovie) -> String?,
@@ -7139,6 +7161,16 @@ private fun MovieDetails(
                 posterUrl = artwork.first ?: movie.posterUrl,
                 backgroundUrl = artwork.second ?: movie.backgroundUrl
             )
+        }
+    }
+
+    LaunchedEffect(movie.id, resolvedYear, yearLookupComplete) {
+        if (!yearLookupComplete) return@LaunchedEffect
+        val loadingArtwork = runCatching {
+            onLookupPlayerLabArtwork(movie.copy(year = resolvedYear ?: movie.year))
+        }.getOrNull()
+        if (loadingArtwork != null && (loadingArtwork.first != null || loadingArtwork.second != null)) {
+            onPlayerLabArtworkResolved(movie.id, loadingArtwork)
         }
     }
 
