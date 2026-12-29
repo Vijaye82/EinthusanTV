@@ -1,3 +1,9 @@
+## CI #2141–#2146 loading-layer guard correction — 29 December 2026
+
+- Actions #2141, #2142, #2143, #2144, #2145 and #2146 all stopped at the Player Lab regression guard before Kotlin compilation. The stream-error implementation changed the loading condition to `if (!firstFrameRendered && playbackError == null)` so playback errors can replace the loading screen; the guard still asserted the old `if (!logoFillComplete)` string.
+- Guard-only commit `d56ba398f7ea78e3dc4366cbeaac99ce56dd086d` updates that assertion. No app source changed.
+- Verify #2147/#2148 independently and await a fresh green build before claiming the staged logo progress or expired-session handling is CI-verified.
+
 ## Continuous staged logo progress — 29 December 2026
 
 - Reviewed the user's latest 22.6-second Fire TV recording. The logo fill looked stalled during stream resolution, then rushed through the remaining portion.
