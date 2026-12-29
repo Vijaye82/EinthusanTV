@@ -389,7 +389,7 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
   - [ ] Verify Popularity works when the snapshot is current, missing, stale, or has no matching record.
   - [ ] Confirm the daily audit refresh can update the app's local lookup data without an APK update.
   - [ ] Once validated for Popularity, assess migrating other website-backed browse/search lookups to the same audit data separately.
-- [ ] **Account page:** Test profile details and payment history on device.
+- [x] **Account page — profile and payment history display:** user has physically reviewed the profile, Premium status, registration, payment history and expiry fields. Keep the separate parser edge-case and session-management checks below open where applicable.
   - [ ] Account parser/UI now reads Active and Registration from their labelled profile blocks, derives payment headings from `ul.table > li.th`, displays the latest three transaction rows, and uses the Expiry `<time title>` without the GMT offset. Source commits `d88b006`, `c6083bb`, `eebf349`; build and device verification pending.
   - [ ] Confirm registration and IP details display correctly.
   - [ ] Confirm the four latest payment rows display with the correct headings and expiry dates.
@@ -408,7 +408,7 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
 
 ## Phase 3 — Custom in-app ExoPlayer (parallel test track)
 
-- [ ] Keep the existing player as the default for all normal movie playback.
+- [x] Promote Player Lab to the default player for all normal movie playback — explicitly authorised by the user on 29 December 2026; implemented in source commits `e8a2fe8` and `053e6c3`. The previous PlayerScreen remains in source as a fallback. This checkbox records the approved source-route change only; CI/APK and physical-device verification are tracked separately below.
 - [x] Add a separate **Player Lab** area in the app to launch and test the experimental custom player.
   - [x] Decide how testers access Player Lab: separate bottom Home shelf.
   - [x] Launch the Jailer 2 Tamil test stream in a separate ExoPlayer route without changing the normal playback route; user confirms video playback on TV. Actual UHD resolution remains unverified.
@@ -418,8 +418,8 @@ Latest source: `feature/live-artwork-service` at `5e7fb9fd7dae280fc1c93eb75258a6
   - [ ] Test buffering, errors, playback recovery, and resume behaviour. Buffering-to-playing and control accessibility are physically confirmed; error/recovery/resume paths remain open.
   - [ ] Test stream compatibility on Android TV and Fire TV devices. Basic playback has been confirmed on the user's tested TV; other devices and full compatibility remain unverified.
   - [ ] Verify that exiting Player Lab returns to the app cleanly and normal playback remains unaffected.
-- [ ] Compare the experimental player with the existing player and fix issues before considering a default-player change.
-- [ ] **Only after explicit approval and successful testing:** consider switching normal playback to the custom player. Keep a straightforward way to revert if needed.
+- [ ] Complete the post-promotion comparison and regression testing against the retained PlayerScreen fallback; keep the fallback available until the new default is validated.
+- [ ] **Default-player rollout validation:** verify account/guest resolution, quality selection, resume/progress, D-pad/Back, embedded/external subtitles, buffering/recovery and artwork on Fire TV and Google TV. CI #2135/#2136 exposed nullable artwork compile errors; safe-call fix is committed and workflow #2137 is pending. Do not mark rollout fully verified until CI and physical-device checks pass.
 
 ## Phase 4 — Account and Premium
 
