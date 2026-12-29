@@ -3660,6 +3660,55 @@ private suspend fun downloadPlayerLabSubtitle(fileId: Long, fileName: String, co
   File(context.cacheDir,"playerlab_subtitle_$fileId.$detectedExt").apply{writeBytes(bytes)}
  } finally { c.disconnect() }
 }
+private data class PlayerLabSubtitleCue(val startMs: Long, val endMs: Long, val text: String)
+
+private fun parsePlayerLabSubtitleTime(value: String, centiseconds: Boolean = false): Long? {
+    val parts = value.trim().replace(',', '.').split(':')
+    if (parts.size !in 2..3) return null
+    val seconds = parts.last().split('.')
+    val wholeSeconds = seconds.firstOrNull()?.toLongOrNull() ?: return null
+    val fraction = seconds.getOrNull(1)?.padEnd(if (centiseconds) 2 else 3, '0')
+        ?.take(if (centiseconds) 2 else 3)?.toLongOrNull() ?: 0L
+    val minute = parts[parts.size - 2].toLongOrNull() ?: return null
+    val hour = if (parts.size == 3) parts[0].toLongOrNull() ?: return null else 0L
+    return hour * 3_600_000L + minute * 60_000L + wholeSeconds * 1_000L +
+        if (centiseconds) fraction * 10L else fraction
+}
+
+private fun parsePlayerLabSubtitleCues(file: File): List<PlayerLabSubtitleCue> {
+    val source = file.readText(Charsets.UTF_8).removePrefix("\uFEFF")
+    val extension = file.extension.lowercase(Locale.ROOT)
+    val cues = mutableListOf<PlayerLabSubtitleCue>()
+    if (extension == "ass" || extension == "ssa") {
+        val time = Regex("""^Dialogue:[^,]*,([^,]+),([^,]+),[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(.*)$""")
+        source.lineSequence().forEach { line ->
+            val match = time.find(line.trim()) ?: return@forEach
+            val start = parsePlayerLabSubtitleTime(match.groupValues[1], true) ?: return@forEach
+            val end = parsePlayerLabSubtitleTime(match.groupValues[2], true) ?: return@forEach
+            val text = match.groupValues[3].replace(Regex("""\{[^}]*}"""), "")
+                .replace("\\N", "\n").replace("\\n", "\n").trim()
+            if (text.isNotBlank() && end > start) cues += PlayerLabSubtitleCue(start, end, text)
+        }
+    } else {
+        val block = Regex(
+            """(?m)(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})[^\r\n]*\r?\n([\s\S]*?)(?=\r?\n\s*\r?\n|$)"""
+        )
+        block.findAll(source).forEach { match ->
+            fun normaliseTime(raw: String): String {
+                val parts = raw.replace(',', '.').split(':')
+                return if (parts.size == 2) "00:$raw" else raw
+            }
+            val start = parsePlayerLabSubtitleTime(normaliseTime(match.groupValues[1])) ?: return@forEach
+            val end = parsePlayerLabSubtitleTime(normaliseTime(match.groupValues[2])) ?: return@forEach
+            val text = match.groupValues[3].lineSequence()
+                .filterNot { it.trim().matches(Regex("""\d+""")) }
+                .joinToString("\n") { it.replace(Regex("""<[^>]+>"""), "").trim() }.trim()
+            if (text.isNotBlank() && end > start) cues += PlayerLabSubtitleCue(start, end, text)
+        }
+    }
+    return cues.sortedBy { it.startMs }
+}
+
 private fun createShiftedPlayerLabSubtitle(source: File, offsetSeconds: Float, context: android.content.Context): File {
     val extension = source.extension.lowercase(Locale.ROOT)
     val offsetMs = (offsetSeconds * 1000f).toLong()
@@ -3857,6 +3906,8 @@ private fun PlayerLabScreen(
     var subtitleBusy by remember { mutableStateOf(false) }
     var subtitleStatus by remember { mutableStateOf("") }
     var activeExternalSubtitle by remember { mutableStateOf("") }
+    var externalSubtitleCues by remember { mutableStateOf(emptyList<PlayerLabSubtitleCue>()) }
+    var subtitleOverlayText by remember { mutableStateOf("") }
     var pendingExternalSubtitleLanguage by remember { mutableStateOf<String?>(null) }
     var pendingExternalSubtitleResumePositionMs by remember { mutableStateOf<Long?>(null) }
     var externalSubtitleSourceFile by remember { mutableStateOf<File?>(null) }
@@ -3875,37 +3926,13 @@ private fun PlayerLabScreen(
     }
 
     LaunchedEffect(subtitleDelaySeconds, externalSubtitleSourceFile) {
-        val sourceFile = externalSubtitleSourceFile ?: return@LaunchedEffect
+        if (externalSubtitleSourceFile == null) return@LaunchedEffect
         if (kotlin.math.abs(subtitleDelaySeconds - appliedSubtitleDelaySeconds) < 0.01f) return@LaunchedEffect
-        delay(450)
-        val wasPlaying = player.playWhenReady
-        val resumeAt = player.currentPosition.coerceAtLeast(0L)
-        subtitleStatus = "Applying subtitle delay…"
-        runCatching {
-            val shiftedFile = withContext(Dispatchers.IO) {
-                createShiftedPlayerLabSubtitle(sourceFile, subtitleDelaySeconds, context)
-            }
-            val mime = when (shiftedFile.extension.lowercase(Locale.ROOT)) {
-                "vtt" -> "text/vtt"
-                "ass", "ssa" -> "text/x-ssa"
-                else -> "application/x-subrip"
-            }
-            val language = pendingExternalSubtitleLanguage ?: subtitleLanguageTag(subtitleSearchLanguage)
-            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedFile))
-                .setMimeType(mime).setLanguage(language)
-                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setDefaultRequestProperties(movie.directPlaybackHeaders)
-            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty())
-                .setSubtitleConfigurations(listOf(config)).build()
-            pendingExternalSubtitleResumePositionMs = resumeAt
-            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
-            player.prepare()
-            player.playWhenReady = wasPlaying
-            appliedSubtitleDelaySeconds = subtitleDelaySeconds
-            subtitleStatus = "Subtitle delay: ${if (subtitleDelaySeconds > 0) "+" else ""}${subtitleDelaySeconds.toInt()} s"
-        }.onFailure { subtitleStatus = it.message ?: "Could not apply subtitle delay." }
+        delay(350)
+        // Subtitle timing is applied against the live playback clock by the overlay
+        // renderer below. Never replace/prepare the video source to change a delay.
+        appliedSubtitleDelaySeconds = subtitleDelaySeconds
+        subtitleStatus = "Subtitle delay: ${if (subtitleDelaySeconds > 0) "+" else ""}${subtitleDelaySeconds.toInt()} s"
     }
 
     BackHandler(enabled = showSettings || showSubtitleSettings || showSubtitleSearch) {
@@ -3936,8 +3963,8 @@ private fun PlayerLabScreen(
                 firstFrameRendered = true
             }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                // External subtitle timestamps are shifted before Media3 parses them,
-                // so both early (negative) and late (positive) offsets are accurate.
+                // Preserve any native/embedded cues. External OpenSubtitles files use
+                // the non-disruptive playback-clock overlay renderer.
                 playerViewRef?.subtitleView?.setCues(cueGroup.cues)
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -4005,7 +4032,25 @@ private fun PlayerLabScreen(
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L).toFloat()
             duration = player.duration.takeIf { it > 0L } ?: 0L
-            if (!firstFrameRendered) {
+            if (firstFrameRendered && subtitlesEnabled && subtitleOverlayText.isNotBlank()) {
+            Text(
+                subtitleOverlayText,
+                color = when (subtitleTextColour) {
+                    1 -> Color.Yellow
+                    2 -> Color.Cyan
+                    3 -> Color.Green
+                    else -> Color.White
+                },
+                fontSize = subtitleTextSize.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(start = 56.dp, end = 56.dp, bottom = if (chromeVisible) 158.dp else 42.dp)
+                    .background(if (subtitleBackgroundEnabled) Color(0x99000000) else Color.Transparent, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+
+        if (!firstFrameRendered) {
                 // Keep the cinematic logo visibly filling even when the network buffer
                 // pauses between updates; real buffered data can advance it faster.
                 val buffered = player.bufferedPercentage.coerceIn(0, 100) / 100f
@@ -4025,6 +4070,16 @@ private fun PlayerLabScreen(
             subtitleResultFocus.firstOrNull()?.let { requester ->
                 runCatching { requester.requestFocus() }
             }
+        }
+    }
+    LaunchedEffect(player, externalSubtitleCues, subtitleDelaySeconds, subtitlesEnabled) {
+        while (true) {
+            val playbackMs = player.currentPosition.coerceAtLeast(0L)
+            val offsetMs = (subtitleDelaySeconds * 1000f).toLong()
+            subtitleOverlayText = if (subtitlesEnabled) {
+                externalSubtitleCues.firstOrNull { playbackMs >= it.startMs + offsetMs && playbackMs < it.endMs + offsetMs }?.text.orEmpty()
+            } else ""
+            delay(80)
         }
     }
     LaunchedEffect(chromeVisible, showSettings, showSubtitleSettings, showSubtitleSearch) {
@@ -4339,6 +4394,7 @@ private fun PlayerLabScreen(
                 ) {
                     Column(
                         Modifier.width(224.dp).heightIn(max = 410.dp).verticalScroll(rememberScrollState()).focusGroup()
+                            .focusProperties { exit = { FocusRequester.Cancel } }
                             .background(Color(0xE817191B), RoundedCornerShape(16.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 6.dp, vertical = 3.dp),
@@ -4353,8 +4409,7 @@ private fun PlayerLabScreen(
                             }
                             Switch(checked = subtitlesEnabled, onCheckedChange = { enabled ->
                                 subtitlesEnabled = enabled
-                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled).build()
-                                if (!enabled) playerViewRef?.subtitleView?.setCues(emptyList()) else if (subtitleResults.isEmpty()) beginSubtitleSearch()
+                                if (!enabled) subtitleOverlayText = "" else if (externalSubtitleCues.isEmpty()) beginSubtitleSearch()
                             }, modifier = Modifier.then(settingsFocusModifier("settings-subtitle-toggle")),
                                 colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF30D158), checkedBorderColor = Color(0xFF30D158), uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF50545B), uncheckedBorderColor = Color(0xFF737780)))
                         }
@@ -4391,6 +4446,7 @@ private fun PlayerLabScreen(
                 ) {
                     Column(
                         Modifier.width(224.dp).fillMaxHeight(0.96f).focusGroup()
+                            .focusProperties { exit = { FocusRequester.Cancel } }
                             .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                             .padding(horizontal = 5.dp, vertical = 2.dp),
@@ -4463,6 +4519,7 @@ private fun PlayerLabScreen(
                 AnimatedVisibility(visible = showSettings && showSubtitleSettings && showSubtitleSearch,
                     enter = fadeIn(tween(140)), exit = fadeOut(tween(120)), modifier = Modifier.align(Alignment.CenterEnd)) {
                     Column(Modifier.width(224.dp).heightIn(max = 520.dp).focusGroup()
+                        .focusProperties { exit = { FocusRequester.Cancel } }
                         .background(Color(0xF0181B20), RoundedCornerShape(18.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4494,28 +4551,18 @@ private fun PlayerLabScreen(
                                     scope.launch {
                                         try {
                                             val file = downloadPlayerLabSubtitle(subtitle.fileId, subtitle.fileName, context)
-                                            // Capture the live position after the download, so playback can continue during download.
-                                            val resumeAt = player.currentPosition.coerceAtLeast(0L)
-                                            val shiftedFile = withContext(Dispatchers.IO) {
-                                                createShiftedPlayerLabSubtitle(file, subtitleDelaySeconds, context)
-                                            }
-                                            val mime = when (shiftedFile.extension.lowercase(Locale.ROOT)) { "vtt" -> "text/vtt"; "ass", "ssa" -> "text/x-ssa"; else -> "application/x-subrip" }
-                                            val config = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedFile))
-                                                .setMimeType(mime).setLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage }))
-                                                .setSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT).build()
-                                            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(movie.directPlaybackHeaders)
-                                            val dataFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-                                            val item = androidx.media3.common.MediaItem.Builder().setUri(movie.directPlaybackUrl.orEmpty()).setSubtitleConfigurations(listOf(config)).build()
-                                            pendingExternalSubtitleResumePositionMs = resumeAt
-                                            player.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataFactory).createMediaSource(item), resumeAt)
+                                            subtitleStatus = "Preparing subtitles…"
+                                            val parsedCues = withContext(Dispatchers.IO) { parsePlayerLabSubtitleCues(file) }
+                                            require(parsedCues.isNotEmpty()) { "The downloaded subtitle file contains no readable cues." }
                                             val languageTag = subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })
-                                            activeExternalSubtitle = subtitle.fileName; pendingExternalSubtitleLanguage = languageTag
+                                            externalSubtitleCues = parsedCues
+                                            activeExternalSubtitle = subtitle.fileName
+                                            pendingExternalSubtitleLanguage = languageTag
                                             externalSubtitleSourceFile = file
                                             appliedSubtitleDelaySeconds = subtitleDelaySeconds
-                                            subtitleStatus = "Loading " + subtitle.fileName + "…"
-                                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
-                                                .setPreferredTextLanguage(subtitleLanguageTag(subtitle.language.ifBlank { subtitleSearchLanguage })).setSelectUndeterminedTextLanguage(true).build()
-                                            player.prepare(); player.playWhenReady = resumePlayback; showSubtitleSearch = false
+                                            subtitlesEnabled = true
+                                            subtitleStatus = "Subtitles loaded — playback uninterrupted."
+                                            showSubtitleSearch = false
                                         } catch (error: Exception) { player.playWhenReady = resumePlayback; subtitleStatus = error.message ?: "Could not load subtitle." }
                                         finally { subtitleBusy = false }
                                     }
