@@ -43,7 +43,7 @@ require(main, "assets?.first ?: movie.backgroundUrl?.takeIf { it.isNotBlank() }"
 require(main, "onFillComplete = { logoFillComplete = true; player.volume = 1f }", "Playback audio must remain muted until the completed logo handoff.")
 require(main, "volume = 0f // Keep audio behind the logo until the first-frame handoff completes.", "Player Lab audio must not start beneath the loading logo.")
 require(main, "alpha = if (logoFillComplete) 1f else 0f", "The first video frame must remain hidden until the completed logo is revealed.")
-require(main, "if (!logoFillComplete)", "The cinematic loading layer must remain visible until logo animation completion.")
+require(main, "if (!firstFrameRendered && playbackError == null)", "The cinematic loading layer must remain visible until the first-frame/logo handoff, while allowing a clear playback error state.")
 if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress + 0.0035f)" in main:
     print("PLAYER LAB GUARD FAILED: Logo progress must not be advanced by an artificial timer.", file=sys.stderr)
     raise SystemExit(1)
