@@ -1,3 +1,9 @@
+## Default player loading artwork cache — 29 December 2026
+
+- The user reported that normal movie playback showed only a dark loading screen and title. The normal route passed null artwork URLs, while the dedicated Jailer 2 Player Lab entry fetched its own artwork.
+- Commits `e36960c` and `498004b` add a per-movie in-memory cache for the dedicated Player Lab loading backdrop and transparent logo. Movie Details prefetches these assets independently of its own backdrop; Play passes the cached pair to PlayerLabScreen. If prefetch has not finished, PlayerLabScreen performs a fallback lookup.
+- The Player Lab artwork remains distinct from Movie Details artwork. Guard commit `0141c1b` checks the cache handoff and fallback. CI and physical TV visual validation are still required; verify title/logo/backdrop on normal movie launches and ensure no stale artwork leaks between movies.
+
 ## Player Lab default-route guard correction — 29 December 2026
 
 - Android workflows #2120 and #2121 both stopped at the Player Lab regression guard before compilation. The guard incorrectly searched the normal movie route for the literal `EinthusanAccountRepository`, although the route correctly passes the existing `accountRepository` instance into `PlayerLabScreen`.
