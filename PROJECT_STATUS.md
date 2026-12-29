@@ -1,3 +1,9 @@
+## Android CI #2135/#2136 nullable artwork fix — 29 December 2026
+
+- Runs #2135 and #2136 both failed during Kotlin compilation at MainActivity.kt lines 2818 and 3898. Both were caused by calling `takeIf` on nullable `backgroundUrl` values without a safe call.
+- Source fix `5939bc2c9f5ff12439ea98e59309ae7e8ddee823` uses `backgroundUrl?.takeIf { it.isNotBlank() }` in the normal route and Player Lab fallback.
+- Regression guard update `4e513771acf59697f6573dc886a30973c46a018a` checks both safe-call expressions. Await a fresh CI run for compilation, JVM tests and APK packaging; physical TV validation remains separate.
+
 ## Logo spring regression guard correction — 29 December 2026
 
 - Workflows #2132–#2134 failed at the same pre-compilation guard: it expected spring stiffness `42f`, but the smoother animation implementation uses `180f`.
