@@ -4161,11 +4161,6 @@ private fun PlayerLabScreen(
             null -> status = "Unable to resolve this stream."
         }
     }
-    LaunchedEffect(loadProgress) {
-        // Keep genuine resolver/buffer milestones, but let the visual fill move
-        // continuously between them rather than waiting for the next network event.
-        logoProgress = maxOf(logoProgress, loadProgress.coerceIn(0f, 1f))
-    }
     LaunchedEffect(movie.id, streamPrepared, firstFrameRendered, playbackError) {
         if (playbackError != null) return@LaunchedEffect
         if (firstFrameRendered) {
