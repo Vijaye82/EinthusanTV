@@ -2814,7 +2814,8 @@ private fun EinthusanTvApp() {
                         }
                     },
                     logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
-                    backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first,
+                    backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first
+                        ?: selectedMovie!!.backgroundUrl.takeIf { it.isNotBlank() },
                     onLookupPlayerLabArtwork = { movie ->
                         artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
                     },
@@ -3784,14 +3785,13 @@ private fun PlayerLabLogoProgress(
     onFillComplete: (() -> Unit)? = null
 ) {
     val targetFill = progress.coerceIn(0f, 1f)
-    // Ease-in curve: early progress advances gently, then naturally accelerates
-    // toward completion without a resolver-stage half-screen jump.
-    val easedTargetFill = targetFill * targetFill
+    // Follow real resolver/buffer progress directly. The previous ease-in curve
+    // compounded with a low-stiffness spring, making small updates look stalled
+    // before the animation rushed to catch up. A responsive spring smooths each
+    // real milestone without inventing progress or restarting a long tween.
     val fill by animateFloatAsState(
-        targetValue = easedTargetFill,
-        // Buffer milestones update in short intervals. A spring follows those
-        // updates continuously instead of restarting a long tween on every poll.
-        animationSpec = spring(dampingRatio = 1f, stiffness = 42f),
+        targetValue = targetFill,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 180f),
         label = "playerLabLogoFillProgress",
         finishedListener = { value -> if (value >= 0.999f) onFillComplete?.invoke() }
     )
@@ -3812,8 +3812,9 @@ private fun PlayerLabLogoProgress(
                 Text(
                     title,
                     color = Color.White.copy(alpha = 0.24f),
-                    fontSize = 34.sp,
+                    fontSize = 50.sp,
                     fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3838,8 +3839,9 @@ private fun PlayerLabLogoProgress(
                 Text(
                     title,
                     color = Color(0xFF35E2E5),
-                    fontSize = 34.sp,
+                    fontSize = 50.sp,
                     fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3892,7 +3894,9 @@ private fun PlayerLabScreen(
     LaunchedEffect(movie.id, logoUrl, backdropUrl) {
         if (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()) {
             val assets = runCatching { onLookupPlayerLabArtwork(movie) }.getOrNull()
-            if (activeBackdropUrl.isNullOrBlank()) activeBackdropUrl = assets?.first
+            if (activeBackdropUrl.isNullOrBlank()) {
+                activeBackdropUrl = assets?.first ?: movie.backgroundUrl.takeIf { it.isNotBlank() }
+            }
             if (activeLogoUrl.isNullOrBlank()) activeLogoUrl = assets?.second
         }
     }
