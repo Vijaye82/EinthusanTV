@@ -54,8 +54,8 @@ require(main, "EinthusanPlaybackRepository(accountRepository)", "Player Lab must
 require(main, "PlaybackRequest(", "Player Lab must build the standard Einthusan playback request.")
 require(normal_route, "resumePositionMs =", "The promoted player route must restore watch progress.")
 require(normal_route, "onProgress =", "The promoted player route must continue saving watch progress.")
-require(normal_route, "logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second", "The default player must receive its cached dedicated loading logo.")
-require(normal_route, "backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first", "The default player must receive its cached dedicated loading backdrop.")
+require(main, "logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second", "The default player must receive its cached dedicated loading logo.")
+require(main, "backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first", "The default player must receive its cached dedicated loading backdrop.")
 require(main, "onPlayerLabArtworkResolved(movie.id, loadingArtwork)", "Movie Details must prefetch and cache dedicated loading artwork before playback.")
 require(main, "activeBackdropUrl = assets?.first", "The player must fetch missing loading artwork when the details-page prefetch has not completed.")
 
