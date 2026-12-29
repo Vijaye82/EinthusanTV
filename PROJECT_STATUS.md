@@ -1,3 +1,9 @@
+## Default player loading artwork cache — 29 December 2026
+
+- Fixed the missing loading artwork path reported on the TV. Normal movie launches had been passing null logo/backdrop values.
+- Commits `e36960c` and `498004b` prefetch dedicated Player Lab artwork from Movie Details into an in-memory cache keyed by movie ID, pass the cached logo/backdrop to the default player, and retain a fallback lookup if the user presses Play before prefetch completes. The loading artwork lookup is separate from the Movie Details backdrop lookup.
+- Guard `0141c1b` protects the prefetch/cache handoff and fallback. CI and Fire TV/Google TV visual verification are pending; no device success is claimed.
+
 ## Player Lab default-route guard correction — 29 December 2026
 
 - Workflows #2120 and #2121 failed at the Player Lab guard before compilation. The assertion expected the literal `EinthusanAccountRepository` in the normal launch branch, but the branch correctly passes the existing `accountRepository` object to `PlayerLabScreen`.
