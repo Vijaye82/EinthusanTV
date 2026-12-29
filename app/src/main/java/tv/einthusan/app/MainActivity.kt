@@ -2815,6 +2815,9 @@ private fun EinthusanTvApp() {
                     },
                     logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
                     backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first,
+                    onLookupPlayerLabArtwork = { movie ->
+                        artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
+                    },
                     loadProgress = normalPlayerProgress,
                     onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) },
                     onBack = {
