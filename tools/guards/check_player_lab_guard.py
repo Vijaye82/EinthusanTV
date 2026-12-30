@@ -52,7 +52,7 @@ if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress
 require(main, "if (!activeBackdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop, including cached/fallback artwork.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
 normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("} else {", 1)[0]
-require(normal_route, "PlayerLabScreen(", "All normal movie launches must use the promoted Player Lab player.")
+require(normal_route, "PlayerScreen(", "Normal movie launches must use the proven playback path with the cinematic loading presentation.")
 require(normal_route, "accountRepository = accountRepository", "The promoted player route must pass the active Einthusan account repository.")
 require(normal_route, "guestMode = guestMode", "The promoted player route must preserve guest-mode resolution.")
 require(main, "EinthusanPlaybackRepository(accountRepository)", "Player Lab must resolve ordinary movies through the account-aware playback repository.")
@@ -121,6 +121,13 @@ require(main, "Stream unavailable. Check your Einthusan login status", "Playback
 require(main, "if ((!firstFrameRendered || !logoFillComplete) && playbackError == null)", "The loading screen must remain until both logo and first frame are ready, and be replaced by a clear error state after playback fails.")
 require(main, "Press Back to return to Movie Details and check your Account sign-in.", "The error state must explain how to recover.")
 require(main, ".data(activeBackdropUrl)", "The loading artwork must render the resolved cached/fallback backdrop URL.")
+legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
+require(legacy_player, "override fun onRenderedFirstFrame()", "The default player must reveal the stream only after Media3 renders a real video frame.")
+require(legacy_player, "PlayerLabLogoProgress(", "The proven playback path must use the current cinematic logo loading component.")
+require(legacy_player, 'Text("Loading movie"', "The default loading page must use the requested fixed label.")
+require(legacy_player, "if (!firstFrameRendered || !logoFillComplete)", "Keep the current loading page over the proven video stream until both handoff conditions complete.")
+require(legacy_player, "player.volume = 0f", "Keep playback muted behind the loading page.")
+require(legacy_player, "if (firstFrameRendered && logoFillComplete) player.volume = 1f", "Unmute only after the first video frame and logo completion.")
 require(main, "var streamPrepared by remember { mutableStateOf(false) }", "Logo progress must distinguish stream resolution from actual playback readiness.")
 require(main, "var logoProgress by remember(movie.id)", "Logo fill needs its own continuous visual progress state.")
 require(main, "val phaseLimit = if (streamPrepared) 0.96f else 0.72f", "Logo fill must progress gently while resolving and accelerate only after a playable source is prepared.")
