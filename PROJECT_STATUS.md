@@ -10,10 +10,10 @@ _Automatically refreshed by the Android TV APK build workflow._
 - No Hisense television-specific implementation or testing is assumed
 
 ## Latest build checkpoint
-- Workflow run: #1737
+- Workflow run: #2190
 - Build result: success
-- Source commit: d71df6cf2493dd184a5476ea1d842b7fe348f9ce
-- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/50991373316
+- Source commit: cef82053035b65308987a56445d7fbea43927cb1
+- Workflow: https://github.com/Vijaye82/EinthusanTV/actions/runs/52862114175
 - APK: workflow artifact `EinthusanTV-preview-apk` and prerelease.
 
 ## Current direction
@@ -25,7 +25,6 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
 - Initial Netflix-inspired refresh: dark surfaces, red accent, featured hero banner, horizontal shelves and taller posters.
-- Fire TV launcher icon updated to use the full EinthusanTV brand artwork on a full-bleed dark background; pending APK and device verification.
 
 ## Next steps
 1. Verify this build; inspect Actions logs if it fails.
