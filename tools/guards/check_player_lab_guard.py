@@ -63,7 +63,7 @@ require(normal_route, "continueWatchingEntry = launchedFromContinueWatching", "O
 require(normal_route, "onLookupLoadingArtwork =", "Continue Watching must be able to recover missing dedicated loading artwork.")
 legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
 require(legacy_player, "if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()))", "Only Continue Watching should perform the missing-artwork lookup.")
-require(legacy_player, "withTimeoutOrNull(30_000L)", "Continue Watching stream resolution must have a bounded timeout.")
+require(legacy_player, "delay(30_000L)", "Continue Watching must use one 30-second watchdog covering resolution and first-frame startup.")
 require(legacy_player, "while (!firstFrameRendered) delay(250)", "Continue Watching must time out if no actual video frame arrives.")
 require(legacy_player, "if (continueWatchingEntry && playbackError != null)", "Continue Watching must replace the loading artwork with a clear stream error.")
 
