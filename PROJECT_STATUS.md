@@ -25,6 +25,7 @@ Netflix-inspired TV presentation while retaining Einthusan branding, features an
 - Einthusan account sign-in and direct playback resolution integration.
 - Separate Einthusan source ID mapping from IMDb/catalogue IDs.
 - Initial Netflix-inspired refresh: dark surfaces, red accent, featured hero banner, horizontal shelves and taller posters.
+- Fire TV launcher icon updated to use the full EinthusanTV brand artwork on a full-bleed dark background; pending APK and device verification.
 
 ## Next steps
 1. Verify this build; inspect Actions logs if it fails.
