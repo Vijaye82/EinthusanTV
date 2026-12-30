@@ -1,3 +1,8 @@
+## Player Lab black-screen handoff fix — 30 December 2026
+
+- User confirmed that after the loading page disappears there is neither audio nor video. Source commit `d3cbc1d` removes the Compose alpha animation from the Media3 `PlayerView` surface (which can interfere with SurfaceView composition), keeps the loading artwork visible until both the logo fill and an actual first video frame are ready, and unmutes audio only after both gates complete. The logo progress animation is unchanged; the subtitle remains **Loading movie**.
+- Guard commit `1d70687` protects the no-alpha video surface and two-signal reveal/audio handoff. Android CI and physical Fire TV playback validation are pending; this is a targeted diagnosis/fix, not yet proven on-device.
+
 ## Player Lab loading label and black-screen report — 30 December 2026
 
 - Reviewed the user's Fire TV recording. The logo fill completes and the film becomes visible briefly, then the TV display turns black. This is not yet diagnosed as a UI-surface issue versus a stream/decoder stall; do not change the resolver or progress animation until evidence distinguishes them.
