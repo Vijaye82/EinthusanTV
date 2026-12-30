@@ -1,3 +1,8 @@
+## Player Lab black-screen handoff fix — 30 December 2026
+
+- User confirmed both audio and video stop/become absent after the loading screen disappears. Source commit `d3cbc1d80f5c2939baad162f6eaf3fd8c8ef1642` removes the alpha layer from the Media3 `PlayerView`, keeps the loading artwork above the video until both the logo animation and first-frame callback are complete, and gates audio unmute on both conditions. This avoids using Compose alpha on the underlying TV video surface.
+- The logo progress animation and **Loading movie** text are unchanged. Guard commit `1d7068728fa42e2384b1538a407a3d216be3e9f2` checks the handoff. CI and physical device playback validation remain pending.
+
 ## Player Lab loading label and black-screen report — 30 December 2026
 
 - Reviewed the new TV recording: video is visible briefly after the loading sequence, then the screen turns black. Root cause remains unconfirmed (video surface vs stream/decoder); no speculative playback change has been made.
