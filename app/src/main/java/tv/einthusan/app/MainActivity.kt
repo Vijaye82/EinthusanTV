@@ -1166,6 +1166,7 @@ private fun EinthusanTvApp() {
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
     var playerLoadingArtwork by remember { mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap()) }
+    var launchedFromContinueWatching by remember { mutableStateOf(false) }
     // Experimental Home shelf: only selections from this shelf use the cinematic reveal.
     var cinematicPreviewActive by remember { mutableStateOf(false) }
     var selectedPlaybackQuality by remember { mutableStateOf(PlaybackRequest.Quality.HD) }
@@ -2798,6 +2799,8 @@ private fun EinthusanTvApp() {
                 var normalPlayerProgress by remember(selectedMovie?.id) { mutableFloatStateOf(0.08f) }
                 PlayerScreen(
                     movie = selectedMovie!!,
+                    continueWatchingEntry = launchedFromContinueWatching,
+                    onLookupLoadingArtwork = { movie -> artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language) },
                     accountRepository = accountRepository,
                     guestMode = guestMode,
                     initialQuality = selectedPlaybackQuality,
@@ -2818,6 +2821,7 @@ private fun EinthusanTvApp() {
                         ?: selectedMovie!!.backgroundUrl?.takeIf { it.isNotBlank() },
                     onBack = {
                         playerOpen = false
+                        launchedFromContinueWatching = false
                         if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
                     }
                 )
@@ -3368,6 +3372,7 @@ private fun EinthusanTvApp() {
                                                 PlaybackRequest.Quality.valueOf(progress?.playbackQuality ?: PlaybackRequest.Quality.HD.name)
                                             }.getOrDefault(PlaybackRequest.Quality.HD)
                                             selectedMovie = movie
+                                            launchedFromContinueWatching = true
                                             playerOpen = true
                                         },
                                         onToggleSaved = { },
@@ -3399,7 +3404,7 @@ private fun EinthusanTvApp() {
                                     )
                                 }
                                         ShelfHeading("Recently added", "Fresh additions and recent releases")
-                                MovieShelf(recentShelfMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                MovieShelf(recentShelfMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; launchedFromContinueWatching = false; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onUpPressed = if (continueMovies.isEmpty()) {
@@ -9005,9 +9010,21 @@ private fun PlayerScreen(
     onProgress: (Long, Long, String) -> Unit,
     logoUrl: String?,
     backdropUrl: String?,
+    continueWatchingEntry: Boolean = false,
+    onLookupLoadingArtwork: suspend (CatalogMovie) -> Pair<String?, String?>? = { null },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    var activeLogoUrl by remember(movie.id) { mutableStateOf(logoUrl) }
+    var activeBackdropUrl by remember(movie.id) { mutableStateOf(backdropUrl) }
+    var playbackError by remember(movie.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(movie.id, continueWatchingEntry, logoUrl, backdropUrl) {
+        if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank())) {
+            val assets = runCatching { onLookupLoadingArtwork(movie) }.getOrNull()
+            if (activeBackdropUrl.isNullOrBlank()) activeBackdropUrl = assets?.first ?: movie.backgroundUrl?.takeIf { it.isNotBlank() }
+            if (activeLogoUrl.isNullOrBlank()) activeLogoUrl = assets?.second
+        }
+    }
     val player = remember(context) { ExoPlayer.Builder(context).build().apply { volume = 0f; playWhenReady = false } }
     var playbackStatus by remember(movie.id) { mutableStateOf("Finding your stream…") }
     var playbackReady by remember(movie.id) { mutableStateOf(false) }
@@ -9036,7 +9053,8 @@ private fun PlayerScreen(
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 playbackReady = false
-                playbackStatus = "Stream unavailable. Check your Einthusan login status and try again."
+                if (continueWatchingEntry) playbackError = "Stream unavailable. Check your Einthusan login status and try again."
+                playbackStatus = playbackError ?: "Stream unavailable. Check your Einthusan login status and try again."
             }
         }
         player.addListener(readinessListener)
@@ -9089,33 +9107,21 @@ private fun PlayerScreen(
         player.volume = 0f
         logoFillProgress = 0.08f
         playbackStatus = "Finding your stream…"
+        playbackError = null
         val playbackResult = movie.directPlaybackUrl?.let { url ->
-            PlaybackResult.Ready(
-                listOf(
-                    PlaybackSource(
-                        url = url,
-                        label = movie.directPlaybackLabel ?: "Test stream",
-                        mimeType = movie.directPlaybackMimeType,
-                        headers = movie.directPlaybackHeaders
-                    )
-                )
-            )
+            PlaybackResult.Ready(listOf(PlaybackSource(url = url, label = movie.directPlaybackLabel ?: "Test stream", mimeType = movie.directPlaybackMimeType, headers = movie.directPlaybackHeaders)))
         } ?: run {
-            // Keep the UI's 4K option and availability badges unchanged, but route
-            // its actual playback through Einthusan's confirmed UHD watch-page flow.
-            val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) {
-                PlaybackRequest.Quality.UHD
-            } else {
-                quality
-            }
-            EinthusanPlaybackRepository(accountRepository).resolve(
-                PlaybackRequest(
-                    movie.einthusanId ?: movie.id.removePrefix("einthusan_"),
-                    movie.language.lowercase(),
-                    resolverQuality,
-                    guestMode = guestMode
-                )
-            )
+            val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) PlaybackRequest.Quality.UHD else quality
+            val request = PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), resolverQuality, guestMode = guestMode)
+            if (continueWatchingEntry) kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                EinthusanPlaybackRepository(accountRepository).resolve(request)
+            } else EinthusanPlaybackRepository(accountRepository).resolve(request)
+        }
+        if (playbackResult == null && continueWatchingEntry) {
+            playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
+            playbackStatus = playbackError.orEmpty()
+            player.stop()
+            return@LaunchedEffect
         }
         when (val result = playbackResult) {
             is PlaybackResult.Ready -> {
@@ -9131,9 +9137,27 @@ private fun PlayerScreen(
                 if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
                 player.playWhenReady = true
                 playbackStatus = "Loading video…"
+                if (continueWatchingEntry) {
+                    val frameArrived = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                        while (!firstFrameRendered) delay(250)
+                        true
+                    } == true
+                    if (!frameArrived) {
+                        playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
+                        playbackStatus = playbackError.orEmpty()
+                        player.playWhenReady = false
+                        player.stop()
+                    }
+                }
             }
-            is PlaybackResult.Unavailable -> playbackStatus = result.message
-            is PlaybackResult.Failure -> playbackStatus = result.message
+            is PlaybackResult.Unavailable -> {
+                playbackStatus = result.message
+                if (continueWatchingEntry) playbackError = result.message
+            }
+            is PlaybackResult.Failure -> {
+                playbackStatus = result.message
+                if (continueWatchingEntry) playbackError = result.message
+            }
         }
     }
 
@@ -9160,9 +9184,9 @@ private fun PlayerScreen(
         )
         if (!firstFrameRendered || !logoFillComplete) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
-                if (!backdropUrl.isNullOrBlank()) {
+                if (!activeBackdropUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = ImageRequest.Builder(context).data(backdropUrl)
+                        model = ImageRequest.Builder(context).data(activeBackdropUrl)
                             .diskCachePolicy(coil.request.CachePolicy.ENABLED)
                             .memoryCachePolicy(coil.request.CachePolicy.ENABLED).crossfade(220).build(),
                         contentDescription = "Player loading background",
@@ -9179,7 +9203,7 @@ private fun PlayerScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     PlayerLabLogoProgress(
-                        logoUrl = logoUrl,
+                        logoUrl = activeLogoUrl,
                         title = movie.title,
                         progress = logoFillProgress,
                         modifier = Modifier.width(460.dp).height(142.dp),
@@ -9194,6 +9218,15 @@ private fun PlayerScreen(
         }
         LaunchedEffect(firstFrameRendered, logoFillComplete) {
             if (firstFrameRendered && logoFillComplete) player.volume = 1f
+        }
+        if (continueWatchingEntry && playbackError != null) {
+            Box(Modifier.fillMaxSize().background(Color(0xE605070D)), contentAlignment = Alignment.Center) {
+                Column(Modifier.widthIn(max = 680.dp).padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text("STREAM UNAVAILABLE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(playbackError.orEmpty(), color = Color.White.copy(alpha = 0.88f), fontSize = 18.sp, textAlign = TextAlign.Center)
+                    Text("Press Back to return and check your Account sign-in.", color = Color(0xFF20D6DF), fontSize = 15.sp, textAlign = TextAlign.Center)
+                }
+            }
         }
         if (playbackReady && logoFillComplete && playerChromeVisible) {
             Row(
