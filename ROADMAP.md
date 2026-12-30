@@ -1,3 +1,9 @@
+## CI #2152/#2153 regression guard invocation fix — 30 December 2026
+
+- Runs #2152 and #2153 both stopped in the Player Lab regression guard before compilation. The newly added AccountState uniqueness assertion called `require(condition, description)`, but this guard helper signature is `require(source, condition, description)`. Python raised a TypeError; the assertion itself was not evaluated.
+- Guard-only commit `f5095a5` passes `main` as the source argument. No application source changed.
+- Await fresh CI to confirm guards, Kotlin compilation, JVM tests and APK packaging.
+
 ## CI #2141–#2150 failure audit and duplicate import fix — 29 December 2026
 
 - Audited Actions #2141–#2150. Runs #2141–#2148 failed at the Player Lab regression guard because it still expected the old loading-layer condition after the stream-error UI was added. Guard-only commit `d56ba39` corrected that assertion.
