@@ -2796,7 +2796,7 @@ private fun EinthusanTvApp() {
                 }
             } else if (playerOpen && selectedMovie != null) {
                 var normalPlayerProgress by remember(selectedMovie?.id) { mutableFloatStateOf(0.08f) }
-                PlayerLabScreen(
+                PlayerScreen(
                     movie = selectedMovie!!,
                     accountRepository = accountRepository,
                     guestMode = guestMode,
@@ -2816,11 +2816,6 @@ private fun EinthusanTvApp() {
                     logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
                     backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first
                         ?: selectedMovie!!.backgroundUrl?.takeIf { it.isNotBlank() },
-                    onLookupPlayerLabArtwork = { movie ->
-                        artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
-                    },
-                    loadProgress = normalPlayerProgress,
-                    onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) },
                     onBack = {
                         playerOpen = false
                         if (selectedMovie?.id?.startsWith("test-scene-") == true) selectedMovie = null
@@ -9008,12 +9003,16 @@ private fun PlayerScreen(
     initialQuality: PlaybackRequest.Quality = PlaybackRequest.Quality.HD,
     resumePositionMs: Long = 0L,
     onProgress: (Long, Long, String) -> Unit,
+    logoUrl: String?,
+    backdropUrl: String?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val player = remember(context) { ExoPlayer.Builder(context).build().apply { playWhenReady = false } }
+    val player = remember(context) { ExoPlayer.Builder(context).build().apply { volume = 0f; playWhenReady = false } }
     var playbackStatus by remember(movie.id) { mutableStateOf("Finding your stream…") }
     var playbackReady by remember(movie.id) { mutableStateOf(false) }
+    var firstFrameRendered by remember(movie.id) { mutableStateOf(false) }
+    var logoFillComplete by remember(movie.id) { mutableStateOf(false) }
     var logoFillProgress by remember(movie.id) { mutableFloatStateOf(0.08f) }
     var quality by remember(movie.id) {
         mutableStateOf(
@@ -9026,13 +9025,17 @@ private fun PlayerScreen(
     DisposableEffect(player) {
         val readinessListener = object : androidx.media3.common.Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                playbackReady = playbackState == androidx.media3.common.Player.STATE_READY
-                if (playbackReady) playbackStatus = "Playing"
+                if (playbackState == androidx.media3.common.Player.STATE_READY) playbackStatus = "Playing"
+            }
+
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
+                playbackReady = true
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 playbackReady = false
-                playbackStatus = error.message ?: "Unable to load this stream."
+                playbackStatus = "Stream unavailable. Check your Einthusan login status and try again."
             }
         }
         player.addListener(readinessListener)
@@ -9045,7 +9048,7 @@ private fun PlayerScreen(
 
     // Keep one loading surface visible while stream resolution and preparation run.
     LaunchedEffect(playbackReady) {
-        if (playbackReady) {
+        if (firstFrameRendered) {
             logoFillProgress = 1f
         } else {
             while (logoFillProgress < 0.88f) {
@@ -9075,6 +9078,9 @@ private fun PlayerScreen(
     LaunchedEffect(movie.id, quality) {
         player.stop()
         playbackReady = false
+        firstFrameRendered = false
+        logoFillComplete = false
+        player.volume = 0f
         logoFillProgress = 0.08f
         playbackStatus = "Finding your stream…"
         val playbackResult = movie.directPlaybackUrl?.let { url ->
@@ -9145,36 +9151,44 @@ private fun PlayerScreen(
             update = { it.player = player },
             modifier = Modifier.fillMaxSize()
         )
-        if (!playbackReady) {
-            Box(
-                Modifier.fillMaxSize().background(Color(0xFF080615)),
-                contentAlignment = Alignment.Center
-            ) {
+        if (!firstFrameRendered || !logoFillComplete) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
+                if (!backdropUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(backdropUrl)
+                            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                            .memoryCachePolicy(coil.request.CachePolicy.ENABLED).crossfade(220).build(),
+                        contentDescription = "Player loading background",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color(0x6605070D), Color(0xCC05070D), Color(0xF205070D)))
+                ))
                 Column(
+                    Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    val logo = painterResource(R.drawable.einthusantv_current_app_icon)
-                    Image(painter = logo, contentDescription = "EinthusanTV", modifier = Modifier.size(156.dp), alpha = 0.18f)
-                    Image(
-                        painter = logo,
-                        contentDescription = null,
-                        modifier = Modifier.size(156.dp).drawWithContent {
-                            clipRect(right = size.width * logoFillProgress) {
-                                this@drawWithContent.drawContent()
-                            }
+                    PlayerLabLogoProgress(
+                        logoUrl = logoUrl,
+                        title = movie.title,
+                        progress = logoFillProgress,
+                        modifier = Modifier.width(460.dp).height(142.dp),
+                        onFillComplete = {
+                            logoFillComplete = true
+                            player.volume = if (firstFrameRendered) 1f else 0f
                         }
                     )
-                    Text(
-                        if (playbackStatus.startsWith("Finding") || playbackStatus.startsWith("Loading")) playbackStatus else "Preparing video…",
-                        color = Color.White.copy(alpha = 0.82f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text("Loading movie", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }
         }
-        if (playbackReady && playerChromeVisible) {
+        LaunchedEffect(firstFrameRendered, logoFillComplete) {
+            if (firstFrameRendered && logoFillComplete) player.volume = 1f
+        }
+        if (playbackReady && logoFillComplete && playerChromeVisible) {
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0xCC10091A)).padding(horizontal = 28.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
