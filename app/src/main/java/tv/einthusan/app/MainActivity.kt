@@ -4394,7 +4394,7 @@ private fun PlayerLabScreen(
                         onFillComplete = { logoFillComplete = true; player.volume = 1f }
                     )
                     Text(
-                        status.ifBlank { "Loading film…" },
+                        "Loading movie",
                         color = Color.White.copy(alpha = 0.84f),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
