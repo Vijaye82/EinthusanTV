@@ -833,7 +833,7 @@ internal object TrailerDiagnostics {
             val file = File(context.filesDir, "playback-diagnostics.txt")
             synchronized(this) {
                 if (file.exists() && file.length() > 24000L) file.writeText(file.readText().takeLast(16000))
-                file.appendText("${System.currentTimeMillis()} ${message.take(900)}\\n")
+                file.appendText("${System.currentTimeMillis()} ${message.take(900)}\n")
             }
         }
     }
@@ -873,6 +873,8 @@ internal object TrailerDiagnostics {
             append(accountActiveHtml.ifBlank { "No sanitised Active HTML captured yet. Open or refresh Account after installing this build." })
             append("\n\nACCOUNT SESSION / PARSER METADATA\n")
             append(accountSession.ifBlank { "No account session diagnostics recorded yet." })
+            append("\n\nMOVIE PLAYBACK DIAGNOSTICS\n")
+            append(playbackEvents.ifBlank { "No movie playback diagnostic events recorded yet." })
             append("\n\nTRAILER PLAYER + CPU / MEMORY / THREAD EVENTS\n")
             append(events.ifBlank { "No trailer diagnostic events recorded yet." })
             append("\n\nMOVIE DETAILS LAYOUT MEASUREMENTS\n")
