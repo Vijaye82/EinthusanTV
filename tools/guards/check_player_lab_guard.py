@@ -52,7 +52,10 @@ if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress
 require(main, "if (!activeBackdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop, including cached/fallback artwork.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
 normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("} else {", 1)[0]
-require(normal_route, "PlayerScreen(", "Normal movie launches must use the proven playback path with the cinematic loading presentation.")
+require(normal_route, "PlayerLabScreen(", "Every normal movie launch must use the cinematic Player Lab player.")
+if "PlayerScreen(" in normal_route:
+    print("PLAYER LAB GUARD FAILED: Normal movie launches must not fall back to the legacy player.", file=sys.stderr)
+    raise SystemExit(1)
 require(normal_route, "accountRepository = accountRepository", "The promoted player route must pass the active Einthusan account repository.")
 require(normal_route, "guestMode = guestMode", "The promoted player route must preserve guest-mode resolution.")
 require(main, "EinthusanPlaybackRepository(accountRepository)", "Player Lab must resolve ordinary movies through the account-aware playback repository.")

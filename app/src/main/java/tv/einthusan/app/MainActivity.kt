@@ -2797,10 +2797,8 @@ private fun EinthusanTvApp() {
                 }
             } else if (playerOpen && selectedMovie != null) {
                 var normalPlayerProgress by remember(selectedMovie?.id) { mutableFloatStateOf(0.08f) }
-                PlayerScreen(
+                PlayerLabScreen(
                     movie = selectedMovie!!,
-                    continueWatchingEntry = launchedFromContinueWatching,
-                    onLookupLoadingArtwork = { movie -> artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language) },
                     accountRepository = accountRepository,
                     guestMode = guestMode,
                     initialQuality = selectedPlaybackQuality,
@@ -2819,6 +2817,11 @@ private fun EinthusanTvApp() {
                     logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second,
                     backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first
                         ?: selectedMovie!!.backgroundUrl?.takeIf { it.isNotBlank() },
+                    onLookupPlayerLabArtwork = { movie ->
+                        artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
+                    },
+                    loadProgress = normalPlayerProgress,
+                    onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) },
                     onBack = {
                         playerOpen = false
                         launchedFromContinueWatching = false
