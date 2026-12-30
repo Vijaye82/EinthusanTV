@@ -62,8 +62,10 @@ require(main, "EinthusanPlaybackRepository(accountRepository)", "Player Lab must
 require(main, "PlaybackRequest(", "Player Lab must build the standard Einthusan playback request.")
 require(normal_route, "resumePositionMs =", "The promoted player route must restore watch progress.")
 require(normal_route, "onProgress =", "The promoted player route must continue saving watch progress.")
-require(normal_route, "continueWatchingEntry = launchedFromContinueWatching", "Only the Continue Watching shelf may opt into the scoped loading recovery.")
-require(normal_route, "onLookupLoadingArtwork =", "Continue Watching must be able to recover missing dedicated loading artwork.")
+require(normal_route, "onLookupPlayerLabArtwork =", "Every movie launch must recover missing cinematic loading artwork.")
+require(normal_route, "loadProgress = normalPlayerProgress", "The default player must receive its staged loading progress.")
+require(normal_route, "onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) }", "The default player must retain event-driven loading progress.")
+
 legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
 require(legacy_player, "if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()))", "Only Continue Watching should perform the missing-artwork lookup.")
 require(legacy_player, "kotlinx.coroutines.withTimeoutOrNull(30_000L)", "Continue Watching must use one cancellable 30-second timeout covering resolution and first-frame startup.")
