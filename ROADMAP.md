@@ -1,3 +1,9 @@
+## CI #2154/#2155 guard correction — 30 December 2026
+
+- #2154 and #2155 failed in the same new AccountState uniqueness assertion. The guard helper's signature is `require(source, fragment, description)`; the attempted count expression was passed as the fragment, causing Python's `in` operator to raise TypeError.
+- Guard-only commit `9846f90` now uses the helper to assert the import exists, then performs the count check with a direct explicit failure.
+- No application source changed. Fresh CI must confirm the guard, Kotlin compile, JVM tests and APK packaging.
+
 ## CI #2152/#2153 regression guard invocation fix — 30 December 2026
 
 - Runs #2152 and #2153 both stopped in the Player Lab regression guard before compilation. The newly added AccountState uniqueness assertion called `require(condition, description)`, but this guard helper signature is `require(source, condition, description)`. Python raised a TypeError; the assertion itself was not evaluated.
