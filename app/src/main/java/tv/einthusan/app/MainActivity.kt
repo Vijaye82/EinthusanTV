@@ -4147,7 +4147,7 @@ private fun PlayerLabScreen(
                     withTimeoutOrNull(30_000L) {
                         while (!firstFrameRendered && playbackError == null) delay(250)
                     }
-                    if (!firstFrameRendered && playbackError == null) {
+                    if ((!firstFrameRendered || !logoFillComplete) && playbackError == null) {
                         playbackError = "Stream unavailable. The video did not start. Check your Einthusan login status and try signing in again if your session has expired."
                         status = playbackError.orEmpty()
                         player.playWhenReady = false
@@ -4176,6 +4176,10 @@ private fun PlayerLabScreen(
             logoProgress = (logoProgress + step).coerceAtMost(phaseLimit)
             delay(interval)
         }
+    }
+    LaunchedEffect(player, firstFrameRendered, logoFillComplete, playbackError) {
+        // Keep the decoder muted until both the logo animation and a real video frame are ready.
+        player.volume = if (firstFrameRendered && logoFillComplete && playbackError == null) 1f else 0f
     }
     LaunchedEffect(player) {
         while (true) {
@@ -4358,7 +4362,7 @@ private fun PlayerLabScreen(
                 isFocusableInTouchMode = false
             }
         }, update = { it.player = player },
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (logoFillComplete) 1f else 0f })
+            modifier = Modifier.fillMaxSize())
 
         if (!firstFrameRendered && playbackError == null) {
             Box(Modifier.fillMaxSize().background(Color(0xFF05070D))) {
@@ -4391,7 +4395,7 @@ private fun PlayerLabScreen(
                         title = movie.title,
                         progress = logoProgress,
                         modifier = Modifier.width(460.dp).height(142.dp),
-                        onFillComplete = { logoFillComplete = true; player.volume = 1f }
+                        onFillComplete = { logoFillComplete = true }
                     )
                     Text(
                         "Loading movie",
