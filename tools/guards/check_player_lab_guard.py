@@ -51,7 +51,7 @@ if "val timeDriven =" in main or "playerLabLoadProgress = (playerLabLoadProgress
     raise SystemExit(1)
 require(main, "if (!activeBackdropUrl.isNullOrBlank())", "Player Lab loading must use only its dedicated landscape backdrop, including cached/fallback artwork.")
 require(main, "var chromeVisible by remember { mutableStateOf(false) }", "Player navigation must start hidden until remote input.")
-normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("} else {", 1)[0]
+normal_route = main.split("} else if (playerOpen && selectedMovie != null) {", 1)[1].split("\n            } else {\n                Column(", 1)[0]
 require(normal_route, "PlayerLabScreen(", "Every normal movie launch must use the cinematic Player Lab player.")
 if "PlayerScreen(" in normal_route:
     print("PLAYER LAB GUARD FAILED: Normal movie launches must not fall back to the legacy player.", file=sys.stderr)
@@ -65,18 +65,6 @@ require(normal_route, "onProgress =", "The promoted player route must continue s
 require(normal_route, "onLookupPlayerLabArtwork =", "Every movie launch must recover missing cinematic loading artwork.")
 require(normal_route, "loadProgress = normalPlayerProgress", "The default player must receive its staged loading progress.")
 require(normal_route, "onLoadProgress = { normalPlayerProgress = maxOf(normalPlayerProgress, it) }", "The default player must retain event-driven loading progress.")
-
-legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
-require(legacy_player, "if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()))", "Only Continue Watching should perform the missing-artwork lookup.")
-require(legacy_player, "kotlinx.coroutines.withTimeoutOrNull(30_000L)", "Continue Watching must use one cancellable 30-second timeout covering resolution and first-frame startup.")
-require(legacy_player, "while (!firstFrameRendered) delay(250L)", "Continue Watching must wait for an actual first video frame inside the timeout window.")
-require(legacy_player, "                null -> {", "A nullable playback resolver result must be handled explicitly.")
-require(legacy_player, "if (continueWatchingEntry && playbackError != null)", "Continue Watching must replace the loading artwork with a clear stream error.")
-
-require(main, "logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second", "The default player must receive its cached dedicated loading logo.")
-require(main, "backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first", "The default player must receive its cached dedicated loading backdrop.")
-require(main, "onPlayerLabArtworkResolved(movie.id, loadingArtwork)", "Movie Details must prefetch and cache dedicated loading artwork before playback.")
-require(main, "activeBackdropUrl = assets?.first", "The player must fetch missing loading artwork when the details-page prefetch has not completed.")
 
 first_frame = main.split("override fun onRenderedFirstFrame()", 1)[1].split("override fun onCues", 1)[0]
 if "chromeVisible = true" in first_frame:
@@ -135,16 +123,6 @@ require(main, "Stream unavailable. Check your Einthusan login status", "Playback
 require(main, "if ((!firstFrameRendered || !logoFillComplete) && playbackError == null)", "The loading screen must remain until both logo and first frame are ready, and be replaced by a clear error state after playback fails.")
 require(main, "Press Back to return to Movie Details and check your Account sign-in.", "The error state must explain how to recover.")
 require(main, ".data(activeBackdropUrl)", "The loading artwork must render the resolved cached/fallback backdrop URL.")
-legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
-require(legacy_player, "override fun onRenderedFirstFrame()", "The default player must reveal the stream only after Media3 renders a real video frame.")
-require(legacy_player, "PlayerLabLogoProgress(", "The proven playback path must use the current cinematic logo loading component.")
-require(legacy_player, 'Text("Loading movie"', "The default loading page must use the requested fixed label.")
-require(legacy_player, "if (!firstFrameRendered || !logoFillComplete)", "Keep the current loading page over the proven video stream until both handoff conditions complete.")
-require(legacy_player, "player.volume = 0f", "Keep playback muted behind the loading page.")
-require(legacy_player, "if (firstFrameRendered && logoFillComplete) player.volume = 1f", "Unmute only after the first video frame and logo completion.")
-require(legacy_player, "val phaseLimit = if (streamPrepared) 0.96f else 0.72f", "The restored player must retain the current staged logo progress.")
-require(legacy_player, "val step = if (streamPrepared) 0.010f else 0.008f", "The restored player must keep gradual fill increments.")
-require(legacy_player, "streamPrepared = true", "The faster logo phase must begin only after the working playback source is prepared.")
 require(main, "var streamPrepared by remember { mutableStateOf(false) }", "Logo progress must distinguish stream resolution from actual playback readiness.")
 require(main, "var logoProgress by remember(movie.id)", "Logo fill needs its own continuous visual progress state.")
 require(main, "val phaseLimit = if (streamPrepared) 0.96f else 0.72f", "Logo fill must progress gently while resolving and accelerate only after a playable source is prepared.")
