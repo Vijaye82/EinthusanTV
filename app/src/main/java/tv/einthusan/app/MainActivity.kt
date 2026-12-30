@@ -9088,6 +9088,17 @@ private fun PlayerScreen(
             }
         }
     }
+    LaunchedEffect(movie.id, quality, continueWatchingEntry) {
+        if (continueWatchingEntry) {
+            delay(30_000L)
+            if (!firstFrameRendered && playbackError == null) {
+                playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
+                playbackStatus = playbackError.orEmpty()
+                player.playWhenReady = false
+                player.stop()
+            }
+        }
+    }
 
     // The app's own title/quality/status overlays are separate from Media3's controls.
     // Hide those overlays once playback starts so the film uses the full TV screen.
@@ -9113,9 +9124,7 @@ private fun PlayerScreen(
         } ?: run {
             val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) PlaybackRequest.Quality.UHD else quality
             val request = PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), resolverQuality, guestMode = guestMode)
-            if (continueWatchingEntry) kotlinx.coroutines.withTimeoutOrNull(30_000L) {
-                EinthusanPlaybackRepository(accountRepository).resolve(request)
-            } else EinthusanPlaybackRepository(accountRepository).resolve(request)
+            EinthusanPlaybackRepository(accountRepository).resolve(request)
         }
         if (playbackResult == null && continueWatchingEntry) {
             playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
@@ -9137,18 +9146,6 @@ private fun PlayerScreen(
                 if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
                 player.playWhenReady = true
                 playbackStatus = "Loading video…"
-                if (continueWatchingEntry) {
-                    val frameArrived = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
-                        while (!firstFrameRendered) delay(250)
-                        true
-                    } == true
-                    if (!frameArrived) {
-                        playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
-                        playbackStatus = playbackError.orEmpty()
-                        player.playWhenReady = false
-                        player.stop()
-                    }
-                }
             }
             is PlaybackResult.Unavailable -> {
                 playbackStatus = result.message
