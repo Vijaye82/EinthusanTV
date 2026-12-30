@@ -1,3 +1,8 @@
+## Restore proven movie playback with current loading presentation — 30 December 2026
+
+- Normal movie launches now route back to the existing `PlayerScreen` playback path instead of `PlayerLabScreen`, while keeping the current cinematic loading page. Commits `49b0ced9e43bfa17b4ee2dfa422a86dca381b835` and `6a3d08f819473d8ba15332edffcdb62a3ab5405a` preserve account-aware stream resolution, direct-playback support, quality selection and resume handling, and pass the cached transparent logo/backdrop into the current loading component. The video surface stays mounted without Compose alpha; loading artwork remains until a real first frame and logo fill are both complete. Audio is muted behind the loading page and unmuted after the handoff. The staged logo fill and **Loading movie** label are retained.
+- Guard commits `8bf5e299c616f2b044decb50f1ed9dcad3a94eda` and `7383a913f5539d75d61510952a21cc0297e9466a` cover the route and handoff. Fresh CI and physical Fire TV/Google TV playback validation are pending.
+
 ## Player Lab black-screen handoff fix — 30 December 2026
 
 - User confirmed both audio and video stop/become absent after the loading screen disappears. Source commit `d3cbc1d80f5c2939baad162f6eaf3fd8c8ef1642` removes the alpha layer from the Media3 `PlayerView`, keeps the loading artwork above the video until both the logo animation and first-frame callback are complete, and gates audio unmute on both conditions. This avoids using Compose alpha on the underlying TV video surface.
