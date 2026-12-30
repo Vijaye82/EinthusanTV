@@ -1,3 +1,9 @@
+## CI #2154/#2155 guard correction — 30 December 2026
+
+- Both runs failed in the Player Lab guard at the AccountState import count check. The helper expects a string fragment, but received a Boolean count comparison, causing `TypeError: 'in <string>' requires string as left operand, not bool`.
+- Guard-only commit `9846f905c7f53c1a91cf0ac16f026922ddcc633e` separates the existence check from a direct count assertion. No app source changed.
+- Await a fresh CI run; #2151 remains the last full green build.
+
 ## CI #2152/#2153 regression guard invocation fix — 30 December 2026
 
 - #2152 and #2153 failed in the Player Lab guard before compilation because the new AccountState uniqueness check omitted the required first `source` argument to the helper `require(source, condition, description)`.
