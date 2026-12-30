@@ -1,3 +1,8 @@
+## Continue Watching-only loading recovery — 30 December 2026
+
+- Source commit `38c0284` scopes the artwork recovery and first-frame timeout to launches originating from the Home **Continue Watching** shelf. If cached logo/backdrop assets are missing, that entry performs the existing dedicated loading-artwork lookup and falls back to the movie background. Its existing PlayerScreen stream resolver is retained; resolver and first-frame waits are bounded to 30 seconds, and timeout/player failures replace the loading page with a clear recovery message.
+- Recently Added and all other player entry points remain on their existing path. Player Lab, subtitles, quality UI, catalogue, updater and unrelated shelves are unchanged. Guard commit `d7be50f` protects the Continue Watching-only opt-in, artwork lookup, timeout and error state. CI and physical Fire TV verification are pending.
+
 ## Films you must watch — exclude dubbed titles — 30 December 2026
 
 - User requested that the Home **Films you must watch** shelf exclude dubbed movies. Source commit `a2d90ff` filters `isDubbed` titles before random selection and also filters restored weekly cached entries, so previously cached dubbed films cannot leak back into the shelf. Guard commit `0283174` protects both paths. Other shelves and catalogue results are unchanged. CI is pending.
