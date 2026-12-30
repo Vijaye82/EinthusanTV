@@ -1,3 +1,9 @@
+## Player Lab loading label and black-screen report — 30 December 2026
+
+- Reviewed the new TV recording: video is visible briefly after the loading sequence, then the screen turns black. Root cause remains unconfirmed (video surface vs stream/decoder); no speculative playback change has been made.
+- Commit `b1cd901183e647366bc7096b55656686399c21ef` changes the normal Player Lab subtitle beneath the logo to the fixed text **Loading movie** without changing progress animation or playback handoff.
+- Await fresh CI and one device diagnostic: determine whether audio continues after the picture turns black.
+
 ## CI #2154/#2155 guard correction — 30 December 2026
 
 - Both runs failed in the Player Lab guard at the AccountState import count check. The helper expects a string fragment, but received a Boolean count comparison, causing `TypeError: 'in <string>' requires string as left operand, not bool`.
