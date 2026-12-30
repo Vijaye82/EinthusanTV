@@ -63,8 +63,9 @@ require(normal_route, "continueWatchingEntry = launchedFromContinueWatching", "O
 require(normal_route, "onLookupLoadingArtwork =", "Continue Watching must be able to recover missing dedicated loading artwork.")
 legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\n@Composable", 1)[0]
 require(legacy_player, "if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()))", "Only Continue Watching should perform the missing-artwork lookup.")
-require(legacy_player, "delay(30_000L)", "Continue Watching must use one 30-second watchdog covering resolution and first-frame startup.")
-require(legacy_player, "while (!firstFrameRendered) delay(250)", "Continue Watching must time out if no actual video frame arrives.")
+require(legacy_player, "kotlinx.coroutines.withTimeoutOrNull(30_000L)", "Continue Watching must use one cancellable 30-second timeout covering resolution and first-frame startup.")
+require(legacy_player, "while (!firstFrameRendered) delay(250L)", "Continue Watching must wait for an actual first video frame inside the timeout window.")
+require(legacy_player, "                null -> {", "A nullable playback resolver result must be handled explicitly.")
 require(legacy_player, "if (continueWatchingEntry && playbackError != null)", "Continue Watching must replace the loading artwork with a clear stream error.")
 
 require(main, "logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second", "The default player must receive its cached dedicated loading logo.")

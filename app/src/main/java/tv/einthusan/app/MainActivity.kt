@@ -9088,18 +9088,6 @@ private fun PlayerScreen(
             }
         }
     }
-    LaunchedEffect(movie.id, quality, continueWatchingEntry) {
-        if (continueWatchingEntry) {
-            delay(30_000L)
-            if (!firstFrameRendered && playbackError == null) {
-                playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
-                playbackStatus = playbackError.orEmpty()
-                player.playWhenReady = false
-                player.stop()
-            }
-        }
-    }
-
     // The app's own title/quality/status overlays are separate from Media3's controls.
     // Hide those overlays once playback starts so the film uses the full TV screen.
     LaunchedEffect(playbackStatus, playerChromeVisible) {
@@ -9119,44 +9107,68 @@ private fun PlayerScreen(
         logoFillProgress = 0.08f
         playbackStatus = "Finding your stream…"
         playbackError = null
-        val playbackResult = movie.directPlaybackUrl?.let { url ->
-            PlaybackResult.Ready(listOf(PlaybackSource(url = url, label = movie.directPlaybackLabel ?: "Test stream", mimeType = movie.directPlaybackMimeType, headers = movie.directPlaybackHeaders)))
-        } ?: run {
-            val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) PlaybackRequest.Quality.UHD else quality
-            val request = PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), resolverQuality, guestMode = guestMode)
-            EinthusanPlaybackRepository(accountRepository).resolve(request)
+
+        suspend fun resolveAndPreparePlayback() {
+            val playbackResult = movie.directPlaybackUrl?.let { url ->
+                PlaybackResult.Ready(listOf(PlaybackSource(url = url, label = movie.directPlaybackLabel ?: "Test stream", mimeType = movie.directPlaybackMimeType, headers = movie.directPlaybackHeaders)))
+            } ?: run {
+                val resolverQuality = if (quality == PlaybackRequest.Quality.FOUR_K) PlaybackRequest.Quality.UHD else quality
+                val request = PlaybackRequest(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.language.lowercase(), resolverQuality, guestMode = guestMode)
+                EinthusanPlaybackRepository(accountRepository).resolve(request)
+            }
+
+            when (val result = playbackResult) {
+                is PlaybackResult.Ready -> {
+                    val source = result.sources.first()
+                    val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                        .setDefaultRequestProperties(source.headers)
+                    val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                    val mediaSource = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
+                        .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
+                    player.setMediaSource(mediaSource)
+                    player.prepare()
+                    streamPrepared = true
+                    if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
+                    player.playWhenReady = true
+                    playbackStatus = "Loading video…"
+                    if (continueWatchingEntry) {
+                        while (!firstFrameRendered) delay(250L)
+                    }
+                }
+                is PlaybackResult.Unavailable -> {
+                    playbackStatus = result.message
+                    if (continueWatchingEntry) playbackError = result.message
+                }
+                is PlaybackResult.Failure -> {
+                    playbackStatus = result.message
+                    if (continueWatchingEntry) playbackError = result.message
+                }
+                null -> {
+                    val message = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
+                    playbackStatus = message
+                    if (continueWatchingEntry) playbackError = message
+                }
+            }
         }
-        if (playbackResult == null && continueWatchingEntry) {
-            playbackError = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
-            playbackStatus = playbackError.orEmpty()
+
+        val startupCompleted = if (continueWatchingEntry) {
+            kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                resolveAndPreparePlayback()
+                true
+            }
+        } else {
+            resolveAndPreparePlayback()
+            true
+        }
+        if (continueWatchingEntry && startupCompleted == null) {
+            val message = "Stream unavailable. The video did not start within 30 seconds. Check your Einthusan login status and try again."
+            playbackError = message
+            playbackStatus = message
+            player.playWhenReady = false
             player.stop()
-            return@LaunchedEffect
-        }
-        when (val result = playbackResult) {
-            is PlaybackResult.Ready -> {
-                val source = result.sources.first()
-                val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                    .setDefaultRequestProperties(source.headers)
-                val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-                val mediaSource = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
-                    .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
-                player.setMediaSource(mediaSource)
-                player.prepare()
-                streamPrepared = true
-                if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
-                player.playWhenReady = true
-                playbackStatus = "Loading video…"
-            }
-            is PlaybackResult.Unavailable -> {
-                playbackStatus = result.message
-                if (continueWatchingEntry) playbackError = result.message
-            }
-            is PlaybackResult.Failure -> {
-                playbackStatus = result.message
-                if (continueWatchingEntry) playbackError = result.message
-            }
         }
     }
+
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
