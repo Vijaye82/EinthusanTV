@@ -366,7 +366,7 @@ private fun restoreMostWatchedShelf(context: android.content.Context, language: 
             rating = item.optDouble("rating").takeIf { it > 0.0 }, trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
             languageVerified = true, qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
             mustWatch = true, isDubbed = item.optBoolean("isDubbed"), hasSubtitles = item.optBoolean("hasSubtitles"))
-    }.distinctBy { it.id }
+    }.filterNot { it.isDubbed }.distinctBy { it.id }
 }.getOrDefault(emptyList())
 private fun persistMostWatchedShelf(context: android.content.Context, language: String, weekStart: String, movies: List<CatalogMovie>) {
     runCatching {
@@ -1607,7 +1607,7 @@ private fun EinthusanTvApp() {
                         mustWatch = record.getAsInteger("must_watch") == 1, isDubbed = record.getAsInteger("is_dubbed") == 1,
                         hasSubtitles = record.getAsInteger("has_subtitles") == 1, genreRatings = genreRatings,
                         ratingCount = record.getAsInteger("rating_count") ?: 0, trailerId = record.getAsString("trailer_url"))
-                }.distinctBy { it.id }
+                }.filterNot { it.isDubbed }.distinctBy { it.id }
                 val selected = candidates.shuffled().take(15)
                 if (selected.isNotEmpty()) {
                     persistMostWatchedShelf(context, selectedLanguage, weekStart, selected)
