@@ -1,3 +1,9 @@
+## Player Lab loading label and black-screen report — 30 December 2026
+
+- Reviewed the user's Fire TV recording. The logo fill completes and the film becomes visible briefly, then the TV display turns black. This is not yet diagnosed as a UI-surface issue versus a stream/decoder stall; do not change the resolver or progress animation until evidence distinguishes them.
+- Source commit `b1cd901` changes the normal Player Lab label beneath the logo to the fixed text **Loading movie**. The progress animation and first-frame handoff are unchanged.
+- CI for the label-only change and physical playback diagnosis are pending.
+
 ## CI #2154/#2155 guard correction — 30 December 2026
 
 - #2154 and #2155 failed in the same new AccountState uniqueness assertion. The guard helper's signature is `require(source, fragment, description)`; the attempted count expression was passed as the fragment, causing Python's `in` operator to raise TypeError.
