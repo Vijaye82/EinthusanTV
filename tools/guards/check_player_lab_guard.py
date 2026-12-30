@@ -59,6 +59,14 @@ require(main, "EinthusanPlaybackRepository(accountRepository)", "Player Lab must
 require(main, "PlaybackRequest(", "Player Lab must build the standard Einthusan playback request.")
 require(normal_route, "resumePositionMs =", "The promoted player route must restore watch progress.")
 require(normal_route, "onProgress =", "The promoted player route must continue saving watch progress.")
+require(normal_route, "continueWatchingEntry = launchedFromContinueWatching", "Only the Continue Watching shelf may opt into the scoped loading recovery.")
+require(normal_route, "onLookupLoadingArtwork =", "Continue Watching must be able to recover missing dedicated loading artwork.")
+legacy_player = main.split("private fun PlayerScreen(", 1)[1].split("\\n@Composable", 1)[0]
+require(legacy_player, "if (continueWatchingEntry && (activeLogoUrl.isNullOrBlank() || activeBackdropUrl.isNullOrBlank()))", "Only Continue Watching should perform the missing-artwork lookup.")
+require(legacy_player, "withTimeoutOrNull(30_000L)", "Continue Watching stream resolution must have a bounded timeout.")
+require(legacy_player, "while (!firstFrameRendered) delay(250)", "Continue Watching must time out if no actual video frame arrives.")
+require(legacy_player, "if (continueWatchingEntry && playbackError != null)", "Continue Watching must replace the loading artwork with a clear stream error.")
+
 require(main, "logoUrl = playerLoadingArtwork[selectedMovie!!.id]?.second", "The default player must receive its cached dedicated loading logo.")
 require(main, "backdropUrl = playerLoadingArtwork[selectedMovie!!.id]?.first", "The default player must receive its cached dedicated loading backdrop.")
 require(main, "onPlayerLabArtworkResolved(movie.id, loadingArtwork)", "Movie Details must prefetch and cache dedicated loading artwork before playback.")
