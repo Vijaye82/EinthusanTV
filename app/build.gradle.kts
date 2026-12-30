@@ -1,3 +1,4 @@
+import java.awt.Color as AwtColor
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
@@ -139,7 +140,7 @@ val generateBrandResources by tasks.registering(Copy::class) {
         val artwork = ImageIO.read(source) ?: error("Unable to read launcher icon source: $source")
         val raster = BufferedImage(artwork.width, artwork.height, BufferedImage.TYPE_INT_ARGB)
         val graphics = raster.createGraphics()
-        graphics.color = java.awt.Color(9, 6, 21, 255)
+        graphics.color = AwtColor(9, 6, 21, 255)
         graphics.fillRect(0, 0, raster.width, raster.height)
         graphics.drawImage(artwork, 0, 0, null)
         graphics.dispose()
