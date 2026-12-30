@@ -9013,6 +9013,7 @@ private fun PlayerScreen(
     var playbackReady by remember(movie.id) { mutableStateOf(false) }
     var firstFrameRendered by remember(movie.id) { mutableStateOf(false) }
     var logoFillComplete by remember(movie.id) { mutableStateOf(false) }
+    var streamPrepared by remember(movie.id) { mutableStateOf(false) }
     var logoFillProgress by remember(movie.id) { mutableFloatStateOf(0.08f) }
     var quality by remember(movie.id) {
         mutableStateOf(
@@ -9046,15 +9047,19 @@ private fun PlayerScreen(
         }
     }
 
-    // Keep one loading surface visible while stream resolution and preparation run.
-    LaunchedEffect(playbackReady) {
+    // Match the current staged cinematic fill: slow during resolution,
+    // accelerate gently after source preparation, and finish on a real frame.
+    LaunchedEffect(movie.id, streamPrepared, firstFrameRendered) {
         if (firstFrameRendered) {
             logoFillProgress = 1f
-        } else {
-            while (logoFillProgress < 0.88f) {
-                delay(180)
-                logoFillProgress = (logoFillProgress + 0.008f).coerceAtMost(0.88f)
-            }
+            return@LaunchedEffect
+        }
+        val phaseLimit = if (streamPrepared) 0.96f else 0.72f
+        val step = if (streamPrepared) 0.010f else 0.008f
+        val interval = if (streamPrepared) 120L else 200L
+        while (logoFillProgress < phaseLimit && !firstFrameRendered) {
+            logoFillProgress = (logoFillProgress + step).coerceAtMost(phaseLimit)
+            delay(interval)
         }
     }
     LaunchedEffect(player, quality) {
@@ -9080,6 +9085,7 @@ private fun PlayerScreen(
         playbackReady = false
         firstFrameRendered = false
         logoFillComplete = false
+        streamPrepared = false
         player.volume = 0f
         logoFillProgress = 0.08f
         playbackStatus = "Finding your stream…"
@@ -9121,6 +9127,7 @@ private fun PlayerScreen(
                     .createMediaSource(androidx.media3.common.MediaItem.fromUri(source.url))
                 player.setMediaSource(mediaSource)
                 player.prepare()
+                streamPrepared = true
                 if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
                 player.playWhenReady = true
                 playbackStatus = "Loading video…"
