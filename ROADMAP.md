@@ -1,5 +1,7 @@
 ## Restore proven movie playback with current loading presentation — 30 December 2026
 
+- Follow-up guard-only commit `09e4e27` removes an artwork assertion from a prematurely scoped route substring; the artwork is still asserted against the full source. No application source changed.
+
 - User approved returning normal movie launches to the previously working `PlayerScreen` playback path while keeping the current cinematic loading page. Source commits `49b0ced` and `6a3d08f` route normal playback through the existing account-aware ExoPlayer resolver, direct-playback support, quality selection and resume handling, while reusing the current cached loading backdrop, transparent logo, `PlayerLabLogoProgress` component and exact **Loading movie** label. The stream starts behind the loading artwork; it is revealed only after both a real rendered video frame and logo-fill completion. Audio remains muted until that handoff. The staged 72%/96%/100% progress behavior is retained. Player Lab remains available separately.
 - Guard commit `8bf5e29` plus follow-up `7383a91` protect the restored playback path and presentation handoff. CI and physical Fire TV playback verification are pending; do not treat this as fixed until a fresh APK is installed and tested.
 
