@@ -1,7 +1,9 @@
 name: Android TV APK
 
 on:
-  # Manual entry point only. Android APKs are built from feature/live-artwork-service.
+  push:
+    branches:
+      - feature/live-artwork-service
   workflow_dispatch:
 
 permissions:
