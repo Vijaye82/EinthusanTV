@@ -1,3 +1,9 @@
+## Playback diagnostics without changing stream behaviour — 30 December 2026
+
+- Added structured Android logcat events under tag `EinthusanPlayback` for playback attempt start, UHD/4K session-state classification, resolver result and duration, selected stream host/MIME/header names, Media3 state transitions, first rendered frame, HTTP response status where exposed, underlying exception class chain, and first-frame timeout.
+- Stream URLs, query strings, cookie values and header values are deliberately not logged. Existing resolver, media-source construction, playback, timeout, error UI and audio/video handoff behaviour are unchanged.
+- Guard assertions protect the diagnostic fields and privacy boundary. CI and physical Fire TV reproduction are still required; collect `EinthusanPlayback` logcat entries during a failed attempt before diagnosing a CDN, decoder, session or surface root cause.
+
 ## Continue Watching-only loading recovery — 30 December 2026
 
 - Source commit `38c0284` scopes the artwork recovery and first-frame timeout to launches originating from the Home **Continue Watching** shelf. If cached logo/backdrop assets are missing, that entry performs the existing dedicated loading-artwork lookup and falls back to the movie background. Its existing PlayerScreen stream resolver is retained; resolver and first-frame waits are bounded to 30 seconds, and timeout/player failures replace the loading page with a clear recovery message.
