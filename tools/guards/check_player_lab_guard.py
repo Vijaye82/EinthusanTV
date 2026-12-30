@@ -129,5 +129,7 @@ require(main, "progress = logoProgress", "The displayed logo must use the smooth
 if "logoProgress = maxOf(logoProgress, loadProgress.coerceIn(0f, 1f))" in main:
     print("PLAYER LAB GUARD FAILED: Raw resolver/buffer milestones must not snap the visual logo fill.", file=sys.stderr)
     raise SystemExit(1)
-require(main, main.count("import tv.einthusan.app.account.AccountState") == 1, "AccountState must be imported exactly once to keep the playback session check compiling.")
+require(main, "import tv.einthusan.app.account.AccountState", "AccountState import must be present for playback session validation.")
+if main.count("import tv.einthusan.app.account.AccountState") != 1:
+    raise SystemExit("PLAYER LAB GUARD FAILED: AccountState must be imported exactly once to keep the playback session check compiling.")
 print("Player Lab regression guard passed.")
