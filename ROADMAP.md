@@ -1,3 +1,7 @@
+## Films you must watch — exclude dubbed titles — 30 December 2026
+
+- User requested that the Home **Films you must watch** shelf exclude dubbed movies. Source commit `a2d90ff` filters `isDubbed` titles before random selection and also filters restored weekly cached entries, so previously cached dubbed films cannot leak back into the shelf. Guard commit `0283174` protects both paths. Other shelves and catalogue results are unchanged. CI is pending.
+
 ## Restore proven movie playback with current loading presentation — 30 December 2026
 
 - Follow-up guard-only commit `09e4e27` removes an artwork assertion from a prematurely scoped route substring; the artwork is still asserted against the full source. No application source changed.
