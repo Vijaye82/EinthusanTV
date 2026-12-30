@@ -1,3 +1,9 @@
+## CI #2152/#2153 regression guard invocation fix — 30 December 2026
+
+- #2152 and #2153 failed in the Player Lab guard before compilation because the new AccountState uniqueness check omitted the required first `source` argument to the helper `require(source, condition, description)`.
+- Guard-only commit `f5095a55468445e6efb9cdcbb6fee093dad1760b` corrects the helper invocation. No app source change.
+- Fresh CI is required; #2151 remains the last successful full build.
+
 ## CI #2141–#2150 failure audit and duplicate import fix — 29 December 2026
 
 - Audited Actions #2141 through #2150. #2141–#2148 failed at the stale loading-layer assertion; #2149 and #2150 passed that guard but failed Kotlin compilation because `MainActivity.kt` contained duplicate imports of `tv.einthusan.app.account.AccountState`.
