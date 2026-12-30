@@ -826,6 +826,18 @@ internal object TrailerDiagnostics {
         }
     }
 
+    // Persist movie playback events so manual diagnostic ZIPs include them.
+    fun recordPlayback(context: android.content.Context, priority: Int, message: String) {
+        Log.println(priority, "EinthusanPlayback", message)
+        runCatching {
+            val file = File(context.filesDir, "playback-diagnostics.txt")
+            synchronized(this) {
+                if (file.exists() && file.length() > 24000L) file.writeText(file.readText().takeLast(16000))
+                file.appendText("${System.currentTimeMillis()} ${message.take(900)}\\n")
+            }
+        }
+    }
+
     fun read(context: android.content.Context): String {
         // Keep the evidence needed for this investigation at the front of the
         // upload. The server issue body is bounded, so low-priority layout and
@@ -841,6 +853,7 @@ internal object TrailerDiagnostics {
         val accountActiveHtml = tailFile("account-active-html-diagnostics.txt", 11000)
         val accountSession = tailFile("account-session-diagnostics.txt", 12000)
         val events = tailFile(FILE_NAME, 18000)
+        val playbackEvents = tailFile("playback-diagnostics.txt", 18000)
         val layout = tailFile(LAYOUT_FILE_NAME, 5000)
         val homeMarkers = runCatching {
             context.getSharedPreferences("catalogueSearchCache", android.content.Context.MODE_PRIVATE)
@@ -4011,12 +4024,10 @@ private fun PlayerLabScreen(
                 val httpFailure = generateSequence(error.cause) { it.cause }
                     .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
                     .firstOrNull()
-                Log.e(
-                    "EinthusanPlayback",
+                TrailerDiagnostics.recordPlayback(context, Log.ERROR,
                     "player_error movieId=${movie.id} code=${error.errorCode} codeName=${error.errorCodeName} " +
                         "causeChain=$causes httpStatus=${httpFailure?.responseCode ?: "n/a"} " +
-                        "attemptElapsedMs=${if (playbackAttemptStartedAtMs > 0L) android.os.SystemClock.elapsedRealtime() - playbackAttemptStartedAtMs else -1L}"
-                )
+                        "attemptElapsedMs=${if (playbackAttemptStartedAtMs > 0L) android.os.SystemClock.elapsedRealtime() - playbackAttemptStartedAtMs else -1L}")
                 playbackError = "Stream unavailable. Check your Einthusan login status; if your session has expired, sign in again."
                 status = playbackError.orEmpty()
                 player.playWhenReady = false
@@ -4029,7 +4040,7 @@ private fun PlayerLabScreen(
                     androidx.media3.common.Player.STATE_ENDED -> "ENDED"
                     else -> "UNKNOWN($playbackState)"
                 }
-                Log.i("EinthusanPlayback", "player_state movieId=${movie.id} state=$stateName isPlaying=${player.isPlaying} bufferedPercent=${player.bufferedPercentage}")
+                TrailerDiagnostics.recordPlayback(context, Log.INFO, "player_state movieId=${movie.id} state=$stateName isPlaying=${player.isPlaying} bufferedPercent=${player.bufferedPercentage}")
                 buffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
                 if (playbackState == androidx.media3.common.Player.STATE_READY) {
                     status = movie.directPlaybackLabel ?: "Ready"
@@ -4047,11 +4058,9 @@ private fun PlayerLabScreen(
                 } else if (playbackState == androidx.media3.common.Player.STATE_ENDED) status = "Playback complete"
             }
             override fun onRenderedFirstFrame() {
-                Log.i(
-                    "EinthusanPlayback",
+                TrailerDiagnostics.recordPlayback(context, Log.INFO,
                     "first_frame movieId=${movie.id} elapsedMs=${if (playbackAttemptStartedAtMs > 0L) android.os.SystemClock.elapsedRealtime() - playbackAttemptStartedAtMs else -1L} " +
-                        "videoSize=${videoDimensions} state=${player.playbackState}"
-                )
+                        "videoSize=${videoDimensions} state=${player.playbackState}")
                 onLoadProgress(1f)
                 firstFrameRendered = true
             }
@@ -4124,11 +4133,9 @@ private fun PlayerLabScreen(
         resumeApplied = false
         status = "Finding your stream…"
         playbackAttemptStartedAtMs = android.os.SystemClock.elapsedRealtime()
-        Log.i(
-            "EinthusanPlayback",
+        TrailerDiagnostics.recordPlayback(context, Log.INFO,
             "attempt_start movieId=${movie.id} quality=$quality guestMode=$guestMode " +
-                "directPlayback=${movie.directPlaybackUrl != null} resumePositionMs=$resumePositionMs"
-        )
+                "directPlayback=${movie.directPlaybackUrl != null} resumePositionMs=$resumePositionMs")
         // A saved sid cookie alone does not prove the session is still accepted.
         // UHD/4K requires an authenticated account, so verify it before resolving.
         if (!guestMode && quality in setOf(PlaybackRequest.Quality.UHD, PlaybackRequest.Quality.FOUR_K)) {
@@ -4139,7 +4146,7 @@ private fun PlayerLabScreen(
                 is AccountState.SignedIn -> "SIGNED_IN"
                 is AccountState.Error -> "ERROR(rejected=${session.sessionRejected})"
             }
-            Log.i("EinthusanPlayback", "session_check movieId=${movie.id} state=$sessionSummary")
+            TrailerDiagnostics.recordPlayback(context, Log.INFO, "session_check movieId=${movie.id} state=$sessionSummary")
             when (session) {
                 AccountState.SignedOut -> {
                     playbackError = "Stream unavailable. Your Einthusan session is no longer signed in. Return to Account and sign in again."
@@ -4173,22 +4180,18 @@ private fun PlayerLabScreen(
                 )
             )
         }
-        Log.i(
-            "EinthusanPlayback",
+        TrailerDiagnostics.recordPlayback(context, Log.INFO,
             "resolver_result movieId=${movie.id} result=${result?.javaClass?.simpleName ?: "null"} " +
-                "elapsedMs=${android.os.SystemClock.elapsedRealtime() - resolveStartedAtMs}"
-        )
+                "elapsedMs=${android.os.SystemClock.elapsedRealtime() - resolveStartedAtMs}")
         when (result) {
             is PlaybackResult.Ready -> {
                 val source = result.sources.firstOrNull { it.url.isNotBlank() }
                 if (source == null) status = "No playable stream was returned."
                 else {
                     val streamHost = runCatching { android.net.Uri.parse(source.url).host }.getOrNull() ?: "unknown"
-                    Log.i(
-                        "EinthusanPlayback",
+                    TrailerDiagnostics.recordPlayback(context, Log.INFO,
                         "stream_selected movieId=${movie.id} label=${source.label} host=$streamHost " +
-                            "mimeType=${source.mimeType ?: "unspecified"} headerNames=${source.headers.keys.sorted().joinToString(",")}"
-                    )
+                            "mimeType=${source.mimeType ?: "unspecified"} headerNames=${source.headers.keys.sorted().joinToString(",")}")
                     val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                         .setDefaultRequestProperties(source.headers)
                     val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
@@ -4206,11 +4209,9 @@ private fun PlayerLabScreen(
                         true
                     } ?: false
                     if (!firstFrameWaitCompleted && !firstFrameRendered) {
-                        Log.w(
-                            "EinthusanPlayback",
+                        TrailerDiagnostics.recordPlayback(context, Log.WARN,
                             "first_frame_timeout movieId=${movie.id} elapsedMs=${android.os.SystemClock.elapsedRealtime() - playbackAttemptStartedAtMs} " +
-                                "playerState=${player.playbackState} isPlaying=${player.isPlaying} bufferedPercent=${player.bufferedPercentage}"
-                        )
+                                "playerState=${player.playbackState} isPlaying=${player.isPlaying} bufferedPercent=${player.bufferedPercentage}")
                     }
                     if ((!firstFrameRendered || !logoFillComplete) && playbackError == null) {
                         playbackError = "Stream unavailable. The video did not start. Check your Einthusan login status and try signing in again if your session has expired."
@@ -4221,7 +4222,7 @@ private fun PlayerLabScreen(
                 }
             }
             is PlaybackResult.Unavailable -> {
-                Log.w("EinthusanPlayback", "resolver_unavailable movieId=${movie.id} message=${result.message.take(180)}")
+                TrailerDiagnostics.recordPlayback(context, Log.WARN, "resolver_unavailable movieId=${movie.id} message=${result.message.take(180)}")
                 status = result.message
             }
             is PlaybackResult.Failure -> {
@@ -4229,11 +4230,11 @@ private fun PlayerLabScreen(
                     .take(5)
                     .joinToString(" -> ") { it.javaClass.name }
                     .ifBlank { "none" }
-                Log.e("EinthusanPlayback", "resolver_failure movieId=${movie.id} message=${result.message.take(180)} causeChain=$causes")
+                TrailerDiagnostics.recordPlayback(context, Log.ERROR, "resolver_failure movieId=${movie.id} message=${result.message.take(180)} causeChain=$causes")
                 status = result.message
             }
             null -> {
-                Log.w("EinthusanPlayback", "resolver_null movieId=${movie.id}")
+                TrailerDiagnostics.recordPlayback(context, Log.WARN, "resolver_null movieId=${movie.id}")
                 status = "Unable to resolve this stream."
             }
         }
