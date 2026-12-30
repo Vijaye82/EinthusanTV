@@ -133,12 +133,14 @@ val generateBrandResources by tasks.registering(Copy::class) {
     into(generatedBrandRes)
     doLast {
         // Fire OS launchers are more reliable with a concrete raster mipmap than
-        // a layered XML drawable. Preserve the approved PNG's alpha channel so
-        // transparent areas stay transparent instead of becoming a grey/dark tile.
+        // a layered XML drawable. Fill transparent artwork areas with the same
+        // near-black brand colour used by the approved icon so the tile is seamless.
         val source = file("src/main/res/raw/einthusantv_app_icon_source.png")
         val artwork = ImageIO.read(source) ?: error("Unable to read launcher icon source: $source")
         val raster = BufferedImage(artwork.width, artwork.height, BufferedImage.TYPE_INT_ARGB)
         val graphics = raster.createGraphics()
+        graphics.color = java.awt.Color(9, 6, 21, 255)
+        graphics.fillRect(0, 0, raster.width, raster.height)
         graphics.drawImage(artwork, 0, 0, null)
         graphics.dispose()
         val output = File(generatedBrandRes.get().asFile, "mipmap-nodpi/einthusantv_launcher.png")
