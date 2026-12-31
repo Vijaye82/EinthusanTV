@@ -3696,7 +3696,9 @@ private fun EinthusanTvApp() {
                                     emptyMessage = "No Popularity films are available right now.",
                                     onEmptyUp = { runCatching { recentEntryFocus.requestFocus() } },
                                     onEmptyDown = { runCatching { testShelfEntryFocus.requestFocus() } }
-                                )                                val testShelfTitle = "Films you must watch"
+                                )
+
+                                val testShelfTitle = "Films you must watch"
                                 ShelfHeading(testShelfTitle, "If you only watch a few, make these the ones.")
                                 if (testShelfMovies.isNotEmpty()) {
                                     MovieShelf(
@@ -3766,6 +3768,28 @@ private fun EinthusanTvApp() {
                                         }
                                     }
                                 }
+
+                                HomeCatalogShelf(
+                                    title = "Regional Hits",
+                                    subtitle = "Seriously - films worth the hassle of reading subtitles.",
+                                    movies = regionalHitMovies,
+                                    shelfId = "home-regional-hits",
+                                    favourites = favourites,
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                    onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                    upEntryFocus = testShelfEntryFocus,
+                                    firstItemFocusRequester = regionalHitsEntryFocus,
+                                    onUpPressed = { runCatching { testShelfEntryFocus.requestFocus() } },
+                                    onMovieFocused = { startUhdCheck(it) },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState,
+                                    emptyMessage = "No Regional Hits films are available right now.",
+                                    onEmptyUp = { runCatching { testShelfEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { comingSoonEntryFocus.requestFocus() } }
+                                )
 
                                 HomeCatalogShelf(
                                     title = "Coming Soon",
