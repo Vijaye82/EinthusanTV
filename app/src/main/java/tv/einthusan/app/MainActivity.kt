@@ -3449,8 +3449,8 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                        ShelfHeading("Recently added", "Fresh additions and recent releases")
-                                MovieShelf(recentShelfMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
+                                        ShelfHeading("Recently Added", "Latest Tamil films · pages 1–4")
+                                MovieShelf(recentMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
                                     onUpPressed = if (continueMovies.isEmpty()) {
@@ -3573,8 +3573,8 @@ private fun EinthusanTvApp() {
                                                     runCatching { testShelfEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    // Coming Soon can be empty; hand D-pad focus to the new Recent shelf.
-                                                    runCatching { recentEntryFocus.requestFocus() }
+                                                    // The Recent shelf now sits above; continue down to Player Lab.
+                                                    runCatching { playerLabEntryFocus.requestFocus() }
                                                     true
                                                 } else false
                                             }
@@ -3588,44 +3588,6 @@ private fun EinthusanTvApp() {
                                     }
                                 }
 
-
-                                ShelfHeading("Recently Added", "Latest Tamil films · pages 1–4")
-                                if (recentMovies.isNotEmpty()) {
-                                    MovieShelf(
-                                        recentMovies, favourites, "home-recent-after-coming-soon",
-                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
-                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
-                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                                        upEntryFocus = comingSoonEntryFocus,
-                                        firstItemFocusRequester = recentEntryFocus,
-                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
-                                        onMovieFocused = { startUhdCheck(it) },
-                                        uhdAvailability = uhdAvailabilityState,
-                                        fourKAvailability = fourKAvailabilityState
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier.fillMaxWidth().height(150.dp)
-                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                                            .focusRequester(recentEntryFocus)
-                                            .onPreviewKeyEvent { event ->
-                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    runCatching { comingSoonEntryFocus.requestFocus() }
-                                                    true
-                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    runCatching { playerLabEntryFocus.requestFocus() }
-                                                    true
-                                                } else false
-                                            }
-                                            .focusable(),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("Recently Added", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                            Text("No recent Tamil films are available right now.", color = TextMuted, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
 
                                 ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
