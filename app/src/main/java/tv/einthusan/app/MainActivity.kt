@@ -3739,7 +3739,7 @@ private fun EinthusanTvApp() {
                                 }
 
 
-                                ShelfHeading("Regional Hits", "$language films · official Einthusan selection · pages 1–4")
+                                ShelfHeading("Regional Hits", "Seriously - films worth the hassle of reading subtitles.")
                                 if (regionalHitMovies.isNotEmpty()) {
                                     MovieShelf(
                                         regionalHitMovies, favourites, "home-regional-hits",
