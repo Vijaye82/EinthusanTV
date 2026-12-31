@@ -281,6 +281,57 @@ private const val MOST_WATCHED_SHELF_CACHE_PREFIX = "most_watched_weekly_"
 private const val COMING_SOON_CACHE_PREFIX = "coming_soon_v1_"
 private const val COMING_SOON_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
+private const val RECENT_SHELF_CACHE_PREFIX = "recent_shelf_v1_"
+
+private fun recentShelfCacheKey(language: String) =
+    RECENT_SHELF_CACHE_PREFIX + language.trim().lowercase(Locale.US)
+
+private fun restoreRecentShelf(context: android.content.Context, language: String): List<CatalogMovie> =
+    runCatching {
+        val root = JSONObject(context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
+            .getString(recentShelfCacheKey(language), "{}") ?: "{}")
+        val items = root.optJSONArray("movies") ?: return@runCatching emptyList()
+        (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val cast = item.optJSONArray("cast")
+            CatalogMovie(
+                title = title, language = item.optString("language", language.replaceFirstChar { it.uppercase() }),
+                year = item.optString("year", "—"), genre = item.optString("genre", "Cinema"),
+                leadActor = item.optString("leadActor"), director = item.optString("director"),
+                description = item.optString("description"), id = item.optString("id", title),
+                einthusanId = item.optString("einthusanId").takeIf { it.isNotBlank() },
+                posterUrl = item.optString("posterUrl").takeIf { it.startsWith("http") },
+                backgroundUrl = item.optString("backgroundUrl").takeIf { it.startsWith("http") },
+                rating = item.optDouble("rating").takeIf { it > 0.0 },
+                cast = cast?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                trailerId = item.optString("trailerId").takeIf { it.isNotBlank() },
+                languageVerified = item.optBoolean("languageVerified"),
+                qualityLabel = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+                isDubbed = item.optBoolean("isDubbed"), hasSubtitles = item.optBoolean("hasSubtitles")
+            )
+        }.distinctBy { it.id }
+    }.getOrDefault(emptyList())
+
+private fun persistRecentShelf(context: android.content.Context, language: String, movies: List<CatalogMovie>) {
+    runCatching {
+        val items = JSONArray()
+        movies.forEach { movie ->
+            items.put(JSONObject()
+                .put("title", movie.title).put("language", movie.language).put("year", movie.year)
+                .put("genre", movie.genre).put("leadActor", movie.leadActor).put("director", movie.director)
+                .put("description", movie.description.take(1200)).put("id", movie.id)
+                .put("einthusanId", movie.einthusanId ?: "").put("posterUrl", movie.posterUrl ?: "")
+                .put("backgroundUrl", movie.backgroundUrl ?: "").put("rating", movie.rating ?: 0.0)
+                .put("cast", JSONArray(movie.cast.take(20))).put("trailerId", movie.trailerId ?: "")
+                .put("languageVerified", movie.languageVerified).put("qualityLabel", movie.qualityLabel ?: "")
+                .put("isDubbed", movie.isDubbed).put("hasSubtitles", movie.hasSubtitles))
+        }
+        context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE).edit()
+            .putString(recentShelfCacheKey(language), JSONObject().put("movies", items).toString()).apply()
+    }
+}
+
 private fun comingSoonCacheKey(language: String) =
     COMING_SOON_CACHE_PREFIX + language.trim().lowercase(Locale.US)
 
@@ -2524,57 +2575,79 @@ private fun EinthusanTvApp() {
     }
 
     LaunchedEffect(language) {
-        recentMovies = emptyList()
-        val collected = linkedMapOf<String, CatalogMovie>()
-        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START languages=${homeShelfLanguages.joinToString(",")} pages=1..4")
+        val cachedByLanguage = linkedMapOf<String, List<CatalogMovie>>()
+        homeShelfLanguages.forEach { selectedLanguage ->
+            cachedByLanguage[selectedLanguage] = restoreRecentShelf(context, selectedLanguage)
+        }
+        recentMovies = cachedByLanguage.values.flatten().distinctBy { it.id }
+        TrailerDiagnostics.record(context, "RECENT_SHELF_CACHE_RESTORED languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
+
+        fun toRecentMovie(movie: Movie): CatalogMovie = CatalogMovie(
+            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+        )
+
         for (selectedLanguage in homeShelfLanguages) {
+            val cached = cachedByLanguage[selectedLanguage].orEmpty()
             try {
-                val result = artworkRepository.search(
+                TrailerDiagnostics.record(context, "RECENT_SHELF_HEAD_CHECK_START language=$selectedLanguage")
+                val headResult = artworkRepository.search(
+                    CatalogQuery(
+                        language = selectedLanguage,
+                        websiteQuery = "find=Recent&lang=$selectedLanguage",
+                        websiteStartPage = 1,
+                        websiteEndPage = 1
+                    )
+                )
+                val latestHead = (headResult as? CatalogResult.Success)
+                    ?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
+                if (latestHead == null) {
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_HEAD_CHECK_UNAVAILABLE language=$selectedLanguage cachedFilms=${cached.size}")
+                    continue
+                }
+                if (cached.firstOrNull()?.id == latestHead.id) {
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_UNCHANGED language=$selectedLanguage firstMovieId=${latestHead.id}")
+                    continue
+                }
+
+                TrailerDiagnostics.record(
+                    context,
+                    "RECENT_SHELF_CHANGED language=$selectedLanguage cachedFirst=${cached.firstOrNull()?.id ?: "none"} latestFirst=${latestHead.id}; refreshing pages=1..4"
+                )
+                val fullResult = artworkRepository.search(
                     CatalogQuery(
                         language = selectedLanguage,
                         websiteQuery = "find=Recent&lang=$selectedLanguage",
                         websiteStartPage = 1,
                         websiteEndPage = 4
-                    ),
-                    onPartialResults = { snapshot ->
-                        snapshot.sections.flatMap { it.movies }.forEach { movie ->
-                            collected[movie.id] = CatalogMovie(
-                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                            )
-                        }
-                        recentMovies = collected.values.toList()
-                    }
+                    )
                 )
-                if (result is CatalogResult.Success) {
-                    result.snapshot.sections.flatMap { it.movies }.forEach { movie ->
-                        collected[movie.id] = CatalogMovie(
-                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                        )
+                if (fullResult is CatalogResult.Success) {
+                    val fresh = fullResult.snapshot.sections.flatMap { it.movies }
+                        .map(::toRecentMovie).distinctBy { it.id }
+                    if (fresh.isNotEmpty()) {
+                        persistRecentShelf(context, selectedLanguage, fresh)
+                        cachedByLanguage[selectedLanguage] = fresh
+                        recentMovies = cachedByLanguage.values.flatten().distinctBy { it.id }
+                        TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_SUCCESS language=$selectedLanguage films=${fresh.size}")
+                    } else {
+                        TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_EMPTY language=$selectedLanguage; retaining cache")
                     }
-                    recentMovies = collected.values.toList()
-                    TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_SUCCESS language=$selectedLanguage films=${result.snapshot.sections.sumOf { it.movies.size }}")
                 } else {
-                    TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_FAILURE language=$selectedLanguage result=${result.toString().take(250)}")
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_FAILURE language=$selectedLanguage result=${fullResult.toString().take(250)}")
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
+                TrailerDiagnostics.record(context, "RECENT_SHELF_CHECK_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
             }
         }
-        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
+        TrailerDiagnostics.record(context, "RECENT_SHELF_CHECK_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
     }
 
     LaunchedEffect(language) {
