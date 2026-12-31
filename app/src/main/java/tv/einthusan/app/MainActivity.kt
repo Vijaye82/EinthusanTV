@@ -2605,10 +2605,12 @@ private fun EinthusanTvApp() {
         )
 
         val collectedByLanguage = linkedMapOf<String, LinkedHashMap<String, CatalogMovie>>()
+        cachedByLanguage.forEach { (cachedLanguage, movies) ->
+            collectedByLanguage[cachedLanguage] = movies.associateByTo(linkedMapOf()) { it.id }
+        }
         try {
             for (selectedLanguage in homeShelfLanguages) {
-                val collected = linkedMapOf<String, CatalogMovie>()
-                collectedByLanguage[selectedLanguage] = collected
+                val collected = collectedByLanguage.getOrPut(selectedLanguage) { linkedMapOf() }
                 TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=$selectedLanguage pages=1..5")
                 val result = artworkRepository.search(
                     CatalogQuery(
@@ -6978,6 +6980,15 @@ private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shel
                 Modifier.fillMaxWidth().height(222.dp)
                     .background(Color(0xFF101010), RoundedCornerShape(12.dp))
                     .then(firstItemFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.key) {
+                                Key.DirectionUp -> upEntryFocus?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
+                                Key.DirectionDown -> downEntryFocus?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
+                                else -> false
+                            }
+                        } else false
+                    }
                     .focusable(),
                 contentAlignment = Alignment.CenterStart
             ) {
