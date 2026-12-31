@@ -98,7 +98,7 @@ class EinthusanCatalogRepository(
                 // Alphabet, text Search and Cast retain their existing website-v17 keys.
                 "website-year-v1|" + language + "|" + websiteQuery.orEmpty()
             } else {
-                "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty()
+                "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty() + "|start=" + query.websiteStartPage.coerceAtLeast(1)
             }
 
             val cachedSearchPages = if (isWebsiteQuery) {
@@ -107,7 +107,7 @@ class EinthusanCatalogRepository(
                 }
             } else emptyMap()
             val cachedWebsitePageSize = if (selectedLanguages.size > 1) 1 else 5
-            val requestedWebsiteFirstPage = query.resultPage.coerceAtLeast(0) * cachedWebsitePageSize + 1
+            val requestedWebsiteFirstPage = query.websiteStartPage.coerceAtLeast(1) + query.resultPage.coerceAtLeast(0) * cachedWebsitePageSize
             val requestedWebsiteLastPage = requestedWebsiteFirstPage + cachedWebsitePageSize - 1
             val partialMoviesByLanguage = selectedLanguages.associateWith { language ->
                 val cached = cachedSearchPages[language]
@@ -794,16 +794,17 @@ class EinthusanCatalogRepository(
         // cross-language preload bounded while still supplying enough titles globally.
         val pageSize = pagesPerAppPage.coerceAtLeast(1)
         val requestedPage = query.resultPage.coerceAtLeast(0)
-        val targetFirstPage = requestedPage * pageSize + 1
+        val startPage = query.websiteStartPage.coerceAtLeast(1)
+        val targetFirstPage = startPage + requestedPage * pageSize
         // Coming Soon is a finite curated shelf, not an interactive paged search.
         // Fetch the complete website result set rather than the normal two-window preload.
         val targetLastPage = if (isComingSoonBrowse) pageCount
-            else minOf(pageCount, (requestedPage + 2) * pageSize)
+            else minOf(pageCount, targetFirstPage + (2 * pageSize) - 1)
         pages.keys.filter { it > targetLastPage || it > pageCount }.forEach { pages.remove(it) }
-        val prefixIsCached = (1 until targetFirstPage).all { pages.containsKey(it) }
-        val refreshStart = if (isComingSoonBrowse) 1 else if (prefixIsCached) targetFirstPage else 1
+        val prefixIsCached = (startPage until targetFirstPage).all { pages.containsKey(it) }
+        val refreshStart = if (isComingSoonBrowse) 1 else if (prefixIsCached) targetFirstPage else startPage
         val firstWindowEnd = if (isComingSoonBrowse) pageCount
-            else minOf(pageCount, (requestedPage + 1) * pageSize)
+            else minOf(pageCount, targetFirstPage + pageSize - 1)
         val targetPages = (refreshStart..targetLastPage).filter { it in 1..pageCount && it != 1 }
         Log.i(
             "EinthusanCatalog",

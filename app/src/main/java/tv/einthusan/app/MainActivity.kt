@@ -1245,6 +1245,7 @@ private fun EinthusanTvApp() {
     val recommendationsEntryFocus = remember { FocusRequester() }
     val testShelfEntryFocus = remember { FocusRequester() }
     val comingSoonEntryFocus = remember { FocusRequester() }
+    val recentEntryFocus = remember { FocusRequester() }
     val playerLabEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
@@ -1281,6 +1282,7 @@ private fun EinthusanTvApp() {
     var testShelfComposer by remember { mutableStateOf<String?>(null) }
     var testShelfMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var comingSoonMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var recentMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -2509,6 +2511,49 @@ private fun EinthusanTvApp() {
         )
     }
 
+    // Official Tamil Recent feed, deliberately beginning at website page five.
+    LaunchedEffect(Unit) {
+        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=tamil startPage=5")
+        try {
+            val result = artworkRepository.search(
+                CatalogQuery(language = "tamil", websiteQuery = "find=Recent&lang=tamil", websiteStartPage = 5),
+                onPartialResults = { snapshot ->
+                    recentMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
+                        CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                        )
+                    }.distinctBy { it.id }
+                }
+            )
+            if (result is CatalogResult.Success) {
+                recentMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                    CatalogMovie(
+                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                    )
+                }.distinctBy { it.id }
+                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_SUCCESS startPage=5 films=${recentMovies.size}")
+            } else {
+                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_FAILURE result=${result.toString().take(300)}")
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_EXCEPTION type=${error.javaClass.simpleName} message=${error.message.orEmpty().take(200)}")
+        }
+    }
+
     LaunchedEffect(favourites) {
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -3527,8 +3572,8 @@ private fun EinthusanTvApp() {
                                                     runCatching { testShelfEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    // Coming Soon can be empty; explicitly hand D-pad focus to the final Player Lab shelf.
-                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    // Coming Soon can be empty; hand D-pad focus to the new Recent shelf.
+                                                    runCatching { recentEntryFocus.requestFocus() }
                                                     true
                                                 } else false
                                             }
@@ -3542,6 +3587,44 @@ private fun EinthusanTvApp() {
                                     }
                                 }
 
+
+                                ShelfHeading("Recently Added", "Latest Tamil films · pages 5 onwards")
+                                if (recentMovies.isNotEmpty()) {
+                                    MovieShelf(
+                                        recentMovies, favourites, "home-recent-after-coming-soon",
+                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
+                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                        upEntryFocus = comingSoonEntryFocus,
+                                        firstItemFocusRequester = recentEntryFocus,
+                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState,
+                                        fourKAvailability = fourKAvailabilityState
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp)
+                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                            .focusRequester(recentEntryFocus)
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                    runCatching { comingSoonEntryFocus.requestFocus() }
+                                                    true
+                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    true
+                                                } else false
+                                            }
+                                            .focusable(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Recently Added", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text("No recent Tamil films are available right now.", color = TextMuted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
 
                                 ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }

@@ -80,7 +80,9 @@ data class CatalogQuery(
     val resultPage: Int = 0,
     val decade: String? = null,
     /** Exact query string from an Einthusan browse link (Cast or Year). */
-    val websiteQuery: String? = null
+    val websiteQuery: String? = null,
+    /** First 1-based Einthusan website page to include in this feed. */
+    val websiteStartPage: Int = 1
 ) {
     enum class Sort { RECENT, TITLE_ASC, YEAR_DESC, RATING_DESC }
 }
