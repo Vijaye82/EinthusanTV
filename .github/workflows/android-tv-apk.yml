@@ -38,6 +38,9 @@ jobs:
       - name: Protect verified Popularity search behaviour
         run: python3 tools/guards/check_popularity_search_guard.py
 
+      - name: Protect Recently Added startup loading and stable shelf geometry
+        run: python3 tools/guards/check_recent_shelf_guard.py
+
       - name: Protect Year results parsing and diagnostics
         run: python3 tools/guards/check_year_search_guard.py
 
