@@ -98,7 +98,7 @@ class EinthusanCatalogRepository(
                 // Alphabet, text Search and Cast retain their existing website-v17 keys.
                 "website-year-v1|" + language + "|" + websiteQuery.orEmpty()
             } else {
-                "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty() + "|start=" + query.websiteStartPage.coerceAtLeast(1)
+                "website-v17|" + language + "|" + alphabet.orEmpty() + "|" + searchTerm.lowercase() + "|" + websiteQuery.orEmpty() + "|start=" + query.websiteStartPage.coerceAtLeast(1) + "|end=" + (query.websiteEndPage ?: 0)
             }
 
             val cachedSearchPages = if (isWebsiteQuery) {
@@ -798,13 +798,12 @@ class EinthusanCatalogRepository(
         val targetFirstPage = startPage + requestedPage * pageSize
         // Coming Soon is a finite curated shelf, not an interactive paged search.
         // Fetch the complete website result set rather than the normal two-window preload.
-        val targetLastPage = if (isComingSoonBrowse) pageCount
-            else minOf(pageCount, targetFirstPage + (2 * pageSize) - 1)
+        val requestedLastPage = minOf(pageCount, targetFirstPage + (2 * pageSize) - 1)
+        val targetLastPage = query.websiteEndPage?.let { minOf(requestedLastPage, it.coerceAtLeast(startPage)) } ?: if (isComingSoonBrowse) pageCount else requestedLastPage
         pages.keys.filter { it > targetLastPage || it > pageCount }.forEach { pages.remove(it) }
         val prefixIsCached = (startPage until targetFirstPage).all { pages.containsKey(it) }
         val refreshStart = if (isComingSoonBrowse) 1 else if (prefixIsCached) targetFirstPage else startPage
-        val firstWindowEnd = if (isComingSoonBrowse) pageCount
-            else minOf(pageCount, targetFirstPage + pageSize - 1)
+        val firstWindowEnd = minOf(targetLastPage, if (isComingSoonBrowse) pageCount else targetFirstPage + pageSize - 1)
         val targetPages = (refreshStart..targetLastPage).filter { it in 1..pageCount && it != 1 }
         Log.i(
             "EinthusanCatalog",

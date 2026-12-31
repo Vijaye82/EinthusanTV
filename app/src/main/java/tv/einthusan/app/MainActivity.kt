@@ -2511,12 +2511,12 @@ private fun EinthusanTvApp() {
         )
     }
 
-    // Official Tamil Recent feed, deliberately beginning at website page five.
+    // Official Tamil Recent feed, restricted to website pages one through four.
     LaunchedEffect(Unit) {
-        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=tamil startPage=5")
+        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=tamil pages=1..4")
         try {
             val result = artworkRepository.search(
-                CatalogQuery(language = "tamil", websiteQuery = "find=Recent&lang=tamil", websiteStartPage = 5),
+                CatalogQuery(language = "tamil", websiteQuery = "find=Recent&lang=tamil", websiteStartPage = 1, websiteEndPage = 4),
                 onPartialResults = { snapshot ->
                     recentMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
                         CatalogMovie(
@@ -2543,7 +2543,7 @@ private fun EinthusanTvApp() {
                         isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                     )
                 }.distinctBy { it.id }
-                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_SUCCESS startPage=5 films=${recentMovies.size}")
+                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_SUCCESS pages=1..4 films=${recentMovies.size}")
             } else {
                 TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_FAILURE result=${result.toString().take(300)}")
             }
@@ -3588,7 +3588,7 @@ private fun EinthusanTvApp() {
                                 }
 
 
-                                ShelfHeading("Recently Added", "Latest Tamil films · pages 5 onwards")
+                                ShelfHeading("Recently Added", "Latest Tamil films · pages 1–4")
                                 if (recentMovies.isNotEmpty()) {
                                     MovieShelf(
                                         recentMovies, favourites, "home-recent-after-coming-soon",
