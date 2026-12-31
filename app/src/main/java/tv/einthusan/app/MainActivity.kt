@@ -1335,7 +1335,15 @@ private fun EinthusanTvApp() {
     var testShelfComposer by remember { mutableStateOf<String?>(null) }
     var testShelfMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var comingSoonMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
-    var recentMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var recentMovies by remember(language) {
+        val startupLanguages = if (language.equals("All", ignoreCase = true)) {
+            listOf("tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi")
+        } else {
+            listOf(language.trim().lowercase(Locale.US))
+        }
+        mutableStateOf(startupLanguages.flatMap { restoreRecentShelf(context, it) }.distinctBy { it.id })
+    }
+    var recentShelfLoading by remember(language) { mutableStateOf(true) }
     var regionalHitMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var popularityMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
@@ -2568,9 +2576,9 @@ private fun EinthusanTvApp() {
         )
     }
 
-    // Refresh both official-site shelves for the language selected in Settings.
-    // "All" means query each supported Einthusan language independently. Each feed
-    // remains bounded to website pages 1–4 and keeps its own results/state.
+    // Refresh Recently Added directly, using the same progressive multi-page
+    // lookup pattern as Popularity and Regional Hits. The last good shelf is
+    // restored synchronously above so Home never waits for this network request.
     val homeShelfLanguages = if (language.equals("All", ignoreCase = true)) {
         listOf("tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi")
     } else {
@@ -2582,7 +2590,8 @@ private fun EinthusanTvApp() {
         homeShelfLanguages.forEach { selectedLanguage ->
             cachedByLanguage[selectedLanguage] = restoreRecentShelf(context, selectedLanguage)
         }
-        recentMovies = cachedByLanguage.values.flatten().distinctBy { it.id }
+        val cachedMovies = cachedByLanguage.values.flatten().distinctBy { it.id }
+        if (cachedMovies.isNotEmpty()) recentMovies = cachedMovies
         TrailerDiagnostics.record(context, "RECENT_SHELF_CACHE_RESTORED languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
 
         fun toRecentMovie(movie: Movie): CatalogMovie = CatalogMovie(
@@ -2595,60 +2604,52 @@ private fun EinthusanTvApp() {
             isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
         )
 
-        for (selectedLanguage in homeShelfLanguages) {
-            val cached = cachedByLanguage[selectedLanguage].orEmpty()
-            try {
-                TrailerDiagnostics.record(context, "RECENT_SHELF_HEAD_CHECK_START language=$selectedLanguage")
-                val headResult = artworkRepository.search(
-                    CatalogQuery(
-                        language = selectedLanguage,
-                        websiteQuery = "find=Recent&lang=$selectedLanguage",
-                        websiteStartPage = 1,
-                        websiteEndPage = 1
-                    )
-                )
-                val latestHead = (headResult as? CatalogResult.Success)
-                    ?.snapshot?.sections?.flatMap { it.movies }?.firstOrNull()
-                if (latestHead == null) {
-                    TrailerDiagnostics.record(context, "RECENT_SHELF_HEAD_CHECK_UNAVAILABLE language=$selectedLanguage cachedFilms=${cached.size}")
-                    continue
-                }
-                if (cached.firstOrNull()?.id == latestHead.id) {
-                    TrailerDiagnostics.record(context, "RECENT_SHELF_UNCHANGED language=$selectedLanguage firstMovieId=${latestHead.id}")
-                    continue
-                }
-
-                TrailerDiagnostics.record(
-                    context,
-                    "RECENT_SHELF_CHANGED language=$selectedLanguage cachedFirst=${cached.firstOrNull()?.id ?: "none"} latestFirst=${latestHead.id}; refreshing pages=1..5"
-                )
-                val fullResult = artworkRepository.search(
+        val collectedByLanguage = linkedMapOf<String, LinkedHashMap<String, CatalogMovie>>()
+        try {
+            for (selectedLanguage in homeShelfLanguages) {
+                val collected = linkedMapOf<String, CatalogMovie>()
+                collectedByLanguage[selectedLanguage] = collected
+                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=$selectedLanguage pages=1..5")
+                val result = artworkRepository.search(
                     CatalogQuery(
                         language = selectedLanguage,
                         websiteQuery = "find=Recent&lang=$selectedLanguage",
                         websiteStartPage = 1,
                         websiteEndPage = 5
-                    )
+                    ),
+                    onPartialResults = { snapshot ->
+                        snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                            collected[movie.id] = toRecentMovie(movie)
+                        }
+                        val progressive = collectedByLanguage.values.flatMap { it.values }.distinctBy { it.id }
+                        if (progressive.isNotEmpty()) {
+                            recentMovies = progressive
+                            persistRecentShelf(context, selectedLanguage, collected.values.toList())
+                        }
+                    }
                 )
-                if (fullResult is CatalogResult.Success) {
-                    val fresh = fullResult.snapshot.sections.flatMap { it.movies }
+                if (result is CatalogResult.Success) {
+                    val fresh = result.snapshot.sections.flatMap { it.movies }
                         .map(::toRecentMovie).distinctBy { it.id }
                     if (fresh.isNotEmpty()) {
+                        collected.clear()
+                        fresh.forEach { collected[it.id] = it }
                         persistRecentShelf(context, selectedLanguage, fresh)
-                        cachedByLanguage[selectedLanguage] = fresh
-                        recentMovies = cachedByLanguage.values.flatten().distinctBy { it.id }
+                        recentMovies = collectedByLanguage.values.flatMap { it.values }.distinctBy { it.id }
                         TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_SUCCESS language=$selectedLanguage films=${fresh.size}")
                     } else {
                         TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_EMPTY language=$selectedLanguage; retaining cache")
                     }
                 } else {
-                    TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_FAILURE language=$selectedLanguage result=${fullResult.toString().take(250)}")
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_REFRESH_FAILURE language=$selectedLanguage result=${result.toString().take(250)}")
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                TrailerDiagnostics.record(context, "RECENT_SHELF_CHECK_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            TrailerDiagnostics.record(context, "RECENT_SHELF_CHECK_EXCEPTION type=${error.javaClass.simpleName}")
+        } finally {
+            recentShelfLoading = false
         }
         TrailerDiagnostics.record(context, "RECENT_SHELF_CHECK_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
     }
@@ -3672,7 +3673,7 @@ private fun EinthusanTvApp() {
                                             }
                                         }
                                     } else null,
-                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
+                                    onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, isLoading = recentShelfLoading, reserveEmptyHeight = true)
                                 ShelfHeading("Your next favourite film", "More films selected from the catalogue")
                                 MovieShelf(recommendationShelfMovies, favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
@@ -6970,8 +6971,29 @@ private fun YearFilterRow(
 }
 
 @Composable
-private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), playbackQualityByMovie: Map<String, String> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap(), fourKAvailability: Map<String, Boolean> = emptyMap()) {
-    if (movies.isEmpty()) EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
+private fun MovieShelf(movies: List<CatalogMovie>, favourites: Set<String>, shelfId: String, focusRequesters: MutableMap<String, FocusRequester>, shelfStates: MutableMap<String, LazyListState>, restoreFocusKey: String?, onSelect: (CatalogMovie, String) -> Unit, onToggleSaved: (String) -> Unit, onRemoveFromContinue: ((String) -> Unit)? = null, upEntryFocus: FocusRequester? = null, downEntryFocus: FocusRequester? = null, firstItemFocusRequester: FocusRequester? = null, progressByMovie: Map<String, Float> = emptyMap(), playbackQualityByMovie: Map<String, String> = emptyMap(), onUpPressed: (() -> Unit)? = null, onDownPressed: (() -> Unit)? = null, onMovieFocused: (CatalogMovie) -> Unit = {}, uhdAvailability: Map<String, Boolean> = emptyMap(), fourKAvailability: Map<String, Boolean> = emptyMap(), isLoading: Boolean = false, reserveEmptyHeight: Boolean = false) {
+    if (movies.isEmpty()) {
+        if (reserveEmptyHeight) {
+            Box(
+                Modifier.fillMaxWidth().height(222.dp)
+                    .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                    .then(firstItemFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                    .focusable(),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (isLoading) "Loading Recently Added…" else "No catalogue titles yet",
+                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (isLoading) "Fetching the latest films from Einthusan." else "The real Einthusan catalogue will appear here once connected.",
+                        color = TextMuted, fontSize = 12.sp
+                    )
+                }
+            }
+        } else EmptyState("No catalogue titles yet", "The real Einthusan catalogue will appear here once connected.")
+    }
     else {
         val listState = remember(shelfId) { shelfStates.getOrPut(shelfId) { LazyListState() } }
         LaunchedEffect(restoreFocusKey, movies, shelfId) {
