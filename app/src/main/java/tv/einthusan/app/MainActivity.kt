@@ -122,6 +122,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import tv.einthusan.app.catalog.CatalogSearchCache
+import tv.einthusan.app.catalog.Movie
 import tv.einthusan.app.catalog.CatalogResult
 import tv.einthusan.app.catalog.CatalogQuery
 import tv.einthusan.app.catalog.EinthusanCatalogRepository
@@ -2617,14 +2618,14 @@ private fun EinthusanTvApp() {
 
                 TrailerDiagnostics.record(
                     context,
-                    "RECENT_SHELF_CHANGED language=$selectedLanguage cachedFirst=${cached.firstOrNull()?.id ?: "none"} latestFirst=${latestHead.id}; refreshing pages=1..4"
+                    "RECENT_SHELF_CHANGED language=$selectedLanguage cachedFirst=${cached.firstOrNull()?.id ?: "none"} latestFirst=${latestHead.id}; refreshing pages=1..5"
                 )
                 val fullResult = artworkRepository.search(
                     CatalogQuery(
                         language = selectedLanguage,
                         websiteQuery = "find=Recent&lang=$selectedLanguage",
                         websiteStartPage = 1,
-                        websiteEndPage = 4
+                        websiteEndPage = 5
                     )
                 )
                 if (fullResult is CatalogResult.Success) {

@@ -93,6 +93,12 @@ class EinthusanCatalogRepository(
             val isRatingBrowse = websiteQuery
                 ?.let { Regex("(?i)(?:^|&)find=Rating(?:&|$)").containsMatchIn(it) }
                 ?: false
+            val isRecentBrowse = websiteQuery
+                ?.let { Regex("(?i)(?:^|&)find=Recent(?:&|$)").containsMatchIn(it) }
+                ?: false
+            val isRegionalHitsBrowse = websiteQuery
+                ?.let { Regex("(?i)(?:^|&)find=RegionalHit(?:&|$)").containsMatchIn(it) }
+                ?: false
             fun cacheKey(language: String) = if (isYearBrowse) {
                 // Keep Year/Decade page membership in its own cache namespace.
                 // Alphabet, text Search and Cast retain their existing website-v17 keys.
@@ -187,7 +193,7 @@ class EinthusanCatalogRepository(
                                 // Rating spans several live Einthusan pages. Keep successful
                                 // pages visible if one page times out or is challenged, rather than
                                 // failing the whole category and leaving the grid empty.
-                                allowPartialPageFailures = isYearBrowse || isRatingBrowse,
+                                allowPartialPageFailures = isYearBrowse || isRatingBrowse || isRecentBrowse || isRegionalHitsBrowse,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
@@ -713,8 +719,8 @@ class EinthusanCatalogRepository(
         allowPartialPageFailures: Boolean,
         onPartialResults: suspend (CatalogSnapshot) -> Unit
     ): List<Movie> = coroutineScope {
-        // Identify Year/Decade browse from the actual Einthusan results query.
-        // Other search pages retain their existing pagination behaviour.
+        // Identify browse types from the actual Einthusan results query.
+        // Curated Home shelves can publish page one and retain successful later pages.
         val isYearBrowse = query.websiteQuery
             ?.let { Regex("(?i)(?:^|&)find=(?:Year|Decade)(?:&|$)").containsMatchIn(it.trimStart('?')) }
             ?: false
@@ -819,8 +825,8 @@ class EinthusanCatalogRepository(
                 batchPageNumbers.filter { it in pages }
             }
             val batchMovies = pagesToPrepare.flatMap { pages[it].orEmpty() }.distinctBy { it.id }
-            // Year browse first publishes the parsed result cards without waiting for
-            // per-title watch-page or artwork lookups. Enrichment is a later pass.
+            // Browse results first publish parsed cards without waiting for per-title
+            // watch-page or artwork lookups. Enrichment is a later pass.
             if (enrich && !isComingSoonBrowse && batchMovies.isNotEmpty()) {
                 val preparedBatch = enrichWebsiteBatch(batchMovies)
                 val preparedById = preparedBatch.associateBy { it.id }
@@ -860,7 +866,7 @@ class EinthusanCatalogRepository(
         suspend fun fetchBatch(pageNumbers: List<Int>) {
             if (pageNumbers.isEmpty()) return
             if (allowPartialPageFailures) {
-                // Year results should not wait for every page in the 30-title window.
+                // Curated/category results should not wait for every page in the window.
                 // Page one is published before this batch starts; publish each later
                 // successful page as it arrives.
                 val successfulPages = mutableSetOf<Int>()
@@ -883,7 +889,7 @@ class EinthusanCatalogRepository(
                                         throw cancelled
                                     } catch (error: Exception) {
                                         lastError = error
-                                        Log.w("EinthusanCatalog", "YEAR_SEARCH page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
+                                        Log.w("EinthusanCatalog", "SEARCH_PARTIAL page=$pageNumber attempt=${attempt + 1} failed: ${error.message}")
                                         if (attempt < 3) delay(750L * (attempt + 1))
                                     }
                                 }
@@ -918,10 +924,10 @@ class EinthusanCatalogRepository(
                         }
                         successfulPages += number
                         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
-                        Log.i("EinthusanCatalog", "YEAR_SEARCH page=$number loaded movies=${result.movies.size}; publishing partial")
+                        Log.i("EinthusanCatalog", "SEARCH_PARTIAL page=$number loaded movies=${result.movies.size}; publishing partial")
                         publish((listOf(1) + successfulPages).sorted(), enrich = false)
                     }.onFailure { error ->
-                        Log.w("EinthusanCatalog", "YEAR_SEARCH page=$number exhausted retries; continuing with other pages: ${error.message}")
+                        Log.w("EinthusanCatalog", "SEARCH_PARTIAL page=$number exhausted retries; continuing with other pages: ${error.message}")
                     }
                 }
                 jobs.joinAll()
@@ -980,13 +986,11 @@ class EinthusanCatalogRepository(
         }
 
         // Persist and publish the already-parsed first page before waiting on any
-        // additional website requests. This is deliberately outside fetchBatch:
-        // when the first window contains only page one (for example All languages),
-        // fetchBatch would otherwise return early and leave the UI showing only a
-        // result count/pagination while the preload request is still running.
+        // additional website requests. This lets curated Home shelves show useful
+        // results even when a later page is challenged or times out.
         searchCache?.writeSearchPages(cacheKey, CachedSearchPages(pageCount, expectedCount, pages.toMap()))
         if (allowPartialPageFailures && pages[1].orEmpty().isNotEmpty()) {
-            Log.i("EinthusanCatalog", "YEAR_SEARCH page=1 initial publish movies=${pages[1].orEmpty().size}")
+            Log.i("EinthusanCatalog", "SEARCH page=1 initial publish movies=${pages[1].orEmpty().size}")
             publish(listOf(1), enrich = false)
         }
         fetchBatch(firstBatchPages.filter { it != 1 })
