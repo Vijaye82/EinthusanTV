@@ -2514,58 +2514,46 @@ private fun EinthusanTvApp() {
         )
     }
 
-    // Official Tamil Recent feed, restricted to website pages one through four.
-    LaunchedEffect(Unit) {
-        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START language=tamil pages=1..4")
-        try {
-            val result = artworkRepository.search(
-                CatalogQuery(language = "tamil", websiteQuery = "find=Recent&lang=tamil", websiteStartPage = 1, websiteEndPage = 4),
-                onPartialResults = { snapshot ->
-                    recentMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
-                        CatalogMovie(
-                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                        )
-                    }.distinctBy { it.id }
-                }
-            )
-            if (result is CatalogResult.Success) {
-                recentMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                    CatalogMovie(
-                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                    )
-                }.distinctBy { it.id }
-                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_SUCCESS pages=1..4 films=${recentMovies.size}")
-            } else {
-                TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_FAILURE result=${result.toString().take(300)}")
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_EXCEPTION type=${error.javaClass.simpleName} message=${error.message.orEmpty().take(200)}")
-        }
+    // Refresh both official-site shelves for the language selected in Settings.
+    // "All" means query each supported Einthusan language independently. Each feed
+    // remains bounded to website pages 1–4 and keeps its own results/state.
+    val homeShelfLanguages = if (language.equals("All", ignoreCase = true)) {
+        listOf("tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi")
+    } else {
+        listOf(language.trim().lowercase(Locale.US))
     }
 
-    // Official Tamil Regional Hits feed, limited to website pages 1–4.
-    LaunchedEffect(Unit) {
-        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_START language=tamil pages=1..4")
-        try {
-            val result = artworkRepository.search(
-                CatalogQuery(language = "tamil", websiteQuery = "find=RegionalHit&lang=tamil", websiteStartPage = 1, websiteEndPage = 4),
-                onPartialResults = { snapshot ->
-                    regionalHitMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
-                        CatalogMovie(
+    LaunchedEffect(language) {
+        recentMovies = emptyList()
+        val collected = linkedMapOf<String, CatalogMovie>()
+        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_START languages=${homeShelfLanguages.joinToString(",")} pages=1..4")
+        for (selectedLanguage in homeShelfLanguages) {
+            try {
+                val result = artworkRepository.search(
+                    CatalogQuery(
+                        language = selectedLanguage,
+                        websiteQuery = "find=Recent&lang=$selectedLanguage",
+                        websiteStartPage = 1,
+                        websiteEndPage = 4
+                    ),
+                    onPartialResults = { snapshot ->
+                        snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                            collected[movie.id] = CatalogMovie(
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                            )
+                        }
+                        recentMovies = collected.values.toList()
+                    }
+                )
+                if (result is CatalogResult.Success) {
+                    result.snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                        collected[movie.id] = CatalogMovie(
                             title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
                             genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
                             director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
@@ -2574,30 +2562,73 @@ private fun EinthusanTvApp() {
                             languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
                             isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
                         )
-                    }.distinctBy { it.id }
+                    }
+                    recentMovies = collected.values.toList()
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_SUCCESS language=$selectedLanguage films=${result.snapshot.sections.sumOf { it.movies.size }}")
+                } else {
+                    TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_FAILURE language=$selectedLanguage result=${result.toString().take(250)}")
                 }
-            )
-            if (result is CatalogResult.Success) {
-                regionalHitMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
-                    CatalogMovie(
-                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
-                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
-                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
-                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
-                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
-                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
-                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
-                    )
-                }.distinctBy { it.id }
-                TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_SUCCESS films=${regionalHitMovies.size}")
-            } else {
-                TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_FAILURE result=${result.toString().take(300)}")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                TrailerDiagnostics.record(context, "RECENT_SHELF_LANGUAGE_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
             }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_EXCEPTION type=${error.javaClass.simpleName} message=${error.message.orEmpty().take(200)}")
         }
+        TrailerDiagnostics.record(context, "RECENT_SHELF_REQUEST_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${recentMovies.size}")
+    }
+
+    LaunchedEffect(language) {
+        regionalHitMovies = emptyList()
+        val collected = linkedMapOf<String, CatalogMovie>()
+        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_START languages=${homeShelfLanguages.joinToString(",")} pages=1..4")
+        for (selectedLanguage in homeShelfLanguages) {
+            try {
+                val result = artworkRepository.search(
+                    CatalogQuery(
+                        language = selectedLanguage,
+                        websiteQuery = "find=RegionalHit&lang=$selectedLanguage",
+                        websiteStartPage = 1,
+                        websiteEndPage = 4
+                    ),
+                    onPartialResults = { snapshot ->
+                        snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                            collected[movie.id] = CatalogMovie(
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                            )
+                        }
+                        regionalHitMovies = collected.values.toList()
+                    }
+                )
+                if (result is CatalogResult.Success) {
+                    result.snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                        collected[movie.id] = CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                        )
+                    }
+                    regionalHitMovies = collected.values.toList()
+                    TrailerDiagnostics.record(context, "REGIONAL_HITS_LANGUAGE_SUCCESS language=$selectedLanguage films=${result.snapshot.sections.sumOf { it.movies.size }}")
+                } else {
+                    TrailerDiagnostics.record(context, "REGIONAL_HITS_LANGUAGE_FAILURE language=$selectedLanguage result=${result.toString().take(250)}")
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                TrailerDiagnostics.record(context, "REGIONAL_HITS_LANGUAGE_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
+            }
+        }
+        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${regionalHitMovies.size}")
     }
 
     LaunchedEffect(favourites) {
@@ -3494,7 +3525,7 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                        ShelfHeading("Recently Added", "Latest Tamil films · pages 1–4")
+                                        ShelfHeading("Recently Added", "Latest $language films · pages 1–4")
                                 MovieShelf(recentMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
@@ -3634,7 +3665,7 @@ private fun EinthusanTvApp() {
                                 }
 
 
-                                ShelfHeading("Regional Hits", "Tamil films · official Einthusan selection")
+                                ShelfHeading("Regional Hits", "$language films · official Einthusan selection · pages 1–4")
                                 if (regionalHitMovies.isNotEmpty()) {
                                     MovieShelf(
                                         regionalHitMovies, favourites, "home-regional-hits",
