@@ -1245,7 +1245,6 @@ private fun EinthusanTvApp() {
     val recommendationsEntryFocus = remember { FocusRequester() }
     val testShelfEntryFocus = remember { FocusRequester() }
     val comingSoonEntryFocus = remember { FocusRequester() }
-    val recentEntryFocus = remember { FocusRequester() }
     val playerLabEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
