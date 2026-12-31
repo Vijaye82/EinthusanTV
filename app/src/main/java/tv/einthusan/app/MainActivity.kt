@@ -3694,7 +3694,7 @@ private fun EinthusanTvApp() {
                                     }
                                 }
 
-                                ShelfHeading("Coming Soon", "Upcoming films from Einthusan")
+                                ShelfHeading("Coming Soon", "Cinema Releases - in the works for online viewing.")
                                 if (comingSoonMovies.isNotEmpty()) {
                                     MovieShelf(
                                         comingSoonMovies, favourites, "home-coming-soon",
