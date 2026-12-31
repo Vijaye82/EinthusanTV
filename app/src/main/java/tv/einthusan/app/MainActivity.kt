@@ -3678,7 +3678,7 @@ private fun EinthusanTvApp() {
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, isLoading = recentShelfLoading, reserveEmptyHeight = true)
                                 HomeCatalogShelf(
                                     title = "Popularity",
-                                    subtitle = "Popular films · official Einthusan selection · pages 1–5",
+                                    subtitle = "If you only watch a few, make these the ones.",
                                     movies = popularityMovies,
                                     shelfId = "home-popularity",
                                     favourites = favourites,
