@@ -1583,14 +1583,16 @@ private fun EinthusanTvApp() {
         while (true) {
             val weekStart = mostWatchedWeekStart()
             val cached = restoreMostWatchedShelf(context, selectedLanguage, weekStart)
+                .filterNot { it.isDubbed }
             if (cached.isNotEmpty()) {
                 testShelfMovies = cached
-                StartupDiagnostics.record(context, "MostWatched shelf restored language=$selectedLanguage week=$weekStart count=${cached.size}")
+                StartupDiagnostics.record(context, "MostWatched shelf restored language=$selectedLanguage week=$weekStart nonDubbedCount=${cached.size}")
             } else {
                 val auditedRows = withContext(Dispatchers.IO) {
                     castSnapshotStore.findMostWatched(selectedLanguage.takeIf { !it.equals("All", true) })
                 }
                 val candidates = auditedRows.mapNotNull { record ->
+                    if (record.getAsInteger("is_dubbed") == 1) return@mapNotNull null
                     val movieId = record.getAsString("movie_id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                     val title = record.getAsString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                     val movieLanguage = record.getAsString("language")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
