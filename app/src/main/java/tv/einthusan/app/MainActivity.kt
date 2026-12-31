@@ -3750,126 +3750,71 @@ private fun EinthusanTvApp() {
                                     }
                                 }
 
-                                ShelfHeading("Coming Soon", "Cinema Releases - in the works for online viewing.")
-                                if (comingSoonMovies.isNotEmpty()) {
-                                    MovieShelf(
-                                        comingSoonMovies, favourites, "home-coming-soon",
-                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
-                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
-                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                                        upEntryFocus = testShelfEntryFocus,
-                                        firstItemFocusRequester = comingSoonEntryFocus,
-                                        onUpPressed = {
-                                            // Focus relocation already brings the target shelf into view.
-                                            // Avoid racing it with a second fixed-distance scroll animation.
-                                            runCatching { testShelfEntryFocus.requestFocus() }
-                                        },
-                                        onMovieFocused = { startUhdCheck(it) },
-                                        uhdAvailability = uhdAvailabilityState,
-                                        fourKAvailability = fourKAvailabilityState
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier.fillMaxWidth().height(150.dp)
-                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                                            .focusRequester(comingSoonEntryFocus)
-                                            .onPreviewKeyEvent { event ->
-                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    // Let Compose's focus relocation scroll the target into view.
-                                                    runCatching { testShelfEntryFocus.requestFocus() }
-                                                    true
-                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    // Regional Hits follows Coming Soon.
-                                                    runCatching { regionalHitsEntryFocus.requestFocus() }
-                                                    true
-                                                } else false
-                                            }
-                                            .focusable(),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("Coming Soon", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                            Text("No upcoming films are available right now.", color = TextMuted, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
+                                HomeCatalogShelf(
+                                    title = "Coming Soon",
+                                    subtitle = "Cinema Releases - in the works for online viewing.",
+                                    movies = comingSoonMovies,
+                                    shelfId = "home-coming-soon",
+                                    favourites = favourites,
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                    onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                    upEntryFocus = testShelfEntryFocus,
+                                    firstItemFocusRequester = comingSoonEntryFocus,
+                                    onUpPressed = { runCatching { testShelfEntryFocus.requestFocus() } },
+                                    onMovieFocused = { startUhdCheck(it) },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState,
+                                    emptyMessage = "No upcoming films are available right now.",
+                                    onEmptyUp = { runCatching { testShelfEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { regionalHitsEntryFocus.requestFocus() } }
+                                )
 
+                                HomeCatalogShelf(
+                                    title = "Regional Hits",
+                                    subtitle = "Seriously - films worth the hassle of reading subtitles.",
+                                    movies = regionalHitMovies,
+                                    shelfId = "home-regional-hits",
+                                    favourites = favourites,
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                    onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                    upEntryFocus = comingSoonEntryFocus,
+                                    firstItemFocusRequester = regionalHitsEntryFocus,
+                                    onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                    onMovieFocused = { startUhdCheck(it) },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState,
+                                    emptyMessage = "No Regional Hits films are available right now.",
+                                    onEmptyUp = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { popularityEntryFocus.requestFocus() } }
+                                )
 
-                                ShelfHeading("Regional Hits", "Seriously - films worth the hassle of reading subtitles.")
-                                if (regionalHitMovies.isNotEmpty()) {
-                                    MovieShelf(
-                                        regionalHitMovies, favourites, "home-regional-hits",
-                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
-                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
-                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                                        upEntryFocus = comingSoonEntryFocus,
-                                        firstItemFocusRequester = regionalHitsEntryFocus,
-                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
-                                        onMovieFocused = { startUhdCheck(it) },
-                                        uhdAvailability = uhdAvailabilityState,
-                                        fourKAvailability = fourKAvailabilityState
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier.fillMaxWidth().height(150.dp)
-                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                                            .focusRequester(regionalHitsEntryFocus)
-                                            .onPreviewKeyEvent { event ->
-                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    runCatching { comingSoonEntryFocus.requestFocus() }
-                                                    true
-                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    runCatching { popularityEntryFocus.requestFocus() }
-                                                    true
-                                                } else false
-                                            }
-                                            .focusable(),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("Regional Hits", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                            Text("No Regional Hits films are available right now.", color = TextMuted, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-
-                                ShelfHeading("Popularity", "Popular films · official Einthusan selection · pages 1–5")
-                                if (popularityMovies.isNotEmpty()) {
-                                    MovieShelf(
-                                        popularityMovies, favourites, "home-popularity",
-                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
-                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
-                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                                        upEntryFocus = regionalHitsEntryFocus,
-                                        firstItemFocusRequester = popularityEntryFocus,
-                                        onUpPressed = { runCatching { regionalHitsEntryFocus.requestFocus() } },
-                                        onMovieFocused = { startUhdCheck(it) },
-                                        uhdAvailability = uhdAvailabilityState,
-                                        fourKAvailability = fourKAvailabilityState
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier.fillMaxWidth().height(150.dp)
-                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
-                                            .focusRequester(popularityEntryFocus)
-                                            .onPreviewKeyEvent { event ->
-                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    runCatching { regionalHitsEntryFocus.requestFocus() }
-                                                    true
-                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    runCatching { playerLabEntryFocus.requestFocus() }
-                                                    true
-                                                } else false
-                                            }
-                                            .focusable(),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("Popularity", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                            Text("No Popularity films are available right now.", color = TextMuted, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
+                                HomeCatalogShelf(
+                                    title = "Popularity",
+                                    subtitle = "Popular films · official Einthusan selection · pages 1–5",
+                                    movies = popularityMovies,
+                                    shelfId = "home-popularity",
+                                    favourites = favourites,
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                    onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                    upEntryFocus = regionalHitsEntryFocus,
+                                    firstItemFocusRequester = popularityEntryFocus,
+                                    onUpPressed = { runCatching { regionalHitsEntryFocus.requestFocus() } },
+                                    onMovieFocused = { startUhdCheck(it) },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState,
+                                    emptyMessage = "No Popularity films are available right now.",
+                                    onEmptyUp = { runCatching { regionalHitsEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { playerLabEntryFocus.requestFocus() } }
+                                )
 
                                 ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
@@ -3934,6 +3879,70 @@ private fun EinthusanTvApp() {
     }
 
 
+@Composable
+private fun HomeCatalogShelf(
+    title: String,
+    subtitle: String,
+    movies: List<CatalogMovie>,
+    shelfId: String,
+    favourites: Set<String>,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    shelfStates: MutableMap<String, LazyListState>,
+    restoreFocusKey: String?,
+    onSelect: (CatalogMovie, String) -> Unit,
+    onToggleSaved: (String) -> Unit,
+    upEntryFocus: FocusRequester?,
+    firstItemFocusRequester: FocusRequester,
+    onUpPressed: (() -> Unit)?,
+    onMovieFocused: (CatalogMovie) -> Unit,
+    uhdAvailability: Map<String, Boolean>,
+    fourKAvailability: Map<String, Boolean>,
+    emptyMessage: String,
+    onEmptyUp: () -> Unit,
+    onEmptyDown: () -> Unit
+) {
+    ShelfHeading(title, subtitle)
+    if (movies.isNotEmpty()) {
+        MovieShelf(
+            movies = movies,
+            favourites = favourites,
+            shelfId = shelfId,
+            focusRequesters = focusRequesters,
+            shelfStates = shelfStates,
+            restoreFocusKey = restoreFocusKey,
+            onSelect = onSelect,
+            onToggleSaved = onToggleSaved,
+            upEntryFocus = upEntryFocus,
+            firstItemFocusRequester = firstItemFocusRequester,
+            onUpPressed = onUpPressed,
+            onMovieFocused = onMovieFocused,
+            uhdAvailability = uhdAvailability,
+            fourKAvailability = fourKAvailability
+        )
+    } else {
+        Box(
+            Modifier.fillMaxWidth().height(150.dp)
+                .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                .focusRequester(firstItemFocusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                        onEmptyUp()
+                        true
+                    } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                        onEmptyDown()
+                        true
+                    } else false
+                }
+                .focusable(),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(emptyMessage, color = TextMuted, fontSize = 12.sp)
+            }
+        }
+    }
+}
 private data class PlayerLabSubtitle(val fileId: Long, val fileName: String, val release: String, val language: String, val hearingImpaired: Boolean, val downloads: Int)
 private data class PlayerLabSubtitleSearchResult(
     val subtitles: List<PlayerLabSubtitle>,
