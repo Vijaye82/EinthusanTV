@@ -3599,7 +3599,7 @@ private fun EinthusanTvApp() {
                                         }
                                     )
                                 }
-                                        ShelfHeading("Recently Added", "Latest movies added")
+                                        ShelfHeading("Recently Added", "Frequently requested movies. Yep. It's now online.")
                                 MovieShelf(recentMovies, favourites, "home-recent", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie }, { title ->
                                     favourites = if (title in favourites) favourites - title else favourites + title
                                 }, upEntryFocus = if (continueMovies.isNotEmpty()) continueWatchingEntryFocus else homePlayFocusRequester, downEntryFocus = recommendationsEntryFocus, firstItemFocusRequester = recentEntryFocus,
