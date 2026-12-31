@@ -2557,13 +2557,12 @@ private fun EinthusanTvApp() {
         }
     }
 
-    // Official Tamil Regional Hits feed. Keep the website's normal pagination; unlike
-    // Recently Added, this shelf is not restricted to a four-page window.
+    // Official Tamil Regional Hits feed, limited to website pages 1–4.
     LaunchedEffect(Unit) {
-        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_START language=tamil")
+        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_START language=tamil pages=1..4")
         try {
             val result = artworkRepository.search(
-                CatalogQuery(language = "tamil", websiteQuery = "find=RegionalHit&lang=tamil"),
+                CatalogQuery(language = "tamil", websiteQuery = "find=RegionalHit&lang=tamil", websiteStartPage = 1, websiteEndPage = 4),
                 onPartialResults = { snapshot ->
                     regionalHitMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
                         CatalogMovie(
