@@ -3842,7 +3842,7 @@ private fun EinthusanTvApp() {
                                         { title -> favourites = if (title in favourites) favourites - title else favourites + title },
                                         upEntryFocus = regionalHitsEntryFocus,
                                         firstItemFocusRequester = popularityEntryFocus,
-                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                        onUpPressed = { runCatching { regionalHitsEntryFocus.requestFocus() } },
                                         onMovieFocused = { startUhdCheck(it) },
                                         uhdAvailability = uhdAvailabilityState,
                                         fourKAvailability = fourKAvailabilityState
@@ -3854,7 +3854,7 @@ private fun EinthusanTvApp() {
                                             .focusRequester(popularityEntryFocus)
                                             .onPreviewKeyEvent { event ->
                                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                    runCatching { comingSoonEntryFocus.requestFocus() }
+                                                    runCatching { regionalHitsEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                                                     runCatching { playerLabEntryFocus.requestFocus() }
