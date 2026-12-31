@@ -1,3 +1,11 @@
+## Recently Added startup loading and Home scroll stability — 31 December 2026
+
+- User reported a delayed Recently Added shelf that temporarily disrupted Home vertical scrolling.
+- Source commits: `32279013991497c83909a65c542f34ca580eec7a` (cache-first/direct progressive refresh and stable loading shelf) and `b1640e64b8af9511efe09737d91f7273c6c80f8b` (retain cached entries during progressive refresh and preserve loading-placeholder D-pad links).
+- Removed the extra page-one Recent check before the five-page lookup. Restore cached entries synchronously for immediate first composition, then refresh directly with progressive results and persist the cache.
+- Added `tools/guards/check_recent_shelf_guard.py` and wired it into `.github/workflows/android-tv-apk.yml`.
+- Current validation: source and guard commits pushed to `feature/live-artwork-service`; Android CI and physical TV checks are pending. Test cached/uncached cold start, scrolling before and after the shelf fills, offline fallback, language changes, and D-pad navigation.
+
 ## Logo spring regression guard correction — 29 December 2026
 
 - Workflows #2132–#2134 failed at the same pre-compilation guard: it expected spring stiffness `42f`, but the smoother animation implementation uses `180f`.
