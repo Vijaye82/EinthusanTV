@@ -1298,6 +1298,7 @@ private fun EinthusanTvApp() {
     val testShelfEntryFocus = remember { FocusRequester() }
     val comingSoonEntryFocus = remember { FocusRequester() }
     val regionalHitsEntryFocus = remember { FocusRequester() }
+    val popularityEntryFocus = remember { FocusRequester() }
     val playerLabEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
@@ -1336,6 +1337,7 @@ private fun EinthusanTvApp() {
     var comingSoonMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var recentMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var regionalHitMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var popularityMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -2705,6 +2707,60 @@ private fun EinthusanTvApp() {
         TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${regionalHitMovies.size}")
     }
 
+    LaunchedEffect(language) {
+        popularityMovies = emptyList()
+        val collected = linkedMapOf<String, CatalogMovie>()
+        TrailerDiagnostics.record(context, "POPULARITY_SHELF_REQUEST_START languages=${homeShelfLanguages.joinToString(",")} pages=1..5")
+        for (selectedLanguage in homeShelfLanguages) {
+            try {
+                val result = artworkRepository.search(
+                    CatalogQuery(
+                        language = selectedLanguage,
+                        websiteQuery = "find=Popularity&lang=$selectedLanguage&ptype=rating&tp=tw",
+                        websiteStartPage = 1,
+                        websiteEndPage = 5
+                    ),
+                    onPartialResults = { snapshot ->
+                        snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                            collected[movie.id] = CatalogMovie(
+                                title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                                genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                                director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                                einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                                rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                                languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                                isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                            )
+                        }
+                        popularityMovies = collected.values.toList()
+                    }
+                )
+                if (result is CatalogResult.Success) {
+                    result.snapshot.sections.flatMap { it.movies }.forEach { movie ->
+                        collected[movie.id] = CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                        )
+                    }
+                    popularityMovies = collected.values.toList()
+                    TrailerDiagnostics.record(context, "POPULARITY_SHELF_LANGUAGE_SUCCESS language=$selectedLanguage films=${result.snapshot.sections.sumOf { it.movies.size }}")
+                } else {
+                    TrailerDiagnostics.record(context, "POPULARITY_SHELF_LANGUAGE_FAILURE language=$selectedLanguage result=${result.toString().take(250)}")
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                TrailerDiagnostics.record(context, "POPULARITY_SHELF_LANGUAGE_EXCEPTION language=$selectedLanguage type=${error.javaClass.simpleName}")
+            }
+        }
+        TrailerDiagnostics.record(context, "POPULARITY_SHELF_REQUEST_COMPLETE languages=${homeShelfLanguages.joinToString(",")} films=${popularityMovies.size}")
+    }
+
     LaunchedEffect(favourites) {
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -3763,7 +3819,7 @@ private fun EinthusanTvApp() {
                                                     runCatching { comingSoonEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    runCatching { popularityEntryFocus.requestFocus() }
                                                     true
                                                 } else false
                                             }
@@ -3777,6 +3833,44 @@ private fun EinthusanTvApp() {
                                     }
                                 }
 
+                                ShelfHeading("Popularity", "Popular films · official Einthusan selection · pages 1–5")
+                                if (popularityMovies.isNotEmpty()) {
+                                    MovieShelf(
+                                        popularityMovies, favourites, "home-popularity",
+                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
+                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                        upEntryFocus = regionalHitsEntryFocus,
+                                        firstItemFocusRequester = popularityEntryFocus,
+                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState,
+                                        fourKAvailability = fourKAvailabilityState
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp)
+                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                            .focusRequester(popularityEntryFocus)
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                    runCatching { comingSoonEntryFocus.requestFocus() }
+                                                    true
+                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    true
+                                                } else false
+                                            }
+                                            .focusable(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Popularity", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text("No Popularity films are available right now.", color = TextMuted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
                                 ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
                                 Box(
@@ -3784,7 +3878,7 @@ private fun EinthusanTvApp() {
                                         .focusRequester(playerLabEntryFocus)
                                         .onPreviewKeyEvent { event ->
                                             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                runCatching { regionalHitsEntryFocus.requestFocus() }
+                                                runCatching { popularityEntryFocus.requestFocus() }
                                                 true
                                             } else false
                                         }

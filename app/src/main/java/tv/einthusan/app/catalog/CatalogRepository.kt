@@ -99,6 +99,9 @@ class EinthusanCatalogRepository(
             val isRegionalHitsBrowse = websiteQuery
                 ?.let { Regex("(?i)(?:^|&)find=RegionalHit(?:&|$)").containsMatchIn(it) }
                 ?: false
+            val isPopularityBrowse = websiteQuery
+                ?.let { Regex("(?i)(?:^|&)find=Popularity(?:&|$)").containsMatchIn(it) }
+                ?: false
             fun cacheKey(language: String) = if (isYearBrowse) {
                 // Keep Year/Decade page membership in its own cache namespace.
                 // Alphabet, text Search and Cast retain their existing website-v17 keys.
@@ -193,7 +196,7 @@ class EinthusanCatalogRepository(
                                 // Rating spans several live Einthusan pages. Keep successful
                                 // pages visible if one page times out or is challenged, rather than
                                 // failing the whole category and leaving the grid empty.
-                                allowPartialPageFailures = isYearBrowse || isRatingBrowse || isRecentBrowse || isRegionalHitsBrowse,
+                                allowPartialPageFailures = isYearBrowse || isRatingBrowse || isRecentBrowse || isRegionalHitsBrowse || isPopularityBrowse,
                                 onPartialResults = { languageSnapshot ->
                                     publishLanguagePartial(language, languageSnapshot)
                                 }
