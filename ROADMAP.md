@@ -1,3 +1,11 @@
+## Recently Added startup loading and Home scroll stability — 31 December 2026
+
+- User reported that Recently Added initially showed an empty catalogue panel, then populated later; Home vertical scrolling behaved incorrectly until the shelf appeared.
+- Source commits `3227901` and `b1640e6` restore the saved Recent shelf synchronously for the selected Settings language, remove the separate page-one freshness request, and start the five-page official Recent lookup directly with progressive `onPartialResults` updates. Previously cached results are retained while each language refreshes; successful partial/final results are persisted locally.
+- The empty/loading Recently Added shelf reserves the same 222dp height as its populated LazyRow and retains the first-item focus target plus Up/Down focus links. Other shelves retain their existing empty-state layout.
+- Guard `check_recent_shelf_guard.py` and Android workflow wiring protect cache-first startup, direct progressive lookup, removal of the redundant page-one preflight, and stable shelf geometry.
+- CI and physical TV validation are pending. Confirm cold-start scroll behaviour, cached and uncached startup, refresh failure/offline fallback, Settings language changes, and D-pad Up/Down navigation. No physical TV verification is claimed.
+
 ## Logo spring regression guard correction — 29 December 2026
 
 - Workflows #2132, #2133 and #2134 all failed before compilation at the Player Lab guard. The guard still required the previous spring stiffness `42f`, while the approved smoothing change uses `180f`.
