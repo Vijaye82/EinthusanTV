@@ -148,33 +148,6 @@ val generateBrandResources by tasks.registering(Copy::class) {
         output.parentFile.mkdirs()
         check(ImageIO.write(raster, "png", output)) { "Unable to write raster launcher icon" }
 
-        // Fire TV's Leanback launcher uses the app/activity banner for its
-        // horizontal home-screen tile. The approved banner artwork has
-        // transparent side areas; without an opaque backing Fire OS fills
-        // those areas with its own grey tile colour. Composite it over the
-        // same brand-dark colour used by the square launcher icon.
-        val bannerSource = file("src/main/res/raw/einthusantv_brand_banner_source.png")
-        val bannerArtwork = ImageIO.read(bannerSource)
-            ?: error("Unable to read TV banner source: $bannerSource")
-        val banner = BufferedImage(
-            bannerArtwork.width,
-            bannerArtwork.height,
-            BufferedImage.TYPE_INT_ARGB
-        )
-        val bannerGraphics = banner.createGraphics()
-        bannerGraphics.color = AwtColor(9, 6, 21, 255)
-        bannerGraphics.fillRect(0, 0, banner.width, banner.height)
-        bannerGraphics.drawImage(bannerArtwork, 0, 0, null)
-        bannerGraphics.dispose()
-
-        val bannerDirectory = File(generatedBrandRes.get().asFile, "drawable-nodpi")
-        bannerDirectory.mkdirs()
-        for (name in listOf("einthusantv_brand_banner.png", "einthusantv_tv_banner.png")) {
-            val bannerOutput = File(bannerDirectory, name)
-            check(ImageIO.write(banner, "png", bannerOutput)) {
-                "Unable to write opaque TV banner: $bannerOutput"
-            }
-        }
     }
 }
 tasks.named("preBuild").configure { dependsOn(generateBrandResources) }
