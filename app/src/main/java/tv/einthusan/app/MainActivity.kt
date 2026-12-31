@@ -1245,6 +1245,7 @@ private fun EinthusanTvApp() {
     val recommendationsEntryFocus = remember { FocusRequester() }
     val testShelfEntryFocus = remember { FocusRequester() }
     val comingSoonEntryFocus = remember { FocusRequester() }
+    val regionalHitsEntryFocus = remember { FocusRequester() }
     val playerLabEntryFocus = remember { FocusRequester() }
     val languageFilterEntryFocus = remember { FocusRequester() }
     val genreFilterEntryFocus = remember { FocusRequester() }
@@ -1282,6 +1283,7 @@ private fun EinthusanTvApp() {
     var testShelfMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var comingSoonMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var recentMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
+    var regionalHitMovies by remember { mutableStateOf(emptyList<CatalogMovie>()) }
     var featuredHeroVisible by remember { mutableStateOf(true) }
     val homeContentScrollState = rememberScrollState()
     var featuredRevealJob by remember { mutableStateOf<Job?>(null) }
@@ -2555,6 +2557,50 @@ private fun EinthusanTvApp() {
         }
     }
 
+    // Official Tamil Regional Hits feed. Keep the website's normal pagination; unlike
+    // Recently Added, this shelf is not restricted to a four-page window.
+    LaunchedEffect(Unit) {
+        TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_START language=tamil")
+        try {
+            val result = artworkRepository.search(
+                CatalogQuery(language = "tamil", websiteQuery = "find=RegionalHit&lang=tamil"),
+                onPartialResults = { snapshot ->
+                    regionalHitMovies = snapshot.sections.flatMap { it.movies }.map { movie ->
+                        CatalogMovie(
+                            title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                            genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                            director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                            einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                            rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                            languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                            isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                        )
+                    }.distinctBy { it.id }
+                }
+            )
+            if (result is CatalogResult.Success) {
+                regionalHitMovies = result.snapshot.sections.flatMap { it.movies }.map { movie ->
+                    CatalogMovie(
+                        title = movie.title, language = movie.language, year = movie.year?.toString() ?: "—",
+                        genre = movie.genres.firstOrNull() ?: "Cinema", leadActor = movie.cast.firstOrNull().orEmpty(),
+                        director = movie.director.orEmpty(), description = movie.synopsis.orEmpty(), id = movie.id,
+                        einthusanId = movie.einthusanId, posterUrl = movie.posterUrl, backgroundUrl = movie.backgroundUrl,
+                        rating = movie.rating, cast = movie.cast, trailerId = movie.trailerId,
+                        languageVerified = movie.languageVerified, qualityLabel = movie.qualityLabel,
+                        isDubbed = movie.isDubbed, hasSubtitles = movie.hasSubtitles
+                    )
+                }.distinctBy { it.id }
+                TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_SUCCESS films=${regionalHitMovies.size}")
+            } else {
+                TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_FAILURE result=${result.toString().take(300)}")
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            TrailerDiagnostics.record(context, "REGIONAL_HITS_REQUEST_EXCEPTION type=${error.javaClass.simpleName} message=${error.message.orEmpty().take(200)}")
+        }
+    }
+
     LaunchedEffect(favourites) {
         context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -3573,8 +3619,8 @@ private fun EinthusanTvApp() {
                                                     runCatching { testShelfEntryFocus.requestFocus() }
                                                     true
                                                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                                    // The Recent shelf now sits above; continue down to Player Lab.
-                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    // Regional Hits follows Coming Soon.
+                                                    runCatching { regionalHitsEntryFocus.requestFocus() }
                                                     true
                                                 } else false
                                             }
@@ -3589,6 +3635,44 @@ private fun EinthusanTvApp() {
                                 }
 
 
+                                ShelfHeading("Regional Hits", "Tamil films · official Einthusan selection")
+                                if (regionalHitMovies.isNotEmpty()) {
+                                    MovieShelf(
+                                        regionalHitMovies, favourites, "home-regional-hits",
+                                        movieFocusRequesters, movieShelfStates, returnFocusKey,
+                                        { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                        { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                        upEntryFocus = comingSoonEntryFocus,
+                                        firstItemFocusRequester = regionalHitsEntryFocus,
+                                        onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                        onMovieFocused = { startUhdCheck(it) },
+                                        uhdAvailability = uhdAvailabilityState,
+                                        fourKAvailability = fourKAvailabilityState
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(150.dp)
+                                            .background(Color(0xFF101010), RoundedCornerShape(12.dp))
+                                            .focusRequester(regionalHitsEntryFocus)
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                    runCatching { comingSoonEntryFocus.requestFocus() }
+                                                    true
+                                                } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                                    runCatching { playerLabEntryFocus.requestFocus() }
+                                                    true
+                                                } else false
+                                            }
+                                            .focusable(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Regional Hits", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text("No Regional Hits films are available right now.", color = TextMuted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
                                 ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
                                 val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
                                 Box(
@@ -3596,7 +3680,7 @@ private fun EinthusanTvApp() {
                                         .focusRequester(playerLabEntryFocus)
                                         .onPreviewKeyEvent { event ->
                                             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                runCatching { comingSoonEntryFocus.requestFocus() }
+                                                runCatching { regionalHitsEntryFocus.requestFocus() }
                                                 true
                                             } else false
                                         }
