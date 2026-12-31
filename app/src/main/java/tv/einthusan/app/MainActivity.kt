@@ -3676,13 +3676,27 @@ private fun EinthusanTvApp() {
                                         }
                                     } else null,
                                     onMovieFocused = { startUhdCheck(it) }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState, isLoading = recentShelfLoading, reserveEmptyHeight = true)
-                                ShelfHeading("Your next favourite film", "More films selected from the catalogue")
-                                MovieShelf(recommendationShelfMovies, favourites, "home-recommendations", movieFocusRequesters, movieShelfStates, returnFocusKey, { movie, focusKey -> cinematicPreviewActive = true; returnFocusKey = focusKey; selectedMovie = movie }, { title ->
-                                    favourites = if (title in favourites) favourites - title else favourites + title
-                                }, upEntryFocus = recentEntryFocus, downEntryFocus = testShelfEntryFocus, firstItemFocusRequester = recommendationsEntryFocus,
-                                    onMovieFocused = { startUhdCheck(it); testPreviewMovie = null }, uhdAvailability = uhdAvailabilityState, fourKAvailability = fourKAvailabilityState)
-
-                                val testShelfTitle = "Films you must watch"
+                                HomeCatalogShelf(
+                                    title = "Popularity",
+                                    subtitle = "Popular films · official Einthusan selection · pages 1–5",
+                                    movies = popularityMovies,
+                                    shelfId = "home-popularity",
+                                    favourites = favourites,
+                                    focusRequesters = movieFocusRequesters,
+                                    shelfStates = movieShelfStates,
+                                    restoreFocusKey = returnFocusKey,
+                                    onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
+                                    onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
+                                    upEntryFocus = recentEntryFocus,
+                                    firstItemFocusRequester = popularityEntryFocus,
+                                    onUpPressed = { runCatching { recentEntryFocus.requestFocus() } },
+                                    onMovieFocused = { startUhdCheck(it) },
+                                    uhdAvailability = uhdAvailabilityState,
+                                    fourKAvailability = fourKAvailabilityState,
+                                    emptyMessage = "No Popularity films are available right now.",
+                                    onEmptyUp = { runCatching { recentEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { testShelfEntryFocus.requestFocus() } }
+                                )                                val testShelfTitle = "Films you must watch"
                                 ShelfHeading(testShelfTitle, "If you only watch a few, make these the ones.")
                                 if (testShelfMovies.isNotEmpty()) {
                                     MovieShelf(
@@ -3699,13 +3713,13 @@ private fun EinthusanTvApp() {
                                         { title ->
                                             favourites = if (title in favourites) favourites - title else favourites + title
                                         },
-                                        upEntryFocus = recommendationsEntryFocus,
-                                        downEntryFocus = comingSoonEntryFocus,
+                                        upEntryFocus = popularityEntryFocus,
+                                        downEntryFocus = regionalHitsEntryFocus,
                                         firstItemFocusRequester = testShelfEntryFocus,
                                         onUpPressed = {
                                             // Focus relocation already brings the target shelf into view.
                                             // Avoid racing it with a second fixed-distance scroll animation.
-                                            runCatching { recommendationsEntryFocus.requestFocus() }
+                                            runCatching { popularityEntryFocus.requestFocus() }
                                         },
                                         onMovieFocused = { startUhdCheck(it) },
                                         uhdAvailability = uhdAvailabilityState,
@@ -3732,7 +3746,7 @@ private fun EinthusanTvApp() {
                                                         Key.DirectionDown -> {
                                                             scope.launch {
                                                                 // Let Compose's focus relocation scroll the target into view.
-                                                                runCatching { comingSoonEntryFocus.requestFocus() }
+                                                                runCatching { regionalHitsEntryFocus.requestFocus() }
                                                             }
                                                             true
                                                         }
@@ -3786,19 +3800,19 @@ private fun EinthusanTvApp() {
                                     restoreFocusKey = returnFocusKey,
                                     onSelect = { movie, focusKey -> returnFocusKey = focusKey; selectedMovie = movie },
                                     onToggleSaved = { title -> favourites = if (title in favourites) favourites - title else favourites + title },
-                                    upEntryFocus = comingSoonEntryFocus,
+                                    upEntryFocus = testShelfEntryFocus,
                                     firstItemFocusRequester = regionalHitsEntryFocus,
-                                    onUpPressed = { runCatching { comingSoonEntryFocus.requestFocus() } },
+                                    onUpPressed = { runCatching { testShelfEntryFocus.requestFocus() } },
                                     onMovieFocused = { startUhdCheck(it) },
                                     uhdAvailability = uhdAvailabilityState,
                                     fourKAvailability = fourKAvailabilityState,
                                     emptyMessage = "No Regional Hits films are available right now.",
-                                    onEmptyUp = { runCatching { comingSoonEntryFocus.requestFocus() } },
-                                    onEmptyDown = { runCatching { popularityEntryFocus.requestFocus() } }
+                                    onEmptyUp = { runCatching { testShelfEntryFocus.requestFocus() } },
+                                    onEmptyDown = { runCatching { comingSoonEntryFocus.requestFocus() } }
                                 )
 
                                 HomeCatalogShelf(
-                                    title = "Popularity",
+                                    title = "Coming Soon",
                                     subtitle = "Popular films · official Einthusan selection · pages 1–5",
                                     movies = popularityMovies,
                                     shelfId = "home-popularity",
