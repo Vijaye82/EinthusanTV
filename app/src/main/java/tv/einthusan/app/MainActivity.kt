@@ -1217,6 +1217,10 @@ private fun EinthusanTvApp() {
     var director by remember { mutableStateOf("") }
     var alphabetical by remember { mutableStateOf(false) }
     var selectedMovie by remember { mutableStateOf<CatalogMovie?>(null) }
+    // Keep only the currently opened movie detail artwork while playback temporarily replaces the details UI.
+    // The single-entry snapshot is cleared whenever the selected detail movie changes or is closed.
+    var detailArtworkSnapshot by remember { mutableStateOf<Pair<String, Pair<String?, String?>>?>(null) }
+    LaunchedEffect(selectedMovie?.id) { detailArtworkSnapshot = null }
     var playerLoadingArtwork by remember { mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap()) }
     // Experimental Home shelf: only selections from this shelf use the cinematic reveal.
     var cinematicPreviewActive by remember { mutableStateOf(false) }
@@ -3299,6 +3303,8 @@ private fun EinthusanTvApp() {
                             selectedMovie!!, selectedMovie!!.id in favourites,
                             guestMode = guestMode,
                             accountRepository = accountRepository,
+                            cachedArtwork = detailArtworkSnapshot?.takeIf { it.first == selectedMovie!!.id }?.second,
+                            onArtworkResolved = { movieId, artwork -> detailArtworkSnapshot = movieId to artwork },
                             onLookupArtwork = { movie -> artworkRepository.lookupArtwork(movie.id, movie.title, movie.year?.toString() ?: "", movie.language) },
                             onLookupPlayerLabArtwork = { movie ->
                                 artworkRepository.lookupPlayerLabArtwork(movie.einthusanId ?: movie.id.removePrefix("einthusan_"), movie.title, movie.year, movie.language)
@@ -7362,6 +7368,7 @@ private fun QualityPlayButton(
 @Composable
 private fun MovieDetails(
     movie: CatalogMovie, saved: Boolean, guestMode: Boolean, accountRepository: EinthusanAccountRepository,
+    cachedArtwork: Pair<String?, String?>?, onArtworkResolved: (String, Pair<String?, String?>) -> Unit,
     onLookupArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onLookupPlayerLabArtwork: suspend (CatalogMovie) -> Pair<String?, String?>?,
     onPlayerLabArtworkResolved: (String, Pair<String?, String?>) -> Unit,
@@ -7376,7 +7383,9 @@ private fun MovieDetails(
     onToggleSaved: () -> Unit, backFocus: FocusRequester, playFocus: FocusRequester, saveFocus: FocusRequester,
     upFocusRequester: FocusRequester
 ) {
-    var artworkMovie by remember(movie.id) { mutableStateOf(movie) }
+    var artworkMovie by remember(movie.id) {
+        mutableStateOf(cachedArtwork?.let { movie.copy(posterUrl = it.first ?: movie.posterUrl, backgroundUrl = it.second ?: movie.backgroundUrl) } ?: movie)
+    }
     var resolvedYear by remember(movie.id) { mutableStateOf(movie.year.takeIf { it.isNotBlank() && it != "—" }) }
     var websiteMarkers by remember(movie.id) { mutableStateOf<tv.einthusan.app.catalog.Movie?>(null) }
     var websiteMarkersLoaded by remember(movie.id) { mutableStateOf(false) }
@@ -7492,10 +7501,12 @@ private fun MovieDetails(
         val artworkQuery = movie.copy(year = resolvedYear ?: movie.year)
         val artwork = runCatching { onLookupArtwork(artworkQuery) }.getOrNull()
         if (artwork != null && (artwork.first != null || artwork.second != null)) {
+            val resolvedArtwork = artwork.first to artwork.second
             artworkMovie = movie.copy(
                 posterUrl = artwork.first ?: movie.posterUrl,
                 backgroundUrl = artwork.second ?: movie.backgroundUrl
             )
+            onArtworkResolved(movie.id, resolvedArtwork)
         }
     }
 
