@@ -9178,7 +9178,7 @@ private fun SignInPage(
                 .clip(RoundedCornerShape(20.dp))
         ) {
             Column(
-                Modifier.weight(0.9f).padding(18.dp),
+                Modifier.weight(0.82f).padding(16.dp),
                 verticalArrangement = Arrangement.Center
             ) {
                 Image(
@@ -9193,7 +9193,7 @@ private fun SignInPage(
                 Text("Sign in with your existing Einthusan account to access available playback features.", color = Color(0xFFD7C9CE), fontSize = 12.sp, lineHeight = 17.sp)
             }
             Column(
-                Modifier.weight(1.1f).padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.weight(1.18f).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 when (state) {
@@ -9214,7 +9214,7 @@ private fun SignInPage(
                         OutlinedTextField(
                             value = email, onValueChange = { email = it },
                             label = { Text("Email address", fontSize = 14.sp) }, singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, letterSpacing = (-0.2).sp),
                             modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(emailFocus),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
