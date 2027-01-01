@@ -1,4 +1,5 @@
 import java.awt.Color as AwtColor
+import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
@@ -145,8 +146,8 @@ val generateBrandResources by tasks.registering(Copy::class) {
         val graphics = raster.createGraphics()
         graphics.color = AwtColor(0, 0, 0, 255)
         graphics.fillRect(0, 0, raster.width, raster.height)
-        graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        graphics.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
         val scale = minOf(
             raster.width * 0.94 / artwork.width,
             raster.height * 0.94 / artwork.height
