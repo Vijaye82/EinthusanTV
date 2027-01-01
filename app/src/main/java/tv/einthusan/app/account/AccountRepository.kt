@@ -43,7 +43,7 @@ sealed interface AccountState {
     data class Error(val message: String, val sessionRejected: Boolean = false) : AccountState
 }
 
-data class SignInRequest(val usernameOrEmail: String, val password: CharArray)
+data class SignInRequest(val usernameOrEmail: String, val password: CharArray, val rememberMe: Boolean = false)
 
 /**
  * Adapter for Einthusan's explicitly approved sign-in/session API.
