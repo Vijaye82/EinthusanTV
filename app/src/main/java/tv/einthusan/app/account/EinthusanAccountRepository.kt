@@ -36,7 +36,7 @@ import tv.einthusan.app.playback.PlaybackSource
 
 /**
  * Einthusan web login adapter based on the site's CSRF-backed AJAX login flow.
- * Session cookies are persisted with encrypted preferences; passwords are never persisted.
+ * Session cookies and optional Remember Me credentials are persisted with encrypted preferences.
  */
 class EinthusanAccountRepository(
     context: Context,
@@ -181,6 +181,32 @@ class EinthusanAccountRepository(
                 "session storage updated durable=$saved cookieChanges=$changes count=${cookies.cookieStore.cookies.size} displayNameChanged=$nameChanged summary=${cookieSummary()}"
             )
         }
+    }
+
+    private fun saveRememberedCredentials(username: String, password: String) {
+        sessionPrefs.edit()
+            .putString("remembered_login_username", username)
+            .putString("remembered_login_password", password)
+            .putBoolean("remember_me_enabled", true)
+            .commit()
+        recordSessionDiagnostic("remember-me credentials saved encrypted=true")
+    }
+
+    private fun readRememberedCredentials(): Pair<String, String>? = runCatching {
+        if (!sessionPrefs.getBoolean("remember_me_enabled", false)) return@runCatching null
+        val username = sessionPrefs.getString("remembered_login_username", null)?.takeIf { it.isNotBlank() }
+            ?: return@runCatching null
+        val password = sessionPrefs.getString("remembered_login_password", null)?.takeIf { it.isNotBlank() }
+            ?: return@runCatching null
+        username to password
+    }.getOrNull()
+
+    private fun clearRememberedCredentials() {
+        sessionPrefs.edit()
+            .remove("remembered_login_username")
+            .remove("remembered_login_password")
+            .putBoolean("remember_me_enabled", false)
+            .commit()
     }
 
     private fun restoreCookies() {
@@ -733,7 +759,16 @@ class EinthusanAccountRepository(
     }
 
     override suspend fun cachedState(): AccountState = withContext(Dispatchers.IO) {
-        if (!hasActiveSessionCookie()) return@withContext AccountState.SignedOut
+        if (!hasActiveSessionCookie()) {
+            val saved = readRememberedCredentials()
+            if (saved != null) {
+                recordSessionDiagnostic("automatic sign-in started reason=no_active_session")
+                val restored = signIn(SignInRequest(saved.first, saved.second.toCharArray(), rememberMe = true))
+                recordSessionDiagnostic("automatic sign-in finished reason=no_active_session result=${restored.javaClass.simpleName}")
+                return@withContext restored
+            }
+            return@withContext AccountState.SignedOut
+        }
         val cached = runCatching { JSONObject(sessionPrefs.getString("account_profile_cache", "{}")) }.getOrNull()
             ?: return@withContext AccountState.SignedIn(displayName = cleanDisplayName(signedInName))
         fun nullableString(key: String) = cached.optString(key).takeIf { it.isNotBlank() && it != "null" }
@@ -781,6 +816,13 @@ class EinthusanAccountRepository(
             val responsePath = lastResponsePath
             if (responsePath?.trimEnd('/') == "/login") {
                 recordSessionDiagnostic("account check rejected reason=server_login_redirect finalPath=$responsePath action=retain_saved_cookies")
+                val saved = readRememberedCredentials()
+                if (saved != null) {
+                    recordSessionDiagnostic("automatic sign-in started reason=session_rejected")
+                    val restored = signIn(SignInRequest(saved.first, saved.second.toCharArray(), rememberMe = true))
+                    recordSessionDiagnostic("automatic sign-in finished reason=session_rejected result=${restored.javaClass.simpleName}")
+                    return@withContext restored
+                }
                 return@withContext AccountState.Error(
                     "Einthusan no longer accepts this TV's saved session. Sign in again on this TV. Your saved session data has been retained.",
                     sessionRejected = true
@@ -932,6 +974,8 @@ class EinthusanAccountRepository(
             signedInName = Regex("<h2[^>]*>(.*?)</h2>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(accountPage)?.groupValues?.getOrNull(1)?.let(::cleanDisplayName)
             signedIn = true
+            if (signInRequest.rememberMe) saveRememberedCredentials(email, password)
+            else clearRememberedCredentials()
             persistCookies()
             val parsedProfile = extractAccountProfile(accountPage)
             recordSessionDiagnostic(accountParseDiagnostic(accountPage, parsedProfile))
