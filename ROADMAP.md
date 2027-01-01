@@ -1,3 +1,31 @@
+## User roadmap checklist update — 1 January 2027
+
+The following items were ticked by the user in the interactive roadmap checklist. These are user-maintained completion markers; they do not independently certify CI or physical-device verification.
+
+### Ticked complete
+- [x] Home scrolling and D-pad navigation stay stable while shelves load.
+- [x] Home shelf order and Player Lab shelf removal.
+- [x] Keep lookup poster and backdrop stable when returning from playback.
+- [x] Release the active movie artwork snapshot when leaving Movie Details.
+- [x] Rating browse returns the correct movie results.
+- [x] Alphabet and Year discovery use enriched catalogue metadata.
+- [x] Cast, Director and Composer browsing works reliably.
+- [x] Popularity filters, results and pagination work correctly.
+- [x] Catalogue audit metadata and quality information stay accurate.
+
+### Still open
+- [ ] Recently Added cache-first startup and progressive refresh.
+- [ ] Sign-in screen fits the TV viewport.
+- [ ] Remember Me restores the Einthusan account on this TV.
+- [ ] Movie Details trailers load reliably.
+- [ ] Movie quality badges reflect authoritative Einthusan metadata.
+- [ ] Player Lab default route, loading treatment, artwork, resume and subtitles pass device regression.
+- [ ] Latest Android CI run passes all guards, JVM tests and APK packaging.
+- [ ] Install and smoke-test the latest APK on Fire TV.
+- [ ] Run a full playback, navigation, account and catalogue regression pass.
+- [ ] Keep the protected recovery branch untouched.
+- [ ] Decide when this branch is ready for a wider release.
+
 ## Recently Added startup loading and Home scroll stability — 31 December 2026
 
 - User reported that Recently Added initially showed an empty catalogue panel, then populated later; Home vertical scrolling behaved incorrectly until the shelf appeared.
