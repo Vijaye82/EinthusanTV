@@ -1,0 +1,176 @@
+name: One-off professional identity review workbook
+
+on:
+  push:
+    branches:
+      - feature/live-artwork-service
+    paths:
+      - .github/workflows/one-off-professionals-review.yml
+
+permissions:
+  contents: read
+
+jobs:
+  generate-workbook:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out catalogue
+        uses: actions/checkout@v4
+        with:
+          ref: feature/live-artwork-service
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install workbook dependency
+        run: python -m pip install openpyxl
+
+      - name: Generate professional identity review workbook
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import unicodedata
+          from collections import Counter, defaultdict
+          from pathlib import Path
+          from openpyxl import Workbook
+          from openpyxl.styles import Font, PatternFill, Alignment
+          from openpyxl.utils import get_column_letter
+          from openpyxl.worksheet.table import Table, TableStyleInfo
+
+          source = Path("catalogue/current/catalogue.json")
+          data = json.loads(source.read_text(encoding="utf-8"))
+          records = data.get("records", [])
+
+          def normalise(value):
+              value = unicodedata.normalize("NFKD", value or "")
+              value = "".join(ch for ch in value if not unicodedata.combining(ch))
+              return "".join(ch.casefold() for ch in value if ch.isalnum())
+
+          occurrences = []
+          spellings = defaultdict(Counter)
+          roles = defaultdict(set)
+          images = defaultdict(set)
+          films = defaultdict(set)
+
+          for movie in records:
+              for person in movie.get("professionals", []) or []:
+                  name = (person.get("name") or "").strip()
+                  role = (person.get("role") or "").strip()
+                  image_url = (person.get("image_url") or "").strip()
+                  key = normalise(name)
+                  if key and name.casefold() not in {"n/a", "na", "not available"}:
+                      spellings[key][name] += 1
+                      if role:
+                          roles[key].add(role)
+                      if image_url:
+                          images[key].add(image_url)
+                      films[key].add((str(movie.get("movie_id", "")), str(movie.get("title", "")), str(movie.get("language", ""))))
+                  occurrences.append({
+                      "name": name, "role": role, "image_url": image_url,
+                      "key": key, "movie_id": str(movie.get("movie_id", "")),
+                      "movie_title": str(movie.get("title", "")),
+                      "language": str(movie.get("language", ""))
+                  })
+
+          canonical = {}
+          alternatives = {}
+          alias_keys = []
+          for key, counts in spellings.items():
+              ordered = sorted(counts, key=lambda n: (-counts[n], n.casefold(), n))
+              canonical[key] = ordered[0]
+              alternatives[key] = " | ".join(ordered[1:])
+              if len(ordered) > 1:
+                  alias_keys.append(key)
+
+          wb = Workbook()
+          info = wb.active
+          info.title = "Read me"
+          info.append(["EinthusanTV professional identity review"])
+          info.append(["Catalogue generated at (UTC)", data.get("generated_at_utc", "")])
+          info.append(["Catalogue version", data.get("catalogue_version", "")])
+          info.append(["Catalogue records", len(records)])
+          info.append(["Professional occurrences", len(occurrences)])
+          info.append(["Normalised spelling groups with multiple spellings", len(alias_keys)])
+          info.append([])
+          info.append(["How to use this workbook"])
+          info.append(["Professional entries contains every catalogue professional occurrence, retaining the original name, role and image_url alongside the suggested canonical name and alternative spellings."])
+          info.append(["Alias review contains one row for each of the multi-spelling groups. Fill in Confirmed canonical person name and Review decision after checking the identity."])
+          info.append(["These are spelling-normalisation candidates, not verified real-world identity matches. Similar names can belong to different people. Review before merging."])
+          info.append(["Image URLs are retained as source data only. The generic default image is not evidence of identity."])
+          info.append(["N/A and equivalent placeholders are retained in Professional entries but are not treated as people."])
+          info.append(["Indranil Mukherjee and Indrani Mukherjee remain separate because their names normalise differently."])
+
+          entries = wb.create_sheet("Professional entries")
+          headers = ["original_name", "role", "image_url", "canonical_person_name", "alternative_spellings", "movie_title", "movie_id", "language"]
+          entries.append(headers)
+          for item in occurrences:
+              key = item["key"]
+              is_person = key in canonical
+              entries.append([
+                  item["name"], item["role"], item["image_url"],
+                  canonical.get(key, "") if is_person else "",
+                  alternatives.get(key, "") if is_person else "",
+                  item["movie_title"], item["movie_id"], item["language"]
+              ])
+
+          review = wb.create_sheet("Alias review")
+          review_headers = ["suggested_canonical_person_name", "alternative_spellings", "roles_seen", "image_urls_seen", "professional_occurrences", "distinct_films", "example_films", "confirmed_canonical_person_name", "review_decision", "review_notes"]
+          review.append(review_headers)
+          for key in sorted(alias_keys, key=lambda k: canonical[k].casefold()):
+              counts = spellings[key]
+              examples = sorted(films[key], key=lambda x: (x[1].casefold(), x[0]))[:12]
+              review.append([
+                  canonical[key],
+                  " | ".join(sorted(counts, key=lambda n: (-counts[n], n.casefold(), n))),
+                  " | ".join(sorted(roles[key])),
+                  " | ".join(sorted(images[key])),
+                  sum(counts.values()),
+                  len(films[key]),
+                  " | ".join(f"{title} [{movie_id}, {lang}]" for movie_id, title, lang in examples),
+                  "",
+                  "Needs manual review",
+                  ""
+              ])
+
+          header_fill = PatternFill("solid", fgColor="263B5A")
+          for ws in (info, entries, review):
+              ws.freeze_panes = "A2" if ws != info else "A2"
+              if ws == entries or ws == review:
+                  ws.auto_filter.ref = ws.dimensions
+                  for cell in ws[1]:
+                      cell.font = Font(color="FFFFFF", bold=True)
+                      cell.fill = header_fill
+                      cell.alignment = Alignment(wrap_text=True, vertical="top")
+                  for row in ws.iter_rows(min_row=2):
+                      for cell in row:
+                          cell.alignment = Alignment(vertical="top", wrap_text=True)
+                  widths = {
+                      "Professional entries": [28, 18, 58, 30, 55, 36, 14, 14],
+                      "Alias review": [30, 55, 32, 58, 20, 14, 70, 32, 22, 42]
+                  }[ws.title]
+                  for i, width in enumerate(widths, 1):
+                      ws.column_dimensions[get_column_letter(i)].width = width
+              else:
+                  ws.column_dimensions["A"].width = 62
+                  ws.column_dimensions["B"].width = 38
+                  for row in ws.iter_rows():
+                      for cell in row:
+                          cell.alignment = Alignment(wrap_text=True, vertical="top")
+                  ws["A1"].font = Font(size=16, bold=True, color="FFFFFF")
+                  ws["A1"].fill = header_fill
+
+          out = Path("einthusantv_professional_identity_review.xlsx")
+          wb.save(out)
+          print(f"Created {out} ({out.stat().st_size} bytes); {len(alias_keys)} spelling groups; {len(occurrences)} professional occurrences.")
+          PY
+
+      - name: Upload workbook
+        uses: actions/upload-artifact@v4
+        with:
+          name: einthusantv-professional-identity-review
+          path: einthusantv_professional_identity_review.xlsx
+          if-no-files-found: error
+          retention-days: 14
