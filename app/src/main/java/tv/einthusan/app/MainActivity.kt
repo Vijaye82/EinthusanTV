@@ -1520,6 +1520,18 @@ private fun EinthusanTvApp() {
         if (accountState is AccountState.SignedIn) {
             guestMode = false
             appPreferences.edit().putBoolean("guest_mode", false).apply()
+            // Validate the restored TV session on launch. If Einthusan has revoked it,
+            // the account repository attempts encrypted Remember Me recovery automatically.
+            scope.launch {
+                val refreshedAccount = BackgroundTaskMonitor.track(context, "account", "startup_session_validation") {
+                    accountRepository.currentState()
+                }
+                accountState = refreshedAccount
+                if (refreshedAccount is AccountState.SignedIn) {
+                    guestMode = false
+                    appPreferences.edit().putBoolean("guest_mode", false).apply()
+                }
+            }
         } else {
             guestMode = appPreferences.getBoolean("guest_mode", false)
         }
@@ -3519,12 +3531,12 @@ private fun EinthusanTvApp() {
                         }
                         "SIGN IN" -> SignInPage(
                             state = accountState,
-                            onSignIn = { email, password ->
+                            onSignIn = { email, password, rememberMe ->
                                 context.getSharedPreferences("user_preferences", android.content.Context.MODE_PRIVATE)
                                     .edit().putString("remembered_account_username", email.trim()).apply()
                                 accountState = AccountState.SigningIn
                                 scope.launch {
-                                    accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray()))
+                                    accountState = accountRepository.signIn(SignInRequest(email, password.toCharArray(), rememberMe))
                                     if (accountState is AccountState.SignedIn) {
                                         guestMode = false
                                         appPreferences.edit().putBoolean("guest_mode", false).apply()
@@ -9185,7 +9197,7 @@ private fun TrailerDiagnosticsPage(report: String, onBack: () -> Unit) {
 @Composable
 private fun SignInPage(
     state: AccountState,
-    onSignIn: (String, String) -> Unit,
+    onSignIn: (String, String, Boolean) -> Unit,
     onSignOut: () -> Unit,
     onContinueGuest: () -> Unit,
     emailFocus: FocusRequester,
@@ -9195,6 +9207,7 @@ private fun SignInPage(
 ) {
     var email by remember(rememberedUsername) { mutableStateOf(rememberedUsername) }
     var password by remember { mutableStateOf("") }
+    var rememberMe by remember { mutableStateOf(true) }
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier.fillMaxWidth().widthIn(max = 1040.dp).heightIn(min = 320.dp)
@@ -9249,6 +9262,10 @@ private fun SignInPage(
                                 unfocusedContainerColor = Color(0xFF202020)
                             )
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
+                            Text("Remember me — automatically sign in again on this TV", color = TextMuted, fontSize = 11.sp)
+                        }
                         OutlinedTextField(
                             value = password, onValueChange = { password = it },
                             label = { Text("Password", fontSize = 14.sp) }, singleLine = true,
@@ -9266,7 +9283,7 @@ private fun SignInPage(
                         if (state is AccountState.Error) Text(state.message, color = Color(0xFFFF8A9A), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2)
                         PrimaryButton(
                             if (state is AccountState.SigningIn) "Signing in…" else "Sign in",
-                            { if (state !is AccountState.SigningIn && email.isNotBlank() && password.isNotBlank()) onSignIn(email.trim(), password) },
+                            { if (state !is AccountState.SigningIn && email.isNotBlank() && password.isNotBlank()) onSignIn(email.trim(), password, rememberMe) },
                             focusRequester = submitFocus
                         )
                     }
