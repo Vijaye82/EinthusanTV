@@ -7498,6 +7498,7 @@ private fun MovieDetails(
     // Without the year, a same-title film from another release can win the artwork match.
     LaunchedEffect(movie.id, resolvedYear, yearLookupComplete) {
         if (!yearLookupComplete) return@LaunchedEffect
+        if (cachedArtwork != null && (cachedArtwork.first != null || cachedArtwork.second != null)) return@LaunchedEffect
         val artworkQuery = movie.copy(year = resolvedYear ?: movie.year)
         val artwork = runCatching { onLookupArtwork(artworkQuery) }.getOrNull()
         if (artwork != null && (artwork.first != null || artwork.second != null)) {
