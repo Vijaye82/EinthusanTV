@@ -3821,7 +3821,8 @@ private fun EinthusanTvApp() {
                                     uhdAvailability = uhdAvailabilityState,
                                     fourKAvailability = fourKAvailabilityState,
                                     emptyMessage = "No upcoming films are available right now.",
-                                    onEmptyUp = { runCatching { regionalHitsEntryFocus.requestFocus() } }
+                                    onEmptyUp = { runCatching { regionalHitsEntryFocus.requestFocus() } },
+                                    onEmptyDown = { }
                                 )
 
 
