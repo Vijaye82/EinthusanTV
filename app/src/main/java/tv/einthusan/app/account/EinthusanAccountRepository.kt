@@ -1458,6 +1458,7 @@ class EinthusanAccountRepository(
         recordSessionDiagnostic("explicit sign out requested")
         signedIn = false
         signedInName = null
+        clearRememberedCredentials()
         // Remove only the authenticated session. Keep _gorilla_csrf and tid:
         // Einthusan's login POST requires the CSRF/device context created before
         // sign-in, and clearing every cookie made the next login fail on this TV.
