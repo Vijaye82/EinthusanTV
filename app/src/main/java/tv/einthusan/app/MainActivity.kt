@@ -1520,6 +1520,18 @@ private fun EinthusanTvApp() {
         if (accountState is AccountState.SignedIn) {
             guestMode = false
             appPreferences.edit().putBoolean("guest_mode", false).apply()
+            // Validate the restored TV session on launch. If Einthusan has revoked it,
+            // the account repository attempts encrypted Remember Me recovery automatically.
+            scope.launch {
+                val refreshedAccount = BackgroundTaskMonitor.track(context, "account", "startup_session_validation") {
+                    accountRepository.currentState()
+                }
+                accountState = refreshedAccount
+                if (refreshedAccount is AccountState.SignedIn) {
+                    guestMode = false
+                    appPreferences.edit().putBoolean("guest_mode", false).apply()
+                }
+            }
         } else {
             guestMode = appPreferences.getBoolean("guest_mode", false)
         }
