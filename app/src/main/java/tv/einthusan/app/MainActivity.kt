@@ -3821,59 +3821,8 @@ private fun EinthusanTvApp() {
                                     uhdAvailability = uhdAvailabilityState,
                                     fourKAvailability = fourKAvailabilityState,
                                     emptyMessage = "No upcoming films are available right now.",
-                                    onEmptyUp = { runCatching { regionalHitsEntryFocus.requestFocus() } },
-                                    onEmptyDown = { runCatching { playerLabEntryFocus.requestFocus() } }
+                                    onEmptyUp = { runCatching { regionalHitsEntryFocus.requestFocus() } }
                                 )
-
-
-
-                                ShelfHeading("PLAYER LAB", "Experimental ExoPlayer · Jailer 2 UHD")
-                                val playerLabUhdReady = testSceneQualityMovies.any { it.directPlaybackLabel?.contains("UHD", ignoreCase = true) == true }
-                                Box(
-                                    Modifier.fillMaxWidth().height(184.dp)
-                                        .focusRequester(playerLabEntryFocus)
-                                        .onPreviewKeyEvent { event ->
-                                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                                runCatching { popularityEntryFocus.requestFocus() }
-                                                true
-                                            } else false
-                                        }
-                                        .background(Color(0xFF101820), RoundedCornerShape(12.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                                        .focusable()
-                                        .clickable {
-                                            playerLabOpen = true
-                                            if (playerLabMovie == null && !playerLabLoading) {
-                                                playerLabLoading = true
-                                                playerLabLoadProgress = 0.12f
-                                                playerLabError = null
-                                                scope.launch {
-                                                    val result = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                                        EinthusanPlaybackRepository(accountRepository).resolve(
-                                                            PlaybackRequest(movieId = "2ZEY", language = "tamil", preferredQuality = PlaybackRequest.Quality.UHD, guestMode = guestMode)
-                                                        )
-                                                    }
-                                                    val source = (result as? PlaybackResult.Ready)?.sources?.firstOrNull { it.url.isNotBlank() }
-                                                    if (source != null) {
-                                                        playerLabLoadProgress = maxOf(playerLabLoadProgress, 0.58f)
-                                                        val baseMovie = catalogueMovies.firstOrNull { it.einthusanId.equals("2ZEY", true) && it.language.equals("tamil", true) }
-                                                            ?: CatalogMovie(title = "Jailer 2", language = "tamil", year = "—", genre = "", leadActor = "", director = "", description = "", id = "einthusan_2ZEY", einthusanId = "2ZEY", languageVerified = true)
-                                                        playerLabMovie = baseMovie.copy(title = "Jailer 2", directPlaybackUrl = source.url, directPlaybackMimeType = source.mimeType, directPlaybackLabel = source.label.ifBlank { "UHD requested" }, directPlaybackHeaders = source.headers)
-                                                    } else playerLabError = if (result == null) "Einthusan UHD resolution timed out." else "No playable UHD stream was returned."
-                                                    playerLabLoading = false
-                                                }
-                                            }
-                                        },
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF102A35), Color(0xFF101018), Color(0xFF263044)))))
-                                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("EXPERIMENTAL PLAYER", color = Color(0xFF5ED7E8), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
-                                        Text("Jailer 2 · UHD", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                        Text(if (playerLabUhdReady) "Test the custom cinematic playback experience" else "Waiting for a confirmed UHD stream…", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
-                                        Text(if (playerLabUhdReady) "▶  LAUNCH PLAYER LAB" else "UHD STREAM NOT READY", color = if (playerLabUhdReady) Color(0xFF5ED7E8) else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
 
 
 
