@@ -9159,20 +9159,20 @@ private fun SignInPage(
     var rememberMe by remember { mutableStateOf(true) }
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.fillMaxWidth().widthIn(max = 1040.dp).heightIn(min = 320.dp)
+            Modifier.fillMaxWidth().widthIn(max = 1040.dp).heightIn(min = 280.dp)
                 .background(SurfaceDark, RoundedCornerShape(20.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                 .clip(RoundedCornerShape(20.dp))
         ) {
             Column(
-                Modifier.weight(0.9f).padding(24.dp),
+                Modifier.weight(0.9f).padding(18.dp),
                 verticalArrangement = Arrangement.Center
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.einthusantv_brand_banner),
                     contentDescription = "EinthusanTV",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(76.dp)
+                    modifier = Modifier.fillMaxWidth().height(60.dp)
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("YOUR CINEMA. YOUR ACCOUNT.", color = Color(0xFFFF8790), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -9180,8 +9180,8 @@ private fun SignInPage(
                 Text("Sign in with your existing Einthusan account to access available playback features.", color = Color(0xFFD7C9CE), fontSize = 12.sp, lineHeight = 17.sp)
             }
             Column(
-                Modifier.weight(1.1f).padding(horizontal = 26.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.weight(1.1f).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 when (state) {
                     is AccountState.SignedIn -> {
@@ -9202,7 +9202,7 @@ private fun SignInPage(
                             value = email, onValueChange = { email = it },
                             label = { Text("Email address", fontSize = 14.sp) }, singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
-                            modifier = Modifier.fillMaxWidth().height(68.dp).focusRequester(emailFocus),
+                            modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(emailFocus),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
@@ -9213,14 +9213,14 @@ private fun SignInPage(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
-                            Text("Remember me — automatically sign in again on this TV", color = TextMuted, fontSize = 11.sp)
+                            Text("Remember me on this TV", color = TextMuted, fontSize = 10.sp)
                         }
                         OutlinedTextField(
                             value = password, onValueChange = { password = it },
                             label = { Text("Password", fontSize = 14.sp) }, singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth().height(68.dp).focusRequester(passwordFocus),
+                            modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(passwordFocus),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFFFF5962), unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
